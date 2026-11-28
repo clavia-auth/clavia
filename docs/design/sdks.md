@@ -103,7 +103,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Management API client | **Generated from the document of a Clavia release**: TypeScript by `openapi-typescript` and `openapi-fetch` (the dashboard's own), PHP by a small generator in the repository (one method per `operationId`, Psalm array shapes); CI fails when the generated code differs from the document | The document is the contract (CLAUDE.md, *Management API*). Hand-written resources drift; a generic generator (OpenAPI Generator) brings a JVM and code nobody would write |
 | Management token | Client credentials for the Management API's `audience`, cached until a minute before `exp`, one request in flight per process; a `401` takes a new token once | A machine token has no refresh token. A second fetch at once is waste, not a replay, so a process-local guard is enough |
 | Errors | Typed: `SignInRefused` with a reason (`unknown_attempt`, `access_denied`, `provider_error`, `unreachable`), `StepUpRequired`, `TokenRefused` (with the challenge to send), `ManagementError` (the RFC 9457 document: `status`, `type`, `title`, `errors[]`); a closed set, each with a `_tag`, exported as one union (`ClaviaError`). A provider's `error_description` never reaches a page | The server's rule for external sign-in: a provider's words never reach the page. The application decides what to show; the SDK's default page says nothing more than "sign-in failed". A closed, tagged set lets `@clavia-auth/effect` map each one to a `Data.TaggedError` and a `switch` be exhaustive |
-| Configuration | Explicit options, each with an environment default the server never reads: `CLAVIA_ISSUER`, `CLAVIA_CLIENT_ID`, `CLAVIA_CLIENT_SECRET`, `CLAVIA_APP_URL`, `CLAVIA_SESSION_KEY` (32 bytes, base64url) | The dashboard's names. The issuer is the single source of every endpoint (Discovery §4); nothing else is configured by URL |
+| Configuration | Explicit options, each with an environment default the server never reads: `CLAVIA_ISSUER`, `CLAVIA_CLIENT_ID`, `CLAVIA_CLIENT_SECRET`, `CLAVIA_APP_URL`, `CLAVIA_SESSION_KEY` (32 bytes, base64url) | The dashboard's names. The adapters read them and pass them as options: the core reads no environment (§4). The issuer is the single source of every endpoint (Discovery §4); nothing else is configured by URL |
 | Runtimes | `@clavia-auth/core`: any runtime with `fetch` and WebCrypto (Node.js 22 and later, Bun, Deno, workers); its Redis store needs Node.js. `@clavia-auth/next`: Next.js 16 and later (`proxy.ts`) on Node.js. `@clavia-auth/effect`: Effect 3. PHP 8.3 and later | Next.js 16's proxy runs on Node.js, and a Redis store needs it; WebCrypto everywhere keeps the edge open later. PHP 8.3 is the oldest release with security support through 2027 |
 | Versions | Semantic versions of their own, per package; `@clavia-auth/next` and `@clavia-auth/effect` state the range of `@clavia-auth/core` they support (a peer dependency); each release states the oldest Clavia release it is tested against, and CI runs both that release and `edge` | An SDK and the server ship apart; the matrix says when an SDK starts needing a newer server |
 
@@ -146,15 +146,17 @@ scopes, `auth_time`, `acr`, `cnf.jkt`, every other claim as read).
 **Ports.**
 
 ```ts
+// `key` is the SHA-256 of the handle the browser holds: the store never sees a handle.
 interface SessionStore {
-  create(session: Sealed, ttl: number, index: { sid: string | null; sub: string }): Promise<Handle>;
-  read(handle: Handle): Promise<Sealed | null>;
-  save(handle: Handle, session: Sealed, ttl: number): Promise<void>;
-  destroy(handle: Handle): Promise<Sealed | null>;
+  create(key: HandleDigest, session: Sealed, ttl: number, index: { sid: string | null; sub: string }): Promise<void>;
+  read(key: HandleDigest): Promise<Sealed | null>;
+  /** Keeps the index; a session that no longer exists stays gone. */
+  save(key: HandleDigest, session: Sealed, ttl: number): Promise<void>;
+  destroy(key: HandleDigest): Promise<Sealed | null>;
   destroyBySid(sid: string): Promise<number>;
   destroyBySubject(sub: string): Promise<number>;
-  /** Run `work` while no other process holds this handle's lock. */
-  exclusively<T>(handle: Handle, work: () => Promise<T>): Promise<T>;
+  /** Run `work` while no other process holds this session's lock. */
+  exclusively<T>(key: HandleDigest, work: () => Promise<T>): Promise<T>;
 }
 interface AttemptStore { put(a: Sealed, state: string, ttl: number): Promise<void>; take(state: string): Promise<Sealed | null> }
 interface ReplayCache { /** True the first time; false for a value already seen within `ttl`. */ claim(key: string, ttl: number): Promise<boolean> }
@@ -162,10 +164,12 @@ interface Clock { now(): number }
 ```
 
 The store sees sealed records and handle digests only: a leaked store opens no session and
-names nobody but by `sub`. Adapters: Redis (`ioredis`; ext-redis in PHP: `SET NX PX` with a
+names nobody but by `sub`. The core makes the handle, then seals the record under its digest
+before the store is called, so the store never chooses or sees one; and a `save()` after a
+sign-out or a back-channel logout does not bring the session back. Adapters: Redis (`ioredis`; ext-redis in PHP: `SET NX PX` with a
 token, released by a script that checks it, a 10-second lease), and in memory for tests and a
-single development process (refused when `NODE_ENV` or the PHP SDK's `environment` is
-`production`). Each store ships with its **contract** (`SessionStoreContract`), published with
+single development process (refused in production: the JavaScript adapters say so from
+`NODE_ENV`, since the core reads no environment; the PHP SDK from its `environment`). Each store ships with its **contract** (`SessionStoreContract`), published with
 the package, so an application's own store (a database, Memcached) runs the same tests.
 
 **Core.** `Authentication` (begin and complete a sign-in, `session()`, `accessToken()`, sign
