@@ -1,6 +1,6 @@
 # Design: SDKs for JavaScript and PHP applications
 
-**Status:** proposed · **Date:** 2026-11-28 (revised: the JavaScript repositories) · **Issue:** clavia-auth/clavia#224 ·
+**Status:** agreed · **Date:** 2026-11-28 (revised: the JavaScript repositories) · **Issue:** clavia-auth/clavia#224 ·
 **Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3), OpenID Connect Discovery 1.0,
 OpenID Connect RP-Initiated Logout 1.0, OpenID Connect Back-Channel Logout 1.0 (§2.4–§2.8),
 RFC 6749 §10.4, RFC 7636, RFC 9126 (PAR), RFC 9207 (`iss` in the authorization response),
