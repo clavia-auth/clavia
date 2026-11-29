@@ -44,10 +44,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Markdown alone is read by no check, but for the guides (ManagementGuidesTest) and docs/PRODUCTION.md
+      # (DeploymentKitTest): otherwise the steps below are skipped, and the job still reports.
+      - id: changes
+        uses: ./.github/actions/documentation-only
+        with:
+          except: '^docs/guides/|^docs/PRODUCTION\.md$'
+
       # Not a service container: those cannot be given OpenFGA's `run` command. Its in-memory
       # datastore is enough for the contract, whose tests make their own stores; the preshared key
       # and every cache off, as in docker-compose.yml.
       - name: Start OpenFGA
+        if: steps.changes.outputs.code == 'true'
         run: |
           docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.22.1 run \
             --datastore-engine memory \
@@ -62,6 +70,7 @@ jobs:
           exit 1
 
       - uses: shivammathur/setup-php@v2
+        if: steps.changes.outputs.code == 'true'
         with:
           php-version: '8.5'
           extensions: pdo_pgsql, pgsql, redis, intl
@@ -69,8 +78,10 @@ jobs:
           tools: composer:v2
 
       - name: Install dependencies
+        if: steps.changes.outputs.code == 'true'
         run: composer install --no-interaction --no-progress --prefer-dist
 
       # Coding standard, Psalm level 1, the hexagonal dependency rules, PHPUnit.
       - name: composer check
+        if: steps.changes.outputs.code == 'true'
         run: composer check
