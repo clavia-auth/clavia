@@ -1,6 +1,6 @@
 # Design: SDKs for JavaScript and PHP applications
 
-**Status:** agreed · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens, proposed) · **Issue:** clavia-auth/clavia#224 ·
+**Status:** agreed · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens) · **Issue:** clavia-auth/clavia#224 ·
 **Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3), OpenID Connect Discovery 1.0,
 OpenID Connect RP-Initiated Logout 1.0, OpenID Connect Back-Channel Logout 1.0 (§2.4–§2.8),
 RFC 6749 §10.4, RFC 7636, RFC 9126 (PAR), RFC 9207 (`iss` in the authorization response),
@@ -97,7 +97,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Sign-out | **`POST` only**, from the application's own form, with an `Origin` check; then RP-initiated logout with `id_token_hint` and the refresh token revoked (RFC 7009), best effort | A `GET` sign-out can be fired by any image tag. The server's own pages sign out by `POST` for the same reason. Auth0's `/auth/logout` is a `GET` |
 | Back-channel logout | A route verifying the logout token (§7) and ending every session of its `sid`, or of its `sub` when there is no `sid` | The server sends one whenever a session ends there: an operator, a deactivation, a SCIM deprovisioning. Without it a deprovisioned person stays signed in to the application |
 | Step-up | `accessToken()` and the API helpers raise **`StepUpRequired`** with the `acr_values` an API's `insufficient_user_authentication` challenge names (RFC 9470 §3); the sign-in route takes `acr_values` | What the dashboard does against the Management API's `mfa_policy`. The person adds a factor at Clavia instead of signing in again |
-| Step-up and machine tokens (proposed, clavia-auth/clavia-php#15) | A route's `acr` and `max_age` requirements concern **a person's sign-in**: a token that acts for no person is judged by its audience and scopes alone. A token acts for no person only on **positive evidence**, its `sub` equal to its `client_id` (RFC 9068 §2.2). A token with no `sub` is held to the requirements, and refused when it falls short | Clavia's own Management API does the same: under `mfa_policy: required`, a machine token is not concerned (`mfa-policies.md`). RFC 9470's challenge asks for a stronger *user* authentication. A client acting as itself has no user to step up, so refusing it is a dead end, and a challenge that sends it looking for a flow it cannot run. Refusing every such token (the first releases' behaviour) breaks a route that people and services both call. Leaving it to each API (an option) adds a setting with no safe default to explain. Exempting a token merely for having no `sub` is rejected: RFC 7662 makes `sub` optional, so a server that left it out for a person would let them past a step-up |
+| Step-up and machine tokens (clavia-auth/clavia-php#15) | A route's `acr` and `max_age` requirements concern **a person's sign-in**: a token that acts for no person is judged by its audience and scopes alone. A token acts for no person only on **positive evidence**, its `sub` equal to its `client_id` (RFC 9068 §2.2). A token with no `sub` is held to the requirements, and refused when it falls short | Clavia's own Management API does the same: under `mfa_policy: required`, a machine token is not concerned (`mfa-policies.md`). RFC 9470's challenge asks for a stronger *user* authentication. A client acting as itself has no user to step up, so refusing it is a dead end, and a challenge that sends it looking for a flow it cannot run. Refusing every such token (the first releases' behaviour) breaks a route that people and services both call. Leaving it to each API (an option) adds a setting with no safe default to explain. Exempting a token merely for having no `sub` is rejected: RFC 7662 makes `sub` optional, so a server that left it out for a person would let them past a step-up |
 | DPoP (application) | **Opt-in** (`dpop: true`): one ES256 key per session, made at sign-in, sealed in the session record; server nonces (`use_dpop_nonce`) handled | Clavia binds a confidential client's access tokens, not its refresh family (RFC 9449 §5), so the key must outlive any one process: it lives with the session. Off by default because a client registered with `dpop_bound_access_tokens` is the one that needs it, and the server says so (`invalid_dpop_proof`) |
 | Token checks (API) | **The key from the JWKS by `kid`, the algorithm the key's, never the header's**; `typ` `at+jwt` required; `iss` exact; `aud` **before any scope**; `exp` with a 30-second leeway. Opaque tokens by introspection, not cached unless asked (`cacheFor`, at most 60 s) | The server's own verifier rules (`JoseSignatureVerifier`, *Security invariants*). Caching introspection delays revocation, so it is the API's explicit choice |
 | DPoP (API) | Verified as Clavia verifies its own resources (RFC 9449 §7, `CheckSenderConstraint`): `htu` from the **configured public URL**, never `Host`; `ath`; the key's thumbprint against `cnf.jkt`; `jti` once per key through a replay-cache port. A bound token as `Bearer` is refused | The `Host` header is the caller's; a proof checked against it proves nothing |
@@ -142,7 +142,7 @@ key or null), `Person` (`sub`, `name`, `email`, `email_verified`, `picture`), `S
 `sid`, tokens, `createdAt`, `expiresAt`, `lastSeenAt`, the application's own `data`, at most
 4 KiB of JSON), `SignInAttempt` (`state`, `nonce`, verifier, `returnTo`, `acrValues`, DPoP key),
 `ReturnTo` (the local path), `AccessToken` (for an API: `sub` or null for a machine, `client_id`,
-`machine` (true when its `sub` is its `client_id`, proposed: §2, _Step-up and machine tokens_),
+`machine` (true when its `sub` is its `client_id`: §2, _Step-up and machine tokens_),
 scopes, `auth_time`, `acr`, `cnf.jkt`, every other claim as read).
 
 **Ports.**
@@ -254,7 +254,7 @@ tokens replace the old in a new session.
    (`403` `insufficient_scope`, naming them), then `acr` or `auth_time` when it requires a
    level or a recent sign-in (`401` `insufficient_user_authentication`, RFC 9470 §3). A token
    whose `sub` is its `client_id` acts for no person and is not held to the level or the
-   sign-in's age (§2, _Step-up and machine tokens_; proposed). A token with no `sub` is.
+   sign-in's age (§2, _Step-up and machine tokens_). A token with no `sub` is.
 4. A token bound to a key (`cnf.jkt`) needs `DPoP` and a proof (§2); one without sent as `DPoP`
    is refused too.
 5. Every refusal is a `TokenRefused` that renders itself: status, `WWW-Authenticate` (`Bearer`
@@ -444,11 +444,12 @@ Each slice is a pull request in the repository named.
     nightly with a baseline; a README per package; `README.md` and the published guides here
     linking them, and `CLAUDE.md` naming the repositories. *Done when* the core and the PHP SDK
     pass Basic RP and Config RP, and a newcomer reaches a signed-in example from Clavia's README.
-13. **Step-up and machine tokens** (proposed; clavia-js-core, then clavia-php;
-    clavia-auth/clavia-php#15). `AccessToken.machine`, and §5.6 step 3's exemption in each
+13. **Step-up and machine tokens** (clavia-auth/clavia-php#15: clavia-auth/clavia-js-core#37, then
+    clavia-auth/clavia-php#27). `AccessToken.machine`, and §5.6 step 3's exemption in each
     verifier, with §8's tests. *Done when* both SDKs accept a machine token whose `sub` is its
     `client_id` on a route requiring a level, and refuse a person's token without the level, and a
-    token with no `sub`. Open question 6, if agreed, is a server issue of its own.
+    token with no `sub`. Clavia's introspection naming such a token by its `sub` is #269 (open
+    question 6).
 
 ## Open questions
 
@@ -470,11 +471,9 @@ Each slice is a pull request in the repository named.
    `@clavia-auth/core` (§2). An API that checks tokens then installs the sign-in code too, unused
    and tree-shaken away. *Recommendation*: entry points for the first release; split one into its
    own package only if its dependencies or its pace start to differ from the core's.
-6. **Clavia's introspection and machine tokens** (clavia-auth/clavia-php#15). Its JWTs name a client
-   acting as itself by `sub` equal to `client_id`, but its introspection answers leave `sub` out
-   for such a token (`IntrospectionHandler`: "says so by having none"). Under §2's rule, an opaque
-   machine token is therefore held to a route's level and refused, as it is today. That is safe,
-   but it differs from the same token as a JWT. *Recommendation*: the introspection answer carries
-   `sub` equal to `client_id` for a client acting as itself, as its JWTs do (RFC 7662 §2.2 lets
-   `sub` name whoever the token stands for, and RFC 9068 §2.2 sets the convention). It is a small
-   change on the server, in an issue of its own, and the SDKs need nothing more for it.
+6. **Clavia's introspection and machine tokens** (clavia-auth/clavia-php#15). *Settled.* Clavia's
+   JWTs name a client acting as itself by `sub` equal to `client_id`, and its introspection answers
+   left `sub` out for such a token. So an opaque machine token was held to a route's level, where
+   the same token as a JWT was spared. The introspection answer will carry `sub` equal to
+   `client_id` for a client acting as itself, as its JWTs do (RFC 7662 §2.2, RFC 9068 §2.2), in #269.
+   The SDKs need nothing more for it.
