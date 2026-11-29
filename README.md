@@ -280,3 +280,4 @@ instead. Clavia's own review of its adapters is in
 ## License
 
 Clavia is released under the [BSD 3-Clause License](LICENSE).
+
