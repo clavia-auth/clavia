@@ -70,6 +70,10 @@ curl -s https://auth.example.com/oauth2/token \
 - **There is no refresh token.** When the token expires (`expires_in`, in seconds), ask for a new one.
 - **The token is a string to pass along**, not to read: don't parse it.
 
+From JavaScript, [`@clavia-auth/core`](https://github.com/clavia-auth/clavia-js-core)'s Management API client
+does this itself: it asks for the token, keeps it until a minute before it expires, and calls the operations by
+name (`createManagementClient({ issuer, baseUrl, audience, clientId, clientSecret })`).
+
 A client created with `--third-party` is somebody else's machine. It can never be granted the
 Management API.
 
@@ -105,6 +109,13 @@ https://auth.example.com/oauth2/authorize?response_type=code
 
 It then redeems the code at `/oauth2/token`. The token's `scope` is what was asked for, cut to what
 the person's roles hold. Check it rather than assuming it.
+
+The SDKs do this for you: [`@clavia-auth/next`](https://github.com/clavia-auth/clavia-js-next),
+[`@clavia-auth/effect`](https://github.com/clavia-auth/clavia-js-effect) and
+[`@clavia-auth/core`](https://github.com/clavia-auth/clavia-js-core) sign the person in and keep their token on your
+server, refreshed once at a time, and the core's Management API client then calls the API with it
+(`createManagementClient({ baseUrl, accessToken })`). The PHP SDK is
+[clavia-php](https://github.com/clavia-auth/clavia-php).
 
 When the Management API's MFA policy is `required`, a token from a one-factor sign-in is refused
 with `insufficient_user_authentication`. [Errors](errors.md#stepping-up) explains how to step up.

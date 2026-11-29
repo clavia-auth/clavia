@@ -124,6 +124,39 @@ Clone [clavia-dashboard](https://github.com/clavia-auth/clavia-dashboard) and fo
 README. `make seed` prints the settings it needs, and Clavia serves it at
 `https://management.clavia.test/dashboard`.
 
+### Sign people in from your application
+
+The SDKs do the client side by the standards alone: sign-in as a backend for frontend with PKCE and pushed
+authorization requests, the session kept on the server, refresh tokens spent once (refreshes are serialised
+across processes), back-channel logout, step-up, DPoP, access-token checks for an API, and a typed Management API
+client.
+
+| SDK | For |
+|---|---|
+| [`@clavia-auth/core`](https://github.com/clavia-auth/clavia-js-core) | Any JavaScript or TypeScript backend, an API checking tokens, the Management API; the base of the others |
+| [`@clavia-auth/next`](https://github.com/clavia-auth/clavia-js-next) | Next.js App Router applications |
+| [`@clavia-auth/effect`](https://github.com/clavia-auth/clavia-js-effect) | Effect applications and `HttpApi` APIs |
+| [`clavia-auth/clavia-php`](https://github.com/clavia-auth/clavia-php) | PHP, on PSR-7, PSR-15 and PSR-18, with no framework |
+
+To see one signing a person in, register a confidential client with the `TOKEN` of the step above:
+
+```sh
+curl -s https://management.clavia.test/api/v1/clients -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{
+    "name": "SDK example", "client_type": "confidential",
+    "token_endpoint_auth_method": "client_secret_basic",
+    "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
+    "redirect_uris": ["http://localhost:3000/auth/callback"],
+    "post_logout_redirect_uris": ["http://localhost:3000/"],
+    "is_first_party": true, "connections": ["password"] }'
+```
+
+then run the example of [clavia-js-core](https://github.com/clavia-auth/clavia-js-core) (`examples/core`, an
+application on the core alone, whose README has the command; it needs Node.js 22.18 and a Redis) with the
+`client_id` and `client_secret` it answered, `CLAVIA_ISSUER=https://auth.clavia.test`, and sign in as
+`dev@clavia.test` / `devpassword` at <http://localhost:3000>. Each SDK's README says how to use it in your own
+application.
+
 ## Configuration
 
 Every setting is a `CLAVIA_*` environment variable, read from the environment first and `.env`
