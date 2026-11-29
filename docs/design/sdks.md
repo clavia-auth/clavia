@@ -104,7 +104,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Management token | Client credentials for the Management API's `audience`, cached until a minute before `exp`, one request in flight per process; a `401` takes a new token once | A machine token has no refresh token. A second fetch at once is waste, not a replay, so a process-local guard is enough |
 | Errors | Typed: `SignInRefused` with a reason (`unknown_attempt`, `access_denied`, `provider_error`, `unreachable`), `StepUpRequired`, `TokenRefused` (with the challenge to send), `ManagementError` (the RFC 9457 document: `status`, `type`, `title`, `errors[]`); a closed set, each with a `_tag`, exported as one union (`ClaviaError`). A provider's `error_description` never reaches a page | The server's rule for external sign-in: a provider's words never reach the page. The application decides what to show; the SDK's default page says nothing more than "sign-in failed". A closed, tagged set lets `@clavia-auth/effect` map each one to a `Data.TaggedError` and a `switch` be exhaustive |
 | Configuration | Explicit options, each with an environment default the server never reads: `CLAVIA_ISSUER`, `CLAVIA_CLIENT_ID`, `CLAVIA_CLIENT_SECRET`, `CLAVIA_APP_URL`, `CLAVIA_SESSION_KEY` (32 bytes, base64url) | The dashboard's names. The adapters read them and pass them as options: the core reads no environment (§4). The issuer is the single source of every endpoint (Discovery §4); nothing else is configured by URL |
-| Runtimes | `@clavia-auth/core`: any runtime with `fetch` and WebCrypto (Node.js 22 and later, Bun, Deno, workers); its Redis store needs Node.js. `@clavia-auth/next`: Next.js 16 and later (`proxy.ts`) on Node.js. `@clavia-auth/effect`: Effect 4 (its `HttpApi` modules are marked unstable by Effect, so an Effect minor may call for an adapter release). PHP 8.3 and later | Next.js 16's proxy runs on Node.js, and a Redis store needs it; WebCrypto everywhere keeps the edge open later. PHP 8.3 is the oldest release with security support through 2027 |
+| Runtimes | `@clavia-auth/core`: any runtime with `fetch` and WebCrypto (Node.js 22 and later, Bun, Deno, workers); its Redis store needs Node.js. `@clavia-auth/next`: Next.js 16 and later (`proxy.ts`) on Node.js. `@clavia-auth/effect`: Effect 4 (its `HttpApi` modules are marked unstable by Effect, so an Effect minor may call for an adapter release). PHP 8.4 and later | Next.js 16's proxy runs on Node.js, and a Redis store needs it; WebCrypto everywhere keeps the edge open later. PHP 8.3's security support ends in 2027, a year into the SDK's life; 8.4 (security support through 2028) brings property hooks, asymmetric visibility and PHPUnit 13 |
 | Versions | Semantic versions of their own, per package; `@clavia-auth/next` and `@clavia-auth/effect` state the range of `@clavia-auth/core` they support (a peer dependency); each release states the oldest Clavia release it is tested against, and CI runs both that release and `edge` | An SDK and the server ship apart; the matrix says when an SDK starts needing a newer server |
 
 ## 3. Settings
@@ -446,10 +446,8 @@ Each slice is a pull request in the repository named.
    safely. *Recommendation*: not in the first release. Later, a cookie store allowed only with
    `refresh: false`, for applications that call no API and live by their ID token's session;
    refused at start otherwise. The server keeps its rule.
-2. **Names.** The npm scope `@clavia-auth`, the organisation's name, is taken by the JavaScript
-   packages; the Packagist vendor is still to settle. *Recommendation*: claim the npm organisation
-   `clavia-auth` now, and use the same vendor on Packagist (`clavia-auth/sdk`) rather than
-   `clavia`, so every package is found under one name.
+2. **Names.** *Settled.* The npm scope is `@clavia-auth`, the organisation's name. On Packagist
+   the vendor is `clavia`, already holding `clavia/authzen`, so the PHP SDK is `clavia/sdk`.
 3. **PHP native sessions.** Many PHP applications keep state in `$_SESSION`. Its file handler
    locks a session across requests, but the Redis handlers do not by default, so the refresh rule
    would hold for some deployments and not others. *Recommendation*: no `$_SESSION` store in the
