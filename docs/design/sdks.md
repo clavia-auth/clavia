@@ -322,7 +322,7 @@ const report = Effect.gen(function* () {
 
 // an HttpApi: one middleware per set of requirements (a request is checked once: a DPoP proof is used once),
 // the AccessToken in context, refusals sent as the core renders them
-class ReadReports extends ClaviaAuthentication.Tag<ReadReports>()("ReadReports") {} // its scopes given in its layer
+class ReadReports extends ClaviaAuthentication.Service<ReadReports>()("ReadReports") {} // its scopes given in its layer
 ```
 
 **`clavia-auth/clavia-php`** (PHP)
