@@ -28,22 +28,34 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Markdown alone is read by no scenario, but for the guides and docs/PRODUCTION.md, which the unit tests
+      # read (CI): otherwise the steps below are skipped, and the job still reports.
+      - id: changes
+        uses: ./.github/actions/documentation-only
+        with:
+          except: '^docs/guides/|^docs/PRODUCTION\.md$'
+
       # A certificate for *.clavia.test from a CA made on this runner and trusted nowhere else.
       - name: Install mkcert
+        if: steps.changes.outputs.code == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mkcert
 
       # What a browser will need in the slices that follow; verify.sh does not.
       - name: Resolve the stack's names
+        if: steps.changes.outputs.code == 'true'
         run: echo '127.0.0.1 clavia.test auth.clavia.test management.clavia.test' | sudo tee -a /etc/hosts
 
       - name: Start the stack
+        if: steps.changes.outputs.code == 'true'
         run: test/e2e/up.sh
 
       - name: Check it answers
+        if: steps.changes.outputs.code == 'true'
         run: test/e2e/verify.sh
 
       # PHP and the dev dependencies only to run Behat: the stack itself is in containers.
       - uses: shivammathur/setup-php@v2
+        if: steps.changes.outputs.code == 'true'
         with:
           php-version: '8.5'
           extensions: intl, curl, openssl
@@ -51,13 +63,15 @@ jobs:
           tools: composer:v2
 
       - name: Install dependencies
+        if: steps.changes.outputs.code == 'true'
         run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Scenarios
+        if: steps.changes.outputs.code == 'true'
         run: composer e2e
 
       - name: Scenario results
-        if: failure()
+        if: failure() && steps.changes.outputs.code == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: behat
@@ -65,9 +79,9 @@ jobs:
           retention-days: 7
 
       - name: Server logs
-        if: failure()
+        if: failure() && steps.changes.outputs.code == 'true'
         run: docker compose -f test/e2e/compose.yaml logs --no-color
 
       - name: Stop the stack
-        if: always()
+        if: always() && steps.changes.outputs.code == 'true'
         run: test/e2e/down.sh
