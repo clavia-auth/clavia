@@ -6,6 +6,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Changed
+
+- **Introspection names a client acting as itself by its `sub`.** That `sub` is the client's own id, as the token's
+  JWT already does (RFC 9068 §2.2), where it used to leave `sub` out. The SDKs spare such a token a route's step-up on
+  that alone, without guessing from a missing claim, and a token is now named the same way in both forms
+  (clavia-auth/clavia-php#15). A resource server that told machine tokens apart by the absence of `sub` compares
+  `sub` with `client_id` instead.
+
 ## [0.6.1] - 2026-11-28
 
 The image for arm64. Nothing needs doing on upgrade: no setting, no migration, no scope, and nothing

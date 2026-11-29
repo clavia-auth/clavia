@@ -1462,7 +1462,7 @@ components:
           description: The API the token is for. Absent for a token for no API.
         sub:
           type: string
-          description: The person, or the client acting as itself.
+          description: The person, or, for a token issued to a client as itself, the client's own id, as its JWT names it (RFC 9068 §2.2).
         username:
           type: string
           description: The person's address.
