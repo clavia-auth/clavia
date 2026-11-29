@@ -1625,6 +1625,13 @@ Tests state behaviour from the specifications, and name the RFC section where it
   it with fixed development credentials and back-channel logout (`sid` required), and prints its
   settings. Caddy forwards `/dashboard` to `CLAVIA_DASHBOARD_UPSTREAM` (its dev server on the host,
   port 3000, by default).
+- **The SDKs** are the client side, in repositories of their own, designed in `docs/design/sdks.md`:
+  [clavia-js-core](https://github.com/clavia-auth/clavia-js-core) (`@clavia-auth/core`: sign-in for a backend,
+  access-token checks for an API, the Management API client), [clavia-js-next](https://github.com/clavia-auth/clavia-js-next)
+  (`@clavia-auth/next`), [clavia-js-effect](https://github.com/clavia-auth/clavia-js-effect) (`@clavia-auth/effect`)
+  and [clavia-php](https://github.com/clavia-auth/clavia-php) (`clavia-auth/clavia-php`). They know this server by
+  its discovery document and OpenAPI documents only, and test against `test/e2e`'s stack; a need one of them finds
+  is an issue here, not a workaround there.
 - **Not built**: multi-tenancy. If it comes, the infrastructure subdomains (`auth`,
   `management`, `www`…) are reserved labels on any domain, and a new host stays a database row,
   not a redeploy.
