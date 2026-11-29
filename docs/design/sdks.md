@@ -83,7 +83,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Packages (JavaScript) | **Three repositories, one package each**: `clavia-js-core` (`@clavia-auth/core`, with the `/api` and `/management` entry points), `clavia-js-next` (`@clavia-auth/next`), `clavia-js-effect` (`@clavia-auth/effect`). The scope is the organisation's | A framework package depends on a framework and moves at its pace; the core must not. One repository each gives each its own CI, its own versions and its own issues, so a Next.js release never waits on Effect and the reverse. Token checks and the Management client stay in the core as entry points: they share its discovery, its JWKS cache and its errors, and one more repository each would buy a release train for a few files |
 | Framework-free core (JavaScript) | **Published** (`@clavia-auth/core`), on Promises, the Fetch API and WebCrypto; not written in Effect | Two frameworks stand on it from the first release, and an application with neither (Hono, Express, a worker) can use it directly. Written in Effect, it would make every Next.js user carry Effect for a surface of Promises; the Effect package gives Effect users their own surface instead |
 | Packages (PHP) | **One repository**, `clavia-auth/clavia-php`: one Composer package, `clavia/sdk`, three namespaces | PHP has no framework split to pay for here (the SDK is PSR-only), and one package is one version to state |
-| The Effect package | **An adapter on the core, nothing more**: no protocol logic, `effect` and `@effect/platform` as peer dependencies | It exists so an Effect application keeps typed errors, layers, interruption and `Schema` end to end, which wrapping Promises in `Effect.tryPromise` loses. Every rule stays in the core, tested once |
+| The Effect package | **An adapter on the core, nothing more**: no protocol logic, `effect` (4, which carries the HTTP platform) as its only Effect peer dependency | It exists so an Effect application keeps typed errors, layers, interruption and `Schema` end to end, which wrapping Promises in `Effect.tryPromise` loses. Every rule stays in the core, tested once |
 | Where the session lives | **On the server, in a store** (Redis, or the application's own through a port); the browser holds a 256-bit handle in one cookie, the store keys it by its SHA-256, the record is sealed (AES-256-GCM, the digest as associated data) | Refresh needs one lock per session across processes (next row), and a cookie cannot be locked: two requests carrying the same cookie both refresh. A handle never changes when the tokens do, so a server component, which cannot set a cookie, can still refresh. Auth0's default (the whole session in an encrypted cookie) works only because Auth0 offers a reuse interval; question 1 |
 | Refresh | **Serialised per session**: under the store's lock, read the session again, refresh only if it is still due, save, release. A refresh refused (`invalid_grant`) ends the session. Refreshed a minute ahead of `exp` | The server spends a refresh token on every use and revokes the family on replay (RFC 6749 §10.4, RFC 9700 §4.14.2). Re-reading under the lock means the requests that waited take the new tokens instead of spending the old one |
 | Tokens and the browser | **Never.** No route hands an access token to the browser; `session()` returns the person and the scopes, never a token; `accessToken()` is server-only (`@clavia-auth/next` imports `server-only`) | The point of a backend for frontend (Browser-Based Apps §6.1). Auth0's `/auth/access-token` route and its client-side `getAccessToken()` put the token where an XSS reads it |
@@ -104,7 +104,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Management token | Client credentials for the Management API's `audience`, cached until a minute before `exp`, one request in flight per process; a `401` takes a new token once | A machine token has no refresh token. A second fetch at once is waste, not a replay, so a process-local guard is enough |
 | Errors | Typed: `SignInRefused` with a reason (`unknown_attempt`, `access_denied`, `provider_error`, `unreachable`), `StepUpRequired`, `TokenRefused` (with the challenge to send), `ManagementError` (the RFC 9457 document: `status`, `type`, `title`, `errors[]`); a closed set, each with a `_tag`, exported as one union (`ClaviaError`). A provider's `error_description` never reaches a page | The server's rule for external sign-in: a provider's words never reach the page. The application decides what to show; the SDK's default page says nothing more than "sign-in failed". A closed, tagged set lets `@clavia-auth/effect` map each one to a `Data.TaggedError` and a `switch` be exhaustive |
 | Configuration | Explicit options, each with an environment default the server never reads: `CLAVIA_ISSUER`, `CLAVIA_CLIENT_ID`, `CLAVIA_CLIENT_SECRET`, `CLAVIA_APP_URL`, `CLAVIA_SESSION_KEY` (32 bytes, base64url) | The dashboard's names. The adapters read them and pass them as options: the core reads no environment (§4). The issuer is the single source of every endpoint (Discovery §4); nothing else is configured by URL |
-| Runtimes | `@clavia-auth/core`: any runtime with `fetch` and WebCrypto (Node.js 22 and later, Bun, Deno, workers); its Redis store needs Node.js. `@clavia-auth/next`: Next.js 16 and later (`proxy.ts`) on Node.js. `@clavia-auth/effect`: Effect 3. PHP 8.3 and later | Next.js 16's proxy runs on Node.js, and a Redis store needs it; WebCrypto everywhere keeps the edge open later. PHP 8.3 is the oldest release with security support through 2027 |
+| Runtimes | `@clavia-auth/core`: any runtime with `fetch` and WebCrypto (Node.js 22 and later, Bun, Deno, workers); its Redis store needs Node.js. `@clavia-auth/next`: Next.js 16 and later (`proxy.ts`) on Node.js. `@clavia-auth/effect`: Effect 4 (its `HttpApi` modules are marked unstable by Effect, so an Effect minor may call for an adapter release). PHP 8.3 and later | Next.js 16's proxy runs on Node.js, and a Redis store needs it; WebCrypto everywhere keeps the edge open later. PHP 8.3 is the oldest release with security support through 2027 |
 | Versions | Semantic versions of their own, per package; `@clavia-auth/next` and `@clavia-auth/effect` state the range of `@clavia-auth/core` they support (a peer dependency); each release states the oldest Clavia release it is tested against, and CI runs both that release and `edge` | An SDK and the server ship apart; the matrix says when an SDK starts needing a newer server |
 
 ## 3. Settings
@@ -308,7 +308,7 @@ export const GET = verifier.metadataRoute(); // /.well-known/oauth-protected-res
 **`@clavia-auth/effect`**
 
 ```ts
-const ClaviaLive = ClaviaClient.layer({ store: redisStore(redis) });   // issuer and client from Config
+const ClaviaLive = ClaviaClient.layer({ sessions, attempts, replayCache });   // issuer and client from Config
 
 const report = Effect.gen(function* () {
   const clavia = yield* ClaviaClient;
@@ -316,8 +316,9 @@ const report = Effect.gen(function* () {
   return yield* fetchReport(token);
 });
 
-// an HttpApi: the token checked, the AccessToken in context, refusals as the core renders them
-const Authenticated = ClaviaAuthentication.middleware({ audience, scopes: ["read:reports"] });
+// an HttpApi: one middleware per set of requirements (a request is checked once: a DPoP proof is used once),
+// the AccessToken in context, refusals sent as the core renders them
+class ReadReports extends ClaviaAuthentication.Tag<ReadReports>()("ReadReports") {} // its scopes given in its layer
 ```
 
 **`clavia/sdk`** (PHP)
