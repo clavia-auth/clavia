@@ -51,7 +51,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
   for applications built with [Effect](https://effect.website): a `ClaviaClient` service provided by
   a `Layer` from `Config`, the core's errors as `Data.TaggedError`s, `Schema` for claims, and an
   `HttpApi` middleware checking access tokens.
-- **`clavia-auth/sdk`** (PHP): the same three on PSR-7, PSR-15, PSR-17 and PSR-18, framework-free:
+- **`clavia-auth/clavia-php`** (PHP): the same three on PSR-7, PSR-15, PSR-17 and PSR-18, framework-free:
   `Clavia\Sdk\Application` (sign-in), `Clavia\Sdk\Api` (token checks), `Clavia\Sdk\Management`.
 - **Standards only.** Each SDK configures itself from the issuer's discovery document and uses
   nothing only Clavia has, so it is certified with the OpenID Foundation's relying-party tests
@@ -82,7 +82,7 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | Protocol layer (PHP) | **Our own, small**, on `web-token/jwt-library` (verification and JWKs only, as the server uses it) and PSR-18, limited to the flows of §5 | There is no maintained PHP relying-party library that does PAR, DPoP, RFC 9207 and back-channel logout: `league/oauth2-client` is OAuth 2.0 only and leaves the ID token to the application; the OpenID Connect ones are unmaintained or incomplete. The server already shows the rules can be written from the RFCs and tested |
 | Packages (JavaScript) | **Three repositories, one package each**: `clavia-js-core` (`@clavia-auth/core`, with the `/api` and `/management` entry points), `clavia-js-next` (`@clavia-auth/next`), `clavia-js-effect` (`@clavia-auth/effect`). The scope is the organisation's | A framework package depends on a framework and moves at its pace; the core must not. One repository each gives each its own CI, its own versions and its own issues, so a Next.js release never waits on Effect and the reverse. Token checks and the Management client stay in the core as entry points: they share its discovery, its JWKS cache and its errors, and one more repository each would buy a release train for a few files |
 | Framework-free core (JavaScript) | **Published** (`@clavia-auth/core`), on Promises, the Fetch API and WebCrypto; not written in Effect | Two frameworks stand on it from the first release, and an application with neither (Hono, Express, a worker) can use it directly. Written in Effect, it would make every Next.js user carry Effect for a surface of Promises; the Effect package gives Effect users their own surface instead |
-| Packages (PHP) | **One repository**, `clavia-auth/clavia-php`: one Composer package, `clavia-auth/sdk`, three namespaces | PHP has no framework split to pay for here (the SDK is PSR-only), and one package is one version to state |
+| Packages (PHP) | **One repository**, `clavia-auth/clavia-php`: one Composer package named after it, `clavia-auth/clavia-php`, three namespaces | PHP has no framework split to pay for here (the SDK is PSR-only), and one package is one version to state |
 | The Effect package | **An adapter on the core, nothing more**: no protocol logic, `effect` (4, which carries the HTTP platform) as its only Effect peer dependency | It exists so an Effect application keeps typed errors, layers, interruption and `Schema` end to end, which wrapping Promises in `Effect.tryPromise` loses. Every rule stays in the core, tested once |
 | Where the session lives | **On the server, in a store** (Redis, or the application's own through a port); the browser holds a 256-bit handle in one cookie, the store keys it by its SHA-256, the record is sealed (AES-256-GCM, the digest as associated data) | Refresh needs one lock per session across processes (next row), and a cookie cannot be locked: two requests carrying the same cookie both refresh. A handle never changes when the tokens do, so a server component, which cannot set a cookie, can still refresh. Auth0's default (the whole session in an encrypted cookie) works only because Auth0 offers a reuse interval; question 1 |
 | Refresh | **Serialised per session**: under the store's lock, read the session again, refresh only if it is still due, save, release. A refresh refused (`invalid_grant`) ends the session. Refreshed a minute ahead of `exp` | The server spends a refresh token on every use and revokes the family on replay (RFC 6749 §10.4, RFC 9700 §4.14.2). Re-reading under the lock means the requests that waited take the new tokens instead of spending the old one |
@@ -321,7 +321,7 @@ const report = Effect.gen(function* () {
 class ReadReports extends ClaviaAuthentication.Tag<ReadReports>()("ReadReports") {} // its scopes given in its layer
 ```
 
-**`clavia-auth/sdk`** (PHP)
+**`clavia-auth/clavia-php`** (PHP)
 
 - `Clavia\Sdk\Application\Authentication`: `beginSignIn()`, `completeSignIn()`, `session()`,
   `accessToken()`, `signOut()`, `backChannelLogout()`, each taking a `ServerRequestInterface`
@@ -426,13 +426,13 @@ Each slice is a pull request in the repository named.
    layer, tagged errors, `Schema` claims, the lock on a `Semaphore`, the `HttpApi` middleware on
    `@clavia-auth/core/api`. *Done when* an example Effect application signs in and refreshes in
    parallel without a replay, and an Effect API passes slice 7's checks.
-9. **`clavia-auth/sdk`: the core and `Clavia\Sdk\Api`** (clavia-php, new). The repository, its CI and
+9. **`clavia-auth/clavia-php`: the core and `Clavia\Sdk\Api`** (clavia-php, new). The repository, its CI and
    Packagist release; discovery, JWKS, the PSR-15 middleware, introspection, DPoP. *Done when*
    the example PHP API passes what slice 7's does.
-10. **`clavia-auth/sdk`: `Clavia\Sdk\Application`** (clavia-php). The sign-in flows of §5, the Redis
+10. **`clavia-auth/clavia-php`: `Clavia\Sdk\Application`** (clavia-php). The sign-in flows of §5, the Redis
     store with its contract, the PSR-15 routes and middleware. *Done when* the example PHP
     application passes slices 2 and 4's scenarios.
-11. **`clavia-auth/sdk`: `Clavia\Sdk\Management`** (clavia-php). The generator and the client. *Done
+11. **`clavia-auth/clavia-php`: `Clavia\Sdk\Management`** (clavia-php). The generator and the client. *Done
     when* it passes slice 1's test, and CI fails when it and the document part.
 12. **Conformance and documentation** (every SDK repository, and this one). The relying-party plans
     nightly with a baseline; a README per package; `README.md` and the published guides here
@@ -447,8 +447,9 @@ Each slice is a pull request in the repository named.
    `refresh: false`, for applications that call no API and live by their ID token's session;
    refused at start otherwise. The server keeps its rule.
 2. **Names.** *Settled.* One name everywhere: the organisation's, `clavia-auth`. The npm scope is
-   `@clavia-auth` and the Packagist vendor `clavia-auth`, so the PHP SDK is `clavia-auth/sdk`
-   (`clavia/authzen` moves to `clavia-auth/authzen`). The PHP namespaces stay `Clavia\`.
+   `@clavia-auth` and the Packagist vendor `clavia-auth`. The PHP SDK is named after its repository,
+   as the other SDKs are: `clavia-auth/clavia-php` (`clavia/authzen` moves to `clavia-auth/authzen`).
+   The PHP namespaces stay `Clavia\`.
 3. **PHP native sessions.** Many PHP applications keep state in `$_SESSION`. Its file handler
    locks a session across requests, but the Redis handlers do not by default, so the refresh rule
    would hold for some deployments and not others. *Recommendation*: no `$_SESSION` store in the
