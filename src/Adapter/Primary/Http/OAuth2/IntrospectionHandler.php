@@ -27,10 +27,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * The answer is a JSON object with `active` and, for an active token, its metadata: the
  * client it was issued to, its scope, the issuer, `iat` and `exp`, the API it is for
- * (`aud`), and for one issued on a person's behalf `sub` — the same value the person's ID
- * token carries — `username`, and, for a sign-in this server witnessed, `auth_time` and `acr`
- * (RFC 9470 §6.2). A token issued to a client as itself has no subject,
- * and says so by having none.
+ * (`aud`), and its `sub`: for one issued on a person's behalf, the same value the person's ID
+ * token carries, with `username` and, for a sign-in this server witnessed, `auth_time` and
+ * `acr` (RFC 9470 §6.2); for one issued to a client as itself, the client's id, as its JWT
+ * names it (RFC 9068 §2.2), with none of those. A resource server tells the two apart by `sub`
+ * alone, as the SDKs do to spare a client a route's step-up (docs/design/sdks.md §2).
  */
 final readonly class IntrospectionHandler implements RequestHandlerInterface
 {
@@ -84,9 +85,8 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
         if ($introspection->audience !== null) {
             $payload['aud'] = $introspection->audience->value;
         }
-        if ($introspection->subject !== null) {
-            $payload['sub'] = $introspection->subject->value;
-        }
+        // The person, or the client acting as itself: never left out (RFC 7662 §2.2, as AccessTokenClaims).
+        $payload['sub'] = $introspection->subject->value ?? $introspection->clientId->value;
         if ($introspection->username !== null) {
             $payload['username'] = $introspection->username;
         }

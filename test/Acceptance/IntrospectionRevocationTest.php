@@ -12,10 +12,13 @@ declare(strict_types=1);
 namespace ClaviaTest\Acceptance;
 
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\ResourceServer\AccessTokenFormat;
+use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
+use ClaviaTest\Support\OidcFixtures;
 use ClaviaTest\Support\TestStorage;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
@@ -33,6 +36,7 @@ final class IntrospectionRevocationTest extends AcceptanceTestCase
 {
     use OAuth2Fixtures;
     use MachineFixtures;
+    use OidcFixtures;
 
     // ── Introspection ───────────────────────────────────────────────────────────
 
@@ -55,9 +59,25 @@ final class IntrospectionRevocationTest extends AcceptanceTestCase
         self::assertIsInt($body['exp']);
         self::assertIsInt($body['iat']);
         self::assertGreaterThan($body['iat'], $body['exp']);
-        // A machine token has no subject, and says so by having none.
-        self::assertArrayNotHasKey('sub', $body);
+        // A client acting as itself is named by its own id, as its JWT names it (RFC 9068 §2.2), so a resource server
+        // tells it from a person by sub alone: the SDKs spare it a route's step-up on that (docs/design/sdks.md §2).
+        self::assertSame(self::TEST_M2M_CLIENT_ID, $body['sub']);
         self::assertArrayNotHasKey('username', $body);
+        self::assertArrayNotHasKey('auth_time', $body);
+        self::assertArrayNotHasKey('acr', $body);
+    }
+
+    public function testAMachineTokenAsAJwtAndByIntrospectionAgreeOnItsSub(): void
+    {
+        $api = $this->machineApi()->issuingAccessTokensAs(AccessTokenFormat::Jwt);
+        $this->container()->get(ResourceServerRepository::class)->save($api);
+        $jwt = $this->machineToken()['access_token'];
+
+        $claims = $this->verifiedJwt($jwt)['claims'];
+        $body = self::json($this->introspect($jwt));
+
+        self::assertSame(self::TEST_M2M_CLIENT_ID, $claims['sub']);
+        self::assertSame($claims['sub'], $body['sub']);
     }
 
     public function testAnApiIntrospectsTheTokensIssuedForIt(): void

@@ -784,9 +784,11 @@ A machine token always names its API: `audience` is required. `openid` is refuse
 scope beyond the client's `ClientGrant` is refused, never narrowed; and an omitted scope is the
 whole grant. `grantableOn()` intersects the grant with the API's permissions now, so withdrawing
 a permission takes effect on the next token. The token has no subject, so every surface that
-describes a person (userinfo, introspection's `sub`) refuses it. Client grants are written
-from the shell only (`clients:grant`): an endpoint writing them would let a caller widen its own
-access. A third-party client never gets a token for a system API.
+describes a person (userinfo) refuses it; introspection's `sub` names the client acting as
+itself, as its JWT does (RFC 9068 §2.2), so a resource server tells it from a person by `sub`
+alone. Client grants are written from the shell only (`clients:grant`): an endpoint writing them
+would let a caller widen its own access. A third-party client never gets a token for a system
+API.
 
 ### Dynamic client registration
 
