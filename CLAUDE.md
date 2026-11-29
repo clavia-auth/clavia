@@ -36,9 +36,11 @@ open to a better design.
 ## Working agreements
 
 - **Work goes through the backlog and pull requests.** Claude takes an issue, works on a branch,
-  commits, pushes and opens a pull request; the maintainer reviews and merges. Claude never
-  merges, approves, or pushes to `main` (a ruleset protects it). The steps are skills in
-  `.claude/skills/`: `ticket-pick`, `ticket-work`, `ticket-review`, `ticket-triage`,
+  commits, pushes and opens a pull request, then merges it itself, squashed, once every required
+  check is green, unless the maintainer said to wait for their review. Claude never approves,
+  pushes to `main` (a ruleset protects it) or bypasses a ruleset (`--admin`); a design's pull
+  request is the maintainer's to merge, and a release tag waits for their go. The steps are
+  skills in `.claude/skills/`: `ticket-pick`, `ticket-work`, `ticket-review`, `ticket-triage`,
   `ticket-design`, `ticket-release`; `CONTRIBUTING.md` describes the board they move issues on.
 - **Files the maintainer owns**, changed only on request: `.env.example`, `setup-ssl.sh`,
   the `Makefile` and `.github/workflows/ci.yml`. (`release.yml` is new and ordinary.) Report what they need instead.

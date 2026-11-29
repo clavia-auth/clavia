@@ -31,7 +31,8 @@ the next milestone. Unfinished work is moved, never released half-done.
 - Branch `chore/release-X.Y.Z`, pull request `Release X.Y.Z` with `Part of` the release issue,
   review requested, as in **ticket-work**.
 
-## 3. Publish, only after the maintainer merges and says go
+## 3. Publish, only after the release pull request is
+merged and the maintainer says go
 
 Tagging and publishing are public and hard to take back, so they wait for an explicit go. The
 steps, and what the Release workflow does, are in `docs/RELEASING.md`.
