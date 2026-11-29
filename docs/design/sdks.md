@@ -388,10 +388,11 @@ own `core/auth`: the first user of the SDK is the one it was taken from.
   in-memory adapters and by the Redis ones against a real Redis; published for applications' own
   stores.
 - **End to end** against Clavia's stack (the release the SDK states, and `edge`): an example
-  Next.js application and an example PHP application (PSR-15 on PHP's built-in server), driven by
-  Playwright: sign in, refresh past an access token's lifetime, the parallel-refresh test above,
-  sign out, back-channel logout when an operator ends the session, step-up against an API whose
-  `mfa_policy` is `required`, DPoP. An example API with each `@clavia-auth/core/api` and
+  Next.js application driven by Playwright, and an example PHP application (PSR-15 on PHP's
+  built-in server) driven over HTTP through Clavia's own pages, with a cookie jar, as the Behat
+  suite does (the maintainer's decision on clavia-auth/clavia-php#2): sign in, refresh past an
+  access token's lifetime, the parallel-refresh test above, sign out, back-channel logout when an
+  operator ends the session, step-up against an API whose `mfa_policy` is `required`, DPoP. An example API with each `@clavia-auth/core/api` and
   `Clavia\Sdk\Api`, and an example Effect application with `@clavia-auth/effect`.
 - **Conformance**: the OpenID Foundation's relying-party plans (Basic RP, Config RP, and the
   Back-Channel RP logout profile) run nightly in each repository against the suite, as
