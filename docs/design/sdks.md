@@ -329,7 +329,9 @@ class ReadReports extends ClaviaAuthentication.Tag<ReadReports>()("ReadReports")
 
 - `Clavia\Sdk\Application\Authentication`: `beginSignIn()`, `completeSignIn()`, `session()`,
   `accessToken()`, `signOut()`, `backChannelLogout()`, each taking a `ServerRequestInterface`
-  and returning a `ResponseInterface` or a value.
+  and returning a `ResponseInterface` or a value; and `send()`, `clavia.fetch()`'s counterpart,
+  taking it and the API call (a PSR-7 `RequestInterface`), sent through the SDK's PSR-18 client
+  with the token attached, `DPoP` when on.
 - `Clavia\Sdk\Application\Routes`, a PSR-15 handler for the four paths; `RequireSession`, a
   PSR-15 middleware adding the session as a request attribute.
 - `Clavia\Sdk\Api\RequireAccessToken`, a PSR-15 middleware (audience, scopes, level), adding
