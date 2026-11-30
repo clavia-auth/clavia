@@ -17,6 +17,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **`seed-dev` registers the Authorization API** where `CLAVIA_FGA_URL` names an engine (#295), as
+  `management-api:register` does. A development deployment with fine-grained authorization on had nowhere to grant
+  an API's own client until that command was run by hand, and nothing said so: the grant failed with
+  `invalid_target`. Development only.
 - **`seed-dev`'s machine client has a fixed id**, `clavia-dev-machine` (#293). It used to be generated, so every
   `make reset` handed out a new one and every development `.env` holding it was refused at the token endpoint with
   `invalid_client`. A development deployment seeded before this keeps working: the next `seed-dev` deletes the

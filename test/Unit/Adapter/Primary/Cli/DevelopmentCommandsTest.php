@@ -331,6 +331,7 @@ final class DevelopmentCommandsTest extends TestCase
                 Audience::fromString('https://management.clavia.test/api/v1/'),
                 new InMemoryDomainEvents(),
             ),
+            null,
             $this->hasher,
             $clock,
             new GrantClientAccess($this->clients, $apis, $grants, $clock, new InMemoryDomainEvents()),

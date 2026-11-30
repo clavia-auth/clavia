@@ -108,6 +108,12 @@ final class SeedDevelopmentDataCommand extends Command
             "Registered the Management API as {$management->managementApi->value}",
             OutputInterface::OUTPUT_RAW,
         );
+        if ($management->authorizationApi !== null) {
+            $output->writeln(
+                "Registered the Authorization API as {$management->authorizationApi->value}",
+                OutputInterface::OUTPUT_RAW,
+            );
+        }
         $output->writeln(sprintf(
             '%s machine client %s, granted every management scope',
             $management->clientCreated ? 'Created' : 'Kept',

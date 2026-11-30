@@ -17,7 +17,9 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
+use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
+use Clavia\Application\Management\Provisioning\SystemApiRegistration;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -176,8 +178,39 @@ final class SeedManagementAccessTest extends TestCase
         }
     }
 
-    private function seeder(bool $isDevelopment = true): SeedManagementAccess
+    public function testWhereThereIsAnEngineTheAuthorizationApiIsSeededToo(): void
     {
+        $transactions = new InMemoryTransactionManager();
+        $registration = new SystemApiRegistration(
+            $this->apis,
+            $transactions,
+            new SecretGenerator(new SeededRandomSource(9)),
+            new FrozenClock(),
+            new InMemoryDomainEvents(),
+        );
+        $access = Audience::fromString('https://management.clavia.test/access');
+
+        $seeded = $this->seeder(authorization: new RegisterAuthorizationApi($registration, $access))(
+            self::ADMINISTRATOR,
+        );
+
+        // #295: `clavia clients:grant` can only grant an API that exists, so a development deployment with an
+        // engine behind it has this one from `seed-dev` on.
+        self::assertTrue($access->equals($seeded->authorizationApi ?? Audience::fromString('https://none.test')));
+        self::assertNotNull($this->apis->findByIdentifier($access));
+    }
+
+    public function testWithNoEngineThereIsNoAuthorizationApi(): void
+    {
+        $seeded = $this->seeder()(self::ADMINISTRATOR);
+
+        self::assertNull($seeded->authorizationApi);
+    }
+
+    private function seeder(
+        bool $isDevelopment = true,
+        ?RegisterAuthorizationApi $authorization = null,
+    ): SeedManagementAccess {
         $clock = new FrozenClock();
         $secrets = new SecretGenerator(new SeededRandomSource(count($this->clients->all()) + 1));
         $transactions = new InMemoryTransactionManager();
@@ -193,6 +226,7 @@ final class SeedManagementAccessTest extends TestCase
                 Audience::fromString('https://management.clavia.test/api/v1/'),
                 new InMemoryDomainEvents(),
             ),
+            $authorization,
             $this->hasher,
             $clock,
             new GrantClientAccess($this->clients, $this->apis, $this->grants, $clock, new InMemoryDomainEvents()),

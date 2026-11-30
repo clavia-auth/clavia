@@ -15,6 +15,7 @@ use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
+use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
@@ -48,11 +49,16 @@ final class SeedManagementAccessFactory
         $transactions = $container->get(TransactionManager::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var RegisterAuthorizationApi|null $registerAuthorizationApi */
+        $registerAuthorizationApi = $settings->fineGrainedAuthorization()
+            ? $container->get(RegisterAuthorizationApi::class)
+            : null;
 
         return new SeedManagementAccess(
             $clients,
             $resourceServers,
             $registerManagementApi,
+            $registerAuthorizationApi,
             $hasher,
             $clock,
             $grantClientAccess,

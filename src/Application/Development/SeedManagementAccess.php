@@ -15,6 +15,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
+use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
@@ -63,6 +64,8 @@ final readonly class SeedManagementAccess
         private ClientRepository $clients,
         private ResourceServerRepository $resourceServers,
         private RegisterManagementApi $registerManagementApi,
+        /** Null where the deployment names no OpenFGA: there is then no Authorization API to register. */
+        private ?RegisterAuthorizationApi $registerAuthorizationApi,
         private PasswordHasher $hasher,
         private Clock $clock,
         private GrantClientAccess $grantClientAccess,
@@ -89,6 +92,13 @@ final readonly class SeedManagementAccess
             $api = ($this->registerManagementApi)()->requiringMfa(MfaPolicy::Required);
             $this->resourceServers->save($api);
 
+            // The second system API, where there is an engine behind it: a development deployment with
+            // fine-grained authorization on has an API's own client to grant, and `clavia clients:grant` can
+            // only grant what exists (#295).
+            $authorization = $this->registerAuthorizationApi === null
+                ? null
+                : ($this->registerAuthorizationApi)()->identifier;
+
             [$client, $created] = $this->machineClient();
 
             $grant = ($this->grantClientAccess)($client->id, $api->identifier);
@@ -100,7 +110,13 @@ final readonly class SeedManagementAccess
             );
             ($this->assignRole)(self::ADMINISTRATOR_ROLE, $administrator);
 
-            return new SeededManagementAccess($api->identifier, $client->id, $created, $grant->scopes);
+            return new SeededManagementAccess(
+                $api->identifier,
+                $client->id,
+                $created,
+                $grant->scopes,
+                $authorization,
+            );
         });
     }
 

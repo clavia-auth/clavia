@@ -26,6 +26,8 @@ final readonly class SeededManagementAccess
         public ClientId $clientId,
         public bool $clientCreated,
         public ScopeSet $scopes,
+        /** The Authorization API, where the deployment names an OpenFGA, and null where it does not. */
+        public ?Audience $authorizationApi = null,
     ) {
     }
 }
