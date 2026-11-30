@@ -99,13 +99,14 @@ final class LoginHintTest extends AcceptanceTestCase
         $this->user();
         $this->publicClient();
 
-        $known = self::text($this->page($this->authorize(['login_hint' => self::TEST_USER_EMAIL])));
-        $unknown = self::text($this->page($this->authorize(['login_hint' => self::HINTED])));
+        $known = self::withoutTokens(self::text($this->page($this->authorize([
+            'login_hint' => self::TEST_USER_EMAIL,
+        ]))));
+        $unknown = self::withoutTokens(self::text($this->page($this->authorize([
+            'login_hint' => self::HINTED,
+        ]))));
 
-        self::assertSame(
-            str_replace(self::TEST_USER_EMAIL, self::HINTED, self::withoutTokens($known)),
-            self::withoutTokens($unknown),
-        );
+        self::assertSame(str_replace(self::TEST_USER_EMAIL, self::HINTED, $known), $unknown);
     }
 
     /** It is a hint: what this server cannot fill a field with is dropped, and the request goes on. */
@@ -189,12 +190,17 @@ final class LoginHintTest extends AcceptanceTestCase
 
     /**
      * The page without what changes between two renderings of it: the CSRF token, the handle of the held
-     * request wherever it is carried, and the passkey ceremony it opens.
+     * request wherever it is carried, and the passkey ceremony it opens. The ceremony's options are JSON, so
+     * that one is matched up to the attribute that follows it rather than to the next quotation mark.
      */
     private static function withoutTokens(string $page): string
     {
         $scrubbed = (string) preg_replace('/(name="(?:csrf_token|state)" value=)"[^"]*"/', '$1""', $page);
-        $scrubbed = (string) preg_replace('/data-webauthn-get="[^"]*"/', 'data-webauthn-get=""', $scrubbed);
+        $scrubbed = (string) preg_replace(
+            '/data-webauthn-get=".*?" data-webauthn-conditional/s',
+            'data-webauthn-get="" data-webauthn-conditional',
+            $scrubbed,
+        );
 
         return (string) preg_replace('/\?state=[^"&]*/', '?state=', $scrubbed);
     }
