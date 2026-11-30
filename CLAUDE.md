@@ -59,6 +59,7 @@ Everything runs in the `php` container, so the host needs only Docker and mkcert
 | `make up` / `make down` | Start or stop Caddy, PHP-FPM, PostgreSQL (development and test), Redis, and OpenFGA with its own PostgreSQL |
 | `make install` | `composer install` |
 | `make migrate` / `make db-status` | Apply pending migrations / list them |
+| `make reset` | Delete the development storage (PostgreSQL, Redis, OpenFGA's database), start again, migrate and seed; asks first unless `FORCE=1` |
 | `make seed` | Development data: user, clients, the Management API, a signing key, the dashboard client (`clavia seed-dev`) |
 | `make authorize-url` | An authorization URL with a fresh PKCE pair, and the `curl` that redeems the code |
 | `make config` | Every `CLAVIA_*` setting as the server sees it |

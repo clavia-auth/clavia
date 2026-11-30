@@ -7,7 +7,7 @@
 
 PHP := docker compose exec php
 
-.PHONY: up down install config migrate db-status seed authorize-url check test lint analyse arch shell e2e-up e2e-verify e2e-down
+.PHONY: up down install config migrate db-status reset seed authorize-url check test lint analyse arch shell e2e-up e2e-verify e2e-down
 
 # Caddy, PHP-FPM, PostgreSQL (dev + test) and Redis.
 up:
@@ -30,6 +30,17 @@ migrate:
 # List the migrations and whether each is applied.
 db-status:
 	$(PHP) bin/clavia db:status
+
+# Start over with empty storage: drops the volumes of PostgreSQL, Redis and OpenFGA's
+# PostgreSQL (and Caddy's state), starts everything again, migrates and seeds. Asks first;
+# `make reset FORCE=1` does not.
+reset:
+	@[ "$(FORCE)" = 1 ] || { printf 'Delete every development database, Redis and OpenFGA included? [y/N] '; \
+		read answer; [ "$$answer" = y ] || [ "$$answer" = Y ] || { echo 'Nothing deleted.'; exit 1; }; }
+	docker compose down --volumes
+	docker compose up -d --build
+	$(PHP) bin/clavia db:migrate
+	$(PHP) bin/clavia seed-dev
 
 # Development data: a user, clients, the Management API, a signing key and the dashboard
 # client. Safe to run again; refuses outside CLAVIA_ENVIRONMENT=development.
