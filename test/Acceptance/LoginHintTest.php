@@ -38,7 +38,7 @@ final class LoginHintTest extends AcceptanceTestCase
 
         $page = $this->page($this->authorize(['login_hint' => self::HINTED]));
 
-        self::assertStringContainsString('value="ada@example.test"', (string) $page->getBody());
+        self::assertSame(self::HINTED, self::addressFieldOf($page));
     }
 
     public function testAPushedRequestCarriesItToo(): void
@@ -56,7 +56,7 @@ final class LoginHintTest extends AcceptanceTestCase
             $this->get('/oauth2/authorize', ['client_id' => self::TEST_CLIENT_ID, 'request_uri' => $requestUri]),
         );
 
-        self::assertStringContainsString('value="ada@example.test"', (string) $page->getBody());
+        self::assertSame(self::HINTED, self::addressFieldOf($page));
     }
 
     public function testTheSignUpFormStartsFilledWithItAsWell(): void
@@ -68,7 +68,7 @@ final class LoginHintTest extends AcceptanceTestCase
         $signUp = $this->browse('/auth/signup?state=' . rawurlencode(self::stateOf($login)));
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $signUp->getStatusCode());
-        self::assertStringContainsString('value="ada@example.test"', (string) $signUp->getBody());
+        self::assertSame(self::HINTED, self::addressFieldOf($signUp));
     }
 
     /** What the person typed is what they get back: the application's guess never overwrites it. */
@@ -86,8 +86,8 @@ final class LoginHintTest extends AcceptanceTestCase
         ]);
 
         self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $refused->getStatusCode());
-        self::assertStringContainsString('value="somebody.else@example.test"', (string) $refused->getBody());
-        self::assertStringNotContainsString(self::HINTED, (string) $refused->getBody());
+        self::assertSame('somebody.else@example.test', self::addressFieldOf($refused));
+        self::assertStringNotContainsString(self::HINTED, self::text($refused));
     }
 
     /**
@@ -99,8 +99,8 @@ final class LoginHintTest extends AcceptanceTestCase
         $this->user();
         $this->publicClient();
 
-        $known = (string) $this->page($this->authorize(['login_hint' => self::TEST_USER_EMAIL]))->getBody();
-        $unknown = (string) $this->page($this->authorize(['login_hint' => self::HINTED]))->getBody();
+        $known = self::text($this->page($this->authorize(['login_hint' => self::TEST_USER_EMAIL])));
+        $unknown = self::text($this->page($this->authorize(['login_hint' => self::HINTED])));
 
         self::assertSame(
             str_replace(self::TEST_USER_EMAIL, self::HINTED, self::withoutTokens($known)),
@@ -117,9 +117,8 @@ final class LoginHintTest extends AcceptanceTestCase
             $page = $this->page($this->authorize(['login_hint' => $hint]));
 
             self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode(), $hint);
-            self::assertStringContainsString('name="email"', (string) $page->getBody(), $hint);
-            self::assertStringNotContainsString('alert(1)', (string) $page->getBody(), $hint);
-            self::assertStringContainsString('value=""', (string) $page->getBody(), $hint);
+            self::assertStringNotContainsString('alert(1)', self::text($page), $hint);
+            self::assertSame('', self::addressFieldOf($page), $hint);
         }
     }
 
@@ -130,7 +129,7 @@ final class LoginHintTest extends AcceptanceTestCase
 
         $page = $this->browse('/auth/login');
 
-        self::assertStringNotContainsString(self::HINTED, (string) $page->getBody());
+        self::assertSame('', self::addressFieldOf($page));
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -167,6 +166,20 @@ final class LoginHintTest extends AcceptanceTestCase
         $connections->save($pool->switched(null, null, null, true, false));
     }
 
+    /** The page as a person's browser shows it: every value on these pages is escaped where it is printed. */
+    private static function text(ResponseInterface $page): string
+    {
+        return html_entity_decode((string) $page->getBody(), ENT_QUOTES | ENT_HTML5);
+    }
+
+    /** What the form's address field is filled with, '' when it is empty. */
+    private static function addressFieldOf(ResponseInterface $page): string
+    {
+        preg_match('/<input id="email"[^>]*value="([^"]*)"/', self::text($page), $found);
+
+        return $found[1] ?? '';
+    }
+
     private static function stateOf(ResponseInterface $login): string
     {
         preg_match('/name="state" value="([^"]+)"/', (string) $login->getBody(), $found);
@@ -174,9 +187,15 @@ final class LoginHintTest extends AcceptanceTestCase
         return $found[1] ?? '';
     }
 
-    /** The page without what changes between two renderings: its CSRF token and its passkey ceremony. */
+    /**
+     * The page without what changes between two renderings of it: the CSRF token, the handle of the held
+     * request wherever it is carried, and the passkey ceremony it opens.
+     */
     private static function withoutTokens(string $page): string
     {
-        return (string) preg_replace('/(csrf_token|data-[a-z-]+)="[^"]*"/', '$1=""', $page);
+        $scrubbed = (string) preg_replace('/(name="(?:csrf_token|state)" value=)"[^"]*"/', '$1""', $page);
+        $scrubbed = (string) preg_replace('/data-webauthn-get="[^"]*"/', 'data-webauthn-get=""', $scrubbed);
+
+        return (string) preg_replace('/\?state=[^"&]*/', '?state=', $scrubbed);
     }
 }

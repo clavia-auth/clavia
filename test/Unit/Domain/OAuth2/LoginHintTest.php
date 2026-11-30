@@ -53,11 +53,15 @@ final class LoginHintTest extends TestCase
         yield 'longer than an address may be' => [str_repeat('a', 250) . '@example.test'];
     }
 
-    public function testTheLongestAddressSmtpCarriesIsKept(): void
+    /** 254 characters is what SMTP carries (RFC 5321 §4.5.3.1.3), and the bound this class keeps. */
+    public function testAnAddressAtTheBoundIsKeptAndOneCharacterMoreIsNot(): void
     {
-        $address = str_repeat('a', 254 - strlen('@example.test')) . '@example.test';
+        // A local part of at most 64 characters and labels of at most 63, or it is not an address at all.
+        $atTheBound = str_repeat('a', 64) . '@' . str_repeat('b', 63) . '.' . str_repeat('c', 63) . '.'
+            . str_repeat('d', 61);
+        self::assertSame(254, strlen($atTheBound));
 
-        self::assertSame(254, strlen($address));
-        self::assertSame($address, LoginHint::fromString($address)?->toString());
+        self::assertSame($atTheBound, LoginHint::fromString($atTheBound)?->toString());
+        self::assertNull(LoginHint::fromString($atTheBound . 'd'));
     }
 }
