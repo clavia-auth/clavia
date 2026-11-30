@@ -17,6 +17,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **`seed-dev`'s machine client has a fixed id**, `clavia-dev-machine` (#293). It used to be generated, so every
+  `make reset` handed out a new one and every development `.env` holding it was refused at the token endpoint with
+  `invalid_client`. A development deployment seeded before this keeps working: the next `seed-dev` deletes the
+  client registered under the old id and registers this one, with the same name and secret. Development only.
 - **Introspection names a client acting as itself by its `sub`.** That `sub` is the client's own id, as the token's
   JWT already does (RFC 9068 §2.2), where it used to leave `sub` out. The SDKs spare such a token a route's step-up on
   that alone, without guessing from a missing claim, and a token is now named the same way in both forms
