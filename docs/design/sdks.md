@@ -1,6 +1,6 @@
 # Design: SDKs for JavaScript and PHP applications
 
-**Status:** agreed · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens) · **Issue:** clavia-auth/clavia#224 ·
+**Status:** built · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens) · **Issue:** clavia-auth/clavia#224 ·
 **Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3), OpenID Connect Discovery 1.0,
 OpenID Connect RP-Initiated Logout 1.0, OpenID Connect Back-Channel Logout 1.0 (§2.4–§2.8),
 RFC 6749 §10.4, RFC 7636, RFC 9126 (PAR), RFC 9207 (`iss` in the authorization response),
@@ -461,6 +461,26 @@ Each slice is a pull request in the repository named.
     `client_id` on a route requiring a level, and refuse a person's token without the level, and a
     token with no `sub`. Clavia's introspection naming such a token by its `sub` is #269 (open
     question 6).
+
+## Where it stands
+
+Every slice above is built (clavia-auth/clavia#224). Released: `@clavia-auth/core` 0.6, `@clavia-auth/next` 0.5,
+`@clavia-auth/effect` 0.3 (on Effect 4), and `clavia-auth/clavia-php`; the dashboard runs on `@clavia-auth/next` and
+`@clavia-auth/core/management`. Each SDK runs the relying-party plans nightly against the OpenID Foundation suite,
+compared with a baseline (§8):
+
+| Plan | `@clavia-auth/core` | `clavia-auth/clavia-php` |
+|---|---|---|
+| Basic RP | passed (one module skipped by the suite's rule for `alg: none`) | passed (the same module skipped) |
+| Config RP | all but `discovery-jwks-uri-keys` | all but `discovery-jwks-uri-keys` |
+| Back-Channel RP logout | passed | passed |
+
+`discovery-jwks-uri-keys` is accepted in both, pinned to its reason: the module ends once the keys are fetched and
+counts the userinfo call every sign-in makes after them as a failure (§2, *Who the person is*). Each SDK's
+`conformance/README.md` explains every module that does not pass. clavia-php reached Basic RP and the back-channel
+plan with clavia-auth/clavia-php#51 (an ID token without `kid`, verified by the only key for its algorithm, §7), #52
+(a logout token checked without calling the issuer) and #55 (ID and logout tokens held to the client's registered
+algorithm), merged on `main` and released with its next version.
 
 ## Open questions
 
