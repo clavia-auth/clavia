@@ -584,15 +584,15 @@ final class MfaTest extends AcceptanceTestCase
         return $match[1];
     }
 
-    /**
-     * @return list<string>
-     */
     /** The page as a browser shows it: every value these pages print is escaped where it is printed. */
     private static function text(ResponseInterface $page): string
     {
         return html_entity_decode((string) $page->getBody(), ENT_QUOTES | ENT_HTML5);
     }
 
+    /**
+     * @return list<string>
+     */
     private static function recoveryCodesFrom(ResponseInterface $page): array
     {
         preg_match_all('#<li>([a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4})</li>#', (string) $page->getBody(), $matches);
