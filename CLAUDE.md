@@ -61,7 +61,7 @@ Everything runs in the `php` container, so the host needs only Docker and mkcert
 | `make install` | `composer install` |
 | `make migrate` / `make db-status` | Apply pending migrations / list them |
 | `make reset` | Delete the development storage (PostgreSQL, Redis, OpenFGA's database), start again, migrate and seed; asks first unless `FORCE=1` |
-| `make seed` | Development data: user, clients, the Management API, a signing key, the dashboard client (`clavia seed-dev`); the machine client and the dashboard client have fixed ids, so a `make reset` does not invalidate a `.env` holding them |
+| `make seed` | Development data: user, clients, the Management API (and the Authorization API where `CLAVIA_FGA_URL` names an engine), a signing key, the dashboard client (`clavia seed-dev`); the machine client and the dashboard client have fixed ids, so a `make reset` does not invalidate a `.env` holding them |
 | `make authorize-url` | An authorization URL with a fresh PKCE pair, and the `curl` that redeems the code |
 | `make config` | Every `CLAVIA_*` setting as the server sees it |
 | `make check` | `composer check`: PHPCS, Psalm, deptrac, PHPUnit |
