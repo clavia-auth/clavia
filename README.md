@@ -83,7 +83,7 @@ You need [Docker](https://docs.docker.com/get-docker/) and
 git clone https://github.com/clavia-auth/clavia.git && cd clavia
 cp .env.example .env        # set CLAVIA_ROOT_DOMAIN=clavia.test
 ./setup-ssl.sh              # local certificate for *.clavia.test, and /etc/hosts entries
-make up key install migrate # containers, encryption key in .env, dependencies, database schema
+make up install key migrate # containers, dependencies, encryption key in .env, database schema
 make seed                   # a development user, clients, the Management API, a signing key
 curl https://auth.clavia.test/healthz
 ```

@@ -3,7 +3,7 @@
 #
 #   cp .env.example .env    # set CLAVIA_ROOT_DOMAIN
 #   ./setup-ssl.sh          # mkcert certificate for *.{CLAVIA_ROOT_DOMAIN}
-#   make up key install migrate seed
+#   make up install key migrate seed
 
 PHP := docker compose exec php
 
@@ -17,7 +17,7 @@ down:
 	docker compose down
 
 # Put a fresh CLAVIA_SECRET_ENCRYPTION_KEY in .env, unless it already holds one: the key seals the
-# signing keys and the TOTP seeds, so replacing it would make them unreadable. Needs `make up`; the
+# signing keys and the TOTP seeds, so replacing it would make them unreadable. Needs `make up install`; the
 # application reads .env itself, so nothing restarts.
 key:
 	@grep -qE '^CLAVIA_SECRET_ENCRYPTION_KEY=.' .env 2>/dev/null && { echo 'CLAVIA_SECRET_ENCRYPTION_KEY is already set in .env.'; exit 0; }; \
