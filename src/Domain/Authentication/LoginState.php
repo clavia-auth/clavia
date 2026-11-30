@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Domain\Authentication;
 
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 
 /**
@@ -53,11 +54,15 @@ final readonly class LoginState
      *                                  page reached directly.
      * @param UiLocales|null $uiLocales The languages the request asked its pages in: none when it asked for
      *                                  none, or there was no request.
+     * @param LoginHint|null $loginHint The address the request suggested the person will use
+     *                                  (`login_hint`), for the form to start filled in; null when it
+     *                                  suggested none, or none this server could use.
      */
     public function __construct(
         public string $nextUrl,
         public ?ClientId $clientId = null,
         ?UiLocales $uiLocales = null,
+        public ?LoginHint $loginHint = null,
     ) {
         $this->uiLocales = $uiLocales ?? UiLocales::none();
     }

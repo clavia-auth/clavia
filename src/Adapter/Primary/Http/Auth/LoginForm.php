@@ -22,6 +22,10 @@ use Psr\Http\Message\ServerRequestInterface;
  * The sign-in form as a response: the ways in the application allows, and — when a passkey is
  * one — a fresh ceremony for it, behind the `clavia_webauthn` cookie. A ceremony answers once, so
  * every rendering opens its own: the page, and the page again after a refusal.
+ *
+ * A form with nothing typed in it yet starts from the request's `login_hint`, when it made one; what
+ * the person typed always wins, so a refusal re-renders what they wrote, not what the application
+ * guessed.
  */
 final readonly class LoginForm
 {
@@ -47,6 +51,7 @@ final readonly class LoginForm
         }
         $methods = $this->describe->methods($loginState);
         $passkey = $methods->passkey ? ($this->beginPasskey)($loginState) : null;
+        $filled = $email ?? $this->describe->loginHint($loginState);
 
         return $this->responder->page(
             $request,
@@ -54,7 +59,7 @@ final readonly class LoginForm
                 $loginState,
                 $this->describe->formOrigins($loginState),
                 $methods,
-                $email,
+                $filled,
                 $error,
                 $status,
                 $passkey,

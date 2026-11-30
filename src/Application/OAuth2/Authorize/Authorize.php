@@ -34,6 +34,7 @@ use Clavia\Domain\OAuth2\MaxAge;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\OAuth2\Prompt;
 use Clavia\Domain\OAuth2\PushedAuthorizationRequest;
+use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -166,7 +167,10 @@ final readonly class Authorize
             }
             $handle = $this->secrets->token();
             $returnTo = $this->resume($request, $resumed, $client, $pushed);
-            $this->loginStates->put($handle, new LoginState($returnTo, $client->id, self::uiLocales($request)));
+            $this->loginStates->put(
+                $handle,
+                new LoginState($returnTo, $client->id, self::uiLocales($request), self::loginHint($request)),
+            );
 
             return new LoginRequired($handle);
         }
@@ -418,5 +422,15 @@ final readonly class Authorize
     private static function uiLocales(AuthorizationRequest $request): UiLocales
     {
         return UiLocales::fromString($request->parameters->get('ui_locales'));
+    }
+
+    /**
+     * The address the request suggests the person will sign in with (OpenID Connect Core §3.1.2.1), recorded
+     * with the request so the form it leads to starts filled in. A hint like the languages: a value this
+     * server cannot use is dropped, and nothing is ever refused for it.
+     */
+    private static function loginHint(AuthorizationRequest $request): ?LoginHint
+    {
+        return LoginHint::fromString($request->parameters->get('login_hint'));
     }
 }

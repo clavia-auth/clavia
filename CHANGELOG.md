@@ -8,6 +8,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **`login_hint` is accepted at the authorization endpoint** (#297, OpenID Connect Core §3.1.2.1). An application
+  that already knows which address somebody will use can now say so, at `/oauth2/authorize` and at `/oauth2/par`,
+  and the sign-in and sign-up forms start filled with it. It is a hint and nothing else: it identifies nobody,
+  selects no connection, relieves no password, passkey or factor, and says nothing about whether that address has
+  an account — the pages answer exactly as they did. What the person types always wins, only an address is used (at
+  most 254 characters), and anything else is dropped rather than refused.
+
 - **The `offline_access` scope is accepted** (#291, OpenID Connect Core §11). Asking for it used to fail with
   `invalid_scope`, though clients send it as a matter of course. It is now among the defaults of
   `CLAVIA_SCOPES_SUPPORTED`, so discovery advertises it, and a person is asked about it like any other scope. It

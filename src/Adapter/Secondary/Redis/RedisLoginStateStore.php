@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Secondary\Redis;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use Clavia\Domain\Shared\InvalidValue;
 use JsonException;
@@ -46,6 +47,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
                     'next_url' => $state->nextUrl,
                     'client_id' => $state->clientId?->value,
                     'ui_locales' => $state->uiLocales->toString(),
+                    'login_hint' => $state->loginHint?->toString(),
                 ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             ),
@@ -85,12 +87,15 @@ final readonly class RedisLoginStateStore implements LoginStateStore
 
             /** @var mixed $uiLocales */
             $uiLocales = $data['ui_locales'] ?? null;
+            /** @var mixed $loginHint */
+            $loginHint = $data['login_hint'] ?? null;
 
             return is_string($nextUrl)
                 ? new LoginState(
                     $nextUrl,
                     is_string($clientId) ? ClientId::fromString($clientId) : null,
                     UiLocales::fromString(is_string($uiLocales) ? $uiLocales : null),
+                    LoginHint::fromString(is_string($loginHint) ? $loginHint : null),
                 )
                 : null;
         } catch (JsonException | InvalidValue) {
