@@ -8,6 +8,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **The recovery codes can be copied or saved** (#299), on the one page that shows them. A person told these
+  are the only copy they will get was left to select ten codes with the mouse; the page now has Copy and
+  Download, from a module of the sign-in origin (`recovery-codes.js`). Both buttons are hidden until it runs,
+  so a browser without script sees the page it saw before.
+
 - **`login_hint` is accepted at the authorization endpoint** (#297, OpenID Connect Core §3.1.2.1). An application
   that already knows which address somebody will use can now say so, at `/oauth2/authorize` and at `/oauth2/par`,
   and the sign-in and sign-up forms start filled with it. It is a hint and nothing else: it identifies nobody,
@@ -23,6 +28,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   to it to accept the scope.
 
 ### Changed
+
+- **A recovery code is no longer offered as a second factor** (#299). The second-factor screen used to propose
+  one beside the real factor ("Enter the six-digit code from your app, or one of your recovery codes"), with one
+  field taking either: a one-shot code kept on paper, presented as a peer of the authenticator in somebody's
+  pocket. The screen now asks for the factor the person carries, and a quiet "Lost your device?" leads to
+  `/auth/mfa?recovery=1`, the same challenge with the recovery-code field — the screen itself where a recovery
+  code is all that is left to answer with. Nothing changed in what is accepted: the same POST, the same use
+  case, the same single use.
 
 - **`seed-dev` registers the Authorization API** where `CLAVIA_FGA_URL` names an engine (#295), as
   `management-api:register` does. A development deployment with fine-grained authorization on had nowhere to grant

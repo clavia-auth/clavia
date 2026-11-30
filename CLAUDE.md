@@ -634,7 +634,11 @@ applies however the person signed in.
   or a recovery code finishes it. The last passkey of a pool
   account with no password and no linked identity cannot be removed: it is the only way in.
 - **Second factor** (`CompleteSecondFactor`, `CompletePasskeySecondFactor`): asked of an account
-  with a confirmed authenticator app or a passkey. The challenge lives in Redis behind the
+  with a confirmed authenticator app or a passkey. The challenge asks for the factor the person
+  carries; a **recovery code is a recovery procedure, not a second way in** (#299), so it is reached
+  on purpose at `/auth/mfa?recovery=1` — the same challenge with the recovery-code field, offered by
+  a link, and the screen itself only where nothing else can answer. The POST and the use case are
+  the same either way. The challenge lives in Redis behind the
   `clavia_mfa` cookie (`Path=/auth`). A TOTP code (RFC 6238: SHA-1, six digits, thirty seconds,
   one step either side) is checked with the factor row locked, and its step is recorded; a
   recovery code, which answers for either kind of factor, is spent by one conditional `UPDATE`.
@@ -1464,7 +1468,8 @@ someone else's or names something deleted gives the same "expired" page.
 - **Protected resources** read tokens with `AccessTokenCredentials` and refuse with
   `BearerChallenger` (RFC 6750 status, challenge and error document; never cacheable).
 - **Pages** are server-rendered laminas-view templates (`templates/`), with no script but a page's
-  own module where it needs one (`public/auth/static/passkeys.js`: no build step, no dependency). A
+  own module where it needs one (`public/auth/static/passkeys.js` and `recovery-codes.js`, which puts
+  the codes shown once on the clipboard or in a file: no build step, no dependency). A
   handler builds an `HtmlPage` view model; templates print and loop; a repeated block becomes a
   partial (`layout::page`, `auth::login`, `error::page`, `partial::field`). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,

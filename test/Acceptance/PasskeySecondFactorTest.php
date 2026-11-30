@@ -79,8 +79,9 @@ final class PasskeySecondFactorTest extends AcceptanceTestCase
         $page = $this->get('/auth/mfa');
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
         self::assertStringContainsString('Use a passkey', (string) $page->getBody());
-        // No authenticator app: the code the page asks for is a recovery code.
-        self::assertStringContainsString('Recovery code', (string) $page->getBody());
+        // The passkey is the factor; a recovery code is behind a link, not a field beside it (#299).
+        self::assertStringNotContainsString('Recovery code', (string) $page->getBody());
+        self::assertStringContainsString('Lost your device?', (string) $page->getBody());
         self::assertStringContainsString("script-src 'self'", $page->getHeaderLine('Content-Security-Policy'));
         $options = self::optionsOf($page);
         self::assertSame('auth.clavia.test', $options['rpId']);

@@ -319,6 +319,85 @@ final class MfaTest extends AcceptanceTestCase
         self::assertStringContainsString('8 unused recovery codes', (string) $this->get('/auth/mfa/enroll')->getBody());
     }
 
+    /** #299: the challenge asks for the factor the person carries; a recovery code is a way out of trouble. */
+    public function testTheChallengeAsksForTheAppAndKeepsRecoveryBehindALink(): void
+    {
+        $this->enroll();
+        $this->post('/auth/logout');
+        $this->submitLogin();
+
+        $page = self::text($this->get('/auth/mfa'));
+
+        self::assertStringContainsString('Enter the six-digit code from your app.', $page);
+        self::assertStringNotContainsString('or one of your recovery codes', $page);
+        self::assertStringNotContainsString('A recovery code works too', $page);
+        self::assertStringContainsString('Lost your device?', $page);
+        self::assertStringContainsString('href="/auth/mfa?recovery=1"', $page);
+    }
+
+    public function testTheRecoveryScreenIsAskedForAndSignsIn(): void
+    {
+        $this->submitLogin();
+        $setUp = $this->beginEnrollment();
+        $secret = TotpSecret::fromBase32(self::secretFrom($setUp));
+        $codes = self::recoveryCodesFrom($this->post('/auth/mfa/enroll/confirm', [
+            'code' => Totp::codeAt($secret, $this->clock->now()),
+            'csrf_token' => self::csrfTokenFrom($setUp),
+        ]));
+        $this->post('/auth/logout');
+        $this->submitLogin();
+
+        $screen = $this->get('/auth/mfa?recovery=1');
+        $text = self::text($screen);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $screen->getStatusCode());
+        self::assertStringContainsString('Enter one of your recovery codes.', $text);
+        self::assertStringContainsString('Recovery code', $text, 'The field says what it takes.');
+        self::assertStringContainsString('Go back', $text);
+
+        $signedIn = $this->post('/auth/mfa', [
+            'code' => $codes[0],
+            'recovery' => '1',
+            'csrf_token' => self::csrfTokenFrom($screen),
+        ]);
+
+        self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $signedIn->getStatusCode());
+    }
+
+    public function testAWrongRecoveryCodeComesBackToTheRecoveryScreen(): void
+    {
+        $this->enroll();
+        $this->post('/auth/logout');
+        $this->submitLogin();
+        $screen = $this->get('/auth/mfa?recovery=1');
+
+        $refused = $this->post('/auth/mfa', [
+            'code' => 'aaaa-bbbb-cccc',
+            'recovery' => '1',
+            'csrf_token' => self::csrfTokenFrom($screen),
+        ]);
+
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $refused->getStatusCode());
+        self::assertStringContainsString('Enter one of your recovery codes.', self::text($refused));
+    }
+
+    /** The codes are shown once, so the page lets them be kept: both buttons wait for their module. */
+    public function testTheRecoveryCodesCanBeCopiedOrSaved(): void
+    {
+        $this->submitLogin();
+        $setUp = $this->beginEnrollment();
+        $secret = TotpSecret::fromBase32(self::secretFrom($setUp));
+
+        $codes = (string) $this->post('/auth/mfa/enroll/confirm', [
+            'code' => Totp::codeAt($secret, $this->clock->now()),
+            'csrf_token' => self::csrfTokenFrom($setUp),
+        ])->getBody();
+
+        self::assertStringContainsString('data-codes-copy', $codes);
+        self::assertStringContainsString('data-codes-download', $codes);
+        self::assertStringContainsString('recovery-codes.js', $codes);
+        self::assertSame(2, substr_count($codes, 'hidden>'), 'Neither button is there without the module.');
+    }
+
     public function testTheChallengeWithoutItsCookieGoesBackToTheLogin(): void
     {
         $response = $this->get('/auth/mfa');
@@ -508,6 +587,12 @@ final class MfaTest extends AcceptanceTestCase
     /**
      * @return list<string>
      */
+    /** The page as a browser shows it: every value these pages print is escaped where it is printed. */
+    private static function text(ResponseInterface $page): string
+    {
+        return html_entity_decode((string) $page->getBody(), ENT_QUOTES | ENT_HTML5);
+    }
+
     private static function recoveryCodesFrom(ResponseInterface $page): array
     {
         preg_match_all('#<li>([a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4})</li>#', (string) $page->getBody(), $matches);
