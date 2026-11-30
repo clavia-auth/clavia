@@ -190,9 +190,14 @@ store.
 
 ### 5.1 Sign-in
 
-1. `GET {base}/sign-in?return_to=…&acr_values=…`. `return_to` that is not a local path is
-   refused (`400`); `acr_values` is kept only if every value is in discovery's
-   `acr_values_supported`.
+1. `GET {base}/sign-in?return_to=…&acr_values=…&login_hint=…`. `return_to` that is not a local
+   path is refused (`400`); `acr_values` is kept only if every value is in discovery's
+   `acr_values_supported`; `login_hint` (OpenID Connect Core §3.1.2.1) is passed on when it is an
+   address of at most 254 characters, and dropped otherwise — an application that knows which
+   address the person will use says so, and the sign-in page opens with it filled in. It is a hint
+   and nothing else: the issuer decides what to do with it, it identifies nobody, and no SDK
+   refuses a sign-in over one. An application may also fix it per sign-in rather than per request
+   (`loginHint` where the adapter starts a sign-in), which comes to the same parameter.
 2. Discovery is read (cached). An `http` endpoint, or an `issuer` that differs from the one
    configured, is `SignInRefused('provider_error')` (Discovery §4.3).
 3. A state, a nonce and a verifier are made; with DPoP, a key. The attempt is put in the store
