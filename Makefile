@@ -3,11 +3,11 @@
 #
 #   cp .env.example .env    # set CLAVIA_ROOT_DOMAIN
 #   ./setup-ssl.sh          # mkcert certificate for *.{CLAVIA_ROOT_DOMAIN}
-#   make up install migrate seed
+#   make up key install migrate seed
 
 PHP := docker compose exec php
 
-.PHONY: up down install config migrate db-status reset seed authorize-url check test lint analyse arch shell e2e-up e2e-verify e2e-down
+.PHONY: up down key install config migrate db-status reset seed authorize-url check test lint analyse arch shell e2e-up e2e-verify e2e-down
 
 # Caddy, PHP-FPM, PostgreSQL (dev + test) and Redis.
 up:
@@ -15,6 +15,19 @@ up:
 
 down:
 	docker compose down
+
+# Put a fresh CLAVIA_SECRET_ENCRYPTION_KEY in .env, unless it already holds one: the key seals the
+# signing keys and the TOTP seeds, so replacing it would make them unreadable. Needs `make up`; the
+# application reads .env itself, so nothing restarts.
+key:
+	@grep -qE '^CLAVIA_SECRET_ENCRYPTION_KEY=.' .env 2>/dev/null && { echo 'CLAVIA_SECRET_ENCRYPTION_KEY is already set in .env.'; exit 0; }; \
+	line=$$($(PHP) bin/clavia secrets:generate-key) && [ -n "$$line" ] || { echo 'Could not generate a key.' >&2; exit 1; }; \
+	if grep -q '^CLAVIA_SECRET_ENCRYPTION_KEY=' .env; then \
+		awk -v line="$$line" '/^CLAVIA_SECRET_ENCRYPTION_KEY=/ { print line; next } { print }' .env > .env.tmp && mv .env.tmp .env; \
+	else \
+		printf '%s\n' "$$line" >> .env; \
+	fi; \
+	echo 'CLAVIA_SECRET_ENCRYPTION_KEY written to .env.'
 
 install:
 	$(PHP) composer install
