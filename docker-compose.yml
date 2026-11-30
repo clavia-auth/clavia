@@ -66,10 +66,18 @@ services:
     working_dir: /app
     volumes:
       - .:/app
+      # The mkcert CA that setup-ssl.sh wrote, added to this container's trust store at start (below): the
+      # calls Clavia makes to an application signed with the same CA (a back-channel logout, a webhook)
+      # then verify. libcurl reads no environment variable for a CA, only the system store.
+      - ./certs/rootCA.pem:/usr/local/share/ca-certificates/clavia-development-ca.crt:ro
+    command: ["sh", "-c", "update-ca-certificates >/dev/null && exec php-fpm"]
     # The application reads /app/.env itself. These override it for the one
     # thing that differs inside the Compose network: services are reached by
     # name on their own ports, not through the ports published on the host.
     environment:
+      # Those applications are other containers on the edge network, at private addresses, which the outbound
+      # policy refuses in production. Development only: the setting is refused when CLAVIA_ENV is not development.
+      CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES: ${CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES:-true}
       CLAVIA_POSTGRES_HOST: db
       CLAVIA_POSTGRES_PORT: 5432
       CLAVIA_REDIS_HOST: redis
