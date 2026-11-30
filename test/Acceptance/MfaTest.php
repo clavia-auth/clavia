@@ -322,6 +322,7 @@ final class MfaTest extends AcceptanceTestCase
     /** #299: the challenge asks for the factor the person carries; a recovery code is a way out of trouble. */
     public function testTheChallengeAsksForTheAppAndKeepsRecoveryBehindALink(): void
     {
+        $this->user();
         $this->enroll();
         $this->post('/auth/logout');
         $this->submitLogin();
@@ -337,6 +338,7 @@ final class MfaTest extends AcceptanceTestCase
 
     public function testTheRecoveryScreenIsAskedForAndSignsIn(): void
     {
+        $this->user();
         $this->submitLogin();
         $setUp = $this->beginEnrollment();
         $secret = TotpSecret::fromBase32(self::secretFrom($setUp));
@@ -365,6 +367,7 @@ final class MfaTest extends AcceptanceTestCase
 
     public function testAWrongRecoveryCodeComesBackToTheRecoveryScreen(): void
     {
+        $this->user();
         $this->enroll();
         $this->post('/auth/logout');
         $this->submitLogin();
@@ -383,6 +386,7 @@ final class MfaTest extends AcceptanceTestCase
     /** The codes are shown once, so the page lets them be kept: both buttons wait for their module. */
     public function testTheRecoveryCodesCanBeCopiedOrSaved(): void
     {
+        $this->user();
         $this->submitLogin();
         $setUp = $this->beginEnrollment();
         $secret = TotpSecret::fromBase32(self::secretFrom($setUp));
