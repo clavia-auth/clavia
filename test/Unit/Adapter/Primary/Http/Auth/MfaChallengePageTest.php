@@ -1,0 +1,74 @@
+<?php
+
+/**
+ * This file is part of Clavia, an open-source OAuth 2.1 / OpenID Connect authorization server.
+ *
+ * @license   BSD-3-Clause — see the LICENSE file distributed with this source code.
+ * @copyright Copyright (c) 2026 Phayne Limited. (https://phayne.io)
+ */
+
+declare(strict_types=1);
+
+namespace ClaviaTest\Unit\Adapter\Primary\Http\Auth;
+
+use Clavia\Adapter\Primary\Http\Auth\MfaPages;
+use Clavia\Application\Authentication\Mfa\SecondFactorPage;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What the second-factor page offers (#299): the factor the person carries, with a recovery code behind
+ * a link — and in front of them only where nothing else is left to answer with.
+ */
+final class MfaChallengePageTest extends TestCase
+{
+    public function testTheUsualScreenAsksForTheAppAndOffersTheWayOut(): void
+    {
+        $page = MfaPages::challenge($this->offering(authenticatorApp: true))->variables;
+
+        self::assertFalse($page['recoveryScreen']);
+        self::assertTrue($page['codeField'], 'The app answers with a code.');
+        self::assertTrue($page['lostDevice'], 'A recovery code is reached from here.');
+        self::assertFalse($page['goBack']);
+    }
+
+    public function testTheRecoveryScreenIsTheOneAskedFor(): void
+    {
+        $page = MfaPages::challenge($this->offering(authenticatorApp: true), recovery: true)->variables;
+
+        self::assertTrue($page['recoveryScreen']);
+        self::assertFalse($page['lostDevice'], 'It is already here.');
+        self::assertTrue($page['goBack'], 'The app is still there to go back to.');
+    }
+
+    /** A recovery code is not offered where it cannot answer: a step-up asking for a passkey, say. */
+    public function testWithoutRecoveryCodesNothingLeadsToThem(): void
+    {
+        $page = MfaPages::challenge($this->offering(authenticatorApp: true, recoveryCode: false))->variables;
+
+        self::assertFalse($page['recoveryScreen']);
+        self::assertFalse($page['lostDevice']);
+
+        $asked = MfaPages::challenge(
+            $this->offering(authenticatorApp: true, recoveryCode: false),
+            recovery: true,
+        )->variables;
+
+        self::assertFalse($asked['recoveryScreen'], 'Asking for a screen that answers nothing gives the usual one.');
+    }
+
+    /** Where a recovery code is all that is left, it is the screen itself rather than a link. */
+    public function testWithNothingElseLeftTheRecoveryScreenIsTheChallenge(): void
+    {
+        $page = MfaPages::challenge($this->offering())->variables;
+
+        self::assertTrue($page['recoveryScreen']);
+        self::assertTrue($page['codeField']);
+        self::assertFalse($page['lostDevice']);
+        self::assertFalse($page['goBack'], 'There is nowhere to go back to.');
+    }
+
+    private function offering(bool $authenticatorApp = false, bool $recoveryCode = true): SecondFactorPage
+    {
+        return new SecondFactorPage([], $authenticatorApp, false, $recoveryCode);
+    }
+}

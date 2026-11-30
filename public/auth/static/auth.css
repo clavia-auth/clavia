@@ -304,6 +304,15 @@ input[type="text"] {
   border-radius: 8px;
 }
 
+/* Saving the codes, on the one page that shows them: both buttons stay hidden until their module runs. */
+.code-actions {
+  display: flex;
+  gap: .5rem;
+  margin: -.5rem 0 1.25rem;
+}
+
+.card .code-actions button { width: auto; margin: 0; }
+
 .status {
   margin: 0 0 .5rem;
   font-size: .875rem;

@@ -6,16 +6,28 @@
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var list<string> $codes
  * @var string $loginState The held request's handle, on the way to an application; empty otherwise.
+ *
+ * The copy and download buttons are hidden until `recovery-codes.js` runs; without it the codes are
+ * still there to read and copy by hand.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t('mfa.codes.subtitle')) ?></p>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
-    <ul class="codes">
+    <ul class="codes" data-codes>
 <?php foreach ($codes as $code): ?>
       <li><?= $this->escapeHtml($code) ?></li>
 <?php endforeach ?>
     </ul>
+    <p class="code-actions">
+      <button type="button" class="secondary" data-codes-copy
+        data-copied="<?= $this->escapeHtmlAttr($this->t('mfa.codes.copied')) ?>" hidden>
+        <?= $this->escapeHtml($this->t('mfa.codes.copy')) ?>
+      </button>
+      <button type="button" class="secondary" data-codes-download data-filename="recovery-codes.txt" hidden>
+        <?= $this->escapeHtml($this->t('mfa.codes.download')) ?>
+      </button>
+    </p>
 
 <?php if ($loginState !== ''): ?>
     <form method="post" action="/auth/mfa/enroll/continue">

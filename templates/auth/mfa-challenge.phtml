@@ -1,4 +1,21 @@
 <?php
+/**
+ * The second factor: the one the person carries — a passkey, the app's six-digit code, or both — and,
+ * behind a link, the recovery screen for whoever has lost it.
+ *
+ * Variables (set by Clavia\Adapter\Primary\Http\Auth\MfaPages):
+ * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var string      $csrfToken
+ * @var bool        $authenticatorApp Whether the account has a confirmed authenticator app.
+ * @var bool        $codeField        Whether a code is asked for: the app's, or a recovery code.
+ * @var bool        $recoveryScreen   Whether this is the recovery screen rather than the usual one.
+ * @var bool        $lostDevice       Whether to offer the way to the recovery screen.
+ * @var bool        $goBack           Whether the recovery screen has a usual way to go back to.
+ * @var bool        $stepUp           Whether a request already signed in to asks for more.
+ * @var string|null $application      Who asks, when the request names an application.
+ * @var string|null $passkeyOptions   The ceremony's options as JSON, when a passkey can answer.
+ * @var string      $recoveryPath     Where the recovery screen is.
+ */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
 <?php if ($stepUp): ?>
@@ -6,18 +23,12 @@
           ? $this->t('mfa.challenge.step_up')
           : $this->t('mfa.challenge.step_up_application', ['application' => $application])) ?></p>
 <?php endif ?>
-<?php if ($passkeyOptions !== null): ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t(match (true) {
-          $authenticatorApp && $recoveryCode => 'mfa.challenge.passkey_app_recovery',
-          $authenticatorApp => 'mfa.challenge.passkey_app',
-          $recoveryCode => 'mfa.challenge.passkey_recovery',
-          default => 'mfa.challenge.passkey',
+          $recoveryScreen => 'mfa.challenge.recovery',
+          $passkeyOptions !== null && $authenticatorApp => 'mfa.challenge.passkey_app',
+          $passkeyOptions !== null => 'mfa.challenge.passkey',
+          default => 'mfa.challenge.app',
       })) ?></p>
-<?php elseif ($authenticatorApp): ?>
-      <p class="subtitle"><?= $this->escapeHtml($this->t($recoveryCode ? 'mfa.challenge.app_recovery' : 'mfa.challenge.app')) ?></p>
-<?php else: ?>
-      <p class="subtitle"><?= $this->escapeHtml($this->t('mfa.challenge.recovery')) ?></p>
-<?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
 <?php if ($passkeyOptions !== null): ?>
     <form method="post" action="/auth/mfa/passkey" data-webauthn-get="<?= $this->escapeHtmlAttr($passkeyOptions) ?>">
@@ -30,8 +41,16 @@
 <?php if ($codeField): ?>
     <form method="post" action="/auth/mfa" autocomplete="off" novalidate>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-<?= $this->partial('partial::code-field', ['label' => $this->t($authenticatorApp ? 'mfa.code' : 'mfa.recovery_code')]) ?>
+<?php if ($recoveryScreen): ?>
+      <input type="hidden" name="recovery" value="1">
+<?php endif ?>
+<?= $this->partial('partial::code-field', ['label' => $this->t($recoveryScreen ? 'mfa.recovery_code' : 'mfa.code')]) ?>
 
       <button type="submit"<?php if ($passkeyOptions !== null): ?> class="secondary"<?php endif ?>><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
     </form>
+<?php endif ?>
+<?php if ($lostDevice): ?>
+    <p class="hint aside"><a href="<?= $this->escapeHtmlAttr($recoveryPath) ?>"><?= $this->escapeHtml($this->t('mfa.challenge.lost')) ?></a></p>
+<?php elseif ($goBack): ?>
+    <p class="hint aside"><a href="/auth/mfa"><?= $this->escapeHtml($this->t('mfa.challenge.back')) ?></a></p>
 <?php endif ?>

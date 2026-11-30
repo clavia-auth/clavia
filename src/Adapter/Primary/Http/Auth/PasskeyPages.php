@@ -113,6 +113,7 @@ final class PasskeyPages
             variables: ['codes' => $codes, 'loginState' => $onTheWay->loginState ?? ''],
             wide: true,
             formOrigins: $onTheWay === null ? [] : $onTheWay->formOrigins,
+            script: MfaPages::CODES_SCRIPT,
         );
     }
 

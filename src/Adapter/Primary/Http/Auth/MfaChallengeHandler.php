@@ -36,11 +36,17 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Reached only with a challenge cookie, set when a correct password met an account with a
  * second factor. Without a live challenge there is nothing to answer, and the browser goes
- * back to the login page. The account answers with a code from its authenticator app, a
- * recovery code, or — when it holds one — a passkey: the page then carries the options of a
- * fresh ceremony, behind the `clavia_webauthn` cookie, and `passkeys.js` posts the browser's
+ * back to the login page. The account answers with the factor it carries: a code from its
+ * authenticator app, or — when it holds one — a passkey, the page then carrying the options of a
+ * fresh ceremony behind the `clavia_webauthn` cookie, with `passkeys.js` posting the browser's
  * answer to `/auth/mfa/passkey`. A wrong answer of either kind re-renders the page (401) while
  * the challenge has attempts left; the last one sends the browser back to its password.
+ *
+ * A **recovery code** answers too, and is reached on purpose: `?recovery=1` is the same challenge
+ * with the recovery-code field in place of the usual one (#299). It is offered by a link, never as
+ * a second way in — except where it is the only way left to answer, when it is the screen itself.
+ * The POST is the same either way, and so is {@see CompleteSecondFactor}: the screen is a
+ * presentation, and no rule of the domain turns on it.
  */
 final readonly class MfaChallengeHandler implements RequestHandlerInterface
 {
@@ -66,7 +72,11 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
         }
 
         if ($request->getMethod() !== RequestMethodInterface::METHOD_POST) {
-            return $this->page($request, $challenge, $page);
+            // The recovery screen is asked for, never offered: a recovery code is what somebody falls
+            // back on, not a second way in (#299).
+            $recovery = RequestParameterReader::query($request)->get(MfaPages::RECOVERY_QUERY) !== null;
+
+            return $this->page($request, $challenge, $page, recovery: $recovery);
         }
 
         $form = RequestParameterReader::form($request);
@@ -77,6 +87,7 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
                 $page,
                 Message::of(LoginPages::EXPIRED_FORM),
                 StatusCodeInterface::STATUS_BAD_REQUEST,
+                $form->get(MfaPages::RECOVERY_QUERY) !== null,
             );
         }
 
@@ -95,7 +106,7 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
             $form->get('code') ?? '',
             ClientAddress::of($request),
             RequestCookies::first($request, $this->cookies->sessionCookieName),
-        )), Message::of(MfaPages::INVALID_CODE));
+        )), Message::of(MfaPages::INVALID_CODE), $form->get(MfaPages::RECOVERY_QUERY) !== null);
     }
 
     private function answered(
@@ -104,6 +115,7 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
         SecondFactorPage $page,
         SecondFactorOutcome $outcome,
         Message $rejected,
+        bool $recovery = false,
     ): ResponseInterface {
         if ($outcome instanceof SignedIn) {
             return $this->responder->redirect($outcome->nextUrl, [
@@ -114,7 +126,15 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
             ]);
         }
         if ($outcome instanceof SecondFactorRejected) {
-            return $this->page($request, $challenge, $page, $rejected, StatusCodeInterface::STATUS_UNAUTHORIZED);
+            // A refused recovery code is asked for again on the screen it was typed on.
+            return $this->page(
+                $request,
+                $challenge,
+                $page,
+                $rejected,
+                StatusCodeInterface::STATUS_UNAUTHORIZED,
+                $recovery,
+            );
         }
 
         return $this->backToLogin();
@@ -130,12 +150,14 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
         SecondFactorPage $page,
         ?Message $error = null,
         int $status = StatusCodeInterface::STATUS_OK,
+        bool $recovery = false,
     ): ResponseInterface {
-        $options = $page->passkey ? ($this->beginPasskey)($challenge) : null;
+        // The recovery screen asks for a code and nothing else, so it opens no ceremony.
+        $options = $page->passkey && ! ($recovery && $page->recoveryCode) ? ($this->beginPasskey)($challenge) : null;
 
         return $this->responder->page(
             $request,
-            MfaPages::challenge($page, $options, $error, $status),
+            MfaPages::challenge($page, $options, $error, $status, $recovery),
             $options === null ? [] : [$this->cookies->webauthn($options->handle)],
         );
     }

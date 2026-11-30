@@ -195,6 +195,15 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 StatusCodeInterface::STATUS_UNAUTHORIZED,
             ),
         ];
+        yield 'the recovery screen of the second step: error' => [
+            MfaPages::challenge(
+                new SecondFactorPage([], true, false),
+                null,
+                self::message(),
+                StatusCodeInterface::STATUS_UNAUTHORIZED,
+                true,
+            ),
+        ];
         yield 'a step-up, for an application named by an operator' => [
             MfaPages::challenge(
                 new SecondFactorPage([], true, false, true, true, self::HOSTILE),

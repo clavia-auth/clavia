@@ -28,6 +28,14 @@ final class MfaPages
 {
     public const string CHALLENGE_PATH = '/auth/mfa';
 
+    /** Where the recovery screen is asked for: the same challenge, with the recovery-code field. */
+    public const string RECOVERY_QUERY = 'recovery';
+
+    public const string RECOVERY_PATH = self::CHALLENGE_PATH . '?' . self::RECOVERY_QUERY . '=1';
+
+    /** The module the recovery codes' page runs, so they can be copied or saved on the one showing. */
+    public const string CODES_SCRIPT = '/auth/static/recovery-codes.js';
+
     public const string SETTINGS_PATH = '/auth/mfa/enroll';
 
     /** Back to the request that sent the person to set a second factor up. */
@@ -59,29 +67,42 @@ final class MfaPages
         ?AssertionOptions $passkey = null,
         ?Message $error = null,
         int $status = StatusCodeInterface::STATUS_OK,
+        bool $recovery = false,
     ): HtmlPage {
+        // A recovery code is a recovery procedure, not a second way in: the challenge asks for the factor
+        // the person carries, and the recovery screen is reached on purpose — or straight away where a
+        // recovery code is all that is left to answer with.
+        $onlyWayLeft = ! $page->authenticatorApp && $passkey === null;
+        $recoveryScreen = $page->recoveryCode && ($recovery || $onlyWayLeft);
+
         return new HtmlPage(
             template: 'auth::mfa-challenge',
             title: Message::of('mfa.title'),
             heading: Message::of(
                 $passkey !== null || $page->stepUp ? 'mfa.challenge.heading_confirm' : 'mfa.challenge.heading_app',
             ),
-            returnTo: self::CHALLENGE_PATH,
+            // The theme and the language come back to the screen they were changed on.
+            returnTo: $recoveryScreen ? self::RECOVERY_PATH : self::CHALLENGE_PATH,
             variables: [
                 'authenticatorApp' => $page->authenticatorApp,
-                'codeField' => $page->authenticatorApp || $page->recoveryCode,
-                'recoveryCode' => $page->recoveryCode,
+                'codeField' => $recoveryScreen || $page->authenticatorApp,
+                'recoveryScreen' => $recoveryScreen,
+                // The way to the recovery screen, and the way back from it: each shown only where there
+                // is somewhere to go.
+                'lostDevice' => ! $recoveryScreen && $page->recoveryCode,
+                'recoveryPath' => self::RECOVERY_PATH,
+                'goBack' => $recoveryScreen && ! $onlyWayLeft,
                 // A step-up says who asks for more, and why the person signed in is asked again.
                 'stepUp' => $page->stepUp,
                 'application' => $page->application,
-                'passkeyOptions' => $passkey === null
+                'passkeyOptions' => $recoveryScreen || $passkey === null
                     ? null
                     : json_encode(PasskeyPages::requestOptions($passkey), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
             ],
             error: $error,
             status: $status,
             formOrigins: $page->formOrigins,
-            script: $passkey === null ? null : PasskeyPages::SCRIPT,
+            script: $recoveryScreen || $passkey === null ? null : PasskeyPages::SCRIPT,
         );
     }
 
@@ -151,6 +172,7 @@ final class MfaPages
             wide: true,
             // Continuing ends at the application's redirect URI (see the auth pages' CSP).
             formOrigins: $onTheWay === null ? [] : $onTheWay->formOrigins,
+            script: self::CODES_SCRIPT,
         );
     }
 }
