@@ -920,6 +920,10 @@ components:
         form starts filled with it, and what the person types instead always wins. A hint and nothing
         more — it identifies nobody, opens no connection and relieves no credential. Only an address is
         used, at most 254 characters; anything else is dropped, and nothing is refused for it.
+
+        A browser already signed in as somebody else than the hint names is not taken as them: the
+        sign-in form is shown, filled with the hint, as for `prompt=login` — and with `prompt=none`,
+        the answer is `login_required`. A hint naming the person signed in (in any case) changes nothing.
       schema: {type: string, format: email, example: 'ada@example.test'}
     DpopJkt:
       name: dpop_jkt

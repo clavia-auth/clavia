@@ -492,12 +492,14 @@ only when the error must not be redirected. The order is fixed:
 4. **A third-party application asking for a system API** is refused here, before anyone signs
    in.
 5. **Decide once whether the person must be seen**: no session, a session through a connection
-   the client does not enable, `prompt=login` or `select_account`, or `max_age` exceeded.
+   the client does not enable, `prompt=login` or `select_account`, `max_age` exceeded, or a
+   session whose person is not the one a usable `login_hint` names (`LoginHint::names()`, any case).
    `prompt=none` then answers `login_required`. Otherwise the request is held behind an opaque
    handle (`LoginStateStore`) and the browser goes to `/auth/login`. A `login_hint` (OIDC Core
    §3.1.2.1, `LoginHint`) is recorded with it and fills the address field of the login and sign-up
    forms, what the person types winning: only an address is kept, at most 254 characters, and a
-   value this server cannot use is dropped, never refused. A signed-in session that
+   value this server cannot use is dropped, never refused. The resumed request goes back without
+   it, as without `prompt=login`: whoever signs in is who it goes on as, so it cannot ask twice. A signed-in session that
    falls short of the requirement — `acr_values` (`AuthenticationRequirement`: known levels
    only, any one accepted) with the client's and the API's `MfaPolicy` as a floor
    (`withMinimum()`) — **steps up** (`docs/design/mfa-policies.md` §5.1): `prompt=none` answers

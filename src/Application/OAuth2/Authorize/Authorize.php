@@ -27,6 +27,7 @@ use Clavia\Domain\Client\Client;
 use Clavia\Domain\Consent\ConsentPolicy;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\PendingConsent;
+use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeId;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
@@ -63,7 +64,10 @@ use Clavia\Domain\Shared\SecretGenerator;
  *    attacker-supplied parameters is a phishing surface. A session established through
  *    a connection the application does not enable counts for nothing here: the person
  *    signs in again, through one it does. So does somebody the client asked to see
- *    again: `prompt=login` or `select_account`, or a sign-in older than `max_age`.
+ *    again: `prompt=login` or `select_account`, or a sign-in older than `max_age`. And
+ *    so does a session whose person is not the one a `login_hint` names (OIDC Core
+ *    §3.1.2.1): the request is for that other person, who is asked to sign in with the
+ *    field filled — never answered with a code for whoever happens to be signed in.
  *    A person signed in less strongly than `acr_values`, or the application's or the API's
  *    MFA policy, asks (docs/design/mfa-policies.md §5.1) steps up: one more factor on the
  *    second-factor page, and the request is decided again. Someone with no second factor
@@ -90,6 +94,7 @@ final readonly class Authorize
         private LoginStateStore $loginStates,
         private NonceRegistry $nonces,
         private RoleRepository $roles,
+        private UserRepository $users,
         private ConsentRepository $consents,
         private ConsentStateStore $consentStates,
         private ConnectionAccess $connections,
@@ -149,6 +154,9 @@ final readonly class Authorize
         if ($endUser !== null && $this->mustBeSeenAgain($endUser, $prompt, $maxAge)) {
             $endUser = null;
         }
+        if ($endUser !== null && ! $this->isWhoTheHintNames($endUser, self::loginHint($request))) {
+            $endUser = null;
+        }
         if ($endUser === null) {
             if ($prompt->forbidsInteraction()) {
                 return new RequestRefused(
@@ -165,6 +173,10 @@ final readonly class Authorize
             if ($maxAge?->isZero() === true) {
                 $resumed = $resumed->with('max_age', null);
             }
+            // The hint has done its work: it is on the login state, and fills the form. Whoever signs in is
+            // who the request goes on as, even somebody else than it named, so the request comes back
+            // without it — or a person who chose another account would be asked again, forever.
+            $resumed = $resumed->with('login_hint', null);
             $handle = $this->secrets->token();
             $returnTo = $this->resume($request, $resumed, $client, $pushed);
             $this->loginStates->put(
@@ -329,6 +341,20 @@ final readonly class Authorize
     {
         return $prompt->demandsSignIn()
             || ($maxAge?->isExceededBy($endUser->session?->authenticatedAt, $this->clock->now()) ?? false);
+    }
+
+    /**
+     * Whether the person signed in is the one the request's `login_hint` names. No usable hint names
+     * nobody in particular, so the session stands; a person who can no longer be found is nobody it names.
+     */
+    private function isWhoTheHintNames(EndUser $endUser, ?LoginHint $hint): bool
+    {
+        if ($hint === null) {
+            return true;
+        }
+        $user = $this->users->find($endUser->userId);
+
+        return $user !== null && $hint->names($user->email);
     }
 
     /**

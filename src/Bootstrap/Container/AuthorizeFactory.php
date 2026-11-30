@@ -23,6 +23,7 @@ use Clavia\Application\Port\NonceRegistry;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Consent\ConsentRepository;
+use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Clock;
@@ -46,6 +47,8 @@ final class AuthorizeFactory
         $nonces = $container->get(NonceRegistry::class);
         /** @var RoleRepository $roles */
         $roles = $container->get(RoleRepository::class);
+        /** @var UserRepository $users */
+        $users = $container->get(UserRepository::class);
         /** @var ConsentRepository $consents */
         $consents = $container->get(ConsentRepository::class);
         /** @var ConsentStateStore $consentStates */
@@ -82,6 +85,7 @@ final class AuthorizeFactory
             $loginStates,
             $nonces,
             $roles,
+            $users,
             $consents,
             $consentStates,
             $connections,
