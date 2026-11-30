@@ -357,8 +357,15 @@ own `core/auth`: the first user of the SDK is the one it was taken from.
 - **A callback is honoured only by the browser that started it, once**: the state cookie, the
   attempt taken from the store, PKCE S256, the nonce, RFC 9207's `iss`.
 - **An ID token is never trusted beyond its checks** (OIDC Core §3.1.3.7): the JWKS key by `kid`,
-  the key's algorithm (never `none`, never the header's choice), `iss` exact, `aud`, `azp`,
-  `nonce`, `exp`. Userinfo's `sub` equals the ID token's.
+  the key's algorithm (never `none`, never the header's choice), `iss` exact, `aud`, `azp`, `nonce`,
+  `exp`. Userinfo's `sub` equals the ID token's. A header with no `kid` is verified by the set's
+  only signing key for the header's `alg`, and refused when several keys or none are for it (OIDC
+  Core §10.1: a `kid` is required only where several keys could be meant). A key is for the
+  algorithm its own `alg` names, or the only one its type allows (an RSA key without `alg` is
+  `RS256`'s), so the header picks among keys, never an algorithm a key was not made for. The same
+  holds for a logout token, checked as an ID token (Back-Channel Logout §2.6). An access token
+  always names its `kid`: Clavia sets one on every token it signs, so its absence there is a forgery
+  or a mistake.
 - **A logout token is accepted only as Back-Channel Logout §2.6 says**: `typ` `logout+jwt` when
   present, signed by the issuer's JWKS, `iss`, `aud` the client, `iat` within five minutes, the
   `http://schemas.openid.net/event/backchannel-logout` event, a `sid` or a `sub`, no `nonce`, and
@@ -383,7 +390,8 @@ own `core/auth`: the first user of the SDK is the one it was taken from.
   adapters against the core's fakes, which `@clavia-auth/core` publishes for them); every
   refusal of §5 and §7 with its reason; the ID-token, logout-token, access-token and DPoP checks
   against tokens signed by keys the test holds, attacks included (`alg: none`, a header naming
-  another algorithm, a foreign `kid`, a wrong `typ`, an `htu` from `Host`). A route requiring a
+  another algorithm, a foreign `kid`, no `kid` with one key for the algorithm (accepted for an ID or
+  logout token, beside keys for others) and with several (refused), a wrong `typ`, an `htu` from `Host`). A route requiring a
   level, against a person's token without it (refused), a machine token whose `sub` is its
   `client_id` (accepted), and a token with no `sub` (refused), as a JWT and by introspection.
 - **Contracts**: `SessionStoreContract`, `AttemptStoreContract`, `ReplayCacheContract`, run by the
