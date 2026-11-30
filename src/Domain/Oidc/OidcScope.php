@@ -23,6 +23,15 @@ final class OidcScope
 
     public const string EMAIL = 'email';
 
+    /**
+     * Asks for access that outlasts the person's presence (OIDC Core §11). This server grants a refresh token
+     * to a client registered for the `refresh_token` grant whether or not the scope is asked, which §11 allows
+     * ("Refresh Tokens MAY be granted in other contexts"), so the scope is accepted, shown to a person who is
+     * asked for consent, and recorded on the grant and its tokens; it changes no other decision. It has no
+     * meaning in a flow that issues no authorization code, and there is none here.
+     */
+    public const string OFFLINE_ACCESS = 'offline_access';
+
     private function __construct()
     {
     }

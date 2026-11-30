@@ -393,8 +393,12 @@ final readonly class Settings
         /** Minimum seconds between two polls with one device code (RFC 8628 `interval`). */
         #[Range(min: 1)]
         public int $devicePollInterval = 5,
-        /** Scopes this server is willing to issue in an interactive flow: the OIDC scopes. */
-        public array $scopesSupported = ['openid', 'profile', 'email'],
+        /**
+         * Scopes this server is willing to issue in an interactive flow: the OIDC scopes, and `offline_access`
+         * (OIDC Core §11), which clients such as mobile and server-side applications send as a matter of course
+         * and which a person is asked about like any other scope.
+         */
+        public array $scopesSupported = ['openid', 'profile', 'email', 'offline_access'],
         /**
          * Audience of the Management API. Derived from the domain when unset
          * (`https://management.{rootDomain}/api/v1/`). An identifier, never dereferenced.

@@ -6,6 +6,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **The `offline_access` scope is accepted** (#291, OpenID Connect Core §11). Asking for it used to fail with
+  `invalid_scope`, though clients send it as a matter of course. It is now among the defaults of
+  `CLAVIA_SCOPES_SUPPORTED`, so discovery advertises it, and a person is asked about it like any other scope. It
+  changes nothing else: a refresh token is still granted to a client registered for `refresh_token`, whether or not
+  the scope is asked. An operator who set `CLAVIA_SCOPES_SUPPORTED` keeps their own list and adds `offline_access`
+  to it to accept the scope.
+
 ### Changed
 
 - **Introspection names a client acting as itself by its `sub`.** That `sub` is the client's own id, as the token's

@@ -43,7 +43,7 @@ final class ShowConfigCommandTest extends TestCase
         self::assertSame('development', $lines['CLAVIA_ENV']);
         self::assertSame('https://auth.acme.com', $lines['CLAVIA_ISSUER_URL']);
         self::assertSame('true', $lines['CLAVIA_SESSION_COOKIE_SECURE']);
-        self::assertSame('["openid","profile","email"]', $lines['CLAVIA_SCOPES_SUPPORTED']);
+        self::assertSame('["openid","profile","email","offline_access"]', $lines['CLAVIA_SCOPES_SUPPORTED']);
         self::assertSame('<unset>', $lines['CLAVIA_SIGNING_KEY_REF']);
     }
 

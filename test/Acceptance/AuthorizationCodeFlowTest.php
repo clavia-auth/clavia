@@ -176,6 +176,29 @@ final class AuthorizationCodeFlowTest extends AcceptanceTestCase
     }
 
     /**
+     * `offline_access` (OIDC Core §11) is accepted from any client and recorded, but a refresh token
+     * still follows the client's registration, never the scope: this client holds no such grant.
+     */
+    public function testOfflineAccessIsAcceptedButGrantsNoRefreshTokenToAClientWithoutTheGrant(): void
+    {
+        $this->loggedIn();
+        $this->publicClient();
+        [$verifier, $challenge] = $this->makePkcePair();
+        $code = $this->authorizeAndGetCode($challenge, ['scope' => 'openid offline_access']);
+
+        $tokenResponse = $this->post('/oauth2/token', $this->tokenRequest($code, $verifier));
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $tokenResponse->getStatusCode(),
+            (string) $tokenResponse->getBody(),
+        );
+        $payload = self::json($tokenResponse);
+        self::assertEqualsCanonicalizing(['openid', 'offline_access'], explode(' ', (string) $payload['scope']));
+        self::assertArrayNotHasKey('refresh_token', $payload);
+    }
+
+    /**
      * No session and no dev auto-login: the request is valid but nobody is signed in.
      *
      * The user is sent to the login page — never bounced back to the client with an error.

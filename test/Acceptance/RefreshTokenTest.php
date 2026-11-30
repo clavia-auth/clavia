@@ -70,6 +70,22 @@ final class RefreshTokenTest extends AcceptanceTestCase
         self::assertSame($stored['family_id'], $this->onlyRow('oauth2_access_tokens')['refresh_family_id']);
     }
 
+    /**
+     * OIDC Core §11: `offline_access` is accepted, with or without an API, and stays on the grant, so a
+     * refresh that names no scope gets it back.
+     */
+    public function testOfflineAccessIsAcceptedAndSurvivesARefresh(): void
+    {
+        $this->loggedIn();
+        $this->refreshingClient();
+
+        $token = $this->signIn('openid offline_access');
+
+        self::assertEqualsCanonicalizing(['openid', 'offline_access'], explode(' ', (string) $token['scope']));
+        $refreshed = self::json($this->refresh((string) $token['refresh_token']));
+        self::assertEqualsCanonicalizing(['openid', 'offline_access'], explode(' ', (string) $refreshed['scope']));
+    }
+
     public function testNoAmountOfRefreshingOutlivesTheFamilysDeadline(): void
     {
         $this->boot([

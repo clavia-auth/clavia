@@ -917,6 +917,11 @@ OpenAPI document says so where the format is chosen.
   names only what exists, and states every field whose default differs from the server.
   `ProviderMetadata` holds the paths; grant types and client authentication methods are read
   from `IssueToken`, so they cannot drift. `OidcTest` fetches every endpoint advertised.
+- **`offline_access`** (OIDC Core §11, `OidcScope::OFFLINE_ACCESS`, #291) is among `CLAVIA_SCOPES_SUPPORTED`'s
+  defaults, so it is advertised and accepted, with or without an `audience`, and shown by the consent screen like
+  any scope. It changes no decision: a refresh token follows the client's `refresh_token` grant, as §11 allows
+  ("Refresh Tokens MAY be granted in other contexts"), never the scope; the scope is only recorded on the grant
+  and its tokens, and a refresh keeps it within the ceiling.
 - **Signing**: see [Signing keys](#signing-keys).
 
 ### Sign-out
