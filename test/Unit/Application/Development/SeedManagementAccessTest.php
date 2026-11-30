@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Development;
 
-use Clavia\Application\Clients\RegisterMachineClient;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\NotFound;
@@ -20,6 +19,12 @@ use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Domain\Authentication\MfaPolicy;
+use Clavia\Domain\Client\Client;
+use Clavia\Domain\Client\ClientAuthMethod;
+use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientType;
+use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\Ownership;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\Role;
@@ -79,6 +84,7 @@ final class SeedManagementAccessTest extends TestCase
         self::assertNotNull($client);
         self::assertNotNull($api);
         self::assertSame(SeedManagementAccess::CLIENT_NAME, $client->name);
+        self::assertSame(SeedManagementAccess::CLIENT_ID, $client->id->value);
         self::assertTrue($this->hasher->verify(SeedManagementAccess::CLIENT_SECRET, (string) $client->secretHash()));
         self::assertCount(count(ManagementPermission::cases()), $seeded->scopes->toList());
         self::assertSame(
@@ -119,6 +125,39 @@ final class SeedManagementAccessTest extends TestCase
         self::assertCount(1, $this->roles->all());
     }
 
+    public function testTheClientKeepsItsIdAcrossARunSoAnEnvFileStaysGood(): void
+    {
+        // #293: a generated id changed at every reset, and every .env holding it was then refused.
+        $first = $this->seeder()(self::ADMINISTRATOR);
+        $second = $this->seeder()(self::ADMINISTRATOR);
+
+        self::assertSame(SeedManagementAccess::CLIENT_ID, $first->clientId->value);
+        self::assertSame(SeedManagementAccess::CLIENT_ID, $second->clientId->value);
+    }
+
+    public function testAClientSeededUnderAGeneratedIdIsReplaced(): void
+    {
+        $secrets = new SecretGenerator(new SeededRandomSource(7));
+        $generated = Client::register(
+            ClientId::generate($secrets, Ownership::FirstParty),
+            SeedManagementAccess::CLIENT_NAME,
+            ClientType::Confidential,
+            ClientAuthMethod::ClientSecretBasic,
+            $this->hasher->hash(SeedManagementAccess::CLIENT_SECRET),
+            [],
+            [GrantType::ClientCredentials],
+            [],
+            new DateTimeImmutable('2026-01-01T00:00:00Z'),
+        );
+        $this->clients->save($generated);
+
+        $seeded = $this->seeder()(self::ADMINISTRATOR);
+
+        self::assertSame(SeedManagementAccess::CLIENT_ID, $seeded->clientId->value);
+        self::assertNull($this->clients->find($generated->id));
+        self::assertCount(1, $this->clients->all());
+    }
+
     public function testAnAdministratorWithoutAnAccountIsRefused(): void
     {
         $this->expectException(NotFound::class);
@@ -154,7 +193,8 @@ final class SeedManagementAccessTest extends TestCase
                 Audience::fromString('https://management.clavia.test/api/v1/'),
                 new InMemoryDomainEvents(),
             ),
-            new RegisterMachineClient($this->clients, $this->hasher, $secrets, $clock, new InMemoryDomainEvents()),
+            $this->hasher,
+            $clock,
             new GrantClientAccess($this->clients, $this->apis, $this->grants, $clock, new InMemoryDomainEvents()),
             new EnsureRole($this->roles, $this->apis, $transactions, $secrets, $clock, new InMemoryDomainEvents()),
             new AssignRole($this->roles, $this->users, $clock, new InMemoryDomainEvents()),

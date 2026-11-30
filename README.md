@@ -104,11 +104,12 @@ address bar, and run the `curl` command it printed to exchange the code for toke
 
 ### Call the Management API
 
-`make seed` prints a machine client holding every Management API scope:
+`make seed` registers a machine client holding every Management API scope, under a fixed
+development id so that it survives a `make reset`:
 
 ```sh
 TOKEN=$(curl -s https://auth.clavia.test/oauth2/token \
-  -u '<client_id>:dev-m2m-secret-for-local-development-only' \
+  -u 'clavia-dev-machine:dev-m2m-secret-for-local-development-only' \
   -d grant_type=client_credentials \
   -d audience=https://management.clavia.test/api/v1/ | jq -r .access_token)
 

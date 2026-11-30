@@ -11,16 +11,17 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
-use Clavia\Application\Clients\RegisterMachineClient;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
+use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
 final class SeedManagementAccessFactory
@@ -33,8 +34,10 @@ final class SeedManagementAccessFactory
         $resourceServers = $container->get(ResourceServerRepository::class);
         /** @var RegisterManagementApi $registerManagementApi */
         $registerManagementApi = $container->get(RegisterManagementApi::class);
-        /** @var RegisterMachineClient $registerMachineClient */
-        $registerMachineClient = $container->get(RegisterMachineClient::class);
+        /** @var PasswordHasher $hasher */
+        $hasher = $container->get(PasswordHasher::class);
+        /** @var Clock $clock */
+        $clock = $container->get(Clock::class);
         /** @var GrantClientAccess $grantClientAccess */
         $grantClientAccess = $container->get(GrantClientAccess::class);
         /** @var EnsureRole $ensureRole */
@@ -50,7 +53,8 @@ final class SeedManagementAccessFactory
             $clients,
             $resourceServers,
             $registerManagementApi,
-            $registerMachineClient,
+            $hasher,
+            $clock,
             $grantClientAccess,
             $ensureRole,
             $assignRole,
