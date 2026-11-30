@@ -4,13 +4,23 @@ services:
   # management.{CLAVIA_ROOT_DOMAIN}, serves the static assets itself and hands
   # everything else to PHP-FPM over FastCGI. The dashboard (the Next.js app in
   # the clavia-dashboard repository) runs on the host, `npm run dev` on port 3000.
+  #
+  # The ports are published on 127.0.0.1 only: a development stack is not served to the
+  # local network, and another stack (an application of your own with its own mkcert
+  # certificate) can take 443 on another loopback address, 127.0.0.2, with no clash.
+  # CLAVIA_BIND_ADDRESS=0.0.0.0 publishes them on every address again.
+  #
+  # On the `edge` network (named `clavia-edge`) Caddy answers to auth.{CLAVIA_ROOT_DOMAIN}
+  # and management.{CLAVIA_ROOT_DOMAIN}: a container of another stack that joins it, as an
+  # external network, reaches this server by its public names, with the same certificate,
+  # and PHP-FPM below reaches that stack's names in turn (a back-channel logout URI).
   caddy:
     image: caddy:2-alpine
     container_name: clavia-caddy
     restart: unless-stopped
     ports:
-      - "${CLAVIA_HTTP_PORT:-80}:80"
-      - "${CLAVIA_HTTPS_PORT:-443}:443"
+      - "${CLAVIA_BIND_ADDRESS:-127.0.0.1}:${CLAVIA_HTTP_PORT:-80}:80"
+      - "${CLAVIA_BIND_ADDRESS:-127.0.0.1}:${CLAVIA_HTTPS_PORT:-443}:443"
     environment:
       CLAVIA_ROOT_DOMAIN: ${CLAVIA_ROOT_DOMAIN:?set CLAVIA_ROOT_DOMAIN in .env}
       CLAVIA_DASHBOARD_UPSTREAM: ${CLAVIA_DASHBOARD_UPSTREAM:-host.docker.internal:3000}
@@ -30,7 +40,11 @@ services:
     depends_on:
       - php
     networks:
-      - clavia-net
+      clavia-net: {}
+      edge:
+        aliases:
+          - auth.${CLAVIA_ROOT_DOMAIN}
+          - management.${CLAVIA_ROOT_DOMAIN}
     # As in production (deploy/compose/compose.yaml): /healthz on the internal listener, through
     # Caddy to PHP-FPM, so healthy means serving. Not `caddy validate` on the mounted Caddyfile: a
     # checkout replaces that file, the single-file mount keeps the deleted one, and the check failed
@@ -80,6 +94,7 @@ services:
         condition: service_healthy
     networks:
       - clavia-net
+      - edge
 
   db:
     image: postgres:17-alpine
@@ -207,6 +222,11 @@ services:
 
 networks:
   clavia-net:
+    driver: bridge
+  # Where other development stacks meet this one (see caddy above). Its name is fixed, so
+  # they join it as `external: true, name: clavia-edge`; Clavia creates it, so start it first.
+  edge:
+    name: clavia-edge
     driver: bridge
 
 volumes:
