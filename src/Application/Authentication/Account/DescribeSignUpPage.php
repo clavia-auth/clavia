@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Account;
 
 use Clavia\Application\Authentication\LoginPage\DescribeLoginPage;
+use Clavia\Application\Authentication\SignIn\HeldSignInRequest;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\LoginStateStore;
@@ -44,6 +45,15 @@ final readonly class DescribeSignUpPage
     }
 
     /** The held request the page names, when it is gone: then it offers no form. */
+    /**
+     * The address the held request suggested (`login_hint`), for a form shown with nothing typed in it
+     * yet. Null when the page names no request, or the request suggested nothing this server can use.
+     */
+    public function loginHint(#[\SensitiveParameter] ?string $loginState): ?string
+    {
+        return HeldSignInRequest::hint($this->loginStates, $loginState)?->toString();
+    }
+
     public function expiredRequest(#[\SensitiveParameter] ?string $loginState): ?SignInRequestExpired
     {
         return $this->loginPage->expiredRequest($loginState);

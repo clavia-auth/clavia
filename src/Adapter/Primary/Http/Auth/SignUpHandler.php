@@ -105,10 +105,14 @@ final readonly class SignUpHandler implements RequestHandlerInterface
         );
     }
 
+    /**
+     * The form, filled with what the person typed; or, on a page they have not typed in yet, with the
+     * address the request suggested (`login_hint`).
+     */
     private function form(
         ServerRequestInterface $request,
         ?string $loginState,
-        string $email = '',
+        ?string $email = null,
         ?Message $error = null,
         int $status = StatusCodeInterface::STATUS_OK,
     ): ResponseInterface {
@@ -117,6 +121,7 @@ final readonly class SignUpHandler implements RequestHandlerInterface
         if ($expired !== null) {
             return $this->responder->expired($request, $expired);
         }
+        $filled = $email ?? $this->describe->loginHint($loginState) ?? '';
         $page = ($this->describe)($loginState);
         if (! $page->available) {
             return $this->responder->page(
@@ -125,7 +130,7 @@ final readonly class SignUpHandler implements RequestHandlerInterface
                     $loginState,
                     [],
                     false,
-                    $email,
+                    $filled,
                     Message::of(AccountPages::SIGN_UP_UNAVAILABLE),
                     StatusCodeInterface::STATUS_NOT_FOUND,
                 ),
@@ -134,7 +139,14 @@ final readonly class SignUpHandler implements RequestHandlerInterface
 
         return $this->responder->page(
             $request,
-            AccountPages::signUp($loginState, $page->formOrigins, $page->requiresVerification, $email, $error, $status),
+            AccountPages::signUp(
+                $loginState,
+                $page->formOrigins,
+                $page->requiresVerification,
+                $filled,
+                $error,
+                $status,
+            ),
         );
     }
 }

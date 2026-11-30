@@ -14,6 +14,7 @@ namespace Clavia\Application\Authentication\SignIn;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\OAuth2\LoginHint;
 
 /**
  * The request a sign-in page was opened for, as every first factor reads it: the one place that
@@ -53,6 +54,22 @@ final class HeldSignInRequest
         $clientId = $loginStates->applicationOf($handle);
 
         return new SignInRequestExpired($clientId === null ? null : $clients->find($clientId)?->initiateLoginUri);
+    }
+
+    /**
+     * The address the held request suggested the person will sign in with (`login_hint`), for the form
+     * to start filled in. Null when the page names no request, the request is gone, or it suggested
+     * nothing usable.
+     */
+    public static function hint(
+        LoginStateStore $loginStates,
+        #[\SensitiveParameter] ?string $handle,
+    ): ?LoginHint {
+        if ($handle === null || $handle === '') {
+            return null;
+        }
+
+        return $loginStates->get($handle)?->loginHint;
     }
 
     /**

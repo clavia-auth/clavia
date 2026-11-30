@@ -14,6 +14,7 @@ namespace ClaviaTest\Support\Contract;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -108,5 +109,17 @@ trait LoginStateStoreContract
 
         self::assertSame(['fr-CA', 'fr'], $this->loginStates()->get('handle-1')?->uiLocales->tags);
         self::assertSame([], $this->loginStates()->get('handle-2')?->uiLocales->tags);
+    }
+
+    /** #297: the login page fills its address field from here, so the hint travels with the request. */
+    #[Test]
+    public function theAddressTheRequestSuggestedIsKept(): void
+    {
+        $hint = LoginHint::fromString('ada@example.test');
+        $this->loginStates()->put('handle-1', new LoginState('/a', null, null, $hint));
+        $this->loginStates()->put('handle-2', new LoginState('/b'));
+
+        self::assertSame('ada@example.test', $this->loginStates()->get('handle-1')?->loginHint?->toString());
+        self::assertNull($this->loginStates()->get('handle-2')?->loginHint);
     }
 }

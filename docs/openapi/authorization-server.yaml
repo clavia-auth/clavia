@@ -466,6 +466,7 @@ paths:
         - {$ref: '#/components/parameters/AcrValues'}
         - {$ref: '#/components/parameters/DpopJkt'}
         - {$ref: '#/components/parameters/UiLocales'}
+        - {$ref: '#/components/parameters/LoginHint'}
         - {$ref: '#/components/parameters/RequestUri'}
       responses:
         '302':
@@ -911,6 +912,15 @@ components:
         browser's own preference. A hint: malformed tags are dropped, at most ten kept, and nothing is
         refused for it. A person's own choice on the pages outranks it.
       schema: {type: string, example: 'fr-CA fr en'}
+    LoginHint:
+      name: login_hint
+      in: query
+      description: |
+        The address the person is expected to sign in with (OpenID Connect Core §3.1.2.1): the sign-in
+        form starts filled with it, and what the person types instead always wins. A hint and nothing
+        more — it identifies nobody, opens no connection and relieves no credential. Only an address is
+        used, at most 254 characters; anything else is dropped, and nothing is refused for it.
+      schema: {type: string, format: email, example: 'ada@example.test'}
     DpopJkt:
       name: dpop_jkt
       in: query
@@ -1401,6 +1411,9 @@ components:
             ui_locales:
               type: string
               description: The languages the person's pages should be in, as at `/oauth2/authorize`.
+            login_hint:
+              type: string
+              description: The address the sign-in form starts filled with, as at `/oauth2/authorize`.
             dpop_jkt:
               type: string
               description: The thumbprint of the key the code is to be bound to (RFC 9449 §10).
@@ -1614,6 +1627,7 @@ components:
         acr_values: {type: string}
         dpop_jkt: {type: string}
         ui_locales: {type: string}
+        login_hint: {type: string}
         request_uri: {type: string}
 
     EndSessionRequest:

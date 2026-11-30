@@ -77,6 +77,15 @@ final readonly class DescribeLoginPage
     }
 
     /**
+     * The address the held request suggested (`login_hint`), for a form shown with nothing typed in it
+     * yet. Null when the page names no request, or the request suggested nothing this server can use.
+     */
+    public function loginHint(#[\SensitiveParameter] ?string $loginState): ?string
+    {
+        return HeldSignInRequest::hint($this->loginStates, $loginState)?->toString();
+    }
+
+    /**
      * The ways in the form offers for the handle's application — or every usable one
      * without a handle.
      */
