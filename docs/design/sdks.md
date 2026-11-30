@@ -463,14 +463,16 @@ compared with a baseline (§8):
 
 | Plan | `@clavia-auth/core` | `clavia-auth/clavia-php` |
 |---|---|---|
-| Basic RP | passed (one module skipped by the suite's rule for `alg: none`) | all but `kid-absent-single-jwks`, which never finishes (clavia-auth/clavia-php#51) |
+| Basic RP | passed (one module skipped by the suite's rule for `alg: none`) | passed (the same module skipped) |
 | Config RP | all but `discovery-jwks-uri-keys` | all but `discovery-jwks-uri-keys` |
-| Back-Channel RP logout | passed | all but `rpinitlogout`, the issuer called back while it waits (clavia-auth/clavia-php#52) |
+| Back-Channel RP logout | passed | passed |
 
 `discovery-jwks-uri-keys` is accepted in both, pinned to its reason: the module ends once the keys are fetched and
 counts the userinfo call every sign-in makes after them as a failure (§2, *Who the person is*). Each SDK's
-`conformance/README.md` explains every module that does not pass. The two clavia-php issues are the open part of
-clavia-auth/clavia#235.
+`conformance/README.md` explains every module that does not pass. clavia-php reached Basic RP and the back-channel
+plan with clavia-auth/clavia-php#51 (an ID token without `kid`, verified by the only key for its algorithm, §7), #52
+(a logout token checked without calling the issuer) and #55 (ID and logout tokens held to the client's registered
+algorithm), merged on `main` and released with its next version.
 
 ## Open questions
 
