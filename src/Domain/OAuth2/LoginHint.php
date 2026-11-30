@@ -22,6 +22,9 @@ namespace Clavia\Domain\OAuth2;
  * Only an address is kept. The specification allows other identifiers (a phone number, an account name),
  * but these pages have one field to fill and it is an address field, so a hint that is not one has nowhere
  * to go. It is bounded at 254 characters, the longest address SMTP carries (RFC 5321 §4.5.3.1.3).
+ *
+ * A browser already signed in as somebody else than the hint names is not taken as the hinted person: the
+ * request is for them, so they are asked to sign in, with the field filled ({@see self::names()}).
  */
 final readonly class LoginHint
 {
@@ -45,6 +48,16 @@ final readonly class LoginHint
         return filter_var($hint, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) === false
             ? null
             : new self($hint);
+    }
+
+    /**
+     * Whether this is the address of the person who holds `$address`, as an address is matched everywhere
+     * else here: whatever the case either is written in. The authorization endpoint asks it of a session's
+     * person, so a hint naming somebody else asks for that somebody rather than going on as the session.
+     */
+    public function names(string $address): bool
+    {
+        return mb_strtolower($this->value) === mb_strtolower(trim($address));
     }
 
     public function toString(): string

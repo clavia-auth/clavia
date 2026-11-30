@@ -64,4 +64,26 @@ final class LoginHintTest extends TestCase
         self::assertSame($atTheBound, LoginHint::fromString($atTheBound)?->toString());
         self::assertNull(LoginHint::fromString($atTheBound . 'd'));
     }
+
+    /** An address is matched as it is everywhere else here: whatever the case either is written in. */
+    public function testItNamesTheAddressItHoldsWhateverTheCase(): void
+    {
+        $hint = LoginHint::fromString('Ada.Lovelace@Example.test');
+        self::assertNotNull($hint);
+
+        self::assertTrue($hint->names('ada.lovelace@example.test'));
+        self::assertTrue($hint->names('ADA.LOVELACE@EXAMPLE.TEST'));
+        self::assertTrue($hint->names(' ada.lovelace@example.test '));
+    }
+
+    public function testItDoesNotNameAnybodyElse(): void
+    {
+        $hint = LoginHint::fromString('ada@example.test');
+        self::assertNotNull($hint);
+
+        self::assertFalse($hint->names('bob@example.test'));
+        self::assertFalse($hint->names('ada@example.test.evil'));
+        self::assertFalse($hint->names('ada@example'));
+        self::assertFalse($hint->names(''));
+    }
 }

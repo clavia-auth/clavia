@@ -133,7 +133,136 @@ final class LoginHintTest extends AcceptanceTestCase
         self::assertSame('', self::addressFieldOf($page));
     }
 
+    // ── With a session already (#304) ───────────────────────────────────────────
+
+    /**
+     * A hint naming somebody other than the person signed in is a request for that other person: the session is
+     * not used, and the sign-in page opens with the hint filled in, as `prompt=login` would open it.
+     */
+    public function testASessionIsNotUsedForAHintNamingSomebodyElse(): void
+    {
+        $this->signedIn();
+        $before = $this->cookie('clavia_session');
+
+        $response = $this->authorize(['login_hint' => self::HINTED]);
+
+        self::assertStringStartsWith('/auth/login?', $response->getHeaderLine('Location'));
+        self::assertSame(self::HINTED, self::addressFieldOf($this->page($response)));
+        self::assertSame($before, $this->cookie('clavia_session'), 'The session stays until somebody signs in.');
+    }
+
+    /** The person signed in is the one the hint names, whatever the case it is written in: nothing to ask. */
+    public function testAHintNamingThePersonSignedInUsesTheSession(): void
+    {
+        $this->signedIn();
+
+        $params = self::redirectParams($this->authorize(['login_hint' => strtoupper(self::TEST_USER_EMAIL)]));
+
+        self::assertNotEmpty($params['code'] ?? null);
+    }
+
+    /** A hint this server drops is no hint at all, and changes nothing about a session. */
+    public function testAnUnusableHintLeavesTheSessionAsItIs(): void
+    {
+        $this->signedIn();
+
+        $params = self::redirectParams($this->authorize(['login_hint' => 'ada']));
+
+        self::assertNotEmpty($params['code'] ?? null);
+    }
+
+    /**
+     * Nothing may be shown, and the session is somebody else's: the person must sign in (OIDC Core §3.1.2.6).
+     * Not `access_denied`: the hinted person may well be allowed, they are only not the one signed in.
+     */
+    public function testPromptNoneWithAHintNamingSomebodyElseIsLoginRequired(): void
+    {
+        $this->signedIn();
+
+        $params = self::redirectParams($this->authorize([
+            'login_hint' => self::HINTED,
+            'prompt' => 'none',
+            'state' => 's304',
+        ]));
+
+        self::assertSame('login_required', $params['error'] ?? null);
+        self::assertSame('s304', $params['state'] ?? null);
+        self::assertArrayNotHasKey('code', $params);
+    }
+
+    /**
+     * A hint is a hint: whoever signs in is who the request goes on as, even somebody else than it named. The
+     * request comes back without it, as it comes back without `prompt=login`, or it would ask forever.
+     */
+    public function testSigningInAsSomebodyElseThanTheHintEndsInACodeNotALoop(): void
+    {
+        $this->signedIn();
+        $login = $this->authorize(['login_hint' => self::HINTED]);
+
+        $back = $this->submitLogin(state: self::loginStateOf($login));
+
+        self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $back->getStatusCode());
+        $next = $back->getHeaderLine('Location');
+        self::assertStringStartsWith('/oauth2/authorize?', $next);
+        self::assertStringNotContainsString('login_hint', $next);
+        self::assertNotEmpty(self::redirectParams($this->follow($next))['code'] ?? null);
+    }
+
+    /** A pushed request comes back pushed again, and without the hint too. */
+    public function testAPushedRequestWithAHintNamingSomebodyElseEndsInACodeNotALoop(): void
+    {
+        $this->signedIn();
+        $pushed = $this->post(
+            '/oauth2/par',
+            $this->authorizeParams($this->makePkcePair()[1], ['login_hint' => self::HINTED]),
+        );
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $pushed->getStatusCode(), (string) $pushed->getBody());
+        $requestUri = self::json($pushed)['request_uri'];
+        self::assertIsString($requestUri);
+
+        $login = $this->get('/oauth2/authorize', ['client_id' => self::TEST_CLIENT_ID, 'request_uri' => $requestUri]);
+        self::assertSame(self::HINTED, self::addressFieldOf($this->page($login)));
+        $back = $this->submitLogin(state: self::loginStateOf($login));
+
+        self::assertNotEmpty(self::redirectParams($this->follow($back->getHeaderLine('Location')))['code'] ?? null);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────────
+
+    private function signedIn(): void
+    {
+        $this->publicClient();
+        $this->user();
+        self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $this->submitLogin()->getStatusCode());
+    }
+
+    /** Follow a local `Location` the way a browser does. */
+    private function follow(string $location): ResponseInterface
+    {
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+        /** @var array<string, string> $query */
+
+        return $this->get((string) parse_url($location, PHP_URL_PATH), $query);
+    }
+
+    /** @return array<string, string> the query the authorization endpoint sent the client back with */
+    private static function redirectParams(ResponseInterface $response): array
+    {
+        self::assertSame(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode(), (string) $response->getBody());
+        self::assertStringStartsWith(self::TEST_REDIRECT_URI, $response->getHeaderLine('Location'));
+
+        return self::locationQuery($response);
+    }
+
+    private static function loginStateOf(ResponseInterface $response): string
+    {
+        self::assertStringStartsWith('/auth/login?', $response->getHeaderLine('Location'));
+        $state = self::locationQuery($response)['state'] ?? null;
+        self::assertIsString($state);
+
+        return $state;
+    }
+
 
     /** @param array<string, string> $overrides */
     private function authorize(array $overrides = []): ResponseInterface
