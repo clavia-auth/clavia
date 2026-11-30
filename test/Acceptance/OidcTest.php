@@ -74,7 +74,7 @@ final class OidcTest extends AcceptanceTestCase
         self::assertSame(['code'], $document['response_types_supported']);
         self::assertSame(['query'], $document['response_modes_supported']);
         self::assertSame(['public'], $document['subject_types_supported']);
-        self::assertSame(['openid', 'profile', 'email'], $document['scopes_supported']);
+        self::assertSame(['openid', 'profile', 'email', 'offline_access'], $document['scopes_supported']);
         self::assertSame(
             ['client_secret_basic', 'client_secret_post', 'none'],
             $document['token_endpoint_auth_methods_supported'],

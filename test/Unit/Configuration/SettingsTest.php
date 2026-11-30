@@ -59,7 +59,7 @@ final class SettingsTest extends TestCase
         self::assertSame(ClientRegistration::Off, $settings->clientRegistration);
         self::assertSame(30, $settings->clientRegistrationUnusedLifetime);
         self::assertSame(60, $settings->authorizationCodeLifetime);
-        self::assertSame(['openid', 'profile', 'email'], $settings->scopesSupported);
+        self::assertSame(['openid', 'profile', 'email', 'offline_access'], $settings->scopesSupported);
         self::assertSame([], $settings->trustedProxies);
         self::assertTrue($settings->sessionCookieSecure);
         self::assertNull($settings->devAutologinEmail);
