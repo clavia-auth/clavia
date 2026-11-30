@@ -13,7 +13,6 @@ namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
-use Clavia\Application\Clients\RegisterMachineClient;
 use Clavia\Application\Development\BuildAuthorizationUrl;
 use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
@@ -332,7 +331,8 @@ final class DevelopmentCommandsTest extends TestCase
                 Audience::fromString('https://management.clavia.test/api/v1/'),
                 new InMemoryDomainEvents(),
             ),
-            new RegisterMachineClient($this->clients, $this->hasher, $secrets, $clock, new InMemoryDomainEvents()),
+            $this->hasher,
+            $clock,
             new GrantClientAccess($this->clients, $apis, $grants, $clock, new InMemoryDomainEvents()),
             new EnsureRole(
                 $roles,
