@@ -18,7 +18,6 @@ use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
 use DateTimeImmutable;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWK;
-use Jose\Component\Signature\Algorithm\EdDSA;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\Algorithm\RS256;
 use Jose\Component\Signature\JWSVerifier;
@@ -95,11 +94,11 @@ final readonly class JoseDpopProofVerifier implements DpopProofVerifier
         };
     }
 
-    private static function algorithm(DpopAlgorithm $algorithm): ES256|EdDSA|RS256
+    private static function algorithm(DpopAlgorithm $algorithm): ES256|PolymorphicEdDsa|RS256
     {
         return match ($algorithm) {
             DpopAlgorithm::ES256 => new ES256(),
-            DpopAlgorithm::EdDSA => new EdDSA(),
+            DpopAlgorithm::EdDSA => new PolymorphicEdDsa(),
             DpopAlgorithm::RS256 => new RS256(),
         };
     }

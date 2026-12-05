@@ -57,7 +57,7 @@
         "symfony/mailer": "^8.1",
         "symfony/yaml": "^8.1",
         "web-auth/webauthn-lib": "^5.3",
-        "web-token/jwt-library": "^4.0"
+        "web-token/jwt-library": "^4.3"
     },
     "require-dev": {
         "aws/aws-sdk-php": "^3.407",

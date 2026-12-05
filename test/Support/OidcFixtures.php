@@ -80,7 +80,7 @@ trait OidcFixtures
         $jws = new CompactSerializer()->unserialize($jwt);
         $verifier = new JWSVerifier(new AlgorithmManager([new RS256()]));
         self::assertTrue(
-            $verifier->verifyWithKeySet($jws, $this->publishedKeySet(), 0),
+            $verifier->verify($jws, $this->publishedKeySet(), 0)->isVerified(),
             'the JWT does not verify against the published JWKS',
         );
 

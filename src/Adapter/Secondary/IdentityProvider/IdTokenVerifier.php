@@ -115,7 +115,8 @@ final readonly class IdTokenVerifier
     {
         try {
             return new JWSVerifier(new AlgorithmManager([new RS256(), new PS256(), new ES256()]))
-                ->verifyWithKeySet($jws, $keys, 0);
+                ->verify($jws, $keys, 0)
+                ->isVerified();
         } catch (Throwable) {
             // An algorithm outside the three, or a header the library cannot read.
             return false;
