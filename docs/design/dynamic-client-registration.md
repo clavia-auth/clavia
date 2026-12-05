@@ -298,3 +298,4 @@ access token>`:
    URI exactly, for every client. *Recommendation*: accept any port for a loopback redirect URI
    registered without one, for public clients only. *Settled*: a separate change to
    `Client::allowsRedirectUri()` for every client, #82; this design does not depend on it.
+   *Built* (#82): in `Client::hasRedirectUri()`, for public clients only, as recommended.

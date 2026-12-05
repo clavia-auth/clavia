@@ -271,6 +271,79 @@ final class ClientTest extends TestCase
         yield 'empty' => [''];
     }
 
+    /** RFC 8252 §7.3: a native application's loopback redirect takes the port it picked when it ran. */
+    #[DataProvider('loopbackPorts')]
+    public function testAPublicClientsPortlessLoopbackUriMatchesOnAnyPort(string $registered, string $requested): void
+    {
+        self::assertTrue($this->register(redirectUris: [Url::fromString($registered)])->hasRedirectUri($requested));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function loopbackPorts(): iterable
+    {
+        yield 'IPv4, a high port' => ['http://127.0.0.1/cb', 'http://127.0.0.1:53211/cb'];
+        yield 'IPv4, the lowest port' => ['http://127.0.0.1/cb', 'http://127.0.0.1:1/cb'];
+        yield 'IPv4, the highest port' => ['http://127.0.0.1/cb', 'http://127.0.0.1:65535/cb'];
+        yield 'IPv4, no port at all' => ['http://127.0.0.1/cb', 'http://127.0.0.1/cb'];
+        yield 'IPv6' => ['http://[::1]/cb', 'http://[::1]:8080/cb'];
+        yield 'a query kept' => ['http://127.0.0.1/cb?app=1', 'http://127.0.0.1:8080/cb?app=1'];
+        yield 'no path' => ['http://127.0.0.1', 'http://127.0.0.1:8080'];
+    }
+
+    /** Only the port may differ, only for a portless loopback literal, only for a public client. */
+    #[DataProvider('loopbackLookalikes')]
+    public function testEverythingButThePortStillMatchesExactly(string $registered, string $requested): void
+    {
+        self::assertFalse($this->register(redirectUris: [Url::fromString($registered)])->hasRedirectUri($requested));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function loopbackLookalikes(): iterable
+    {
+        yield 'another path' => ['http://127.0.0.1/cb', 'http://127.0.0.1:8080/other'];
+        yield 'a longer path' => ['http://127.0.0.1/cb', 'http://127.0.0.1:8080/cb/x'];
+        yield 'a query added' => ['http://127.0.0.1/cb', 'http://127.0.0.1:8080/cb?x=1'];
+        yield 'another scheme' => ['http://127.0.0.1/cb', 'https://127.0.0.1:8080/cb'];
+        yield 'another host' => ['http://127.0.0.1/cb', 'http://127.0.0.2:8080/cb'];
+        yield 'the other loopback' => ['http://127.0.0.1/cb', 'http://[::1]:8080/cb'];
+        yield 'localhost by name, registered' => ['http://localhost/cb', 'http://localhost:8080/cb'];
+        yield 'localhost by name, requested' => ['http://127.0.0.1/cb', 'http://localhost:8080/cb'];
+        yield 'a registered port is exact' => ['http://127.0.0.1:3000/cb', 'http://127.0.0.1:4000/cb'];
+        yield 'port zero' => ['http://127.0.0.1/cb', 'http://127.0.0.1:0/cb'];
+        yield 'a leading zero' => ['http://127.0.0.1/cb', 'http://127.0.0.1:08080/cb'];
+        yield 'past the last port' => ['http://127.0.0.1/cb', 'http://127.0.0.1:65536/cb'];
+        yield 'an empty port' => ['http://127.0.0.1/cb', 'http://127.0.0.1:/cb'];
+        yield 'userinfo' => ['http://127.0.0.1/cb', 'http://127.0.0.1:8080@evil.example/cb'];
+        yield 'a host after it' => ['http://127.0.0.1', 'http://127.0.0.1:8080.evil.example'];
+        yield 'a fragment' => ['http://127.0.0.1/cb', 'http://127.0.0.1:8080/cb#x'];
+        yield 'a longer host' => ['http://127.0.0.1/cb', 'http://127.0.0.10:8080/cb'];
+    }
+
+    public function testAConfidentialClientsLoopbackUriMatchesOnlyExactly(): void
+    {
+        $client = $this->register(
+            type: ClientType::Confidential,
+            authMethod: ClientAuthMethod::ClientSecretBasic,
+            secretHash: '$pbkdf2-sha256$i=1000$c2FsdA$a2V5',
+            redirectUris: [Url::fromString('http://127.0.0.1/cb')],
+        );
+
+        self::assertTrue($client->hasRedirectUri('http://127.0.0.1/cb'));
+        self::assertFalse($client->hasRedirectUri('http://127.0.0.1:8080/cb'));
+        self::assertSame(['http://127.0.0.1'], $client->redirectOrigins());
+    }
+
+    public function testAPortlessLoopbackOriginTakesAnyPortInTheFormOrigins(): void
+    {
+        $client = $this->register(redirectUris: [
+            Url::fromString('http://127.0.0.1/cb'),
+            Url::fromString('http://[::1]/cb'),
+            Url::fromString('http://127.0.0.1:3000/cb'),
+        ]);
+
+        self::assertSame(['http://127.0.0.1:*', 'http://[::1]:*', 'http://127.0.0.1:3000'], $client->redirectOrigins());
+    }
+
     public function testTheRedirectOriginsAreTheDistinctOriginsOfTheRedirectUris(): void
     {
         $client = $this->register(redirectUris: [

@@ -39,6 +39,13 @@ use DateTimeImmutable;
  */
 final readonly class Client
 {
+    /**
+     * The loopback authorities a public client's redirect URI may be registered on without a port
+     * (RFC 8252 §7.3): the IP literals only. Never `localhost` by name, which a resolver may send
+     * elsewhere (§8.3).
+     */
+    private const array LOOPBACK_AUTHORITIES = ['http://127.0.0.1', 'http://[::1]'];
+
     private const int MAX_NAME_LENGTH = 120;
 
     /**
@@ -526,10 +533,55 @@ final readonly class Client
      *
      * No prefix, wildcard, or normalisation matching: those are the classic route to an
      * open redirect and, with it, authorization code exfiltration (OAuth 2.1 §2.3.1).
+     *
+     * The one exception is RFC 8252 §7.3's: a native application receives its response on a loopback
+     * port it picks when it runs, so a **public** client's redirect URI registered on `127.0.0.1` or
+     * `[::1]` without a port matches the same URI with any port. Everything else — the scheme, the
+     * host, the path, the query — still matches byte for byte: the port is the only thing allowed to
+     * differ, and it is compared as it was written, never parsed into something else.
      */
     public function hasRedirectUri(string $redirectUri): bool
     {
-        return array_any($this->redirectUris, static fn (Url $registered): bool => $registered->value === $redirectUri);
+        return array_any(
+            $this->redirectUris,
+            fn (Url $registered): bool => $registered->value === $redirectUri
+                || $this->matchesOnAnyLoopbackPort($registered, $redirectUri),
+        );
+    }
+
+    /** RFC 8252 §7.3: the registered loopback URI, with a port the request chose inserted. */
+    private function matchesOnAnyLoopbackPort(Url $registered, string $requested): bool
+    {
+        $authority = $this->portlessLoopbackAuthority($registered);
+        if ($authority === null) {
+            return false;
+        }
+        $rest = substr($registered->value, strlen($authority));
+        $pattern = '/^' . preg_quote($authority, '/') . ':(?<port>[1-9][0-9]{0,4})' . preg_quote($rest, '/') . '$/D';
+
+        return preg_match($pattern, $requested, $match) === 1 && (int) $match['port'] <= 65535;
+    }
+
+    /**
+     * The loopback authority a public client's redirect URI was registered on without a port, or null
+     * when the URI is anything else: another host, a port of its own, a confidential client's.
+     */
+    private function portlessLoopbackAuthority(Url $registered): ?string
+    {
+        if ($this->type !== ClientType::Public) {
+            return null;
+        }
+        foreach (self::LOOPBACK_AUTHORITIES as $authority) {
+            if (! str_starts_with($registered->value, $authority)) {
+                continue;
+            }
+            $next = substr($registered->value, strlen($authority), 1);
+
+            // Right after the host: a path, a query or nothing. A colon is a port of its own.
+            return $next === '' || $next === '/' || $next === '?' ? $authority : null;
+        }
+
+        return null;
     }
 
     /**
@@ -550,7 +602,14 @@ final readonly class Client
      */
     public function redirectOrigins(): array
     {
-        $origins = array_map(static fn (Url $uri): string => $uri->origin(), $this->redirectUris);
+        // A loopback URI that matches on any port (RFC 8252 §7.3) is reached on a port only the request
+        // knows: as a CSP source, its origin takes any port.
+        $origins = array_map(
+            fn (Url $uri): string => $this->portlessLoopbackAuthority($uri) === null
+                ? $uri->origin()
+                : $uri->origin() . ':*',
+            $this->redirectUris,
+        );
 
         return array_values(array_unique($origins));
     }

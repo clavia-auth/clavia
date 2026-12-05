@@ -5577,7 +5577,10 @@ components:
       type: string
       minLength: 1
       maxLength: 2048
-      description: An absolute URI without a fragment, matched exactly.
+      description: |
+        An absolute URI without a fragment, matched exactly. One exception (RFC 8252 §7.3): for a public
+        client, a URI on `http://127.0.0.1` or `http://[::1]` registered without a port matches the same URI
+        on any port, for a native application that picks its port when it runs.
 
     Client:
       type: object
