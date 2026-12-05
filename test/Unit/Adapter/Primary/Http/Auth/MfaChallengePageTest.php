@@ -67,6 +67,15 @@ final class MfaChallengePageTest extends TestCase
         self::assertFalse($page['goBack'], 'There is nowhere to go back to.');
     }
 
+    /** docs/design/passkey-policies.md §5.3: the way to another passkey is the page's to say, as told. */
+    public function testTheWayToAnotherPasskeyIsShownOnlyWhereThePageIsToldTo(): void
+    {
+        $onlyAPasskey = new SecondFactorPage([], false, true, false, true, 'Vault', replacePasskey: true);
+
+        self::assertTrue(MfaPages::challenge($onlyAPasskey)->variables['replacePasskey']);
+        self::assertFalse(MfaPages::challenge($this->offering(authenticatorApp: true))->variables['replacePasskey']);
+    }
+
     private function offering(bool $authenticatorApp = false, bool $recoveryCode = true): SecondFactorPage
     {
         return new SecondFactorPage([], $authenticatorApp, false, $recoveryCode);

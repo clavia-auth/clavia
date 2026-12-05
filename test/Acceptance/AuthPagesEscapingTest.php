@@ -229,6 +229,25 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             self::message(),
             StatusCodeInterface::STATUS_UNAUTHORIZED,
         )];
+        yield 'a step-up only a passkey answers: the application, and the way to another passkey' => [
+            MfaPages::challenge(
+                new SecondFactorPage([], false, true, false, true, self::HOSTILE, true),
+                new AssertionOptions(
+                    self::HOSTILE,
+                    RelyingParty::of('auth.clavia.test', 'Clavia', 'https://auth.clavia.test'),
+                    WebAuthnChallenge::forSecondFactor(
+                        new SeededRandomSource(1),
+                        UserId::generate(new SeededRandomSource(2)),
+                        self::HOSTILE,
+                        new DateTimeImmutable('2026-01-15T10:00:00Z'),
+                        300,
+                    ),
+                    [],
+                    300,
+                ),
+                self::message(),
+            ),
+        ];
         yield 'the code page: address and error' => [
             PasswordlessPages::code(
                 new PasswordlessPrompt(self::HOSTILE, []),
@@ -325,6 +344,12 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             ),
             self::message(),
         )];
+        yield 'the passkey a request asks for: the application and the carried state' => [
+            PasskeyPages::setup(self::onTheWay()),
+        ];
+        yield 'the passkey a request asks for, by no application: the carried state' => [
+            PasskeyPages::setup(new EnrolmentOnTheWay(self::HOSTILE, null, [])),
+        ];
         yield 'the recovery codes of a first passkey' => [PasskeyPages::recoveryCodes([self::HOSTILE, 'abcd-efgh'])];
         yield 'the sign-out confirmation: client name and carried fields' => [
             EndSessionHandler::confirmation(new SignOutConfirmationNeeded(

@@ -11,21 +11,21 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\Device;
 
+use Clavia\Application\Authentication\Mfa\StrongerSignIn;
+
 /**
- * The device's application, or its API, requires more than one factor and the person signed in
- * with one (docs/design/mfa-policies.md §5.4). The request stays pending while they give another
- * factor (`$stepUp`) or set one up (`$enrolment`) and come back to the same code; with neither,
- * nothing they hold would do.
+ * The device's application, or its API, asks for a stronger sign-in than the person made
+ * (docs/design/mfa-policies.md §5.4, docs/design/passkey-policies.md §5.6). The request stays
+ * pending while they give another factor, set one up or make a passkey, and come back to the
+ * same code; with no way to, nothing they hold would do.
  */
 final readonly class DeviceStrongerSignInRequired
 {
     /**
-     * @param non-empty-string|null $stepUp    A step-up challenge's handle, for the second-factor page.
-     * @param non-empty-string|null $enrolment A login state's handle, for the enrolment page.
+     * @param StrongerSignIn|null $way What they do next, and the handle of the page it happens on; null
+     *                                 when the sign-in asked for is out of their reach.
      */
-    public function __construct(
-        public ?string $stepUp,
-        public ?string $enrolment,
-    ) {
+    public function __construct(public ?StrongerSignIn $way)
+    {
     }
 }

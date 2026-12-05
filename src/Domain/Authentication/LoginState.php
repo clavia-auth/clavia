@@ -57,12 +57,16 @@ final readonly class LoginState
      * @param LoginHint|null $loginHint The address the request suggested the person will use
      *                                  (`login_hint`), for the form to start filled in; null when it
      *                                  suggested none, or none this server could use.
+     * @param PasskeySetup|null $passkeySetup Why the request waits at the page where a passkey is made
+     *                                        (docs/design/passkey-policies.md §5.2); null when it waits
+     *                                        anywhere else.
      */
     public function __construct(
         public string $nextUrl,
         public ?ClientId $clientId = null,
         ?UiLocales $uiLocales = null,
         public ?LoginHint $loginHint = null,
+        public ?PasskeySetup $passkeySetup = null,
     ) {
         $this->uiLocales = $uiLocales ?? UiLocales::none();
     }

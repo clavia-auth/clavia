@@ -1,0 +1,24 @@
+<?php
+/**
+ * Where a request asking for a passkey sends somebody who holds none
+ * (docs/design/passkey-policies.md §5.2): who asks, what a passkey is, and the one way on.
+ *
+ * No script here: the button opens the ceremony, and the page it leads to makes the passkey.
+ *
+ * Variables (set by Clavia\Adapter\Primary\Http\Auth\PasskeyPages):
+ * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var string      $csrfToken
+ * @var string|null $application The application asking, when it is named.
+ * @var string      $loginState  The held request's handle, carried by the form.
+ */
+?>
+<?php $this->placeholder('subtitle')->captureStart() ?>
+      <p class="subtitle"><?= $this->escapeHtml($application === null
+          ? $this->t('passkeys.setup.required')
+          : $this->t('passkeys.setup.required_application', ['application' => $application])) ?></p>
+<?php $this->placeholder('subtitle')->captureEnd() ?>
+    <p class="hint"><?= $this->escapeHtml($this->t('passkeys.none')) ?></p>
+    <form method="post" action="/auth/passkeys/new">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+      <button type="submit"><?= $this->escapeHtml($this->t('passkeys.setup.submit')) ?></button>
+    </form>

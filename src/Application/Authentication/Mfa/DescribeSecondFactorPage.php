@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Mfa;
 
 use Clavia\Application\Port\MfaChallengeStore;
+use Clavia\Domain\Authentication\AuthenticationLevel;
 use Clavia\Domain\Client\ClientRepository;
 
 /**
@@ -50,6 +51,13 @@ final readonly class DescribeSecondFactorPage
             $offered->recoveryCode,
             $pending->isStepUp(),
             $client?->name,
+            // A step-up only a passkey answers, for somebody who has already given every other factor
+            // they hold: the one case where "I cannot use my passkey" has nowhere else to go
+            // (docs/design/passkey-policies.md §5.3). Never for a one-factor session.
+            $pending->isStepUp()
+                && $offered->passkey
+                && ! $offered->code()
+                && AuthenticationLevel::of($pending->firstFactor) !== null,
         );
     }
 }

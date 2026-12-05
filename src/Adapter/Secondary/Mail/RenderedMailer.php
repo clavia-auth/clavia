@@ -77,6 +77,7 @@ final readonly class RenderedMailer implements Mailer
                 'mail.second_factor_enrolled.subject',
                 'mail.second_factor_enrolled.text',
             ],
+            MailKind::PasskeyAdded => ['mail.passkey_added.subject', 'mail.passkey_added.text'],
             MailKind::PasswordlessCode => ['mail.passwordless_code.subject', 'mail.passwordless_code.text'],
             MailKind::PasswordlessLink => ['mail.passwordless_link.subject', 'mail.passwordless_link.text'],
         };

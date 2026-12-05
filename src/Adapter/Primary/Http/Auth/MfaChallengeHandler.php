@@ -20,6 +20,7 @@ use Clavia\Application\Authentication\Mfa\CompletePasskeySecondFactor;
 use Clavia\Application\Authentication\Mfa\CompleteSecondFactor;
 use Clavia\Application\Authentication\Mfa\DescribeSecondFactorPage;
 use Clavia\Application\Authentication\Mfa\PasskeySecondFactorAttempt;
+use Clavia\Application\Authentication\Mfa\ReplaceLostPasskey;
 use Clavia\Application\Authentication\Mfa\SecondFactorAttempt;
 use Clavia\Application\Authentication\Mfa\SecondFactorOutcome;
 use Clavia\Application\Authentication\Mfa\SecondFactorPage;
@@ -47,16 +48,23 @@ use Psr\Http\Server\RequestHandlerInterface;
  * a second way in — except where it is the only way left to answer, when it is the screen itself.
  * The POST is the same either way, and so is {@see CompleteSecondFactor}: the screen is a
  * presentation, and no rule of the domain turns on it.
+ *
+ * `POST /auth/mfa/passkey/new` is for somebody a step-up asks for a passkey who cannot use theirs
+ * (docs/design/passkey-policies.md §5.3): the page offers it only where nothing else can answer
+ * and every other factor was given, and {@see ReplaceLostPasskey} decides.
  */
 final readonly class MfaChallengeHandler implements RequestHandlerInterface
 {
     public const string PASSKEY_PATH = '/auth/mfa/passkey';
+
+    public const string REPLACE_PASSKEY_PATH = self::PASSKEY_PATH . '/new';
 
     public function __construct(
         private DescribeSecondFactorPage $describe,
         private CompleteSecondFactor $complete,
         private BeginPasskeySecondFactor $beginPasskey,
         private CompletePasskeySecondFactor $completePasskey,
+        private ReplaceLostPasskey $replacePasskey,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
     ) {
@@ -89,6 +97,10 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
                 StatusCodeInterface::STATUS_BAD_REQUEST,
                 $form->get(MfaPages::RECOVERY_QUERY) !== null,
             );
+        }
+
+        if ($request->getUri()->getPath() === self::REPLACE_PASSKEY_PATH) {
+            return $this->replacePasskey($request, $challenge);
         }
 
         if ($request->getUri()->getPath() === self::PASSKEY_PATH) {
@@ -160,6 +172,26 @@ final readonly class MfaChallengeHandler implements RequestHandlerInterface
             MfaPages::challenge($page, $options, $error, $status, $recovery),
             $options === null ? [] : [$this->cookies->webauthn($options->handle)],
         );
+    }
+
+    /**
+     * Somebody asked for a passkey who cannot use theirs: to the page that makes another, holding
+     * the request the step-up was for. Where they may not (a one-factor session, an account already
+     * holding as many as it may), to their passkeys, where one can be removed.
+     */
+    private function replacePasskey(ServerRequestInterface $request, string $challenge): ResponseInterface
+    {
+        $held = ($this->replacePasskey)(
+            $challenge,
+            RequestCookies::first($request, $this->cookies->sessionCookieName),
+        );
+
+        return $held === null
+            ? $this->responder->redirect(PasskeyPages::PATH)
+            : $this->responder->redirect(PasskeyPages::setupAddress($held), [
+                $this->cookies->expireMfaChallenge(),
+                $this->cookies->expireWebAuthn(),
+            ]);
     }
 
     private function backToLogin(): ResponseInterface

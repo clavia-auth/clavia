@@ -259,6 +259,11 @@
   "mfa.challenge.passkey_failed_code": "Your browser did not use the passkey. Try again, or use a code.",
   "mfa.challenge.passkey_failed": "Your browser did not use the passkey. Try again.",
   "mfa.challenge.use_passkey": "Use a passkey",
+  "mfa.challenge.passkey_lost": "Can't use your passkey?",
+  "@mfa.challenge.passkey_lost": {
+    "description": "Above the button that leads to making another passkey, where a passkey is the only thing asked for."
+  },
+  "mfa.challenge.add_passkey": "Add a new one",
   "mfa.settings.required": "This sign-in requires two-factor authentication. Set it up to continue.",
   "mfa.settings.required_application": "{application} requires two-factor authentication. Set it up to continue.",
   "@mfa.settings.required_application": {
@@ -397,6 +402,18 @@
       }
     }
   },
+  "passkeys.setup.title": "Create a passkey",
+  "passkeys.setup.required": "This sign-in needs a passkey. Create one to continue.",
+  "passkeys.setup.required_application": "{application} needs you to sign in with a passkey. Create one to continue.",
+  "@passkeys.setup.required_application": {
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Acme Reports"
+      }
+    }
+  },
+  "passkeys.setup.submit": "Continue",
   "passwordless.confirm.heading": "Sign in?",
   "passwordless.failed.title": "Sign-in failed",
   "passwordless.failed.heading": "Could not sign you in",
@@ -693,6 +710,30 @@
   },
   "mail.second_factor_enrolled.text": "An authenticator app was set up as a second factor for your account on {site}.\n\nIf it was you, there is nothing to do.\n\nIf it was not you, someone knows your password. Choose a new one here, which signs out every session:\n\n{link}\n",
   "@mail.second_factor_enrolled.text": {
+    "description": "Body of that notice: plain text, line breaks kept. The link leads to the forgotten-password form.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      },
+      "link": {
+        "type": "String",
+        "example": "https://auth.example.com/auth/password/forgot"
+      }
+    }
+  },
+  "mail.passkey_added.subject": "A passkey was added to your {site} account",
+  "@mail.passkey_added.subject": {
+    "description": "Subject of the notice sent when a passkey is made on the way to an application.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "mail.passkey_added.text": "A passkey was added to your account on {site}, on the way to signing in to an application.\n\nIf it was you, there is nothing to do.\n\nIf it was not you, someone can sign in as you. Choose a new password here, which signs out every session, and have the passkey you do not recognise removed from your account:\n\n{link}\n",
+  "@mail.passkey_added.text": {
     "description": "Body of that notice: plain text, line breaks kept. The link leads to the forgotten-password form.",
     "placeholders": {
       "site": {

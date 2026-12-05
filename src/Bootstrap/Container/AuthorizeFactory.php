@@ -11,8 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
-use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
-use Clavia\Application\Authentication\Mfa\BeginStepUp;
+use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
@@ -74,10 +73,8 @@ final class AuthorizeFactory
         /** @var Sessions $sessions */
         $sessions = $container->get(Sessions::class);
 
-        /** @var BeginEnrolmentOnTheWay $beginEnrolment */
-        $beginEnrolment = $container->get(BeginEnrolmentOnTheWay::class);
-        /** @var BeginStepUp $beginStepUp */
-        $beginStepUp = $container->get(BeginStepUp::class);
+        /** @var AskForStrongerSignIn $strongerSignIn */
+        $strongerSignIn = $container->get(AskForStrongerSignIn::class);
 
         return new Authorize(
             $rules,
@@ -91,8 +88,7 @@ final class AuthorizeFactory
             $connections,
             $sessions,
             $pushedRequests,
-            $beginStepUp,
-            $beginEnrolment,
+            $strongerSignIn,
             $secrets,
             $random,
             $clock,

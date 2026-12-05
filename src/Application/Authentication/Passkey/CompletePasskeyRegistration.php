@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Passkey;
 
+use Clavia\Application\Authentication\Mfa\EnrolmentNotice;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasskeyRejected;
 use Clavia\Application\Port\PasskeyVerifier;
@@ -31,6 +32,7 @@ use Clavia\Domain\Authentication\Session;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Shared\Language;
 use Clavia\Domain\Shared\RandomSource;
 use DateTimeImmutable;
 
@@ -44,6 +46,9 @@ use DateTimeImmutable;
  * registered before. A passkey that is the account's first second factor brings recovery codes
  * with it when the account holds none, as turning on an authenticator app does: they are shown
  * once, and are the way back if the device is lost.
+ *
+ * A passkey made on the way to an application (the page carried a held request) is told to the
+ * account's owner ({@see EnrolmentNotice}), once it is saved.
  */
 final readonly class CompletePasskeyRegistration
 {
@@ -63,21 +68,26 @@ final readonly class CompletePasskeyRegistration
         private Clock $clock,
         private RelyingParty $relyingParty,
         private RecentSignIn $recentSignIn,
+        private EnrolmentNotice $notice,
         private int $maxPerUser,
         private int $recoveryCodeCount,
     ) {
     }
 
     /**
-     * @param string $handle       The ceremony's handle, from the browser's cookie.
-     * @param string $responseJson The credential, as the browser's `toJSON()` wrote it.
-     * @param string $name         What the person calls it; empty for a default.
+     * @param string        $handle       The ceremony's handle, from the browser's cookie.
+     * @param string        $responseJson The credential, as the browser's `toJSON()` wrote it.
+     * @param string        $name         What the person calls it; empty for a default.
+     * @param string|null   $heldRequest  The handle of the request the page was on the way to, if any.
+     * @param Language|null $language     The page's language: what the owner's notice is in.
      */
     public function __invoke(
         Session $session,
         #[\SensitiveParameter] string $handle,
         string $responseJson,
         string $name,
+        #[\SensitiveParameter] ?string $heldRequest = null,
+        ?Language $language = null,
     ): PasskeyAdded|PasskeyNotAdded|SignInAgain|PasskeyLimitReached {
         // Claimed before anything is checked: a ceremony answers once, rightly or not.
         $challenge = $this->ceremonies->claim($handle);
@@ -108,7 +118,7 @@ final readonly class CompletePasskeyRegistration
         }
 
         try {
-            return $this->transactions->transactional(
+            $outcome = $this->transactions->transactional(
                 fn (): PasskeyAdded|PasskeyLimitReached => $this->save($session, $verified, $passkeyName, $now),
             );
         } catch (AlreadyExists) {
@@ -116,6 +126,12 @@ final readonly class CompletePasskeyRegistration
             // rest of it, so the refusal rolls it back and is answered here.
             return PasskeyNotAdded::AlreadyRegistered;
         }
+        if ($outcome instanceof PasskeyAdded) {
+            // After the commit: a passkey that was not kept is never announced.
+            $this->notice->passkeyMade($session->userId, $heldRequest, $language);
+        }
+
+        return $outcome;
     }
 
     /**

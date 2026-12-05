@@ -140,6 +140,23 @@ final readonly class SendAccountLink
         }
     }
 
+    /**
+     * The notice that a passkey was made on the way to an application
+     * (docs/design/passkey-policies.md §7): best effort and outside the send limit, for the
+     * reasons {@see self::secondFactorEnrolled()} gives.
+     *
+     * @param non-empty-string $email
+     * @param Language|null    $language The language of the page the person used; the default without.
+     */
+    public function passkeyAdded(string $email, ?Language $language = null): void
+    {
+        try {
+            $this->mailer->send($this->mail->passkeyAdded($email, $this->language($language)));
+        } catch (MailUnavailable) {
+            // No mail backend, or it is down: the passkey stands, and the audit trail has it.
+        }
+    }
+
     /** The page's language when it is one offered; the default otherwise. */
     private function language(?Language $language): Language
     {

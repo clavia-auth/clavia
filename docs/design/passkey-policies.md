@@ -390,3 +390,35 @@ to **agreed**.
    is that population: no password ever, a passkey after the first sign-in, the mailbox and the
    second factor as the way back. If a second such population is needed, the question is whether
    `email` stays the only passwordless connection, not whether pools lose their passwords.
+
+## 11. As built
+
+What the slices settled differently from the sections above, so the code and this document agree.
+
+Slice 2, a passkey on the way:
+
+- **One service orders the climb** (§4, §5.1): `Mfa\AskForStrongerSignIn`, for the authorization
+  endpoint and for device approval, rather than each caller asking `BeginStepUp` twice. It
+  answers a `StrongerSignIn` (a step-up, an enrolment or a passkey setup, and its handle), which
+  `Authorize` turns into `StepUpRequired`, `EnrolmentRequired` or the new `PasskeySetupRequired`.
+- **An authenticator app's code is asked first only where a passkey is then within reach**
+  (item 3 of step 5): passkeys on, the account active and holding none. With passkeys off the
+  request is `unmet_authentication_requirements` at once, not after a code that led nowhere.
+- **`PasskeySetup` has one case, `Required`**, until the offer adds its own.
+- **No `Passkey\DescribePasskeySetup`**: `DescribeEnrolmentOnTheWay` already describes a held
+  request for the enrolment pages, and now says why it waits (`EnrolmentOnTheWay::$passkeySetup`).
+- **The setup page runs no script**: its button posts to `POST /auth/passkeys/new`, and the page
+  that makes the passkey is the one that loads the module, as before.
+- **A handle that names nothing** at `/auth/passkeys/setup` is the "sign-in expired" answer of the
+  login page, the application's `initiate_login_uri` included; one held for something else, or
+  none, goes to the account's passkeys.
+- **Signing in again comes back to the page that held the request** (§5.2, step 2), for the
+  passkey page and for the two-factor settings of MFA's enrolment on the way alike, and the login
+  page offers the application's connections. Before, it ended on the account's passkeys and the
+  request was lost.
+- **The notice is a mail of its own** (`mail.passkey_added`, `Mfa\EnrolmentNotice`), not the
+  authenticator app's, whose words name an app. It is sent after the passkey is saved, to a
+  verified address only: a session that gave every factor may make a passkey from an unverified
+  one, and that address may be a stranger's.
+- **Somebody who may not replace a passkey** (a one-factor session, an account at its limit) is
+  sent to `/auth/passkeys`, where one can be removed, rather than told so on the step-up page.

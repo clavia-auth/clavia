@@ -11,6 +11,10 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Authentication\Passkey;
 
+use Clavia\Application\Authentication\Account\AccountMail;
+use Clavia\Application\Authentication\Account\SendAccountLink;
+use Clavia\Application\Authentication\EmailSendLimit;
+use Clavia\Application\Authentication\Mfa\EnrolmentNotice;
 use Clavia\Application\Authentication\Passkey\BeginPasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\CompletePasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\PasskeyAdded;
@@ -22,11 +26,13 @@ use Clavia\Application\Authentication\Passkey\RegistrationOptions;
 use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
 use Clavia\Application\Authentication\Passkey\SignInAgain;
+use Clavia\Application\Port\MailKind;
 use Clavia\Application\Port\VerifiedRegistration;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Event\PasskeyRegistered;
 use Clavia\Domain\Authentication\Event\PasskeyRemoved;
 use Clavia\Domain\Authentication\Event\PasskeyRenamed;
+use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Authentication\Mfa\MfaFactor;
 use Clavia\Domain\Authentication\Mfa\MfaFactorType;
 use Clavia\Domain\Authentication\Passkey\CoseAlgorithm;
@@ -48,16 +54,21 @@ use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasskeyVerifier;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryAccountLinkStore;
+use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryExternalIdentityRepository;
+use ClaviaTest\Support\Fake\InMemoryLoginStateStore;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\InMemoryWebAuthnChallengeStore;
+use ClaviaTest\Support\Fake\RecordingMailer;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\TestMail;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -70,6 +81,8 @@ final class PasskeyRegistrationTest extends TestCase
     private InMemoryUserRepository $users;
     private InMemoryPasskeyRepository $passkeys;
     private InMemoryWebAuthnChallengeStore $ceremonies;
+    private InMemoryLoginStateStore $loginStates;
+    private RecordingMailer $mailer;
     private InMemoryTransactionManager $transactions;
     private InMemoryMfaFactorRepository $factors;
     private InMemoryRecoveryCodeRepository $recoveryCodes;
@@ -85,6 +98,8 @@ final class PasskeyRegistrationTest extends TestCase
         $this->users = new InMemoryUserRepository();
         $this->passkeys = new InMemoryPasskeyRepository();
         $this->ceremonies = new InMemoryWebAuthnChallengeStore($this->clock);
+        $this->loginStates = new InMemoryLoginStateStore($this->clock);
+        $this->mailer = new RecordingMailer();
         $this->transactions = new InMemoryTransactionManager();
         $this->factors = new InMemoryMfaFactorRepository($this->transactions);
         $this->recoveryCodes = new InMemoryRecoveryCodeRepository();
@@ -165,6 +180,54 @@ final class PasskeyRegistrationTest extends TestCase
         self::assertSame(10, $this->recoveryCodes->unusedCount($this->user->id));
         self::assertCount(1, $this->passkeys->ofUser($this->user->id));
         self::assertCount(1, $this->events->ofType(PasskeyRegistered::class));
+    }
+
+    public function testAPasskeyMadeOnTheWayToAnApplicationIsToldToItsOwner(): void
+    {
+        // docs/design/passkey-policies.md §7: the one signal an owner gets when someone else made it.
+        $this->user->recordEmailVerification(true, $this->clock->now());
+        $this->users->save($this->user);
+        $this->loginStates->put('held', new LoginState('/oauth2/authorize?client_id=spa'));
+
+        $outcome = $this->complete()($this->session(), $this->openCeremony(), '{}', 'Laptop', 'held');
+
+        self::assertInstanceOf(PasskeyAdded::class, $outcome);
+        self::assertCount(1, $this->mailer->sent);
+        self::assertSame('ada@example.com', $this->mailer->last()?->to);
+        self::assertSame(MailKind::PasskeyAdded, $this->mailer->last()?->content->kind);
+        self::assertStringContainsString('A passkey was added', $this->mailer->lastRendered()->subject ?? '');
+    }
+
+    public function testNothingIsMailedForAPasskeyMadeFromTheAccountPagesOrThatWasNotKept(): void
+    {
+        $this->user->recordEmailVerification(true, $this->clock->now());
+        $this->users->save($this->user);
+        $this->loginStates->put('held', new LoginState('/oauth2/authorize?client_id=spa'));
+
+        // One instance, so that each passkey gets its own id.
+        $complete = $this->complete();
+
+        // No held request, and one that names nothing: the account pages, after a full sign-in.
+        $complete($this->session(), $this->openCeremony(), '{}', 'Laptop');
+        $this->verifier->acceptRegistrationsAs($this->verified('second'));
+        $complete($this->session(), $this->openCeremony(), '{}', 'Phone', 'gone');
+        // A passkey that was refused is not announced.
+        $refused = $complete($this->session(), $this->openCeremony(), '{}', 'Phone again', 'held');
+
+        self::assertCount(2, $this->passkeys->ofUser($this->user->id));
+        self::assertSame(PasskeyNotAdded::AlreadyRegistered, $refused);
+        self::assertSame([], $this->mailer->sent);
+    }
+
+    public function testAnUnverifiedAddressIsNotMailed(): void
+    {
+        // It may be a stranger's mailbox.
+        $this->loginStates->put('held', new LoginState('/oauth2/authorize?client_id=spa'));
+
+        $outcome = $this->complete()($this->session(), $this->openCeremony(), '{}', 'Laptop', 'held');
+
+        self::assertInstanceOf(PasskeyAdded::class, $outcome);
+        self::assertSame([], $this->mailer->sent);
     }
 
     public function testAnAccountWithAnAuthenticatorAppGetsNoNewCodes(): void
@@ -438,6 +501,21 @@ final class PasskeyRegistrationTest extends TestCase
             $this->clock,
             $this->rp(),
             new RecentSignIn($this->clock, 600),
+            new EnrolmentNotice(
+                $this->loginStates,
+                $this->users,
+                new SendAccountLink(
+                    new InMemoryAccountLinkStore($this->clock),
+                    // A limit already spent: the notice must not depend on it.
+                    new EmailSendLimit(new InMemoryAttemptCounter($this->clock), 1, 'account'),
+                    $this->mailer,
+                    new AccountMail('clavia.test', 'https://auth.clavia.test', 86400, 1800),
+                    new SecretGenerator(new SeededRandomSource(8)),
+                    86400,
+                    1800,
+                    TestMail::languages(),
+                ),
+            ),
             $max,
             10,
         );

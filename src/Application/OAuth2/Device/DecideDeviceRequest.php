@@ -12,8 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\Device;
 
 use Clavia\Application\Authentication\EndUser;
-use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
-use Clavia\Application\Authentication\Mfa\BeginStepUp;
+use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
@@ -38,7 +37,9 @@ use Clavia\Domain\Shared\Clock;
  *
  * And, as at the authorization endpoint, the application's and the API's MFA policies
  * (docs/design/mfa-policies.md §5.4): allowing on one factor where more are required sends
- * the person to give another, or to set one up, and back to the same code. A device request
+ * the person to give another, or to set one up, and back to the same code; a passkey, where one
+ * is asked for (docs/design/passkey-policies.md §5.6). {@see AskForStrongerSignIn} orders it, as
+ * at the authorization endpoint. A device request
  * has no `acr_values`.
  */
 final readonly class DecideDeviceRequest
@@ -50,8 +51,7 @@ final readonly class DecideDeviceRequest
         private ResourceServerRepository $resourceServers,
         private RoleRepository $roles,
         private ConsentRepository $consents,
-        private BeginStepUp $beginStepUp,
-        private BeginEnrolmentOnTheWay $beginEnrolment,
+        private AskForStrongerSignIn $strongerSignIn,
         private Clock $clock,
         private DomainEvents $events,
     ) {
@@ -84,12 +84,10 @@ final readonly class DecideDeviceRequest
         if ($allow && ! $requirement->isMetBy($session->methods ?? [])) {
             // Back to the same code once the session is enough: the person allows it again.
             $returnTo = '/auth/device?' . http_build_query(['user_code' => $request->userCode->value]);
-            $stepUp = $session === null ? null : ($this->beginStepUp)($session, $requirement, $returnTo, $client->id);
-            $enrolment = $session === null || $stepUp !== null
-                ? null
-                : ($this->beginEnrolment)($session, $requirement, $returnTo, $client->id);
 
-            return new DeviceStrongerSignInRequired($stepUp, $enrolment);
+            return new DeviceStrongerSignInRequired(
+                $session === null ? null : ($this->strongerSignIn)($session, $requirement, $returnTo, $client->id),
+            );
         }
 
         $now = $this->clock->now();

@@ -6169,8 +6169,10 @@ components:
           who used one gives another without signing in again; someone with no second factor
           sets one up on the way, if their address is verified.
         - `phishing_resistant`: a sign-in with a passkey (the `acr` `phr`). A signed-in person
-          who holds a passkey uses it without signing in again. A recovery code never stands in
-          for it, and somebody with no passkey is refused
+          who holds a passkey uses it without signing in again, and a recovery code never stands
+          in for it. Somebody with no passkey makes one on the way: after the authenticator app
+          they hold, if any; with no second factor at all, only if their address is verified,
+          and they are mailed a notice. Anybody else is refused
           (`unmet_authentication_requirements`). Setting it on a server where passkeys are
           turned off is `422`, pointing at `/mfa_policy`: nobody could meet it.
 
