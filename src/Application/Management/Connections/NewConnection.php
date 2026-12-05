@@ -35,6 +35,7 @@ final readonly class NewConnection
         public bool $requireVerifiedEmail = false,
         public ?NewSamlConnection $saml = null,
         public bool $requireProvisioning = false,
+        public bool $offerPasskeys = false,
     ) {
     }
 

@@ -20,6 +20,8 @@ use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
+use Clavia\Application\Authentication\Passkey\OfferPasskey;
+use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Mfa\BeginStepUp;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
 use Clavia\Application\Authentication\Sessions;
@@ -55,6 +57,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
@@ -130,6 +133,7 @@ final class AuthorizeTest extends TestCase
             $this->sessions,
             new InMemoryPushedAuthorizationRequestStore(new FrozenClock()),
             $this->strongerSignIn($clock),
+            $this->noOffer($clock),
             new SecretGenerator($random),
             $random,
             $clock,
@@ -438,6 +442,7 @@ final class AuthorizeTest extends TestCase
             $this->sessions,
             new InMemoryPushedAuthorizationRequestStore(new FrozenClock()),
             $this->strongerSignIn(new FrozenClock()),
+            $this->noOffer(new FrozenClock()),
             new SecretGenerator($random),
             $random,
             new FrozenClock(),
@@ -850,6 +855,21 @@ final class AuthorizeTest extends TestCase
         }
 
         self::fail('The request was not refused outright.');
+    }
+
+    /** Passkeys are off here: nothing is offered. */
+    private function noOffer(Clock $clock): OfferPasskey
+    {
+        return new OfferPasskey(
+            new InMemoryUserRepository(),
+            $this->connections,
+            null,
+            new RecentSignIn($clock, 600),
+            new InMemoryAttemptCounter($clock),
+            $this->loginStates,
+            new SecretGenerator(new SeededRandomSource(6)),
+            30,
+        );
     }
 
     /** What a session short of a request is asked for; nothing here holds a second factor. */

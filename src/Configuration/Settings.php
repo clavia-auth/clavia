@@ -373,6 +373,13 @@ final readonly class Settings
          * factor after it would be redundant; off, it follows as after a password.
          */
         public bool $passkeySatisfiesMfa = true,
+        /**
+         * Days before an account that was offered a passkey after signing in is offered one again
+         * (docs/design/passkey-policies.md §5.4). Asking at every sign-in teaches people to dismiss
+         * it. Which connections offer is theirs to say (`offer_passkeys`).
+         */
+        #[Range(min: 1, max: 365)]
+        public int $passkeyOfferIntervalDays = 30,
         // ------------------------------------------------------------------
         // OAuth2
         // ------------------------------------------------------------------

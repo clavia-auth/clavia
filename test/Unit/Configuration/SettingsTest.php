@@ -594,6 +594,7 @@ final class SettingsTest extends TestCase
         self::assertSame(300, $settings->webauthnCeremonyLifetime);
         self::assertSame(10, $settings->passkeyMaxPerUser);
         self::assertSame(600, $settings->passkeyReauthWindow);
+        self::assertSame(30, $settings->passkeyOfferIntervalDays);
         self::assertTrue($settings->passkeySatisfiesMfa);
     }
 
@@ -676,6 +677,8 @@ final class SettingsTest extends TestCase
         yield 'too many passkeys' => ['CLAVIA_PASSKEY_MAX_PER_USER', '51'];
         yield 'a window too short' => ['CLAVIA_PASSKEY_REAUTH_WINDOW', '59'];
         yield 'a window too long' => ['CLAVIA_PASSKEY_REAUTH_WINDOW', '86401'];
+        yield 'no days between passkey offers' => ['CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS', '0'];
+        yield 'more than a year between passkey offers' => ['CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS', '366'];
     }
 
     public function testTheLanguagesAreEnglishAndFrenchWithEnglishTheDefault(): void

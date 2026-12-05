@@ -69,6 +69,7 @@ final readonly class ConnectionHandler implements RequestHandlerInterface
                     $body->bool('allow_sign_up'),
                     $body->bool('require_verified_email'),
                     $body->bool('require_provisioning'),
+                    $body->bool('offer_passkeys'),
                 );
 
                 return $this->responder->json(ManagementViews::connection($this->read->describe($connection)));

@@ -105,3 +105,15 @@ for (const ceremony of ceremonies) {
     });
   }
 }
+
+// An offer to make a passkey (docs/design/passkey-policies.md §5.4): its button shows only where the
+// browser can make one, and "Continue" then reads "Not now". The server decided the offer; this only
+// says whether this browser can take it up.
+if (webAuthn && typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function') {
+  for (const element of document.querySelectorAll('[data-webauthn-offer]')) {
+    element.hidden = false;
+  }
+  for (const element of document.querySelectorAll('[data-webauthn-no-offer]')) {
+    element.hidden = true;
+  }
+}

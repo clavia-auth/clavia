@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Shared\AccessTokenCredentials;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
+use Clavia\Application\Management\Connections\OfferPasskeysRefused;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
@@ -122,6 +123,12 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
             );
         } catch (Conflict | AlreadyExists | SystemApiProtected | BuiltInConnection $refusal) {
             return $this->responder->problem(new Problem(StatusCodeInterface::STATUS_CONFLICT, $refusal->getMessage()));
+        } catch (OfferPasskeysRefused $refusal) {
+            return $this->responder->problem(new Problem(
+                StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+                ContractViolation::REFUSED,
+                [['pointer' => '/offer_passkeys', 'detail' => $refusal->getMessage()]],
+            ));
         } catch (PolicyCannotBeMet $refusal) {
             // Wherever an operation takes `mfa_policy`, that is the member at fault.
             return $this->responder->problem(new Problem(

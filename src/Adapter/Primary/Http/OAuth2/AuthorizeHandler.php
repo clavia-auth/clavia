@@ -24,6 +24,7 @@ use Clavia\Application\OAuth2\Authorize\CodeIssued;
 use Clavia\Application\OAuth2\Authorize\ConsentRequired;
 use Clavia\Application\OAuth2\Authorize\EnrolmentRequired;
 use Clavia\Application\OAuth2\Authorize\LoginRequired;
+use Clavia\Application\OAuth2\Authorize\PasskeyOffered;
 use Clavia\Application\OAuth2\Authorize\PasskeySetupRequired;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\OAuth2\Authorize\StepUpRequired;
@@ -100,7 +101,7 @@ final readonly class AuthorizeHandler implements RequestHandlerInterface
             );
         }
 
-        if ($outcome instanceof PasskeySetupRequired) {
+        if ($outcome instanceof PasskeySetupRequired || $outcome instanceof PasskeyOffered) {
             return $this->responder->redirectWithinServer(PasskeyPages::setupAddress($outcome->loginState));
         }
 
