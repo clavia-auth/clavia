@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Passkey;
 
+use Clavia\Application\Authentication\Account\PasswordRemovalRule;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
@@ -27,6 +28,7 @@ final readonly class DescribePasskeys
         private UserRepository $users,
         private PasskeyRepository $passkeys,
         private int $maxPerUser,
+        private PasswordRemovalRule $passwordRemoval,
     ) {
     }
 
@@ -42,6 +44,7 @@ final readonly class DescribePasskeys
             $user->email,
             array_map(DescribedPasskey::of(...), $this->passkeys->ofUser($userId)),
             $this->maxPerUser,
+            $this->passwordRemoval->allows($user),
         );
     }
 }

@@ -422,3 +422,13 @@ Slice 2, a passkey on the way:
   one, and that address may be a stranger's.
 - **Somebody who may not replace a passkey** (a one-factor session, an account at its limit) is
   sent to `/auth/passkeys`, where one can be removed, rather than told so on the step-up page.
+
+Slice 4, removing a password:
+
+- **A session that typed the password cannot remove it, even with a passkey after it** (§5.5,
+  step 3): `amr` must hold `hwk` or `swk` and not `pwd`. §5.5 asked for the passkey; §7 forbids
+  "a session that typed the password it is about to remove", which a password then a passkey as
+  second factor is. The stricter reading wins: such a person signs in again with the passkey.
+- **A deactivated account is never offered it**, and the rule (`PasswordRemovalRule`) is one
+  class for the page and the use case.
+

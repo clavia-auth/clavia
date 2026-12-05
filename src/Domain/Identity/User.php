@@ -14,6 +14,7 @@ namespace Clavia\Domain\Identity;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Shared\InvalidValue;
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * An end user: a resource owner (RFC 6749 §1.1), and the subject of ID tokens.
@@ -242,6 +243,21 @@ final class User
     public function changePassword(#[\SensitiveParameter] string $passwordHash, DateTimeImmutable $now): void
     {
         $this->passwordHash = $passwordHash;
+        $this->updatedAt = $now;
+    }
+
+    /**
+     * Do without a password (docs/design/passkey-policies.md §5.5): the account signs in another
+     * way until a reset link gives it one again. Whether it may is the caller's to decide.
+     *
+     * @throws LogicException When there is no password to remove.
+     */
+    public function removePassword(DateTimeImmutable $now): void
+    {
+        if ($this->passwordHash === null) {
+            throw new LogicException('This account has no password to remove.');
+        }
+        $this->passwordHash = null;
         $this->updatedAt = $now;
     }
 

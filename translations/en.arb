@@ -363,6 +363,10 @@
   "passkeys.new_name": "New name",
   "passkeys.rename": "Rename",
   "passkeys.remove": "Remove",
+  "passkeys.password.heading": "Sign in with passkeys only",
+  "passkeys.password.hint": "Your passkeys can sign you in without a password, and a password that does not exist cannot be stolen. Sign in with a passkey, then remove your password here. A password reset gives you one back.",
+  "passkeys.password.remove": "Remove my password",
+  "passkeys.password.kept": "This account cannot do without its password.",
   "passkeys.at_limit": "This account has {limit} passkeys, as many as it may.",
   "@passkeys.at_limit": {
     "placeholders": {

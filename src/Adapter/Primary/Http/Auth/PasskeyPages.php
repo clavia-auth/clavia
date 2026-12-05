@@ -50,6 +50,11 @@ final class PasskeyPages
 
     public const string LAST_WAY_IN = 'passkeys.error.last_way_in';
 
+    public const string PASSWORD_KEPT = 'passkeys.password.kept';
+
+    /** Where the account's password is removed (docs/design/passkey-policies.md §5.5). */
+    public const string REMOVE_PASSWORD_PATH = '/auth/password/remove';
+
     private function __construct()
     {
     }
@@ -70,6 +75,7 @@ final class PasskeyPages
                 'passkeys' => array_map(self::row(...), $passkeys->passkeys),
                 'canAddAnother' => $passkeys->canAddAnother(),
                 'limit' => $passkeys->limit,
+                'mayRemovePassword' => $passkeys->mayRemovePassword,
             ],
             error: $error,
             status: $status,

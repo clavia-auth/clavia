@@ -19,6 +19,7 @@ use Clavia\Domain\Audit\AuditTarget;
 use Clavia\Domain\Identity\Event\IdentityUnlinked;
 use Clavia\Domain\Identity\Event\EmailVerified;
 use Clavia\Domain\Identity\Event\PasswordLinkSent;
+use Clavia\Domain\Identity\Event\PasswordRemoved;
 use Clavia\Domain\Identity\Event\PasswordReset;
 use Clavia\Domain\Identity\Event\UserChanged;
 use Clavia\Domain\Identity\Event\UserCreated;
@@ -54,6 +55,7 @@ final readonly class DirectoryTrail implements EventSubscriber
             UserSignedUp::class => $this->userSignedUp(...),
             EmailVerified::class => $this->emailVerified(...),
             PasswordReset::class => $this->passwordReset(...),
+            PasswordRemoved::class => $this->passwordRemoved(...),
             PasswordLinkSent::class => $this->passwordLinkSent(...),
             UserChanged::class => $this->userChanged(...),
             UserDeleted::class => $this->userDeleted(...),
@@ -100,6 +102,15 @@ final readonly class DirectoryTrail implements EventSubscriber
     {
         $this->audit->record(
             AuditEventType::UserPasswordReset,
+            AuditTarget::user($event->userId),
+            actor: Actor::person($event->userId),
+        );
+    }
+
+    private function passwordRemoved(PasswordRemoved $event): void
+    {
+        $this->audit->record(
+            AuditEventType::UserPasswordRemoved,
             AuditTarget::user($event->userId),
             actor: Actor::person($event->userId),
         );

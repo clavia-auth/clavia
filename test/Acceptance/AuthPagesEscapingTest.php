@@ -323,6 +323,7 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                     new DateTimeImmutable('2026-01-16T10:00:00Z'),
                 )],
                 10,
+                mayRemovePassword: true,
             ),
             self::message(),
             StatusCodeInterface::STATUS_BAD_REQUEST,

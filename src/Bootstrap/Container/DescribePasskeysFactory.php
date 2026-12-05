@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Authentication\Account\PasswordRemovalRule;
 use Clavia\Application\Authentication\Passkey\DescribePasskeys;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
@@ -30,6 +31,9 @@ final class DescribePasskeysFactory
         $max = $settings->passkeyMaxPerUser;
         assert($max > 0);
 
-        return new DescribePasskeys($users, $passkeys, $max);
+        /** @var PasswordRemovalRule $passwordRemoval */
+        $passwordRemoval = $container->get(PasswordRemovalRule::class);
+
+        return new DescribePasskeys($users, $passkeys, $max, $passwordRemoval);
     }
 }

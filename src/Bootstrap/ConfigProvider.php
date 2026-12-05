@@ -183,7 +183,9 @@ use Clavia\Application\Authentication\Account\AccountMail;
 use Clavia\Application\Authentication\Account\ConfirmEmail;
 use Clavia\Application\Authentication\Account\DescribeAccountLink;
 use Clavia\Application\Authentication\Account\DescribeSignUpPage;
+use Clavia\Application\Authentication\Account\PasswordRemovalRule;
 use Clavia\Application\Authentication\Account\PasswordScreen;
+use Clavia\Application\Authentication\Account\RemovePassword;
 use Clavia\Application\Authentication\Account\RequestPasswordReset;
 use Clavia\Application\Authentication\Account\ResetPassword;
 use Clavia\Application\Authentication\Account\SendAccountLink;
@@ -778,6 +780,8 @@ final class ConfigProvider
                     DescribePasskeys::class => Container\DescribePasskeysFactory::class,
                     RenamePasskey::class => Container\RenamePasskeyFactory::class,
                     RemovePasskey::class => Container\RemovePasskeyFactory::class,
+                    RemovePassword::class => Container\RemovePasswordFactory::class,
+                    PasswordRemovalRule::class => Container\PasswordRemovalRuleFactory::class,
                     RecentSignIn::class => Container\RecentSignInFactory::class,
                     RelyingParty::class => Container\RelyingPartyFactory::class,
                     UserMfaHandler::class => Container\UserMfaHandlerFactory::class,
