@@ -19,10 +19,17 @@ namespace Clavia\Domain\OAuth2\Dpop;
  * No PS256: the verification library implements RSA-PSS in pure PHP, at about a second of CPU
  * per proof, and a proof's signature is checked before anything else, so anyone could make the
  * token endpoint burn a second per request with forged proofs. RS256 covers RSA keys.
+ *
+ * Two names for one Edwards algorithm (§12): RFC 9864's fully specified `Ed25519`, and the
+ * polymorphic `EdDSA` it deprecates (§4.1.2). Both are PureEdDSA over Ed25519 with an `OKP` key on
+ * that curve, the same signature; only the name differs. `Ed25519` comes first, so a client taking
+ * the first Edwards name it knows takes the new one.
  */
 enum DpopAlgorithm: string
 {
     case ES256 = 'ES256';
+    case Ed25519 = 'Ed25519';
+    /** Deprecated (RFC 9864 §4.1.2): accepted until Clavia 1.0.0, then removed (dpop.md §12.2). */
     case EdDSA = 'EdDSA';
     case RS256 = 'RS256';
 

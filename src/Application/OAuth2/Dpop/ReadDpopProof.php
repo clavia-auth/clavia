@@ -11,9 +11,11 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\Dpop;
 
+use Clavia\Application\Metrics\Metric;
 use Clavia\Application\Port\DpopNonces;
 use Clavia\Application\Port\DpopProofVerifier;
 use Clavia\Application\Port\DpopReplayCache;
+use Clavia\Application\Port\Metrics;
 use Clavia\Domain\OAuth2\Dpop\DpopProof;
 use Clavia\Domain\OAuth2\Dpop\DpopRefusal;
 use Clavia\Domain\OAuth2\Dpop\ProofRequirement;
@@ -37,6 +39,7 @@ final readonly class ReadDpopProof
         private DpopNonces $nonces,
         private Clock $clock,
         private int $lifetimeSeconds,
+        private Metrics $metrics,
     ) {
     }
 
@@ -69,6 +72,9 @@ final readonly class ReadDpopProof
         if (! $this->replays->claim($proof->thumbprint, $proof->jti, $remembered)) {
             throw OAuth2Error::invalidDpopProof(DpopRefusal::Replayed->value);
         }
+        // Counted once accepted, by the name it used: what tells an operator whether any client still
+        // sends the deprecated `EdDSA` before it goes (docs/design/dpop.md §12.2).
+        $this->metrics->count(Metric::DpopProofs, ['algorithm' => $proof->algorithm->value]);
 
         return $proof;
     }

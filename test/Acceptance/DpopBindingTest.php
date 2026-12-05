@@ -195,6 +195,27 @@ final class DpopBindingTest extends AcceptanceTestCase
         self::assertSame('DPoP', self::json($withItsKey)['token_type']);
     }
 
+    /** The key, not its algorithm's name, is what a family is bound to (RFC 8037 §2, RFC 7638 §3.2). */
+    public function testAFamilyBoundByAnEd25519ProofIsRefreshedWithAnEdDsaOneFromTheSameKey(): void
+    {
+        $this->loggedIn();
+        $this->refreshingClient();
+        $owner = DpopClient::ed25519();
+        $refresh = $this->boundTokens($owner)['refresh_token'];
+        self::assertIsString($refresh);
+
+        $refresh = fn (?string $proof): ResponseInterface => $this->post(
+            '/oauth2/token',
+            ['grant_type' => 'refresh_token', 'client_id' => self::TEST_CLIENT_ID, 'refresh_token' => $refresh],
+            headers: self::dpop($proof),
+        );
+
+        $refreshed = $this->send($owner->as('EdDSA'), self::TOKEN, $refresh);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $refreshed->getStatusCode(), (string) $refreshed->getBody());
+        self::assertSame('DPoP', self::json($refreshed)['token_type']);
+    }
+
     public function testAConfidentialClientsRefreshTokenIsBoundToItsAuthenticationInstead(): void
     {
         $this->loggedIn();

@@ -24,6 +24,7 @@ enum Metric
     case OAuthErrors;
     case Mail;
     case RequestDuration;
+    case DpopProofs;
 
     public function name(): string
     {
@@ -34,6 +35,7 @@ enum Metric
             self::OAuthErrors => 'clavia_oauth_errors_total',
             self::Mail => 'clavia_mail_total',
             self::RequestDuration => 'clavia_http_request_duration_seconds',
+            self::DpopProofs => 'clavia_dpop_proofs_total',
         };
     }
 
@@ -46,6 +48,7 @@ enum Metric
             self::OAuthErrors => 'OAuth error answers, at the authorization endpoint or the endpoints machines call.',
             self::Mail => 'Mail handed to the mail server, by outcome.',
             self::RequestDuration => 'HTTP requests, by route, method and status, and how long they took.',
+            self::DpopProofs => 'DPoP proofs accepted, by the algorithm they named.',
         };
     }
 
@@ -68,6 +71,7 @@ enum Metric
             self::OAuthErrors => ['endpoint', 'error'],
             self::Mail => ['outcome'],
             self::RequestDuration => ['route', 'method', 'status'],
+            self::DpopProofs => ['algorithm'],
         };
     }
 

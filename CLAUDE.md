@@ -569,9 +569,11 @@ for the sign-in page, consent or a step-up. Discovery names the endpoint;
 
 A request to the token endpoint may carry a DPoP proof (RFC 9449, design in `docs/design/dpop.md`):
 a JWT in the `DPoP` header, signed by a key the client holds. `ReadDpopProof` is the one door:
-exactly one header; the cryptography in `JoseDpopProofVerifier` (`typ: dpop+jwt`; ES256, EdDSA or
-RS256 with a key of the matching type; no private member; never PS256, whose pure-PHP
-verification costs a second); the request in `ProofRequirement` (`htm`; `htu` against this
+exactly one header; the cryptography in `JoseDpopProofVerifier` (`typ: dpop+jwt`; ES256, Ed25519,
+EdDSA or RS256 with a key of the matching type, both Edwards names an Ed25519 key, `EdDSA` deprecated
+by RFC 9864 and verified by the verify-only `PolymorphicEdDsa` until 1.0.0 (`dpop.md` §12), a key's
+own `alg` the header's; no private member; never PS256, whose pure-PHP verification costs a second;
+each proof accepted counted by algorithm, `clavia_dpop_proofs_total`); the request in `ProofRequirement` (`htm`; `htu` against this
 server's own URL, normalised, never the `Host`; `iat` within `CLAVIA_DPOP_PROOF_LIFETIME` and
 5 s ahead; `ath` and the bound key where a token is presented); the server's nonce
 (`DpopNonces`, one per `CLAVIA_DPOP_NONCE_LIFETIME`, the previous one accepted; `use_dpop_nonce`

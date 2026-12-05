@@ -14,6 +14,8 @@ namespace ClaviaTest\Support;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWK;
 use Jose\Component\KeyManagement\JWKFactory;
+use Jose\Component\Signature\Algorithm\Ed25519;
+use Jose\Component\Signature\Algorithm\Ed448;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\Algorithm\HS256;
 use Jose\Component\Signature\Algorithm\RS256;
@@ -40,6 +42,24 @@ final class DpopClient
     public static function edDsa(): self
     {
         return new self(new JWKFactory()->okp('Ed25519'), 'EdDSA');
+    }
+
+    /** RFC 9864's fully specified name for the same Ed25519 signature. */
+    public static function ed25519(): self
+    {
+        return new self(new JWKFactory()->okp('Ed25519'), 'Ed25519');
+    }
+
+    /** An OKP key on another curve, under the given name: what a verifier must refuse. */
+    public static function okp(string $curve, string $algorithm): self
+    {
+        return new self(new JWKFactory()->okp($curve), $algorithm);
+    }
+
+    /** The same key, making its proofs under another algorithm's name (RFC 9864 §5: only `alg` differs). */
+    public function as(string $algorithm): self
+    {
+        return new self($this->key, $algorithm);
     }
 
     public static function rs256(int $bits = 2048): self
@@ -90,7 +110,8 @@ final class DpopClient
         $payload = array_filter($claims + $payload, static fn (mixed $value): bool => $value !== null);
         $header = $headers + ['typ' => 'dpop+jwt', 'alg' => $this->algorithm, 'jwk' => $this->key->toPublic()->all()];
 
-        $jws = new JWSBuilder(new AlgorithmManager([new ES256(), new EdDsaSigner(), new RS256(), new HS256()]))
+        $algorithms = [new ES256(), new Ed25519(), new Ed448(), new EdDsaSigner(), new RS256(), new HS256()];
+        $jws = new JWSBuilder(new AlgorithmManager($algorithms))
             ->withPayload(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))
             ->addSignature($this->key, $header)
             ->build();

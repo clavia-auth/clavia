@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use Clavia\Application\Metrics\NoMetrics;
 use ClaviaTest\Support\Fake\FakeDpopProofVerifier;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
@@ -65,6 +66,7 @@ final class IssueTokenTest extends TestCase
             new InMemoryDpopNonces($clock),
             $clock,
             60,
+            new NoMetrics(),
         );
         $this->authenticator = new ClientAuthenticator($this->clients, new FakePasswordHasher(), $this->throttle);
     }

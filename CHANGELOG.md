@@ -8,6 +8,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **DPoP proofs may be signed with `Ed25519`** (#320, RFC 9864, `docs/design/dpop.md` §12): the fully specified name
+  for the Ed25519 signature, beside `ES256` and `RS256`. Discovery's `dpop_signing_alg_values_supported` and the
+  `DPoP` challenge's `algs` now list `ES256 Ed25519 EdDSA RS256`. A token bound under one Edwards name is used under
+  the other with the same key. A new metric, `clavia_dpop_proofs_total{algorithm}`, counts the proofs accepted.
+
 - **An application or an API can ask for a passkey** (#308, #309, `docs/design/passkey-policies.md`).
   `mfa_policy` takes a third value, `phishing_resistant`, beside `optional` and `required`: only a sign-in that
   used a passkey is let in (the `acr` `phr`), through the application or for a token of the API, the Management
@@ -87,6 +92,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   that alone, without guessing from a missing claim, and a token is now named the same way in both forms
   (clavia-auth/clavia-php#15). A resource server that told machine tokens apart by the absence of `sub` compares
   `sub` with `client_id` instead.
+
+### Deprecated
+
+- **`EdDSA` for DPoP proofs** (#320): RFC 9864 deprecates the name for `Ed25519`. Clavia still accepts it from an
+  Ed25519 key, and removes it in 1.0.0. `clavia_dpop_proofs_total{algorithm="EdDSA"}` tells whether a client still
+  sends it.
 
 ## [0.6.1] - 2026-11-28
 
