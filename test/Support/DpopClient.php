@@ -14,7 +14,6 @@ namespace ClaviaTest\Support;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWK;
 use Jose\Component\KeyManagement\JWKFactory;
-use Jose\Component\Signature\Algorithm\EdDSA;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\Algorithm\HS256;
 use Jose\Component\Signature\Algorithm\RS256;
@@ -35,12 +34,12 @@ final class DpopClient
 
     public static function es256(): self
     {
-        return new self(JWKFactory::createECKey('P-256'), 'ES256');
+        return new self(new JWKFactory()->ec('P-256'), 'ES256');
     }
 
     public static function edDsa(): self
     {
-        return new self(JWKFactory::createOKPKey('Ed25519'), 'EdDSA');
+        return new self(new JWKFactory()->okp('Ed25519'), 'EdDSA');
     }
 
     public static function rs256(int $bits = 2048): self
@@ -54,7 +53,7 @@ final class DpopClient
         /** @var array<int, JWK> $keys */
         static $keys = [];
 
-        return $keys[$bits] ??= JWKFactory::createRSAKey($bits);
+        return $keys[$bits] ??= new JWKFactory()->rsa($bits);
     }
 
     /** The RFC 7638 thumbprint of the public key: what `cnf.jkt` must say. */
@@ -91,8 +90,7 @@ final class DpopClient
         $payload = array_filter($claims + $payload, static fn (mixed $value): bool => $value !== null);
         $header = $headers + ['typ' => 'dpop+jwt', 'alg' => $this->algorithm, 'jwk' => $this->key->toPublic()->all()];
 
-        $jws = new JWSBuilder(new AlgorithmManager([new ES256(), new EdDSA(), new RS256(), new HS256()]))
-            ->create()
+        $jws = new JWSBuilder(new AlgorithmManager([new ES256(), new EdDsaSigner(), new RS256(), new HS256()]))
             ->withPayload(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))
             ->addSignature($this->key, $header)
             ->build();

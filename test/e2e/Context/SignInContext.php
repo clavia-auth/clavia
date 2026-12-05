@@ -193,7 +193,7 @@ final class SignInContext implements Context
         $keys = JWKSet::createFromJson((string) $jwks->getBody());
 
         $jws = new CompactSerializer()->unserialize((string) $this->tokens['id_token']);
-        $verified = new JWSVerifier(new AlgorithmManager([new RS256()]))->verifyWithKeySet($jws, $keys, 0);
+        $verified = new JWSVerifier(new AlgorithmManager([new RS256()]))->verify($jws, $keys, 0)->isVerified();
         Check::that($verified, 'the ID token does not verify against the JWKS fetched over TLS');
 
         /** @var array<string, mixed> $claims */
