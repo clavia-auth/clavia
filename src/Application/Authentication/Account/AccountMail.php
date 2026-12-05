@@ -114,6 +114,20 @@ final readonly class AccountMail
     }
 
     /**
+     * The notice that a passkey was made on the way to an application
+     * (docs/design/passkey-policies.md §7): if it was not the owner, someone can sign in as them,
+     * and a new password, which signs every session out, is where putting that right starts.
+     *
+     * @param non-empty-string $email
+     */
+    public function passkeyAdded(string $email, Language $language): OutgoingMail
+    {
+        return $this->mail($email, $language, MailKind::PasskeyAdded, [
+            'link' => rtrim($this->issuer, '/') . self::FORGOT_PATH,
+        ]);
+    }
+
+    /**
      * @param non-empty-string $path
      * @param non-empty-string $token
      */

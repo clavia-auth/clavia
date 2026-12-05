@@ -14,6 +14,7 @@
  * @var bool        $stepUp           Whether a request already signed in to asks for more.
  * @var string|null $application      Who asks, when the request names an application.
  * @var string|null $passkeyOptions   The ceremony's options as JSON, when a passkey can answer.
+ * @var bool        $replacePasskey   Whether to offer making another passkey, to whoever cannot use theirs.
  * @var string      $recoveryPath     Where the recovery screen is.
  */
 ?>
@@ -47,6 +48,13 @@
 <?= $this->partial('partial::code-field', ['label' => $this->t($recoveryScreen ? 'mfa.recovery_code' : 'mfa.code')]) ?>
 
       <button type="submit"<?php if ($passkeyOptions !== null): ?> class="secondary"<?php endif ?>><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
+    </form>
+<?php endif ?>
+<?php if ($replacePasskey): ?>
+    <form method="post" action="/auth/mfa/passkey/new">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
+      <p class="hint"><?= $this->escapeHtml($this->t('mfa.challenge.passkey_lost')) ?></p>
+      <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('mfa.challenge.add_passkey')) ?></button>
     </form>
 <?php endif ?>
 <?php if ($lostDevice): ?>

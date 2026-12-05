@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Mfa;
 
+use Clavia\Application\Authentication\SignIn\HeldSignInRequest;
+use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LocalPath;
 use Clavia\Domain\Client\ClientRepository;
@@ -37,7 +39,23 @@ final readonly class DescribeEnrolmentOnTheWay
         }
         $client = $held->clientId === null ? null : $this->clients->find($held->clientId);
 
-        return new EnrolmentOnTheWay($loginState, $client?->name, $client?->redirectOrigins() ?? []);
+        return new EnrolmentOnTheWay(
+            $loginState,
+            $client?->name,
+            $client?->redirectOrigins() ?? [],
+            $held->passkeySetup,
+            $client?->id,
+        );
+    }
+
+    /**
+     * What a page opened for `$loginState` answers when that request is gone: where its application
+     * starts a sign-in, if the store still remembers which it was (#218, #219). Null while the request
+     * is there, or when the page names none.
+     */
+    public function expired(#[\SensitiveParameter] ?string $loginState): ?SignInRequestExpired
+    {
+        return HeldSignInRequest::expired($this->loginStates, $this->clients, $loginState);
     }
 
     /**

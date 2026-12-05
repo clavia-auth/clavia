@@ -55,7 +55,13 @@ use Psr\Http\Server\RequestHandlerInterface;
  * **On the way** to an application requiring a second factor (docs/design/mfa-policies.md §5.3),
  * making a passkey carries the held request's `state`, and once it is made the browser goes back
  * to that request — past the recovery codes, when the passkey brought some — where the step-up
- * asks for it. The sign-in needed for making one recently is still needed.
+ * asks for it. The sign-in needed for making one recently is still needed: somebody who signed in
+ * too long ago does so again, and comes back to the page that held the request.
+ *
+ * - `GET /auth/passkeys/setup?state=…`: where a request asking for a passkey sends somebody who
+ *   holds none (docs/design/passkey-policies.md §5.2). It says who asks and leads to
+ *   `POST /auth/passkeys/new`; a handle that names nothing any more is the "sign-in expired"
+ *   answer, as on the login page.
  */
 final readonly class PasskeysHandler implements RequestHandlerInterface
 {
@@ -76,25 +82,39 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $path = $request->getUri()->getPath();
+        $form = $request->getMethod() === RequestMethodInterface::METHOD_POST
+            ? RequestParameterReader::form($request)
+            : null;
+        // The held request this page is on the way to: named by the setup page's address, carried by
+        // the forms after it.
+        $state = match (true) {
+            $form !== null => $form->get('state'),
+            $path === PasskeyPages::SETUP_PATH => RequestParameterReader::query($request)->get('state'),
+            default => null,
+        };
+        $onTheWay = ($this->onTheWay)($state);
+        if ($form === null && $path === PasskeyPages::SETUP_PATH && $onTheWay?->passkeySetup === null) {
+            return $this->nothingToSetUpFor($request, $state);
+        }
+
         $session = ($this->resolveEndUser)->bySession(
             RequestCookies::first($request, $this->cookies->sessionCookieName),
         )?->session;
         if ($session === null) {
-            return $this->signInFirst();
+            return $this->signInFirst($onTheWay);
         }
 
-        if ($request->getMethod() !== RequestMethodInterface::METHOD_POST) {
-            return $this->list($request, $session);
+        if ($form === null) {
+            return $onTheWay !== null && $path === PasskeyPages::SETUP_PATH
+                ? $this->responder->page($request, PasskeyPages::setup($onTheWay))
+                : $this->list($request, $session);
         }
-        $form = RequestParameterReader::form($request);
         if (! CsrfToken::isValid($request, $form->get('csrf_token'))) {
             return $this->responder->redirect(PasskeyPages::PATH);
         }
         /** @var mixed $passkeyId */
         $passkeyId = $request->getAttribute('passkey_id');
-        $path = $request->getUri()->getPath();
-
-        $onTheWay = ($this->onTheWay)($form->get('state'));
 
         return match (true) {
             $path === PasskeyPages::PATH . '/new' => $this->begin($request, $session, $onTheWay),
@@ -119,6 +139,21 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         };
     }
 
+    /**
+     * The setup page asked for with a handle that holds no request for a passkey: gone, and its
+     * application is where to start again; or never one, and the account's passkeys are all there is.
+     */
+    private function nothingToSetUpFor(
+        ServerRequestInterface $request,
+        #[\SensitiveParameter] ?string $state,
+    ): ResponseInterface {
+        $expired = $this->onTheWay->expired($state);
+
+        return $expired === null
+            ? $this->responder->redirect(PasskeyPages::PATH)
+            : $this->responder->expired($request, $expired);
+    }
+
     private function list(
         ServerRequestInterface $request,
         Session $session,
@@ -141,7 +176,7 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
 
         return match (true) {
             $options === null => $this->responder->redirect('/auth/login'),
-            $options instanceof SignInAgain => $this->signInFirst(),
+            $options instanceof SignInAgain => $this->signInFirst($onTheWay),
             $options instanceof PasskeyLimitReached => $this->list(
                 $request,
                 $session,
@@ -164,11 +199,18 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         ?EnrolmentOnTheWay $onTheWay,
     ): ResponseInterface {
         $handle = RequestCookies::first($request, AuthCookies::WEBAUTHN) ?? '';
-        $outcome = ($this->complete)($session, $handle, $credential, $name);
+        $outcome = ($this->complete)(
+            $session,
+            $handle,
+            $credential,
+            $name,
+            $onTheWay?->loginState,
+            $this->responder->language($request),
+        );
         $spent = [$this->cookies->expireWebAuthn()];
 
         return match (true) {
-            $outcome instanceof SignInAgain => $this->signInFirst(),
+            $outcome instanceof SignInAgain => $this->signInFirst($onTheWay),
             $outcome instanceof PasskeyLimitReached => $this->list(
                 $request,
                 $session,
@@ -242,10 +284,24 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         };
     }
 
-    /** To the login page, holding this page as where to come back to. */
-    private function signInFirst(): ResponseInterface
+    /**
+     * To the login page, holding where to come back to: this page, or — on the way to an
+     * application — the page that holds its request, so that signing in again does not lose it.
+     * The login page then offers the connections that application enables.
+     */
+    private function signInFirst(?EnrolmentOnTheWay $onTheWay = null): ResponseInterface
     {
-        $handle = ($this->requireSignIn)(LocalPath::fromString(PasskeyPages::PATH));
+        $returnTo = match (true) {
+            $onTheWay === null => PasskeyPages::PATH,
+            $onTheWay->passkeySetup !== null => PasskeyPages::setupAddress($onTheWay->loginState),
+            default => MfaPages::SETTINGS_PATH . '?' . http_build_query(
+                ['state' => $onTheWay->loginState],
+                '',
+                '&',
+                PHP_QUERY_RFC3986,
+            ),
+        };
+        $handle = ($this->requireSignIn)(LocalPath::fromString($returnTo), $onTheWay?->clientId);
 
         return $this->responder->redirect(
             '/auth/login?' . http_build_query(['state' => $handle], '', '&', PHP_QUERY_RFC3986),

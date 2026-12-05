@@ -182,6 +182,8 @@ return static function (Application $app, ContainerInterface $container): void {
     $app->route('/auth/mfa', MfaChallengeHandler::class, $getAndPost, 'auth.mfa');
     if ($settings->passkeysEnabled) {
         $app->post('/auth/mfa/passkey', MfaChallengeHandler::class, 'auth.mfa.passkey');
+        // Somebody asked for a passkey who cannot use theirs: on to making another.
+        $app->post('/auth/mfa/passkey/new', MfaChallengeHandler::class, 'auth.mfa.passkey.new');
         // Signing in with a passkey, from the login page's autofill or its button.
         $app->post('/auth/passkey', PasskeySignInHandler::class, 'auth.passkey');
     }
@@ -193,6 +195,8 @@ return static function (Application $app, ContainerInterface $container): void {
     if ($settings->passkeysEnabled) {
         $app->route('/auth/passkeys', PasskeysHandler::class, $getAndPost, 'auth.passkeys');
         $app->post('/auth/passkeys/new', PasskeysHandler::class, 'auth.passkeys.new');
+        // Where a request asking for a passkey sends somebody who holds none.
+        $app->get('/auth/passkeys/setup', PasskeysHandler::class, 'auth.passkeys.setup');
         $app->post('/auth/passkeys/{passkey_id}/name', PasskeysHandler::class, 'auth.passkeys.name');
         $app->post('/auth/passkeys/{passkey_id}/remove', PasskeysHandler::class, 'auth.passkeys.remove');
     }

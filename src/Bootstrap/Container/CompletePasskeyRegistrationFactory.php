@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Authentication\Mfa\EnrolmentNotice;
 use Clavia\Application\Authentication\Passkey\CompletePasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Port\DomainEvents;
@@ -52,6 +53,8 @@ final class CompletePasskeyRegistrationFactory
         $relyingParty = $container->get(RelyingParty::class);
         /** @var RecentSignIn $recentSignIn */
         $recentSignIn = $container->get(RecentSignIn::class);
+        /** @var EnrolmentNotice $notice */
+        $notice = $container->get(EnrolmentNotice::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         $max = $settings->passkeyMaxPerUser;
@@ -70,6 +73,7 @@ final class CompletePasskeyRegistrationFactory
             $clock,
             $relyingParty,
             $recentSignIn,
+            $notice,
             $max,
             $codes,
         );

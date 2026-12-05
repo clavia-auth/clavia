@@ -219,6 +219,11 @@ final class MfaPoliciesTest extends AcceptanceTestCase
             'state' => self::stateIn($page),
         ]);
         self::assertSame(StatusCodeInterface::STATUS_OK, $codes->getStatusCode(), (string) $codes->getBody());
+        // The owner is told, as for an authenticator app set up on the way (§7).
+        $mail = $this->container()->get(MailOutbox::class)->recent(1)[0] ?? null;
+        self::assertNotNull($mail);
+        self::assertSame(self::TEST_USER_EMAIL, $mail->to);
+        self::assertStringContainsString('A passkey was added', $mail->subject);
 
         // Back to the request, where the step-up asks for the passkey just made.
         $continued = $this->post('/auth/mfa/enroll/continue', [

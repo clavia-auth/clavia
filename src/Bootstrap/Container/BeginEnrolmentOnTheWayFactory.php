@@ -37,6 +37,9 @@ final class BeginEnrolmentOnTheWayFactory
         /** @var SecretGenerator $secrets */
         $secrets = $container->get(SecretGenerator::class);
 
-        return new BeginEnrolmentOnTheWay($users, $factors, $passkeys, $loginStates, $secrets);
+        $max = $settings->passkeyMaxPerUser;
+        assert($max > 0);
+
+        return new BeginEnrolmentOnTheWay($users, $factors, $passkeys, $loginStates, $secrets, $max);
     }
 }

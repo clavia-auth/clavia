@@ -95,6 +95,8 @@ final class MfaPages
                 // A step-up says who asks for more, and why the person signed in is asked again.
                 'stepUp' => $page->stepUp,
                 'application' => $page->application,
+                // For somebody who cannot use the passkey a step-up asks for, and has nothing else to give.
+                'replacePasskey' => $page->replacePasskey && ! $recoveryScreen,
                 'passkeyOptions' => $recoveryScreen || $passkey === null
                     ? null
                     : json_encode(PasskeyPages::requestOptions($passkey), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),

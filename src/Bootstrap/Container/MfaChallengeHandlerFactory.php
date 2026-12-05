@@ -18,6 +18,7 @@ use Clavia\Application\Authentication\Mfa\BeginPasskeySecondFactor;
 use Clavia\Application\Authentication\Mfa\CompletePasskeySecondFactor;
 use Clavia\Application\Authentication\Mfa\CompleteSecondFactor;
 use Clavia\Application\Authentication\Mfa\DescribeSecondFactorPage;
+use Clavia\Application\Authentication\Mfa\ReplaceLostPasskey;
 use Psr\Container\ContainerInterface;
 
 final class MfaChallengeHandlerFactory
@@ -32,11 +33,21 @@ final class MfaChallengeHandlerFactory
         $beginPasskey = $container->get(BeginPasskeySecondFactor::class);
         /** @var CompletePasskeySecondFactor $completePasskey */
         $completePasskey = $container->get(CompletePasskeySecondFactor::class);
+        /** @var ReplaceLostPasskey $replacePasskey */
+        $replacePasskey = $container->get(ReplaceLostPasskey::class);
         /** @var AuthPageResponder $responder */
         $responder = $container->get(AuthPageResponder::class);
         /** @var AuthCookies $cookies */
         $cookies = $container->get(AuthCookies::class);
 
-        return new MfaChallengeHandler($describe, $complete, $beginPasskey, $completePasskey, $responder, $cookies);
+        return new MfaChallengeHandler(
+            $describe,
+            $complete,
+            $beginPasskey,
+            $completePasskey,
+            $replacePasskey,
+            $responder,
+            $cookies,
+        );
     }
 }

@@ -8,14 +8,25 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
-- **An application or an API can ask for a passkey** (#308, `docs/design/passkey-policies.md`). `mfa_policy`
-  takes a third value, `phishing_resistant`, beside `optional` and `required`: only a sign-in that used a passkey
-  is let in (the `acr` `phr`), through the application or for a token of the API, the Management API included,
-  which then challenges with `acr_values="phr"`. Somebody who holds a passkey is asked for it without signing in
-  again; a recovery code never stands in for it. **Somebody with no passkey is refused**
-  (`unmet_authentication_requirements`) until a later release lets them make one on the way, so turn it on only
-  where the people concerned already have one. Setting it on a server with passkeys turned off is refused (`422`
-  at `/mfa_policy`). Migration `0054` widens two checks and changes no row.
+- **An application or an API can ask for a passkey** (#308, #309, `docs/design/passkey-policies.md`).
+  `mfa_policy` takes a third value, `phishing_resistant`, beside `optional` and `required`: only a sign-in that
+  used a passkey is let in (the `acr` `phr`), through the application or for a token of the API, the Management
+  API included, which then challenges with `acr_values="phr"`. Somebody who holds a passkey is asked for it
+  without signing in again; a recovery code never stands in for it. Setting it on a server with passkeys turned
+  off is refused (`422` at `/mfa_policy`). Migration `0054` widens two checks and changes no row.
+
+  **Somebody with no passkey makes one on the way**, so the policy locks nobody out the day it is turned on: a
+  page says which application asks, and the request goes on once the passkey is made and used. Who may: a person
+  who has just given every factor they hold (an authenticator app's code is asked first), or, with no second
+  factor at all, a person whose address is verified. Nobody else: an account with no second factor and an
+  unverified address is refused (`unmet_authentication_requirements`), so verify addresses before requiring
+  passkeys of a pool that does not. Somebody who lost their passkey signs in with a recovery code and adds
+  another from the page that asks for it.
+
+- **A passkey made on the way to an application is mailed to its owner** (#309): the notice an authenticator
+  app set up on the way already sent, which a passkey did not. It is the one signal an owner gets if somebody
+  holding their password made it. Sent to a verified address, outside the send limit, and never for a passkey
+  added from the account's own pages.
 
 - **The recovery codes can be copied or saved** (#299), on the one page that shows them. A person told these
   are the only copy they will get was left to select ten codes with the mouse; the page now has Copy and

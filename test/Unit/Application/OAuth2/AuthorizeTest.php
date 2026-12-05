@@ -18,6 +18,7 @@ use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use Clavia\Application\Authentication\EndUser;
+use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
 use Clavia\Application\Authentication\Mfa\BeginStepUp;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
@@ -47,6 +48,7 @@ use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\Audience;
+use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -127,23 +129,7 @@ final class AuthorizeTest extends TestCase
             new ConnectionAccess($this->connections, new FakeIdentityProviders(), new RecordingMailer(false)),
             $this->sessions,
             new InMemoryPushedAuthorizationRequestStore(new FrozenClock()),
-            new BeginStepUp(
-                new InMemoryMfaChallengeStore($clock),
-                new SecondFactors(
-                    new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
-                    new InMemoryRecoveryCodeRepository(),
-                    null,
-                ),
-                new SecretGenerator(new SeededRandomSource(4)),
-                300,
-            ),
-            new BeginEnrolmentOnTheWay(
-                new InMemoryUserRepository(),
-                new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
-                null,
-                $this->loginStates,
-                new SecretGenerator(new SeededRandomSource(5)),
-            ),
+            $this->strongerSignIn($clock),
             new SecretGenerator($random),
             $random,
             $clock,
@@ -451,23 +437,7 @@ final class AuthorizeTest extends TestCase
             new ConnectionAccess($this->connections, new FakeIdentityProviders(), new RecordingMailer(false)),
             $this->sessions,
             new InMemoryPushedAuthorizationRequestStore(new FrozenClock()),
-            new BeginStepUp(
-                new InMemoryMfaChallengeStore(new FrozenClock()),
-                new SecondFactors(
-                    new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
-                    new InMemoryRecoveryCodeRepository(),
-                    null,
-                ),
-                new SecretGenerator(new SeededRandomSource(4)),
-                300,
-            ),
-            new BeginEnrolmentOnTheWay(
-                new InMemoryUserRepository(),
-                new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
-                null,
-                $this->loginStates,
-                new SecretGenerator(new SeededRandomSource(5)),
-            ),
+            $this->strongerSignIn(new FrozenClock()),
             new SecretGenerator($random),
             $random,
             new FrozenClock(),
@@ -880,5 +850,30 @@ final class AuthorizeTest extends TestCase
         }
 
         self::fail('The request was not refused outright.');
+    }
+
+    /** What a session short of a request is asked for; nothing here holds a second factor. */
+    private function strongerSignIn(Clock $clock): AskForStrongerSignIn
+    {
+        return new AskForStrongerSignIn(
+            new BeginStepUp(
+                new InMemoryMfaChallengeStore($clock),
+                new SecondFactors(
+                    new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
+                    new InMemoryRecoveryCodeRepository(),
+                    null,
+                ),
+                new SecretGenerator(new SeededRandomSource(4)),
+                300,
+            ),
+            new BeginEnrolmentOnTheWay(
+                new InMemoryUserRepository(),
+                new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
+                null,
+                $this->loginStates,
+                new SecretGenerator(new SeededRandomSource(5)),
+                10,
+            ),
+        );
     }
 }

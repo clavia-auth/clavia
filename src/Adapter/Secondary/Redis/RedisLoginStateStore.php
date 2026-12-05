@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Secondary\Redis;
 
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
@@ -48,6 +49,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
                     'client_id' => $state->clientId?->value,
                     'ui_locales' => $state->uiLocales->toString(),
                     'login_hint' => $state->loginHint?->toString(),
+                    'passkey_setup' => $state->passkeySetup?->value,
                 ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             ),
@@ -89,6 +91,8 @@ final readonly class RedisLoginStateStore implements LoginStateStore
             $uiLocales = $data['ui_locales'] ?? null;
             /** @var mixed $loginHint */
             $loginHint = $data['login_hint'] ?? null;
+            /** @var mixed $passkeySetup */
+            $passkeySetup = $data['passkey_setup'] ?? null;
 
             return is_string($nextUrl)
                 ? new LoginState(
@@ -96,6 +100,8 @@ final readonly class RedisLoginStateStore implements LoginStateStore
                     is_string($clientId) ? ClientId::fromString($clientId) : null,
                     UiLocales::fromString(is_string($uiLocales) ? $uiLocales : null),
                     LoginHint::fromString(is_string($loginHint) ? $loginHint : null),
+                    // A value this code does not know is a request held for nothing in particular.
+                    is_string($passkeySetup) ? PasskeySetup::tryFrom($passkeySetup) : null,
                 )
                 : null;
         } catch (JsonException | InvalidValue) {

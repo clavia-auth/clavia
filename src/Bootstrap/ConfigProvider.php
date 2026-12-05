@@ -199,6 +199,7 @@ use Clavia\Application\Authentication\External\Saml\ReceiveSamlResponse;
 use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Application\Authentication\LoginPage\DescribeLoginPage;
 use Clavia\Application\Authentication\LoginThrottle;
+use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
 use Clavia\Application\Authentication\Mfa\BeginPasskeySecondFactor;
 use Clavia\Application\Authentication\Mfa\BeginStepUp;
@@ -210,7 +211,9 @@ use Clavia\Application\Authentication\Mfa\DescribeEnrolmentOnTheWay;
 use Clavia\Application\Authentication\Mfa\DescribeMfa;
 use Clavia\Application\Authentication\Mfa\DescribeSecondFactorPage;
 use Clavia\Application\Authentication\Mfa\DisableMfa;
+use Clavia\Application\Authentication\Mfa\EnrolmentNotice;
 use Clavia\Application\Authentication\Mfa\FinishEnrolmentOnTheWay;
+use Clavia\Application\Authentication\Mfa\ReplaceLostPasskey;
 use Clavia\Application\Authentication\Mfa\ResumeTotpEnrollment;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
 use Clavia\Application\Authentication\Mfa\TotpSeeds;
@@ -750,6 +753,9 @@ final class ConfigProvider
                     DescribeSecondFactorPage::class => Container\DescribeSecondFactorPageFactory::class,
                     SecondFactors::class => Container\SecondFactorsFactory::class,
                     BeginStepUp::class => Container\BeginStepUpFactory::class,
+                    AskForStrongerSignIn::class => Container\AskForStrongerSignInFactory::class,
+                    EnrolmentNotice::class => Container\EnrolmentNoticeFactory::class,
+                    ReplaceLostPasskey::class => Container\ReplaceLostPasskeyFactory::class,
                     DescribeEnrolmentOnTheWay::class => Container\DescribeEnrolmentOnTheWayFactory::class,
                     BeginEnrolmentOnTheWay::class => Container\BeginEnrolmentOnTheWayFactory::class,
                     FinishEnrolmentOnTheWay::class => Container\FinishEnrolmentOnTheWayFactory::class,

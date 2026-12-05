@@ -35,6 +35,9 @@ final class PasskeyPages
 {
     public const string PATH = '/auth/passkeys';
 
+    /** Where a request asking for a passkey sends somebody who holds none. */
+    public const string SETUP_PATH = self::PATH . '/setup';
+
     public const string SCRIPT = '/auth/static/passkeys.js';
 
     public const string START_AGAIN = 'passkeys.error.start_again';
@@ -70,6 +73,34 @@ final class PasskeyPages
             ],
             error: $error,
             status: $status,
+        );
+    }
+
+    /**
+     * The address of the page where a held request waits for a passkey to be made: the handle travels,
+     * never the request.
+     *
+     * @param non-empty-string $loginState
+     */
+    public static function setupAddress(#[\SensitiveParameter] string $loginState): string
+    {
+        return self::SETUP_PATH . '?' . http_build_query(['state' => $loginState], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * What somebody asked for a passkey reads before making one (docs/design/passkey-policies.md §5.2):
+     * who asks, what a passkey is, and one button. There is no way round it: the request cannot go on
+     * without one.
+     */
+    public static function setup(EnrolmentOnTheWay $onTheWay): HtmlPage
+    {
+        return new HtmlPage(
+            template: 'auth::passkey-setup',
+            title: Message::of('passkeys.setup.title'),
+            heading: Message::of('passkeys.setup.title'),
+            returnTo: self::setupAddress($onTheWay->loginState),
+            variables: ['application' => $onTheWay->application, 'loginState' => $onTheWay->loginState],
+            formOrigins: $onTheWay->formOrigins,
         );
     }
 

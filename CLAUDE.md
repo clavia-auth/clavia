@@ -503,11 +503,16 @@ only when the error must not be redirected. The order is fixed:
    falls short of the requirement — `acr_values` (`AuthenticationRequirement`: known levels
    only, any one accepted) with the client's and the API's `MfaPolicy` as a floor
    (`withMinimum()`) — **steps up** (`docs/design/mfa-policies.md` §5.1): `prompt=none` answers
-   `interaction_required`; a person who holds a factor that would be enough is sent to
-   `/auth/mfa` with a step-up challenge (`BeginStepUp`, the request resumed as it is); a person
-   with no second factor, a verified address and a requirement MFA meets **enrols on the way**
-   (`BeginEnrolmentOnTheWay`: the request held behind a login state, the browser sent to
-   `/auth/mfa/enroll?state=…`); anyone else gets `unmet_authentication_requirements`.
+   `interaction_required`; otherwise `AskForStrongerSignIn` decides one step, for this endpoint
+   and for device approval, and the request is decided again after it. In order: a person who
+   holds a factor that would be enough is sent to `/auth/mfa` with a step-up challenge
+   (`BeginStepUp`, the request resumed as it is); asked for more than MFA from a one-factor
+   session, a person holding an authenticator app gives its code first, where a passkey is then
+   within reach; a person with no second factor, a verified address and a requirement MFA meets
+   **enrols on the way** (`BeginEnrolmentOnTheWay`: the request held behind a login state, the
+   browser sent to `/auth/mfa/enroll?state=…`), and one asked for a passkey who holds none
+   **makes one on the way** (`/auth/passkeys/setup?state=…`, below); anyone else gets
+   `unmet_authentication_requirements`.
 6. **Roles**: on an API that enforces them, somebody holding nothing there gets `access_denied`.
 7. **Consent** (`ConsentPolicy`): `prompt=consent` asks; a first-party client is not asked for
    no API, or an API allowing skipping; otherwise a consent on record must cover every scope.
@@ -747,8 +752,9 @@ applies however the person signed in.
   `phishing_resistant` the `phr` level (`docs/design/passkey-policies.md`, built in slices), the
   stronger of the application's and the API's a floor at the authorization endpoint and at
   device approval (`DecideDeviceRequest`, which steps up or sends to enrol and back to the same
-  code). Under `phishing_resistant` a passkey holder steps up, a recovery code never answers, and
-  anybody else is `unmet_authentication_requirements`. `Management\MfaPolicies` is the one place
+  code). Under `phishing_resistant` a passkey holder steps up, a recovery code never answers,
+  somebody without a passkey makes one on the way (below), and anybody else is
+  `unmet_authentication_requirements`. `Management\MfaPolicies` is the one place
   the four operations read the value: with passkeys off, `phishing_resistant` is
   `PolicyCannotBeMet`, `422` at `/mfa_policy`; turned off afterwards, the endpoint fails closed.
   New authorizations only: refresh tokens issued before keep working. **Enrolment on the way**
@@ -758,6 +764,24 @@ applies however the person signed in.
   limit; making a passkey goes back to the request, whose step-up then asks for it. The
   recovery codes lead back with `POST /auth/mfa/enroll/continue`. Trust on first use: only a
   verified address may enrol on the way.
+
+- **A passkey on the way** (`docs/design/passkey-policies.md` §5.2, §5.3): a request not met by
+  MFA sends somebody who holds no passkey to `GET /auth/passkeys/setup?state=…`
+  (`LoginState::$passkeySetup`, `PasskeySetup::Required`: the page's wording is the held
+  request's, never the URL's), whose one button is `POST /auth/passkeys/new` with the `state`.
+  `BeginEnrolmentOnTheWay` allows it with passkeys on, under `CLAVIA_PASSKEY_MAX_PER_USER`, from
+  a session at the MFA level, or from an account with no second factor and a verified address
+  (trust on first use); a one-factor session of an account holding a factor gives that factor
+  first, so it is never easier than the account pages. The new passkey proves nothing until it
+  signs (attestation is `none`): the request, decided again, asks for it. A passkey made with a
+  held request, MFA's enrolment on the way included, mails the owner a notice of its own
+  (`EnrolmentNotice`, `mail.passkey_added`; a verified address only, after the commit, outside
+  the send limit). A sign-in too old to make a passkey is made again and comes back to the page
+  that held the request, through the application's connections. **A lost passkey**: the step-up
+  page of a session at the MFA level, where only a passkey can answer, offers
+  `POST /auth/mfa/passkey/new` (`ReplaceLostPasskey`: the browser's own session, the step-up
+  closed, the setup opened though the account lists passkeys); never to a one-factor session,
+  and an account at its limit goes to `/auth/passkeys` to remove one.
 
 - **Passkeys** (`Passkey\*`, design in `docs/design/passkeys.md`; phase 1, a second factor). The account page `/auth/passkeys` lists them; `POST /auth/passkeys/new` opens a
   registration ceremony (`BeginPasskeyRegistration`) and shows the page that runs `passkeys.js`,

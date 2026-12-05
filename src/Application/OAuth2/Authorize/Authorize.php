@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\Authorize;
 
 use Clavia\Application\Authentication\EndUser;
-use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
-use Clavia\Application\Authentication\Mfa\BeginStepUp;
+use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
+use Clavia\Application\Authentication\Mfa\StrongerSignInStep;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\RequestParameters;
@@ -71,8 +71,10 @@ use Clavia\Domain\Shared\SecretGenerator;
  *    A person signed in less strongly than `acr_values`, or the application's or the API's
  *    MFA policy, asks (docs/design/mfa-policies.md §5.1) steps up: one more factor on the
  *    second-factor page, and the request is decided again. Someone with no second factor
- *    at all, asked for MFA, sets one up on the way if their address is verified (§5.3);
- *    anyone else is refused with `unmet_authentication_requirements`.
+ *    at all, asked for MFA, sets one up on the way if their address is verified (§5.3), and
+ *    someone asked for a passkey who holds none makes one
+ *    (docs/design/passkey-policies.md §5.2); anyone else is refused with
+ *    `unmet_authentication_requirements`. {@see AskForStrongerSignIn} orders it.
  * 4. **Then their consent**, when {@see ConsentPolicy} says the request has to be put to
  *    them: the request goes on hold, and the browser to the consent screen.
  *
@@ -100,8 +102,7 @@ final readonly class Authorize
         private ConnectionAccess $connections,
         private Sessions $sessions,
         private PushedAuthorizationRequestStore $pushedRequests,
-        private BeginStepUp $beginStepUp,
-        private BeginEnrolmentOnTheWay $beginEnrolment,
+        private AskForStrongerSignIn $strongerSignIn,
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
@@ -371,7 +372,7 @@ final readonly class Authorize
         AuthenticationRequirement $requirement,
         Prompt $prompt,
         ?string $pushed,
-    ): StepUpRequired|EnrolmentRequired|RequestRefused {
+    ): StepUpRequired|EnrolmentRequired|PasskeySetupRequired|RequestRefused {
         if ($prompt->forbidsInteraction()) {
             return new RequestRefused(
                 $redirectUri,
@@ -382,19 +383,19 @@ final readonly class Authorize
 
         // Without a session (the development auto-login) there is nothing to raise.
         $session = $endUser->session;
-        $resumed = $this->resume($request, $request->parameters, $client, $pushed);
-        $languages = self::uiLocales($request);
-        $challenge = $session === null
-            ? null
-            : ($this->beginStepUp)($session, $requirement, $resumed, $client->id, $languages);
-        if ($challenge !== null) {
-            return new StepUpRequired($challenge);
-        }
-        $enrolment = $session === null
-            ? null
-            : ($this->beginEnrolment)($session, $requirement, $resumed, $client->id, $languages);
-        if ($enrolment !== null) {
-            return new EnrolmentRequired($enrolment);
+        $way = $session === null ? null : ($this->strongerSignIn)(
+            $session,
+            $requirement,
+            $this->resume($request, $request->parameters, $client, $pushed),
+            $client->id,
+            self::uiLocales($request),
+        );
+        if ($way !== null) {
+            return match ($way->step) {
+                StrongerSignInStep::StepUp => new StepUpRequired($way->handle),
+                StrongerSignInStep::Enrolment => new EnrolmentRequired($way->handle),
+                StrongerSignInStep::PasskeySetup => new PasskeySetupRequired($way->handle),
+            };
         }
 
         return new RequestRefused(

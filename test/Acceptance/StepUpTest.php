@@ -138,9 +138,22 @@ final class StepUpTest extends AcceptanceTestCase
         self::assertSame('interaction_required', self::locationQuery($response)['error'] ?? null);
     }
 
-    public function testALevelNoFactorTheyHoldReachesIsUnmet(): void
+    public function testALevelNoFactorTheyHoldReachesStartsWithTheFactorTheyDoHold(): void
     {
-        // An authenticator app cannot make a password phishing-resistant: only a passkey can.
+        // An authenticator app cannot make a password phishing-resistant: only a passkey can. Its code
+        // is asked first all the same, on the way to making one (docs/design/passkey-policies.md §5.1).
+        $this->signedInWithAnAppEnrolled();
+
+        $response = $this->authorize(['acr_values' => 'phr']);
+
+        self::assertSame('/auth/mfa', $response->getHeaderLine('Location'));
+    }
+
+    public function testALevelOutOfReachIsUnmet(): void
+    {
+        // Passkeys are off: nothing this person holds, or could make here, reaches `phr`.
+        $this->boot(['CLAVIA_PASSKEYS_ENABLED' => 'false']);
+        $this->clock = $this->freezeClock();
         $this->signedInWithAnAppEnrolled();
 
         $response = $this->authorize(['acr_values' => 'phr']);

@@ -25,6 +25,8 @@ final readonly class SecondFactorPage
      * @param bool         $recoveryCode     Whether a recovery code does.
      * @param bool         $stepUp           Whether a signed-in person is asked for more, rather than signing in.
      * @param string|null  $application      The name of the application asking, when there is one.
+     * @param bool         $replacePasskey   Whether to offer making another passkey, to somebody who cannot
+     *                                       use theirs ({@see ReplaceLostPasskey}).
      */
     public function __construct(
         public array $formOrigins,
@@ -33,6 +35,7 @@ final readonly class SecondFactorPage
         public bool $recoveryCode = true,
         public bool $stepUp = false,
         public ?string $application = null,
+        public bool $replacePasskey = false,
     ) {
     }
 }

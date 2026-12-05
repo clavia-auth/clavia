@@ -19,6 +19,7 @@ use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\Authentication\RequireSignIn;
 use Clavia\Application\Authentication\ResolveEndUser;
 use Clavia\Application\OAuth2\Device\DecideDeviceRequest;
+use Clavia\Application\Authentication\Mfa\StrongerSignInStep;
 use Clavia\Application\OAuth2\Device\DescribeDeviceRequest;
 use Clavia\Application\OAuth2\Device\DeviceSignInRequired;
 use Clavia\Application\OAuth2\Device\DeviceStrongerSignInRequired;
@@ -139,16 +140,20 @@ final readonly class DeviceHandler implements RequestHandlerInterface
         string $typed,
         DeviceStrongerSignInRequired $outcome,
     ): ResponseInterface {
-        if ($outcome->stepUp !== null) {
-            return $this->responder->redirect(
-                MfaPages::CHALLENGE_PATH,
-                [$this->cookies->mfaChallenge($outcome->stepUp)],
-            );
-        }
-        if ($outcome->enrolment !== null) {
-            return $this->responder->redirect(
-                MfaPages::SETTINGS_PATH . '?' . http_build_query(['state' => $outcome->enrolment]),
-            );
+        $way = $outcome->way;
+        if ($way !== null) {
+            return match ($way->step) {
+                StrongerSignInStep::StepUp => $this->responder->redirect(
+                    MfaPages::CHALLENGE_PATH,
+                    [$this->cookies->mfaChallenge($way->handle)],
+                ),
+                StrongerSignInStep::Enrolment => $this->responder->redirect(
+                    MfaPages::SETTINGS_PATH . '?' . http_build_query(['state' => $way->handle]),
+                ),
+                StrongerSignInStep::PasskeySetup => $this->responder->redirect(
+                    PasskeyPages::setupAddress($way->handle),
+                ),
+            };
         }
 
         return $this->responder->page(

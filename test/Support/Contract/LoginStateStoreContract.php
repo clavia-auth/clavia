@@ -13,6 +13,7 @@ namespace ClaviaTest\Support\Contract;
 
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
@@ -121,5 +122,16 @@ trait LoginStateStoreContract
 
         self::assertSame('ada@example.test', $this->loginStates()->get('handle-1')?->loginHint?->toString());
         self::assertNull($this->loginStates()->get('handle-2')?->loginHint);
+    }
+
+    /** docs/design/passkey-policies.md §5.2: the passkey page's wording comes from the held request. */
+    #[Test]
+    public function whyARequestWaitsAtThePasskeyPageIsKept(): void
+    {
+        $this->loginStates()->put('handle-1', new LoginState('/a', passkeySetup: PasskeySetup::Required));
+        $this->loginStates()->put('handle-2', new LoginState('/b'));
+
+        self::assertSame(PasskeySetup::Required, $this->loginStates()->get('handle-1')?->passkeySetup);
+        self::assertNull($this->loginStates()->get('handle-2')?->passkeySetup);
     }
 }

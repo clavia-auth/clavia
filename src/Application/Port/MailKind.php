@@ -27,6 +27,8 @@ enum MailKind
     case AddressTaken;
     /** The notice that a second factor was set up on the way to an application. */
     case SecondFactorEnrolled;
+    /** The notice that a passkey was made on the way to an application. */
+    case PasskeyAdded;
     /** A six-digit code to sign in with. */
     case PasswordlessCode;
     /** A link to sign in with. */
