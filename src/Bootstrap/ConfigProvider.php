@@ -222,6 +222,7 @@ use Clavia\Application\Authentication\Mfa\TotpSeeds;
 use Clavia\Application\Authentication\Passkey\BeginPasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\CompletePasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\DescribePasskeys;
+use Clavia\Application\Authentication\Passkey\OfferPasskey;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
@@ -782,6 +783,7 @@ final class ConfigProvider
                     RemovePasskey::class => Container\RemovePasskeyFactory::class,
                     RemovePassword::class => Container\RemovePasswordFactory::class,
                     PasswordRemovalRule::class => Container\PasswordRemovalRuleFactory::class,
+                    OfferPasskey::class => Container\OfferPasskeyFactory::class,
                     RecentSignIn::class => Container\RecentSignInFactory::class,
                     RelyingParty::class => Container\RelyingPartyFactory::class,
                     UserMfaHandler::class => Container\UserMfaHandlerFactory::class,

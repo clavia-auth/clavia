@@ -783,6 +783,19 @@ applies however the person signed in.
   closed, the setup opened though the account lists passkeys); never to a one-factor session,
   and an account at its limit goes to `/auth/passkeys` to remove one.
 
+- **A passkey offered** (`docs/design/passkey-policies.md` §5.4): a pool or the `email` connection
+  with `offer_passkeys` (Management API; refused, `422` at `/offer_passkeys`, on any other kind,
+  and by the database) offers a passkey after a sign-in without one. `Passkey\OfferPasskey` is
+  asked by the authorization endpoint after roles and before consent, never with `prompt=none`
+  and never at device approval (`isDue()`, then `hold()`, so a pushed request is re-pushed only
+  when offered): the session through the account's own connection, recent, without a passkey,
+  the account holding none, and not offered within `CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS` (30),
+  counted per account when decided (`AttemptCounter`, `passkey-offer:`). The held request
+  (`PasskeySetup::Offered`) shows `/auth/passkeys/setup` with **Create a passkey**, revealed by
+  `passkeys.js` only where a passkey can be made, and **Not now** (`POST /auth/mfa/enroll/continue`,
+  the request untouched), which reads **Continue** without it. A required passkey wins: it is
+  decided at step 5. An accepted offer mails no notice: it is the account page's passkey.
+
 - **Passkeys only** (`docs/design/passkey-policies.md` §5.5): `/auth/passkeys` offers a pool
   account with a password and a passkey (and its authenticator app, with
   `CLAVIA_PASSKEY_SATISFIES_MFA` off: `Account\PasswordRemovalRule`) to remove the password,

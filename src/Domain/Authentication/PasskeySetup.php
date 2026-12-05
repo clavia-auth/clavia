@@ -18,10 +18,11 @@ namespace Clavia\Domain\Authentication;
  *
  * - **required**: the request asks for a phishing-resistant sign-in and the person holds no
  *   passkey they can use. There is no way round the page.
- *
- * Offering a passkey to somebody who does not need one adds its own case.
+ * - **offered**: the person's connection offers passkeys, and they signed in without one (§5.4).
+ *   "Not now" goes straight back to the request.
  */
 enum PasskeySetup: string
 {
     case Required = 'required';
+    case Offered = 'offered';
 }

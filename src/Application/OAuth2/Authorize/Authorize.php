@@ -14,6 +14,7 @@ namespace Clavia\Application\OAuth2\Authorize;
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Mfa\StrongerSignInStep;
+use Clavia\Application\Authentication\Passkey\OfferPasskey;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\RequestParameters;
@@ -75,6 +76,8 @@ use Clavia\Domain\Shared\SecretGenerator;
  *    someone asked for a passkey who holds none makes one
  *    (docs/design/passkey-policies.md §5.2); anyone else is refused with
  *    `unmet_authentication_requirements`. {@see AskForStrongerSignIn} orders it.
+ *    A person whose connection offers passkeys and who signed in without one may be offered to
+ *    make one first (docs/design/passkey-policies.md §5.4), once in a while.
  * 4. **Then their consent**, when {@see ConsentPolicy} says the request has to be put to
  *    them: the request goes on hold, and the browser to the consent screen.
  *
@@ -103,6 +106,7 @@ final readonly class Authorize
         private Sessions $sessions,
         private PushedAuthorizationRequestStore $pushedRequests,
         private AskForStrongerSignIn $strongerSignIn,
+        private OfferPasskey $offerPasskey,
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
@@ -206,6 +210,19 @@ final readonly class Authorize
                 OAuth2Error::accessDenied('Your account holds no permission on this API.'),
                 $state,
             );
+        }
+
+        // A passkey offered to somebody who signed in without one, where their connection says so
+        // (docs/design/passkey-policies.md §5.4): before consent, so that the person decides it once,
+        // and never where nothing may be shown. Whatever they decide, the request comes back here.
+        $session = $endUser->session;
+        if ($session !== null && ! $prompt->forbidsInteraction() && $this->offerPasskey->isDue($session)) {
+            return new PasskeyOffered($this->offerPasskey->hold(
+                $session,
+                $this->resume($request, $request->parameters, $client, $pushed),
+                $client->id,
+                self::uiLocales($request),
+            ));
         }
 
         $given = $this->consents->find($endUser->userId, $client->id, $target?->id);

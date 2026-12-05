@@ -39,6 +39,7 @@ use Clavia\Application\OAuth2\Consent\ScopeLine;
 use Clavia\Application\Oidc\Logout\SignOutConfirmationNeeded;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
+use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Identity\UserId;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -347,6 +348,14 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
         )];
         yield 'the passkey a request asks for: the application and the carried state' => [
             PasskeyPages::setup(self::onTheWay()),
+        ];
+        yield 'a passkey offered: the carried state' => [
+            PasskeyPages::setup(new EnrolmentOnTheWay(
+                self::HOSTILE,
+                self::HOSTILE,
+                ['https://client.test'],
+                PasskeySetup::Offered,
+            )),
         ];
         yield 'the passkey a request asks for, by no application: the carried state' => [
             PasskeyPages::setup(new EnrolmentOnTheWay(self::HOSTILE, null, [])),

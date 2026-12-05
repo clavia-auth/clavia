@@ -23,6 +23,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   passkeys of a pool that does not. Somebody who lost their passkey signs in with a recovery code and adds
   another from the page that asks for it.
 
+- **A pool, or the `email` connection, can offer a passkey after sign-in** (#310): with `offer_passkeys` on
+  (Management API, off by default), a person who signed in without one is shown a page that offers to make a
+  passkey, between signing in and consent, and may always say not now. Once per account every
+  `CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS` days (30), never with `prompt=none`, never at device approval, never to an
+  account from another provider. Migration `0055` adds the column.
+
 - **An account can sign in with passkeys only** (#311): a person who has just signed in with a passkey can
   remove their password from their passkeys page (`/auth/passkeys`), so there is nothing left to phish or to
   stuff. Only from a session that used a passkey and not the password, recently; never by an operator or a link.

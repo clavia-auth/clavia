@@ -15,6 +15,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionRepository;
+use Clavia\Domain\Connection\ConnectionStrategy;
 use Clavia\Domain\Connection\Event\ConnectionChanged;
 use Clavia\Domain\Shared\InvalidValue;
 
@@ -53,14 +54,24 @@ final readonly class UpdateConnection
         ?bool $allowSignUp = null,
         ?bool $requireVerifiedEmail = null,
         ?bool $requireProvisioning = null,
+        ?bool $offerPasskeys = null,
     ): Connection {
-        $connection = ReadConnections::find($this->connections, $name)->switched(
+        $current = ReadConnections::find($this->connections, $name);
+        if (
+            $offerPasskeys === true
+            && $current->strategy !== ConnectionStrategy::Database
+            && $current->strategy !== ConnectionStrategy::Passwordless
+        ) {
+            throw OfferPasskeysRefused::forStrategy();
+        }
+        $connection = $current->switched(
             $isEnabled,
             $isDomainConnection,
             $displayName,
             $allowSignUp,
             $requireVerifiedEmail,
             $requireProvisioning,
+            $offerPasskeys,
         );
 
         if ($oidc !== []) {
@@ -83,6 +94,7 @@ final readonly class UpdateConnection
                 'allow_sign_up' => $allowSignUp !== null,
                 'require_verified_email' => $requireVerifiedEmail !== null,
                 'require_provisioning' => $requireProvisioning !== null,
+                'offer_passkeys' => $offerPasskeys !== null,
             ])),
             array_map(static fn (string|int $field): string => 'oidc.' . $field, array_keys($oidc)),
         )));

@@ -329,6 +329,7 @@ final class ManagementViews
             'allow_sign_up' => $connection->allowsSignUp,
             'require_verified_email' => $connection->requiresVerifiedEmail,
             'require_provisioning' => $connection->requiresProvisioning,
+            'offer_passkeys' => $connection->offersPasskeys,
             'configured' => $described->configured,
             'usable' => $described->usable,
             // The secret is never part of it: stored encrypted, sent only to the provider.

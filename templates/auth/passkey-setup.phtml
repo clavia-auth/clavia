@@ -1,24 +1,42 @@
 <?php
 /**
- * Where a request asking for a passkey sends somebody who holds none
- * (docs/design/passkey-policies.md §5.2): who asks, what a passkey is, and the one way on.
+ * Where a request sends somebody to make a passkey (docs/design/passkey-policies.md §5.2, §5.4):
+ * because it asks for one, with no way round it; or because their connection offers one, which
+ * they may decline.
  *
- * No script here: the button opens the ceremony, and the page it leads to makes the passkey.
+ * The button opens the ceremony, and the page it leads to makes the passkey. On an offer, the
+ * module reveals it only where the browser can make one; elsewhere the page says only "Continue".
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\PasskeyPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string      $csrfToken
  * @var string|null $application The application asking, when it is named.
- * @var string      $loginState  The held request's handle, carried by the form.
+ * @var string      $loginState  The held request's handle, carried by the forms.
+ * @var bool        $offered     Whether this is an offer rather than a requirement.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
+<?php if ($offered): ?>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('passkeys.offer.subtitle')) ?></p>
+<?php else: ?>
       <p class="subtitle"><?= $this->escapeHtml($application === null
           ? $this->t('passkeys.setup.required')
           : $this->t('passkeys.setup.required_application', ['application' => $application])) ?></p>
+<?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
     <p class="hint"><?= $this->escapeHtml($this->t('passkeys.none')) ?></p>
+<?php if ($offered): ?>
+    <form method="post" action="/auth/passkeys/new" data-webauthn-offer hidden>
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+      <button type="submit"><?= $this->escapeHtml($this->t('passkeys.offer.create')) ?></button>
+    </form>
+    <form method="post" action="/auth/mfa/enroll/continue">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+      <button type="submit" class="secondary"><span data-webauthn-offer hidden><?= $this->escapeHtml($this->t('passkeys.offer.not_now')) ?></span><span data-webauthn-no-offer><?= $this->escapeHtml($this->t('passkeys.offer.continue')) ?></span></button>
+    </form>
+<?php else: ?>
     <form method="post" action="/auth/passkeys/new">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
       <button type="submit"><?= $this->escapeHtml($this->t('passkeys.setup.submit')) ?></button>
     </form>
+<?php endif ?>

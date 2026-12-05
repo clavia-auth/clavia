@@ -432,3 +432,14 @@ Slice 4, removing a password:
 - **A deactivated account is never offered it**, and the rule (`PasswordRemovalRule`) is one
   class for the page and the use case.
 
+Slice 3, the offer:
+
+- **`OfferPasskey` is two steps, `isDue()` then `hold()`**: the request to resume is built only
+  once the offer is made, since building it spends and pushes again a pushed request.
+- **The interval is counted with the `AttemptCounter`** under `passkey-offer:<account>`, the
+  window being the interval: no table, as §4 said.
+- **An accepted offer mails no notice** (§7 is about a passkey a request demanded): it gives
+  nothing the account's own passkey page would not, which mails nothing either.
+- **Only a pool can be created offering passkeys**: the `email` connection is built in, and is
+  switched with `PATCH`.
+

@@ -13,6 +13,7 @@ namespace Clavia\Application\Authentication\Mfa;
 
 use Clavia\Application\Authentication\Account\SendAccountLink;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Language;
@@ -48,7 +49,10 @@ final readonly class EnrolmentNotice
         #[\SensitiveParameter] ?string $heldRequest,
         ?Language $language = null,
     ): void {
-        if ($heldRequest === null || $heldRequest === '' || $this->loginStates->get($heldRequest) === null) {
+        $held = $heldRequest === null || $heldRequest === '' ? null : $this->loginStates->get($heldRequest);
+        // An offer accepted (§5.4) gives nothing the account's own passkey page would not, which mails
+        // nothing either: the notice is for a passkey a request demanded.
+        if ($held === null || $held->passkeySetup === PasskeySetup::Offered) {
             return;
         }
         $user = $this->users->find($userId);

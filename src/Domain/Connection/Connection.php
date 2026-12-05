@@ -37,6 +37,12 @@ use DateTimeImmutable;
  *   proved control of its address. With sign-up open, this is what stops somebody from
  *   registering a stranger's address and using it.
  *
+ * One belongs to pools and to the `email` connection, where accounts are this server's own:
+ *
+ * - `offersPasskeys`: after a sign-in without one, a person is offered to make a passkey, once in a
+ *   while, always free to say not now (docs/design/passkey-policies.md §5.4). An account from
+ *   another provider is protected there, and is not asked here.
+ *
  * One belongs to enterprise connections (OpenID Connect, SAML) alone:
  *
  * - `requiresProvisioning`: only the people a directory provisioned through SCIM sign in through
@@ -62,6 +68,7 @@ final readonly class Connection
         public bool $requiresVerifiedEmail,
         public ?SamlSettings $saml = null,
         public bool $requiresProvisioning = false,
+        public bool $offersPasskeys = false,
     ) {
     }
 
@@ -78,6 +85,7 @@ final readonly class Connection
         DateTimeImmutable $now,
         bool $allowsSignUp = false,
         bool $requiresVerifiedEmail = false,
+        bool $offersPasskeys = false,
     ): self {
         return self::reconstitute(
             $name,
@@ -89,6 +97,7 @@ final readonly class Connection
             $now,
             $allowsSignUp,
             $requiresVerifiedEmail,
+            offersPasskeys: $offersPasskeys,
         );
     }
 
@@ -162,6 +171,7 @@ final readonly class Connection
         bool $requiresVerifiedEmail = false,
         ?SamlSettings $saml = null,
         bool $requiresProvisioning = false,
+        bool $offersPasskeys = false,
     ): self {
         self::checkDisplayName($displayName);
         if (($strategy === ConnectionStrategy::Oidc) !== ($oidc !== null)) {
@@ -176,6 +186,13 @@ final readonly class Connection
         if ($requiresProvisioning && $strategy !== ConnectionStrategy::Oidc && $strategy !== ConnectionStrategy::Saml) {
             throw new InvalidValue('Only an OIDC or SAML connection requires provisioning.');
         }
+        if (
+            $offersPasskeys
+            && $strategy !== ConnectionStrategy::Database
+            && $strategy !== ConnectionStrategy::Passwordless
+        ) {
+            throw new InvalidValue('Only a database connection or the email connection offers passkeys.');
+        }
 
         return new self(
             $name,
@@ -189,6 +206,7 @@ final readonly class Connection
             $requiresVerifiedEmail,
             $saml,
             $requiresProvisioning,
+            $offersPasskeys,
         );
     }
 
@@ -199,8 +217,9 @@ final readonly class Connection
      * stand until they end. Requiring a verified address takes effect at the next password
      * sign-in of each unverified account; requiring provisioning, at the next sign-in through it.
      *
-     * @throws InvalidValue When sign-up or a verified address is asked of anything but a pool, or
-     *                      provisioning of anything but an enterprise connection.
+     * @throws InvalidValue When sign-up or a verified address is asked of anything but a pool,
+     *                      provisioning of anything but an enterprise connection, or passkeys offered
+     *                      by anything but a pool or the `email` connection.
      */
     public function switched(
         ?bool $isEnabled,
@@ -209,6 +228,7 @@ final readonly class Connection
         ?bool $allowsSignUp = null,
         ?bool $requiresVerifiedEmail = null,
         ?bool $requiresProvisioning = null,
+        ?bool $offersPasskeys = null,
     ): self {
         return self::reconstitute(
             $this->name,
@@ -222,6 +242,7 @@ final readonly class Connection
             $requiresVerifiedEmail ?? $this->requiresVerifiedEmail,
             $this->saml,
             $requiresProvisioning ?? $this->requiresProvisioning,
+            $offersPasskeys ?? $this->offersPasskeys,
         );
     }
 

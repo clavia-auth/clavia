@@ -21,6 +21,7 @@ use Clavia\Application\Authentication\Passkey\RegistrationOptions;
 use Clavia\Domain\Authentication\Passkey\CoseAlgorithm;
 use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\Transport;
+use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Shared\Base64Url;
 use Fig\Http\Message\StatusCodeInterface;
 
@@ -100,13 +101,22 @@ final class PasskeyPages
      */
     public static function setup(EnrolmentOnTheWay $onTheWay): HtmlPage
     {
+        // An offer (§5.4) may be declined, and its button shows only where a passkey can be made: the
+        // module reveals it. A requirement has no way round it, and needs no script to say so.
+        $offered = $onTheWay->passkeySetup === PasskeySetup::Offered;
+
         return new HtmlPage(
             template: 'auth::passkey-setup',
-            title: Message::of('passkeys.setup.title'),
-            heading: Message::of('passkeys.setup.title'),
+            title: Message::of($offered ? 'passkeys.offer.title' : 'passkeys.setup.title'),
+            heading: Message::of($offered ? 'passkeys.offer.title' : 'passkeys.setup.title'),
             returnTo: self::setupAddress($onTheWay->loginState),
-            variables: ['application' => $onTheWay->application, 'loginState' => $onTheWay->loginState],
+            variables: [
+                'application' => $onTheWay->application,
+                'loginState' => $onTheWay->loginState,
+                'offered' => $offered,
+            ],
             formOrigins: $onTheWay->formOrigins,
+            script: $offered ? self::SCRIPT : null,
         );
     }
 

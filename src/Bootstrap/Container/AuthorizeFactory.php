@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
+use Clavia\Application\Authentication\Passkey\OfferPasskey;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
@@ -75,6 +76,8 @@ final class AuthorizeFactory
 
         /** @var AskForStrongerSignIn $strongerSignIn */
         $strongerSignIn = $container->get(AskForStrongerSignIn::class);
+        /** @var OfferPasskey $offerPasskey */
+        $offerPasskey = $container->get(OfferPasskey::class);
 
         return new Authorize(
             $rules,
@@ -89,6 +92,7 @@ final class AuthorizeFactory
             $sessions,
             $pushedRequests,
             $strongerSignIn,
+            $offerPasskey,
             $secrets,
             $random,
             $clock,

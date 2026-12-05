@@ -64,6 +64,9 @@ final readonly class CreateConnection
         if (($new->allowSignUp || $new->requireVerifiedEmail) && $strategy !== ConnectionStrategy::Database) {
             throw new InvalidValue('Only a database connection takes sign-ups or requires a verified address.');
         }
+        if ($new->offerPasskeys && $strategy !== ConnectionStrategy::Database) {
+            throw OfferPasskeysRefused::forStrategy();
+        }
         $connection = match ($strategy) {
             ConnectionStrategy::Social => throw new InvalidValue(
                 'Social connections are built in: switch them on or off. Register any other OpenID Connect '
@@ -82,6 +85,7 @@ final readonly class CreateConnection
                     $this->clock->now(),
                     $new->allowSignUp,
                     $new->requireVerifiedEmail,
+                    $new->offerPasskeys,
                 ),
             ConnectionStrategy::Oidc => Connection::openIdProvider(
                 $name,

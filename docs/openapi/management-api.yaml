@@ -3679,6 +3679,7 @@ components:
           allow_sign_up: true
           require_verified_email: true
           require_provisioning: false
+          offer_passkeys: false
           configured: true
           usable: true
           oidc_issuer: null
@@ -3694,6 +3695,7 @@ components:
           allow_sign_up: false
           require_verified_email: false
           require_provisioning: false
+          offer_passkeys: false
           configured: true
           usable: true
           oidc_issuer: "https://acme.okta.example"
@@ -3712,6 +3714,7 @@ components:
         allow_sign_up: false
         require_verified_email: false
         require_provisioning: false
+        offer_passkeys: false
         configured: true
         usable: true
         oidc_issuer: "https://acme.okta.example"
@@ -3739,6 +3742,7 @@ components:
         allow_sign_up: false
         require_verified_email: false
         require_provisioning: false
+        offer_passkeys: false
         configured: false
         usable: false
         oidc_issuer: null
@@ -3784,6 +3788,7 @@ components:
         allow_sign_up: true
         require_verified_email: true
         require_provisioning: false
+        offer_passkeys: false
     PasswordPool:
       summary: The pool of email and password accounts
       value:
@@ -3795,6 +3800,7 @@ components:
         allow_sign_up: true
         require_verified_email: true
         require_provisioning: false
+        offer_passkeys: false
         configured: true
         usable: true
         oidc_issuer: null
@@ -6501,8 +6507,8 @@ components:
       type: object
       additionalProperties: false
       required: [name, display_name, strategy, is_enabled, is_domain_connection, allow_sign_up,
-        require_verified_email, require_provisioning, configured, usable, oidc_issuer, oidc_client_id, oidc_scope,
-        saml, created_at]
+        require_verified_email, require_provisioning, offer_passkeys, configured, usable, oidc_issuer,
+        oidc_client_id, oidc_scope, saml, created_at]
       properties:
         name:
           $ref: '#/components/schemas/ConnectionName'
@@ -6535,6 +6541,12 @@ components:
             An OpenID Connect or SAML connection only: only the people a directory provisioned through
             SCIM sign in through it, and nobody else's account is created on the way. The directory then
             decides who gets in, and somebody it removed cannot come back by signing in again.
+        offer_passkeys:
+          type: boolean
+          description: |
+            A pool or the `email` connection only: after signing in without a passkey, a person of this
+            connection is offered to make one, at most once every `CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS`
+            days, and may always say not now. Never during `prompt=none`, never at device approval.
         configured:
           type: boolean
           description: |
@@ -6752,6 +6764,10 @@ components:
           description: |
             An `oidc` or `saml` connection only, refused for any other kind: only the people a directory
             provisioned through SCIM sign in through it.
+        offer_passkeys:
+          type: boolean
+          default: false
+          description: A pool only (`422` at `/offer_passkeys` for any other kind).
         oidc_issuer:
           type: string
           maxLength: 2048
@@ -6793,6 +6809,11 @@ components:
           description: |
             An OpenID Connect or SAML connection only, refused for any other kind. Taking effect at the
             next sign-in: sessions already established stand.
+        offer_passkeys:
+          type: boolean
+          description: |
+            A pool or the `email` connection only (`422` at `/offer_passkeys` for any other kind). Taking
+            effect at the next sign-in.
         oidc_issuer:
           type: string
           maxLength: 2048
