@@ -1,6 +1,6 @@
 # Design: passkey policies
 
-**Status:** proposed · **Date:** 2026-12-05 · **Issue:** clavia-auth/clavia#8 ·
+**Status:** agreed · **Date:** 2026-12-05 · **Issue:** clavia-auth/clavia#8 ·
 **Specifications:** WebAuthn Level 3 (§5.1.3 conditional mediation at creation, §5.4.7 attestation
 conveyance, §7.1 registering a credential), OpenID Connect EAP ACR Values 1.0 (`phr`, `phrh`),
 OpenID Connect Core 1.0 (§3.1.2.1 `acr_values`, §3.1.2.6 errors), OpenID Connect Core Error Code

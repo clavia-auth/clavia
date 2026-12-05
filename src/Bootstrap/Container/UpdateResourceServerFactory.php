@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -24,7 +25,9 @@ final class UpdateResourceServerFactory
         $resourceServers = $container->get(ResourceServerRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var MfaPolicies $policies */
+        $policies = $container->get(MfaPolicies::class);
 
-        return new UpdateResourceServer($resourceServers, $events);
+        return new UpdateResourceServer($resourceServers, $events, $policies);
     }
 }

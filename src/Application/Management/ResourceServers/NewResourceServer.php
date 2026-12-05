@@ -32,7 +32,8 @@ final readonly class NewResourceServer
      * @param bool                       $allowSkippingConsent Whether first-party applications may do without
      *                                                         the consent screen for its permissions.
      * @param string                     $accessTokenFormat `opaque` or `jwt`: see {@see AccessTokenFormat}.
-     * @param string                     $mfaPolicy         `optional` or `required`: see {@see MfaPolicy}.
+     * @param string                     $mfaPolicy         `optional`, `required` or `phishing_resistant`: see
+     *                                                      {@see MfaPolicy}.
      */
     public function __construct(
         public string $identifier,

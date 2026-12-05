@@ -11,8 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\ResourceServers;
 
+use Clavia\Application\Management\MfaPolicies;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
-use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\ResourceServer\Event\ResourceServerRegistered;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -36,18 +37,20 @@ final readonly class RegisterResourceServer
         private SecretGenerator $secrets,
         private Clock $clock,
         private DomainEvents $events,
+        private MfaPolicies $policies,
     ) {
     }
 
     /**
      * @throws InvalidValue
-     * @throws AlreadyExists When an API is already registered with the identifier.
+     * @throws AlreadyExists     When an API is already registered with the identifier.
+     * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
      */
     public function __invoke(NewResourceServer $new): ResourceServer
     {
         NewResourceServer::checkIdentifier($new->identifier);
         $format = NewResourceServer::accessTokenFormat($new->accessTokenFormat);
-        $mfaPolicy = MfaPolicy::fromString($new->mfaPolicy);
+        $mfaPolicy = $this->policies->named($new->mfaPolicy);
 
         $resourceServer = ResourceServer::register(
             ResourceServerId::generate($this->secrets),

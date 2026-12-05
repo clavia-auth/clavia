@@ -18,6 +18,7 @@ use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
 use Clavia\Domain\Connection\BuiltInConnection;
 use Clavia\Domain\OAuth2\BearerTokenError;
@@ -121,6 +122,13 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
             );
         } catch (Conflict | AlreadyExists | SystemApiProtected | BuiltInConnection $refusal) {
             return $this->responder->problem(new Problem(StatusCodeInterface::STATUS_CONFLICT, $refusal->getMessage()));
+        } catch (PolicyCannotBeMet $refusal) {
+            // Wherever an operation takes `mfa_policy`, that is the member at fault.
+            return $this->responder->problem(new Problem(
+                StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+                ContractViolation::REFUSED,
+                [['pointer' => '/mfa_policy', 'detail' => $refusal->getMessage()]],
+            ));
         } catch (InvalidValue $refusal) {
             return $this->responder->problem(
                 new Problem(StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY, $refusal->getMessage()),

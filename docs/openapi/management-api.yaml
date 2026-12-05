@@ -904,6 +904,8 @@ paths:
             examples:
               ClientUpdate:
                 $ref: '#/components/examples/ClientUpdate'
+              ClientPasskeyRequired:
+                $ref: '#/components/examples/ClientPasskeyRequired'
       responses:
         '200':
           description: The client, as updated.
@@ -1479,6 +1481,8 @@ paths:
             examples:
               ResourceServerUpdate:
                 $ref: '#/components/examples/ResourceServerUpdate'
+              ResourceServerPasskeyRequired:
+                $ref: '#/components/examples/ResourceServerPasskeyRequired'
       responses:
         '200':
           description: The API, as updated.
@@ -3181,8 +3185,9 @@ components:
         is unknown, expired, revoked, issued for another API or for an account that cannot
         be used (`invalid_token`).
 
-        Or a token acting for a person who signed in with one factor, while this API's own
-        `mfa_policy` is `required` (`insufficient_user_authentication`, RFC 9470 §3): the
+        Or a token acting for a person whose sign-in was weaker than this API's own
+        `mfa_policy` asks: one factor under `required`, no passkey under `phishing_resistant`
+        (`insufficient_user_authentication`, RFC 9470 §3). The
         challenge names the `acr_values` to ask for, and the client sends the person back to
         `/oauth2/authorize` with them to step up. Checked after the audience and before the
         scope. A token a client obtained as itself is never refused for this.
@@ -3249,8 +3254,8 @@ components:
     Unprocessable:
       description: |
         The request is well formed, but a rule refuses it (RFC 9110 §15.5.21): a permission the API
-        does not define, a password found in a breach, metadata that does not hold together. Each
-        fault is pointed at; nothing changed.
+        does not define, a password found in a breach, metadata that does not hold together, an
+        `mfa_policy` nobody could meet. Each fault is pointed at; nothing changed.
       content:
         application/problem+json:
           schema:
@@ -3258,6 +3263,8 @@ components:
           examples:
             Unprocessable:
               $ref: '#/components/examples/Unprocessable'
+            PolicyCannotBeMet:
+              $ref: '#/components/examples/PolicyCannotBeMet'
     TooManyRequests:
       description: A limit is reached; nothing was done. Try again later.
       content:
@@ -3649,6 +3656,10 @@ components:
       value:
         redirect_uris: ["https://reports.example.com/callback", "https://reports.example.com/v2/callback"]
         mfa_policy: "required"
+    ClientPasskeyRequired:
+      summary: A passkey required of everybody signing in through this application
+      value:
+        mfa_policy: "phishing_resistant"
     ConnectionNames:
       summary: Email and password, and Google
       value:
@@ -3850,6 +3861,10 @@ components:
           - value: "write:reports"
             description: "Create and change reports"
         access_token_format: "jwt"
+    ResourceServerPasskeyRequired:
+      summary: A passkey required of everybody issued a token for this API
+      value:
+        mfa_policy: "phishing_resistant"
     ResourceServerUpdate:
       summary: Roles enforced, a second factor required, and custom claims
       value:
@@ -4414,6 +4429,16 @@ components:
         errors:
           - pointer: "/claims/0"
             detail: "That claim name is reserved: the protocol or this server defines it."
+    PolicyCannotBeMet:
+      summary: A policy asking for a passkey, on a server where passkeys are turned off
+      value:
+        type: "about:blank"
+        title: "Unprocessable Content"
+        status: 422
+        detail: "The request is well formed, but a rule refuses it."
+        errors:
+          - pointer: "/mfa_policy"
+            detail: "This policy asks for a passkey, and passkeys are turned off on this server."
     TooManyRequests:
       summary: The send limit reached
       value:
@@ -6131,11 +6156,11 @@ components:
 
     MfaPolicy:
       type: string
-      enum: [optional, required]
+      enum: [optional, required, phishing_resistant]
       default: optional
       description: |
-        Whether people must sign in with more than one factor to be let in: through this
-        application, or to be issued a token for this API. Required on either one is required.
+        How strong a sign-in people are let in on: through this application, or to be issued a
+        token for this API. The stronger of the two is what a request must meet.
 
         - `optional`: what the authorization request asks with `acr_values`, and nothing more.
           A person who enrolled a second factor is asked for it anyway.
@@ -6143,6 +6168,11 @@ components:
           `http://schemas.openid.net/pape/policies/2007/06/multi-factor`). A signed-in person
           who used one gives another without signing in again; someone with no second factor
           sets one up on the way, if their address is verified.
+        - `phishing_resistant`: a sign-in with a passkey (the `acr` `phr`). A signed-in person
+          who holds a passkey uses it without signing in again. A recovery code never stands in
+          for it, and somebody with no passkey is refused
+          (`unmet_authentication_requirements`). Setting it on a server where passkeys are
+          turned off is `422`, pointing at `/mfa_policy`: nobody could meet it.
 
         It applies from the next authorization on: tokens already issued keep working.
 

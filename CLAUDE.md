@@ -742,11 +742,17 @@ applies however the person signed in.
   outage must not lock people out. At sign-up it runs after the limit per client address, which
   bounds how often a client can make this server ask.
 
-- **MFA policies** (`MfaPolicy`, `optional` or `required`, on `Client` and `ResourceServer`,
-  `mfa_policy` in the Management API): `required` on either is the MFA level, at the
-  authorization endpoint and at device approval (`DecideDeviceRequest`, which steps up or sends
-  to enrol and back to the same code). New authorizations only: refresh tokens issued before keep
-  working. **Enrolment on the way** (§5.3): the enrolment pages carry the held request's `state`
+- **MFA policies** (`MfaPolicy`, `optional`, `required` or `phishing_resistant`, on `Client` and
+  `ResourceServer`, `mfa_policy` in the Management API): `required` is the MFA level and
+  `phishing_resistant` the `phr` level (`docs/design/passkey-policies.md`, built in slices), the
+  stronger of the application's and the API's a floor at the authorization endpoint and at
+  device approval (`DecideDeviceRequest`, which steps up or sends to enrol and back to the same
+  code). Under `phishing_resistant` a passkey holder steps up, a recovery code never answers, and
+  anybody else is `unmet_authentication_requirements`. `Management\MfaPolicies` is the one place
+  the four operations read the value: with passkeys off, `phishing_resistant` is
+  `PolicyCannotBeMet`, `422` at `/mfa_policy`; turned off afterwards, the endpoint fails closed.
+  New authorizations only: refresh tokens issued before keep working. **Enrolment on the way**
+  (`mfa-policies.md` §5.3): the enrolment pages carry the held request's `state`
   (`DescribeEnrolmentOnTheWay`); confirming an authenticator app raises the session
   (`FinishEnrolmentOnTheWay`: `otp`, `mfa`) and mails the owner a notice, outside the send
   limit; making a passkey goes back to the request, whose step-up then asks for it. The
@@ -957,9 +963,10 @@ source of truth. `ManagementApiMiddleware` checks every request in one order:
 1. credentials (`AccessTokenCredentials`, the `Authorization` header only: `Bearer`, or `DPoP` with
    its proof);
 2. the token: live, issued for the Management API (`aud` before any scope), its subject still
-   active, and — when the Management API's own `mfa_policy` is `required` — a person's token
-   from a sign-in meeting MFA, or `401 insufficient_user_authentication` with the `acr_values`
-   to ask for (RFC 9470 §3; a machine token is not concerned; `seed-dev` turns it on);
+   active, and — when the Management API's own `mfa_policy` asks for a level — a person's token
+   from a sign-in meeting it (MFA for `required`, `phr` for `phishing_resistant`), or
+   `401 insufficient_user_authentication` with the `acr_values` to ask for (RFC 9470 §3; a
+   machine token is not concerned; `seed-dev` turns `required` on);
 3. the scope named by the operation's `security` requirement (there is no second list). A
    scope a *field* needs (`app_metadata` on a user needs `update:users_app_metadata`, since it
    feeds claims and authorization) is checked by the handler with `ManagementCaller::require()`,

@@ -11,9 +11,10 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\ResourceServers;
 
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
-use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Claims\ClaimMappings;
 use Clavia\Domain\ResourceServer\Event\ResourceServerChanged;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -38,6 +39,7 @@ final readonly class UpdateResourceServer
     public function __construct(
         private ResourceServerRepository $resourceServers,
         private DomainEvents $events,
+        private MfaPolicies $policies,
     ) {
     }
 
@@ -47,7 +49,8 @@ final readonly class UpdateResourceServer
      * @param bool|null                       $enforcePolicies Null leaves it alone.
      * @param bool|null                       $allowSkippingConsent Null leaves it alone.
      * @param string|null                     $accessTokenFormat    `opaque` or `jwt`; null leaves it alone.
-     * @param string|null                     $mfaPolicy            `optional` or `required`; null leaves it alone.
+     * @param string|null                     $mfaPolicy            `optional`, `required` or `phishing_resistant`;
+     *                                                              null leaves it alone.
      * @param ClaimMappings|null              $claims               The API's custom claims, replacing its own; null
      *                                                              leaves them alone.
      *
@@ -55,6 +58,7 @@ final readonly class UpdateResourceServer
      * @throws InvalidValue
      * @throws SystemApiProtected When the permissions of a system API would change, its roles be
      *                            turned off, or it would ask for consent.
+     * @throws PolicyCannotBeMet  When the MFA policy asks for what this server has turned off.
      */
     public function __invoke(
         ResourceServerId $id,
@@ -83,7 +87,7 @@ final readonly class UpdateResourceServer
             );
         }
         if ($mfaPolicy !== null) {
-            $resourceServer = $resourceServer->requiringMfa(MfaPolicy::fromString($mfaPolicy));
+            $resourceServer = $resourceServer->requiringMfa($this->policies->named($mfaPolicy));
         }
         if ($claims !== null) {
             $resourceServer = $resourceServer->withClaims($claims);

@@ -24,7 +24,10 @@ use Clavia\Application\Management\Clients\RegisterClient;
 use Clavia\Application\Management\Clients\RotateClientSecret;
 use Clavia\Application\Management\Clients\UpdateClient;
 use Clavia\Application\Management\Conflict;
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
+use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientType;
@@ -133,6 +136,35 @@ final class ClientsTest extends TestCase
         ];
     }
 
+    public function testAPolicyAskingForAPasskeyIsKeptOnlyWherePasskeysAreOn(): void
+    {
+        // docs/design/passkey-policies.md §2: a policy nobody can meet is refused where it is written.
+        $spa = new NewClient(
+            redirectUris: ['https://spa.test/callback'],
+            grantTypes: ['authorization_code'],
+            responseTypes: ['code'],
+            mfaPolicy: 'phishing_resistant',
+        );
+        $client = $this->register($spa)->client;
+        self::assertSame(MfaPolicy::PhishingResistant, $client->mfaPolicy);
+
+        try {
+            $this->register($spa, passkeys: false);
+            self::fail('A policy only a passkey meets was kept with passkeys off.');
+        } catch (PolicyCannotBeMet) {
+        }
+        self::assertCount(1, $this->clients->all(), 'Nothing was registered.');
+
+        $off = $this->update(passkeys: false);
+        // What needs no passkey is still the operator's to set.
+        self::assertSame(
+            MfaPolicy::Required,
+            $off($client->id, new ClientChanges(mfaPolicy: 'required'))->mfaPolicy,
+        );
+        $this->expectException(PolicyCannotBeMet::class);
+        $off($client->id, new ClientChanges(mfaPolicy: 'phishing_resistant'));
+    }
+
     public function testAnUpdateIsCheckedAsTheWholeNewRegistration(): void
     {
         $client = $this->register(new NewClient(
@@ -140,7 +172,7 @@ final class ClientsTest extends TestCase
             grantTypes: ['authorization_code'],
             responseTypes: ['code'],
         ))->client;
-        $update = new UpdateClient($this->clients, self::backChannel(), new InMemoryDomainEvents());
+        $update = $this->update();
 
         self::assertSame('Renamed', $update($client->id, new ClientChanges(name: 'Renamed'))->name);
 
@@ -283,7 +315,17 @@ final class ClientsTest extends TestCase
         return array_map(static fn (ConnectionName $name): string => $name->value, $connections);
     }
 
-    private function register(NewClient $new): ClientWithSecret
+    private function update(bool $passkeys = true): UpdateClient
+    {
+        return new UpdateClient(
+            $this->clients,
+            self::backChannel(),
+            new InMemoryDomainEvents(),
+            new MfaPolicies($passkeys),
+        );
+    }
+
+    private function register(NewClient $new, bool $passkeys = true): ClientWithSecret
     {
         return new RegisterClient(
             $this->clients,
@@ -293,6 +335,7 @@ final class ClientsTest extends TestCase
             new ClientConnections($this->clients, $this->connections, new InMemoryDomainEvents()),
             self::backChannel(),
             new InMemoryDomainEvents(),
+            new MfaPolicies($passkeys),
         )($new);
     }
 
@@ -306,7 +349,7 @@ final class ClientsTest extends TestCase
         ))->client;
         self::assertSame('https://spa.test/logout', $client->backChannelLogout?->uri->value);
         self::assertFalse($client->backChannelLogout?->sessionRequired);
-        $update = new UpdateClient($this->clients, self::backChannel(), new InMemoryDomainEvents());
+        $update = $this->update();
 
         $required = $update($client->id, new ClientChanges(backChannelLogoutSessionRequired: true));
         self::assertSame('https://spa.test/logout', $required->backChannelLogout?->uri->value);
