@@ -23,6 +23,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   passkeys of a pool that does not. Somebody who lost their passkey signs in with a recovery code and adds
   another from the page that asks for it.
 
+- **An account can sign in with passkeys only** (#311): a person who has just signed in with a passkey can
+  remove their password from their passkeys page (`/auth/passkeys`), so there is nothing left to phish or to
+  stuff. Only from a session that used a passkey and not the password, recently; never by an operator or a link.
+  A password reset gives one back, and the passkey is still asked after it. Recorded as `user.password_removed`.
+
 - **A passkey made on the way to an application is mailed to its owner** (#309): the notice an authenticator
   app set up on the way already sent, which a passkey did not. It is the one signal an owner gets if somebody
   holding their password made it. Sent to a verified address, outside the send limit, and never for a passkey

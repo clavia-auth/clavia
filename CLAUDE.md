@@ -783,6 +783,15 @@ applies however the person signed in.
   closed, the setup opened though the account lists passkeys); never to a one-factor session,
   and an account at its limit goes to `/auth/passkeys` to remove one.
 
+- **Passkeys only** (`docs/design/passkey-policies.md` §5.5): `/auth/passkeys` offers a pool
+  account with a password and a passkey (and its authenticator app, with
+  `CLAVIA_PASSKEY_SATISFIES_MFA` off: `Account\PasswordRemovalRule`) to remove the password,
+  `POST /auth/password/remove` (`Account\RemovePassword`). Only a session that signed in with a
+  passkey and without the password, within `CLAVIA_PASSKEY_REAUTH_WINDOW`; anything else signs in
+  again. `User::removePassword()` and `PasswordRemoved` (`user.password_removed`, by the person)
+  in one transaction; other sessions stay, a reset link mailed before dies with the password, and
+  a new one gives a password back. Never an operator, never a link.
+
 - **Passkeys** (`Passkey\*`, design in `docs/design/passkeys.md`; phase 1, a second factor). The account page `/auth/passkeys` lists them; `POST /auth/passkeys/new` opens a
   registration ceremony (`BeginPasskeyRegistration`) and shows the page that runs `passkeys.js`,
   whose form posts the browser's `toJSON()` to `POST /auth/passkeys`

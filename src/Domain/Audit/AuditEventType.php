@@ -58,6 +58,7 @@ enum AuditEventType: string
     case UserSignedUp = 'user.signed_up';
     case UserEmailVerified = 'user.email_verified';
     case UserPasswordReset = 'user.password_reset';
+    case UserPasswordRemoved = 'user.password_removed';
     case UserPasswordLinkSent = 'user.password_link_sent';
     case UsersExported = 'user.exported';
     case RoleCreated = 'role.created';

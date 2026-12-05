@@ -10,6 +10,7 @@
  * @var list<array{id: string, name: string, synced: bool, createdAt: int, lastUsedAt: int|null}> $passkeys Dates as timestamps.
  * @var bool   $canAddAnother
  * @var int    $limit
+ * @var bool   $mayRemovePassword Whether the account could sign in with passkeys only.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
@@ -44,4 +45,12 @@
     </form>
 <?php else: ?>
     <p class="hint"><?= $this->escapeHtml($this->t('passkeys.at_limit', ['limit' => $limit])) ?></p>
+<?php endif ?>
+<?php if ($mayRemovePassword): ?>
+    <h2 class="section"><?= $this->escapeHtml($this->t('passkeys.password.heading')) ?></h2>
+    <p class="hint"><?= $this->escapeHtml($this->t('passkeys.password.hint')) ?></p>
+    <form method="post" action="/auth/password/remove">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
+      <button type="submit" class="danger"><?= $this->escapeHtml($this->t('passkeys.password.remove')) ?></button>
+    </form>
 <?php endif ?>

@@ -199,6 +199,8 @@ return static function (Application $app, ContainerInterface $container): void {
         $app->get('/auth/passkeys/setup', PasskeysHandler::class, 'auth.passkeys.setup');
         $app->post('/auth/passkeys/{passkey_id}/name', PasskeysHandler::class, 'auth.passkeys.name');
         $app->post('/auth/passkeys/{passkey_id}/remove', PasskeysHandler::class, 'auth.passkeys.remove');
+        // Signing in with passkeys only: the account's password removed, by a session that used one.
+        $app->post('/auth/password/remove', PasskeysHandler::class, 'auth.password.remove');
     }
     // Whether an application may act as the signed-in person: the question, and the answer.
     $app->route('/auth/consent', ConsentHandler::class, $getAndPost, 'auth.consent');

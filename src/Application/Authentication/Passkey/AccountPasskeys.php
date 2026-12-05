@@ -17,13 +17,16 @@ namespace Clavia\Application\Authentication\Passkey;
 final readonly class AccountPasskeys
 {
     /**
-     * @param list<DescribedPasskey> $passkeys Oldest first.
+     * @param list<DescribedPasskey> $passkeys           Oldest first.
      * @param positive-int           $limit
+     * @param bool                   $mayRemovePassword Whether the account could do without its password
+     *                                                  ({@see \Clavia\Application\Authentication\Account\PasswordRemovalRule}).
      */
     public function __construct(
         public string $email,
         public array $passkeys,
         public int $limit,
+        public bool $mayRemovePassword = false,
     ) {
     }
 

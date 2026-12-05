@@ -15,6 +15,8 @@ use Clavia\Adapter\Primary\Http\Shared\HtmlPage;
 use Clavia\Adapter\Primary\Http\Shared\Message;
 use Clavia\Adapter\Primary\Http\Shared\RequestCookies;
 use Clavia\Adapter\Primary\Http\Shared\RequestParameterReader;
+use Clavia\Application\Authentication\Account\PasswordRemoval;
+use Clavia\Application\Authentication\Account\RemovePassword;
 use Clavia\Application\Authentication\Mfa\DescribeEnrolmentOnTheWay;
 use Clavia\Application\Authentication\Mfa\EnrolmentOnTheWay;
 use Clavia\Application\Authentication\Passkey\BeginPasskeyRegistration;
@@ -45,7 +47,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * - `POST /auth/passkeys/new`: open a registration ceremony, and show the page where the browser
  *   makes the passkey. A POST, because it writes: nothing is opened by a prefetch;
  * - `POST /auth/passkeys`: the browser's answer, which becomes a passkey or does not;
- * - `POST /auth/passkeys/{passkey_id}/name` and `…/remove`.
+ * - `POST /auth/passkeys/{passkey_id}/name` and `…/remove`;
+ * - `POST /auth/password/remove`: sign in with passkeys only, from a session that just did
+ *   (docs/design/passkey-policies.md §5.5).
  *
  * Every one needs a real session (the development auto-login does not count), and every change
  * one signed in recently: a visitor without either is sent to sign in, and comes back here. Every
@@ -73,6 +77,7 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         private CompletePasskeyRegistration $complete,
         private RenamePasskey $rename,
         private RemovePasskey $remove,
+        private RemovePassword $removePassword,
         private DescribeEnrolmentOnTheWay $onTheWay,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
@@ -117,6 +122,11 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         $passkeyId = $request->getAttribute('passkey_id');
 
         return match (true) {
+            $path === PasskeyPages::REMOVE_PASSWORD_PATH => $this->passwordRemoved(
+                $request,
+                $session,
+                ($this->removePassword)($session),
+            ),
             $path === PasskeyPages::PATH . '/new' => $this->begin($request, $session, $onTheWay),
             $path === PasskeyPages::PATH => $this->complete(
                 $request,
@@ -280,6 +290,24 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
                 Message::of(PasskeyPages::LAST_WAY_IN),
                 StatusCodeInterface::STATUS_CONFLICT,
             ),
+            default => $this->signInFirst(),
+        };
+    }
+
+    private function passwordRemoved(
+        ServerRequestInterface $request,
+        Session $session,
+        PasswordRemoval|SignInAgain $outcome,
+    ): ResponseInterface {
+        return match ($outcome) {
+            PasswordRemoval::Removed => $this->responder->redirect(PasskeyPages::PATH),
+            PasswordRemoval::Kept => $this->list(
+                $request,
+                $session,
+                Message::of(PasskeyPages::PASSWORD_KEPT),
+                StatusCodeInterface::STATUS_CONFLICT,
+            ),
+            // Signed in with the password, or too long ago: with a passkey, now.
             default => $this->signInFirst(),
         };
     }

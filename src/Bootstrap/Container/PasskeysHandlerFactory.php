@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
 use Clavia\Adapter\Primary\Http\Auth\PasskeysHandler;
+use Clavia\Application\Authentication\Account\RemovePassword;
 use Clavia\Application\Authentication\Mfa\DescribeEnrolmentOnTheWay;
 use Clavia\Application\Authentication\Passkey\BeginPasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\CompletePasskeyRegistration;
@@ -42,6 +43,8 @@ final class PasskeysHandlerFactory
         $rename = $container->get(RenamePasskey::class);
         /** @var RemovePasskey $remove */
         $remove = $container->get(RemovePasskey::class);
+        /** @var RemovePassword $removePassword */
+        $removePassword = $container->get(RemovePassword::class);
         /** @var AuthPageResponder $responder */
         $responder = $container->get(AuthPageResponder::class);
         /** @var AuthCookies $cookies */
@@ -58,6 +61,7 @@ final class PasskeysHandlerFactory
             $complete,
             $rename,
             $remove,
+            $removePassword,
             $onTheWay,
             $responder,
             $cookies,
