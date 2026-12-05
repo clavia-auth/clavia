@@ -14,13 +14,19 @@ namespace Clavia\Domain\Authentication;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
- * Whether an application, or an API, takes people in on one factor
- * (docs/design/mfa-policies.md §2). Required on either one is required for a request.
+ * How strong a sign-in an application, or an API, takes people in on
+ * (docs/design/mfa-policies.md §2, docs/design/passkey-policies.md §2). The stronger of the two
+ * is what a request must meet.
  *
  * - **optional** (the default): what the request asks with `acr_values`, and nothing more.
  *   A person's own second factor is asked whatever the policy.
- * - **required**: the MFA level ({@see AuthenticationLevel::Mfa}). A stronger level is asked
- *   with `acr_values`.
+ * - **required**: the MFA level ({@see AuthenticationLevel::Mfa}).
+ * - **phishing_resistant**: the `phr` level ({@see AuthenticationLevel::PhishingResistant}),
+ *   which only a passkey reaches. Named for the level, not for the passkey: it is what the
+ *   tokens' `acr` and RFC 9470's challenge say, and it stays true if another such method exists.
+ *
+ * One field, one floor: `phr` already meets MFA, so a second policy beside this one would only
+ * add combinations that mean nothing. A request may still ask for more with `acr_values`.
  *
  * A policy applies to new authorizations: tokens issued before it keep working, and report
  * the `acr` they were issued with.
@@ -29,18 +35,25 @@ enum MfaPolicy: string
 {
     case Optional = 'optional';
     case Required = 'required';
+    case PhishingResistant = 'phishing_resistant';
 
     /**
      * @throws InvalidValue When the value names no policy.
      */
     public static function fromString(string $value): self
     {
-        return self::tryFrom($value) ?? throw new InvalidValue("An MFA policy is 'optional' or 'required'.");
+        return self::tryFrom($value) ?? throw new InvalidValue(
+            "An MFA policy is 'optional', 'required' or 'phishing_resistant'.",
+        );
     }
 
     /** The level this policy demands; null for none. */
     public function level(): ?AuthenticationLevel
     {
-        return $this === self::Required ? AuthenticationLevel::Mfa : null;
+        return match ($this) {
+            self::Optional => null,
+            self::Required => AuthenticationLevel::Mfa,
+            self::PhishingResistant => AuthenticationLevel::PhishingResistant,
+        };
     }
 }

@@ -11,10 +11,11 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Clients;
 
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
-use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -45,6 +46,7 @@ final readonly class RegisterClient
         private ClientConnections $connections,
         private BackChannelLogoutRegistration $backChannel,
         private DomainEvents $events,
+        private MfaPolicies $policies,
     ) {
     }
 
@@ -53,7 +55,8 @@ final readonly class RegisterClient
      * third-party one cannot name any.
      *
      * @throws InvalidValue
-     * @throws NotFound     When a connection named does not exist.
+     * @throws NotFound          When a connection named does not exist.
+     * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
      */
     public function __invoke(NewClient $new): ClientWithSecret
     {
@@ -84,7 +87,7 @@ final readonly class RegisterClient
             },
             $this->backChannel->of($new->backChannelLogoutUri, $new->backChannelLogoutSessionRequired),
             $new->requirePkce,
-            MfaPolicy::fromString($new->mfaPolicy),
+            $this->policies->named($new->mfaPolicy),
             $new->requirePushedAuthorizationRequests,
             $new->requireDpop,
             null,

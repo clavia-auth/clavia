@@ -57,6 +57,11 @@ has a second factor is asked for it. One who hasn't, and whose address is verifi
 enrol one on the way. Anyone else is refused (`unmet_authentication_requirements`, at the
 application's redirect URI). The new code yields a token that passes.
 
+When the policy is `phishing_resistant`, the token must come from a sign-in with a passkey, and
+the challenge says `acr_values="phr"`. The application does the same with it: a person who holds a
+passkey is asked for it, without signing in again. A recovery code does not stand in for a passkey,
+and somebody who has none is refused (`unmet_authentication_requirements`).
+
 This check comes **before** the scope check, so a person may need to step up before learning that a
 scope is missing. Machine tokens are never asked: there's nobody to step up.
 

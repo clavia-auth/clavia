@@ -8,6 +8,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **An application or an API can ask for a passkey** (#308, `docs/design/passkey-policies.md`). `mfa_policy`
+  takes a third value, `phishing_resistant`, beside `optional` and `required`: only a sign-in that used a passkey
+  is let in (the `acr` `phr`), through the application or for a token of the API, the Management API included,
+  which then challenges with `acr_values="phr"`. Somebody who holds a passkey is asked for it without signing in
+  again; a recovery code never stands in for it. **Somebody with no passkey is refused**
+  (`unmet_authentication_requirements`) until a later release lets them make one on the way, so turn it on only
+  where the people concerned already have one. Setting it on a server with passkeys turned off is refused (`422`
+  at `/mfa_policy`). Migration `0054` widens two checks and changes no row.
+
 - **The recovery codes can be copied or saved** (#299), on the one page that shows them. A person told these
   are the only copy they will get was left to select ten codes with the mouse; the page now has Copy and
   Download, from a module of the sign-in origin (`recovery-codes.js`). Both buttons are hidden until it runs,

@@ -72,6 +72,34 @@ final class AuthenticationRequirementTest extends TestCase
         self::assertSame(AuthenticationLevel::Mfa, MfaPolicy::Required->level());
     }
 
+    public function testAPolicyAskingForAPasskeyIsTheFloorUnderWhateverIsAsked(): void
+    {
+        // docs/design/passkey-policies.md §2: `phishing_resistant` is the `phr` level as a floor.
+        $phr = MfaPolicy::PhishingResistant->level();
+        self::assertSame(AuthenticationLevel::PhishingResistant, $phr);
+
+        // Nothing asked, MFA asked, both asked, only unknown values asked: `phr`, alone, each time.
+        foreach ([null, self::MFA, self::MFA . ' phr', 'phr ' . self::MFA, 'urn:other:gold'] as $asked) {
+            self::assertSame(
+                ['phr'],
+                AuthenticationRequirement::fromAcrValues($asked)->withMinimum($phr)->acrValues(),
+                $asked ?? 'no acr_values',
+            );
+        }
+        // Under the other policy as well, whichever is applied first: the stronger is what is met.
+        $mfa = MfaPolicy::Required->level();
+        $none = AuthenticationRequirement::none();
+        self::assertSame(['phr'], $none->withMinimum($mfa)->withMinimum($phr)->acrValues());
+        self::assertSame(['phr'], $none->withMinimum($phr)->withMinimum($mfa)->acrValues());
+
+        $required = $none->withMinimum($phr);
+        self::assertFalse($required->isMetBy([M::Password, M::OneTimePassword, M::MultipleFactors]));
+        self::assertFalse($required->isMetBy([M::Password, M::MultipleFactors]), 'A recovery code is not a passkey.');
+        self::assertFalse($required->isMetBy([M::SoftwareKey]), 'A passkey that reached no level reaches none.');
+        self::assertTrue($required->isMetBy([M::SoftwareKey, M::MultipleFactors]));
+        self::assertTrue($required->isMetBy([M::Password, M::HardwareKey, M::MultipleFactors]));
+    }
+
     public function testAnAuthenticatorAppIsAcceptedOnlyWhereMfaIsEnough(): void
     {
         self::assertTrue(AuthenticationRequirement::fromAcrValues(self::MFA)->accepts(AuthenticationLevel::Mfa));
@@ -79,9 +107,11 @@ final class AuthenticationRequirementTest extends TestCase
         self::assertFalse(AuthenticationRequirement::fromAcrValues('phr')->accepts(AuthenticationLevel::Mfa));
     }
 
-    public function testAPolicyIsReadOnlyFromItsTwoValues(): void
+    public function testAPolicyIsReadOnlyFromItsThreeValues(): void
     {
+        self::assertSame(MfaPolicy::Optional, MfaPolicy::fromString('optional'));
         self::assertSame(MfaPolicy::Required, MfaPolicy::fromString('required'));
+        self::assertSame(MfaPolicy::PhishingResistant, MfaPolicy::fromString('phishing_resistant'));
         $this->expectException(InvalidValue::class);
         MfaPolicy::fromString('Required');
     }

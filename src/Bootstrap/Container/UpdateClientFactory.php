@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
 use Clavia\Application\Management\Clients\UpdateClient;
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -27,7 +28,9 @@ final class UpdateClientFactory
         $backChannel = $container->get(BackChannelLogoutRegistration::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var MfaPolicies $policies */
+        $policies = $container->get(MfaPolicies::class);
 
-        return new UpdateClient($clients, $backChannel, $events);
+        return new UpdateClient($clients, $backChannel, $events, $policies);
     }
 }

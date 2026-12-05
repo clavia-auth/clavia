@@ -11,9 +11,10 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Clients;
 
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
-use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientId;
@@ -32,12 +33,14 @@ final readonly class UpdateClient
         private ClientRepository $clients,
         private BackChannelLogoutRegistration $backChannel,
         private DomainEvents $events,
+        private MfaPolicies $policies,
     ) {
     }
 
     /**
      * @throws NotFound
      * @throws InvalidValue
+     * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
@@ -73,7 +76,7 @@ final readonly class UpdateClient
             $updated = $updated->withPkceRequired($changes->requirePkce);
         }
         if ($changes->mfaPolicy !== null) {
-            $updated = $updated->requiringMfa(MfaPolicy::fromString($changes->mfaPolicy));
+            $updated = $updated->requiringMfa($this->policies->named($changes->mfaPolicy));
         }
         if ($changes->requirePushedAuthorizationRequests !== null) {
             $updated = $updated->withPushedAuthorizationRequestsRequired($changes->requirePushedAuthorizationRequests);

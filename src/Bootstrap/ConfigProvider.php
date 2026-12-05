@@ -288,6 +288,7 @@ use Clavia\Application\Management\Connections\UpdateConnection;
 use Clavia\Application\Management\InitialAccessTokens\IssueInitialAccessToken;
 use Clavia\Application\Management\InitialAccessTokens\ReadInitialAccessTokens;
 use Clavia\Application\Management\InitialAccessTokens\RevokeInitialAccessToken;
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
 use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
@@ -783,6 +784,7 @@ final class ConfigProvider
                     UpdateUser::class => Container\UpdateUserFactory::class,
                     DeleteUser::class => Container\DeleteUserFactory::class,
                     ReadClients::class => Container\ReadClientsFactory::class,
+                    MfaPolicies::class => Container\MfaPoliciesFactory::class,
                     RegisterClient::class => Container\RegisterClientFactory::class,
                     ClientConnections::class => Container\ClientConnectionsFactory::class,
                     ReadConnections::class => Container\ReadConnectionsFactory::class,

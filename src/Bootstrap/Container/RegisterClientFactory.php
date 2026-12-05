@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\RegisterClient;
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Domain\Client\ClientRepository;
@@ -39,7 +40,18 @@ final class RegisterClientFactory
         $backChannel = $container->get(BackChannelLogoutRegistration::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var MfaPolicies $policies */
+        $policies = $container->get(MfaPolicies::class);
 
-        return new RegisterClient($clients, $hasher, $secrets, $clock, $connections, $backChannel, $events);
+        return new RegisterClient(
+            $clients,
+            $hasher,
+            $secrets,
+            $clock,
+            $connections,
+            $backChannel,
+            $events,
+            $policies,
+        );
     }
 }

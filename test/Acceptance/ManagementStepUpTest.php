@@ -37,7 +37,8 @@ use Fig\Http\Message\StatusCodeInterface;
  * The Management API asking for step-up (RFC 9470; docs/design/mfa-policies.md, slice 4): when
  * its own MFA policy is `required`, a token from a one-factor sign-in is answered `401` with
  * `insufficient_user_authentication` and the `acr_values` to ask for, after the audience and
- * before the scope. A machine token is not concerned.
+ * before the scope. A machine token is not concerned. With the policy `phishing_resistant`
+ * (docs/design/passkey-policies.md, slice 1) the level asked for is `phr`.
  */
 final class ManagementStepUpTest extends AcceptanceTestCase
 {
@@ -75,6 +76,48 @@ final class ManagementStepUpTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_OK,
             $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/users', token: $token)->getStatusCode(),
+        );
+    }
+
+    public function testAskedForAPasskeyATwoFactorAdministratorIsToldToUseOne(): void
+    {
+        // docs/design/passkey-policies.md §5.6: the challenge names the level the policy asks for.
+        $this->requireMfa(MfaPolicy::PhishingResistant);
+
+        $response = $this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            token: $this->personToken([M::Password, M::OneTimePassword, M::MultipleFactors]),
+        );
+
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $response->getStatusCode());
+        self::assertSame(
+            'Bearer realm="https://management.clavia.test/api/v1/", error="insufficient_user_authentication", '
+            . 'error_description="The Management API requires a stronger sign-in.", acr_values="phr"',
+            $response->getHeaderLine('WWW-Authenticate'),
+        );
+    }
+
+    public function testAskedForAPasskeyAnAdministratorWhoUsedOnePasses(): void
+    {
+        $this->requireMfa(MfaPolicy::PhishingResistant);
+
+        $token = $this->personToken([M::SoftwareKey, M::MultipleFactors]);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/users', token: $token)->getStatusCode(),
+        );
+    }
+
+    public function testAskedForAPasskeyAMachineTokenStillHasNobodyToStepUp(): void
+    {
+        $this->requireMfa(MfaPolicy::PhishingResistant);
+        $this->adminToken();
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/users')->getStatusCode(),
         );
     }
 
@@ -116,10 +159,10 @@ final class ManagementStepUpTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
     }
 
-    private function requireMfa(): void
+    private function requireMfa(MfaPolicy $policy = MfaPolicy::Required): void
     {
         $this->container()->get(ResourceServerRepository::class)
-            ->save($this->managementApi()->requiringMfa(MfaPolicy::Required));
+            ->save($this->managementApi()->requiringMfa($policy));
     }
 
     /**

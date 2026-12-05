@@ -32,8 +32,8 @@ final readonly class NewClient
      * @param string|null  $backChannelLogoutUri Where to tell it that a session it signed in through ended.
      * @param bool         $requirePkce   False lets a confidential client's OpenID Connect requests carrying a
      *                                    `nonce` go without PKCE (OAuth 2.1 §7.5.1).
-     * @param string       $mfaPolicy     `optional` or `required`: whether its users must sign in with more
-     *                                    than one factor ({@see \Clavia\Domain\Authentication\MfaPolicy}).
+     * @param string       $mfaPolicy     `optional`, `required` or `phishing_resistant`: how strong a sign-in
+     *                                    it takes its users in on ({@see \Clavia\Domain\Authentication\MfaPolicy}).
      * @param bool         $requirePushedAuthorizationRequests Whether its authorization requests must be
      *                                    pushed first (RFC 9126 §6).
      * @param bool         $requireDpop   Whether every token it is issued must be bound to a DPoP key

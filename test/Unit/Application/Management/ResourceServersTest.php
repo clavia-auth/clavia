@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\Management;
 
 use Clavia\Application\Management\ManagementPermission;
+use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Management\ResourceServers\DeleteResourceServer;
@@ -21,6 +23,7 @@ use Clavia\Application\Management\ResourceServers\PermissionDefinition;
 use Clavia\Application\Management\ResourceServers\ReadResourceServers;
 use Clavia\Application\Management\ResourceServers\RegisterResourceServer;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
+use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
@@ -131,7 +134,7 @@ final class ResourceServersTest extends TestCase
     public function testAnUpdateRenamesOrReplacesThePermissions(): void
     {
         $api = $this->register(new NewResourceServer('https://x.test/', 'X', [new PermissionDefinition('a')]));
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents());
+        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
 
         $renamed = $update($api->id, 'Y', null);
         self::assertSame('Y', $renamed->name);
@@ -140,6 +143,27 @@ final class ResourceServersTest extends TestCase
         $replaced = $update($api->id, null, [new PermissionDefinition('b'), new PermissionDefinition('c')]);
         self::assertSame('Y', $replaced->name);
         self::assertSame(['b', 'c'], $replaced->permissionScopes()->toList());
+    }
+
+    public function testAPolicyAskingForAPasskeyIsKeptOnlyWherePasskeysAreOn(): void
+    {
+        // docs/design/passkey-policies.md §2: a policy nobody can meet is refused where it is written.
+        $new = new NewResourceServer('https://vault.test/', 'Vault', [], mfaPolicy: 'phishing_resistant');
+        $api = $this->register($new);
+        self::assertSame(MfaPolicy::PhishingResistant, $api->mfaPolicy);
+
+        try {
+            $this->register(new NewResourceServer('https://safe.test/', mfaPolicy: 'phishing_resistant'), false);
+            self::fail('A policy only a passkey meets was kept with passkeys off.');
+        } catch (PolicyCannotBeMet) {
+        }
+        self::assertNull($this->apis->findByIdentifier(Audience::fromString('https://safe.test/')));
+
+        $off = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(false));
+        // What needs no passkey is still the operator's to set.
+        self::assertSame(MfaPolicy::Required, $off($api->id, null, null, mfaPolicy: 'required')->mfaPolicy);
+        $this->expectException(PolicyCannotBeMet::class);
+        $off($api->id, null, null, mfaPolicy: 'phishing_resistant');
     }
 
     public function testDeletingAnApiTakesItsGrantsWithIt(): void
@@ -213,7 +237,7 @@ final class ResourceServersTest extends TestCase
         }
 
         $this->expectException(SystemApiProtected::class);
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents());
+        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
         $update($api->id, null, [new PermissionDefinition('read:users')]);
     }
 
@@ -289,7 +313,7 @@ final class ResourceServersTest extends TestCase
         $api = $this->register(new NewResourceServer('https://x.test/', 'X', allowSkippingConsent: false));
         self::assertFalse($api->allowSkippingConsent);
 
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents());
+        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
 
         self::assertTrue($update($api->id, null, null, allowSkippingConsent: true)->allowSkippingConsent);
         self::assertTrue($update($api->id, 'Y', null)->allowSkippingConsent, 'Left alone when not named.');
@@ -309,9 +333,15 @@ final class ResourceServersTest extends TestCase
         $this->grant()($this->machineClient()->id, Audience::fromString('https://nothing.test/'));
     }
 
-    private function register(NewResourceServer $new): ResourceServer
+    private function register(NewResourceServer $new, bool $passkeys = true): ResourceServer
     {
-        return new RegisterResourceServer($this->apis, $this->secrets, $this->clock, new InMemoryDomainEvents())($new);
+        return new RegisterResourceServer(
+            $this->apis,
+            $this->secrets,
+            $this->clock,
+            new InMemoryDomainEvents(),
+            new MfaPolicies($passkeys),
+        )($new);
     }
 
     private function registerManagementApi(): RegisterManagementApi
