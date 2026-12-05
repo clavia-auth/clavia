@@ -23,6 +23,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
   passkeys of a pool that does not. Somebody who lost their passkey signs in with a recovery code and adds
   another from the page that asks for it.
 
+- **A native application's loopback redirect takes any port** (#82, RFC 8252 §7.3): a public client's redirect URI
+  registered on `http://127.0.0.1` or `http://[::1]` without a port now matches the same URI on whatever port the
+  application listens on, so it no longer has to register every port it might use. Nothing else about the URI may
+  differ, `localhost` by name is not concerned, and a confidential client's URIs still match exactly.
 - **A pool, or the `email` connection, can offer a passkey after sign-in** (#310): with `offer_passkeys` on
   (Management API, off by default), a person who signed in without one is shown a page that offers to make a
   passkey, between signing in and consent, and may always say not now. Once per account every

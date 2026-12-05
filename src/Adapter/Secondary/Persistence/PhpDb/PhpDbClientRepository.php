@@ -73,8 +73,9 @@ final readonly class PhpDbClientRepository implements ClientRepository
     #[\Override]
     public function registersRedirectOrigin(string $origin): bool
     {
-        // Origins are derived by the domain's own URL parsing rather than in SQL, so the
-        // answer cannot differ from what Client::redirectOrigins() says for one client.
+        // Origins are derived by the domain's own URL parsing rather than in SQL, so the answer
+        // cannot differ from Url::origin(). (Client::redirectOrigins() adds `:*` to a public client's
+        // portless loopback URI, for a CSP; sign-out asks about https origins only, which that never is.)
         foreach ($this->database->fetchAll('SELECT redirect_uris::text AS redirect_uris FROM oauth2_clients') as $row) {
             /** @var array{redirect_uris: string} $row */
             foreach (Jsonb::decodeStrings($row['redirect_uris']) as $uri) {

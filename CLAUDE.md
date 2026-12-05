@@ -481,7 +481,8 @@ only when the error must not be redirected. The order is fixed:
    must be the pushing client's); anything else in it is ignored. An unknown, expired or
    another client's `request_uri` is thrown, never redirected.
 1. **Settle the client and the redirect URI**, or throw. That error is shown to the person,
-   never redirected. Redirect URIs match as exact strings. A client registered with
+   never redirected. Redirect URIs match as exact strings (but for a public client's portless
+   loopback URI, which takes any port: RFC 8252 §7.3). A client registered with
    `require_pushed_authorization_requests` is refused (`invalid_request`) anything not pushed.
 2. **Refuse repeated parameters** (RFC 6749 §3.1) and request objects: `request`, and any
    `request_uri` but a pushed request's (`request_uri_not_supported`).
@@ -1368,7 +1369,12 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   database check).
 - Authorization codes are single use, short-lived, and bound to the client, the redirect URI and
   the challenge. Redirect URIs are registered and matched exactly: no normalisation, prefix or
-  wildcard, and a URI is appended to, never parsed and rebuilt.
+  wildcard, and a URI is appended to, never parsed and rebuilt. **The one exception** (RFC 8252
+  §7.3, `Client::hasRedirectUri()`): a public client's URI registered on `http://127.0.0.1` or
+  `http://[::1]` without a port matches the same string with a port (1–65535, as written) inserted
+  after the host; never `localhost` by name, never a confidential client, never a port registered,
+  and everything else byte for byte. Its CSP origin is `…:*` (`redirectOrigins()`). The code stays
+  bound to the URI it was issued for, port included.
 - Refresh tokens rotate on every use; a replay revokes the family. No grace period.
 - Client credentials: confidential clients only, no refresh token, no subject.
 - A client that registered itself (RFC 7591) is third-party: its id is generated so, whatever the
