@@ -1,9 +1,11 @@
 # Design: DPoP, sender-constrained tokens
 
 **Status:** built · **Date:** 2026-11-23 · **Issue:** clavia-auth/clavia#11 ·
+**Amended:** 2026-12-06, RFC 9864's `Ed25519` beside `EdDSA` (#279, §12; proposed) ·
 **Specifications:** RFC 9449 (OAuth 2.0 Demonstrating Proof of Possession), RFC 7638 (JWK
 thumbprint), RFC 7800 (`cnf`), RFC 9068 (JWT access tokens), RFC 7662 (introspection),
-RFC 9126 (pushed authorization requests), OAuth 2.1 §1.4.3 (sender-constrained tokens)
+RFC 9126 (pushed authorization requests), OAuth 2.1 §1.4.3 (sender-constrained tokens),
+RFC 9864 (fully-specified algorithms for JOSE and COSE), RFC 8037 (OKP keys, `EdDSA` in JOSE)
 
 ## 1. Summary
 
@@ -43,7 +45,7 @@ keystore).
 | Topic | Decision | Why (the alternatives rejected) |
 |---|---|---|
 | Opt-in or required | **Opt-in per request, required per client** (`dpop_bound_access_tokens`, off by default) | A client that sends a proof gets a bound token; one that does not gets a bearer token, as today. RFC 9449 §5.2 defines the client metadata. Requiring DPoP server-wide would break every existing client on upgrade |
-| Algorithms | `ES256`, `EdDSA` (Ed25519), `RS256`, `PS256` | What WebCrypto, platform keystores and the common libraries make. No `none`, no MAC (§4.2: asymmetric only). The list is what discovery advertises and the verifier accepts, from one place |
+| Algorithms | `ES256`, `EdDSA` (Ed25519), `RS256`, `PS256` (PS256 withdrawn, §11; `Ed25519` added and `EdDSA` deprecated, §12) | What WebCrypto, platform keystores and the common libraries make. No `none`, no MAC (§4.2: asymmetric only). The list is what discovery advertises and the verifier accepts, from one place |
 | Who checks a proof | The **signature, `typ`, `alg` and `jwk`** in a secondary adapter (`DpopProofVerifier`, on `web-token/jwt-library`); **everything about the request** — method, URL, time, replay, nonce, token hash, key binding — in the application | The adapter only knows JOSE. Which request a proof is for is a protocol decision (rule 5 of the hexagon) |
 | `htu` | Compared with the URL **this server says** the endpoint is at — the issuer, or the Management API's host, plus the route's path — never with the request's `Host` | CLAUDE.md: the host never comes from a header. §4.3 compares scheme, authority and path, without query or fragment, after RFC 3986 normalisation |
 | Proof age | `iat` within `CLAVIA_DPOP_PROOF_LIFETIME` in the past (60 s) and 5 s in the future | §11.1 leaves the window to the server; a proof is made for one request and sent at once |
@@ -257,4 +259,163 @@ What the slices settled differently from the sections above, so the code and thi
   and RS256 go through OpenSSL or libsodium and cost a millisecond. RS256 covers RSA keys.
 - **`DPoP-Nonce` on every answer to a request that carried a proof** (§5.2 step 7), and with
   `use_dpop_nonce`: a client without DPoP has no use for it.
+
+## 12. Amendment: `Ed25519` beside `EdDSA` (#279)
+
+**Status:** proposed · **Date:** 2026-12-06 · **Issue:** clavia-auth/clavia#279
+
+### 12.1 Summary
+
+RFC 9864 (October 2025) asks that a JOSE algorithm name say everything about the algorithm,
+because protocols negotiate by name alone (§1, naming RFC 8414 metadata among them). It defines
+`Ed25519` and `Ed448` (§2.2, registered in §4.1.1) and marks the polymorphic `EdDSA` of RFC 8037
+§3.1 **Deprecated** (§4.1.2): "there is a preferred mechanism", which "SHOULD be utilized in new
+deployments" (§4.4). Deprecated is not Prohibited (§4.4): nothing is wrong with `EdDSA` over
+Ed25519, it only names its curve badly.
+
+Clavia accepts `ES256`, `EdDSA` and `RS256` for a DPoP proof (§2, §11), advertises them in
+`dpop_signing_alg_values_supported` (RFC 9449 §5.1) and in the `algs` of its `DPoP` challenge
+(§7.1), and both SDKs follow. A client that names its key `Ed25519`, as RFC 9864 now asks, is
+refused everywhere. `web-token/jwt-library` 4.3 adds an `Ed25519` class and deprecates its `EdDSA`
+class (removal "a candidate for 5.0.0"); `clavia-auth/clavia-php` moved to 4.3 and keeps the
+deprecated class with Psalm's warning silenced for it alone (clavia-auth/clavia-php#40). Clavia
+itself is still on 4.2.7, which has no `Ed25519`.
+
+**Goals:** accept and advertise `Ed25519` for DPoP proofs, on the server and in both SDKs; keep
+`EdDSA` working for clients made before RFC 9864, for a stated time; and leave no deprecated
+library class in `src/` of either PHP repository.
+
+**Not in scope:**
+
+- **`Ed448`** (§12.2).
+- **Tokens Clavia signs**: RS256 only (`SigningAlgorithm`); nothing to rename.
+- **External identity providers' ID tokens** (`IdTokenVerifier`): RS256, PS256 and ES256, no
+  `EdDSA` to rename.
+- **Passkeys**: WebAuthn names keys by COSE identifiers, and RFC 9864 §4.2.2 deprecates COSE's
+  polymorphic `EdDSA` (-8) too. Authenticators and browsers still send -8, and the passkey design
+  follows WebAuthn, not this amendment (question 3).
+
+### 12.2 Decisions
+
+| Topic | Decision | Why (the alternatives rejected) |
+|---|---|---|
+| Names accepted | **`ES256`, `Ed25519`, `EdDSA`, `RS256`**. `Ed25519` and `EdDSA` both mean PureEdDSA over Ed25519 (RFC 8032 §5.1), with an `OKP` key on curve `Ed25519` (RFC 8037 §2); `EdDSA` with any other curve is refused, as today | `Ed25519` alone would refuse every client made before RFC 9864, with no gain: the signature is the same bytes. `EdDSA` alone refuses the clients RFC 9864 asks to change. Both, for a transition, is what §4.4's "SHOULD … in new deployments" allows |
+| Names advertised | **All four**, in discovery and in the `algs` of every `DPoP` challenge, in this order: `ES256`, `Ed25519`, `EdDSA`, `RS256` (the enum's order) | RFC 9449 §5.1: the metadata lists what the server *supports*. A client that picks its algorithm from the list, and only knows `EdDSA`, must still find it there while it is accepted. `Ed25519` first, so a client taking the first Edwards name it knows takes the new one |
+| For how long | **`EdDSA` is deprecated from the release that adds `Ed25519`** (the changelog's *Deprecated*, the guide, the OpenAPI description), **and removed in 1.0.0**, from the verifier, discovery and the challenge at once (question 1) | A stable release should not promise a deprecated identifier. Before 1.0 a removal costs a changelog line; after it, a major version. Tying the end to the library's 5.0 is rejected: it is not ours to schedule, and §12.4's alias does not depend on it |
+| Seeing who still uses `EdDSA` | Every proof accepted is counted by its algorithm: a new metric, `clavia_dpop_proofs_total{algorithm}` (question 2) | Before upgrading to 1.0 an operator can tell whether a client still sends `EdDSA`. The algorithm is a kind, a safe label value (`LabelValue`); no client or key is named |
+| The key's own `alg` | **Kept as the library holds it**: a `jwk` naming an `alg` must name the header's, so `Ed25519` in the header with `"alg": "EdDSA"` in the key is refused, and the reverse; a key without `alg` serves both | RFC 9864 §5: the keys are the same "other than the `alg` value, if included"; §7 recommends `alg` be present to ensure a key is used as intended, and RFC 7517 §4.4 makes it the algorithm the key is for. `KeyChecker::checkKeyAlgorithm()` already enforces it, in 4.2 and 4.3 |
+| Binding across the rename | **Unchanged**: the thumbprint of an OKP key is over `crv`, `kty` and `x` (RFC 8037 §2, RFC 7638 §3.2), not `alg`, so a code bound by `dpop_jkt`, a public client's refresh family and a bound access token accept a proof from the same key under either name | A client that upgrades its library mid-session keeps its tokens. Nothing in a token records the algorithm |
+| `EdDSA` in the verifier | **An alias of the adapter's own**, `Signing\Jose\PolymorphicEdDsa`: a `SignatureAlgorithm` named `EdDSA` that verifies with the library's `Ed25519` and refuses to sign. The deprecated class is not used | Psalm level 1 fails on a deprecated class, and silencing it (as clavia-php#40 did) is an exception the build should not carry. The alias is a dozen lines, verification only, and survives the library's 5.0, so the end of `EdDSA` stays §12.2's decision, not the library's |
+| `Ed448` | **Not accepted** | No browser's WebCrypto, platform keystore or common DPoP library makes it today; ext-sodium does not know it (the library runs it on OpenSSL). One enum case adds it the day a client needs it, at OpenSSL's cost, unlike PS256's (§11) |
+| `@clavia-auth/core` | **The API side already accepts `Ed25519` and `EdDSA`** (`src/api/issuer.ts`'s `ALGORITHMS`, given to `jose`); it gains the tests that prove it against Clavia, and follows the 1.0 removal for DPoP proofs. **The application side keeps ES256** (§2 of `sdks.md`, *DPoP (application)*) | Nothing to rename where `jose` already knows both names. The application's own key is ES256 and never Edwards, so its proofs are untouched |
+| `clavia-auth/clavia-php` | **Accepts `Ed25519` beside `EdDSA`** for proofs (`Internal\DpopProof`) and tokens (`Internal\Jws`), **drops the deprecated class** for the same verifying alias, and removes the Psalm suppression | The SDK checks proofs as Clavia does (`sdks.md` §2, *DPoP (API)*), so it accepts what Clavia binds. One alias, the same reasoning as the server's |
+
+### 12.3 Settings
+
+None. The list is fixed in code, as it was (§2).
+
+### 12.4 Model
+
+- **`Domain\OAuth2\Dpop\DpopAlgorithm`** gains `case Ed25519 = 'Ed25519'`, between `ES256` and
+  `EdDSA`; `supported()` follows the order. `EdDSA`'s doc comment says it is deprecated
+  (RFC 9864 §4.1.2) and goes in 1.0.0. `DpopProof` already carries the algorithm.
+- **`Signing\Jose\JoseDpopProofVerifier`**: `fits()` asks an `OKP` key on `Ed25519` for both
+  names; `algorithm()` gives the library's `Ed25519` for `Ed25519` and `PolymorphicEdDsa` for
+  `EdDSA`. Nothing else changes: the header's `alg` still picks the one algorithm the
+  `AlgorithmManager` holds, so a proof cannot name one and be verified as the other.
+- **`Signing\Jose\PolymorphicEdDsa`** (new, adapter-private): `name()` `EdDSA`,
+  `allowedKeyTypes()` `OKP`, `verify()` delegating to `Ed25519`, `sign()` a `LogicException`.
+- **`Application\Metrics\Metric::DpopProofs`**: a counter labelled `algorithm`, counted by
+  `ReadDpopProof` once a proof is accepted (after its `jti` is claimed), at the token endpoint, PAR
+  and this server's resources alike.
+- **`composer.json`**: `web-token/jwt-library` `^4.3`, updated alone (`php-db/*` stays pinned).
+  4.3 also deprecates `JWSVerifier::verifyWithKeySet()` (for `verify()`), the static
+  `JWKFactory::create*Key()` and `JWSBuilder::create()`; their uses move with it
+  (`IdTokenVerifier`, `test/Support/OidcFixtures`, `test/Support/DpopClient`,
+  `test/e2e/Context/SignInContext`).
+- No migration, no event, no port.
+
+### 12.5 Flows
+
+§5.1 is unchanged but for step 2: the adapter accepts a header `alg` of `Ed25519` or `EdDSA` only
+with an `OKP` key on `Ed25519` whose own `alg`, if any, is the header's. Every refusal stays one
+`invalid_dpop_proof`, the reason in the log. A token bound under one name is used under the other
+with the same key, at every step of §5.2 to §5.4.
+
+### 12.6 Interfaces
+
+- **Discovery**: `dpop_signing_alg_values_supported` is `["ES256", "Ed25519", "EdDSA", "RS256"]`,
+  read from `DpopAlgorithm` as now.
+- **Challenges**: `WWW-Authenticate: DPoP … algs="ES256 Ed25519 EdDSA RS256"` (`BearerChallenger`,
+  from the same enum).
+- **`docs/openapi/authorization-server.yaml`**: the enum and the example of
+  `dpop_signing_alg_values_supported`, and the `DPoP` header's description, which says `EdDSA` is
+  deprecated and goes in 1.0.0 (`DiscoveryAgreesWithDocumentTest` keeps them equal).
+- **`docs/guides/dpop.md`**: keys may be `ES256`, `Ed25519` or `RS256`; `EdDSA` still accepted
+  until 1.0.0; the challenge example.
+- **Metrics**: `clavia_dpop_proofs_total{algorithm}`.
+- **`CHANGELOG.md`**: *Added* `Ed25519`; *Deprecated* `EdDSA`, removed in 1.0.0.
+- **`CLAUDE.md`**: the DPoP flow's list of algorithms.
+- **Dashboard**: nothing.
+
+### 12.7 Security rules
+
+- **An Edwards proof is verified with an Ed25519 key, whatever it is called**: no name reaches
+  another curve, and `EdDSA` never means Ed448 here.
+- **A proof is verified by the algorithm its header names, and that one only**: the
+  `AlgorithmManager` holds one algorithm per verification, as before.
+- **A key's declared `alg` is honoured**, never ignored to let a proof through (RFC 9864 §7).
+- **No deprecated library class in `src/`**, and no suppression to hide one.
+- **The binding does not depend on the name**: a thumbprint, never an algorithm, is what a token
+  records.
+
+### 12.8 Tests
+
+- **Unit**: `JoseDpopProofVerifierTest` signs real proofs under `Ed25519` and under `EdDSA` with
+  the same key, and refuses: `EdDSA` or `Ed25519` with a P-256 or an `X25519` key; a header `alg`
+  that differs from the key's `alg` (both ways); an `EdDSA` proof over an `Ed448` key.
+  `PolymorphicEdDsa` refuses to sign. The test client (`DpopClient`) signs `EdDSA` proofs with a
+  test signer of its own, not the deprecated class.
+- **Acceptance**: `DpopTest` reads the new discovery list; a token bound by an `Ed25519` proof is
+  refreshed (a public client) and used at userinfo with an `EdDSA` proof from the same key, and the
+  reverse; `DpopResourcesTest`'s `algs`; the metric counts each algorithm (`MetricsTest`).
+- **SDKs, end to end** against `test/e2e`'s stack: the slices below.
+
+### 12.9 Slices
+
+1. **The server on `web-token/jwt-library` 4.3** (clavia). `^4.3`; `verify()` for
+   `verifyWithKeySet()`; the instance `JWKFactory` and a builder without `create()` in the tests;
+   `PolymorphicEdDsa` in place of the deprecated `EdDSA`. No behaviour changes. *Done when*
+   `composer check` is green on 4.3 with no Psalm suppression, and discovery still says
+   `["ES256", "EdDSA", "RS256"]`.
+2. **`Ed25519` on the server** (clavia). The enum case, the verifier, the metric, the OpenAPI
+   document, the guide, `CLAUDE.md`, the changelog (*Added*, *Deprecated*). *Done when* a client
+   making `Ed25519` proofs gets bound tokens, the same key's `EdDSA` proofs still use them,
+   discovery and the challenge list `ES256 Ed25519 EdDSA RS256`, and every refusal of §12.8 is
+   covered.
+3. **`@clavia-auth/core`** (clavia-js-core). Unit tests of the API's proof check under both names
+   (a key whose `alg` disagrees with the header's refused, checked by the SDK where `jose` does
+   not); the testing helper (`src/testing/dpop.ts`) makes `Ed25519` proofs; the README and the
+   changelog. *Done when* its end-to-end suite, against the stack built from slice 2, has a token
+   bound by an `Ed25519` proof at Clavia accepted by the example API with `Ed25519` proofs, and
+   with `EdDSA` proofs from the same key.
+4. **`clavia-auth/clavia-php`** (clavia-php). `Ed25519` in `DpopProof::ALGORITHMS` and
+   `Jws::ALGORITHMS`; the verifying alias for `EdDSA`; the `DeprecatedClass` suppression gone from
+   `psalm.xml`; the README and the changelog. *Done when* Psalm passes with no suppression, and its
+   end-to-end test, against the same stack, passes slice 3's scenario through `Clavia\Sdk\Api`.
+5. **`EdDSA` removed, in 1.0.0** (clavia, then each SDK in its release for 1.0). The enum case,
+   the alias, the documents; the SDKs' DPoP lists. *Done when* discovery and the challenge list
+   `ES256 Ed25519 RS256` and an `EdDSA` proof is `invalid_dpop_proof`. Cut only if question 1 is
+   answered so.
+
+### 12.10 Open questions
+
+1. **`EdDSA` until 1.0.0** (§12.2)? *Recommendation:* yes. The alternative, accepting it for good,
+   costs one class and keeps every old client working, but it leaves a deprecated name in the
+   stable contract; the metric tells an operator before 1.0 whether anyone would be refused.
+2. **The metric** (§12.2)? *Recommendation:* yes. Without it the removal is a guess; it is one
+   counter with a label of four values.
+3. **Passkeys' COSE `-8`** (RFC 9864 §4.2.2)? *Recommendation:* nothing now, and an issue to watch
+   WebAuthn: authenticators still send -8, and accepting COSE's `Ed25519` too is a WebAuthn change
+   first, not ours.
 
