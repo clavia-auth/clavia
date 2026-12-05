@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Redis\RedisDpopNonces;
 use Clavia\Adapter\Secondary\Redis\RedisDpopReplayCache;
 use Clavia\Adapter\Secondary\Signing\Jose\JoseDpopProofVerifier;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
+use Clavia\Application\Port\Metrics;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -35,6 +36,8 @@ final class ReadDpopProofFactory
         $clock = $container->get(Clock::class);
         /** @var SecretGenerator $secrets */
         $secrets = $container->get(SecretGenerator::class);
+        /** @var Metrics $metrics */
+        $metrics = $container->get(Metrics::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         $lifetime = $settings->dpopProofLifetime;
@@ -47,6 +50,7 @@ final class ReadDpopProofFactory
             new RedisDpopNonces($redis, $secrets, $clock, $window),
             $clock,
             $lifetime,
+            $metrics,
         );
     }
 }

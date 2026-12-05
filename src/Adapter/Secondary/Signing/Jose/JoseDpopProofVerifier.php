@@ -18,6 +18,7 @@ use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
 use DateTimeImmutable;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWK;
+use Jose\Component\Signature\Algorithm\Ed25519;
 use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\Algorithm\RS256;
 use Jose\Component\Signature\JWSVerifier;
@@ -29,7 +30,7 @@ use Throwable;
  * only, the library's allowed use here.
  *
  * The key is the one the proof carries (`jwk`), and must be what the `alg` needs — an EC P-256
- * key for ES256, an Ed25519 key for EdDSA, an RSA key of at least 2048 bits for RS256 —
+ * key for ES256, an Ed25519 key for Ed25519 and EdDSA, an RSA key of at least 2048 bits for RS256 —
  * so a proof claiming another algorithm than its key's finds nothing to verify with. A `jwk` with
  * a private member is refused, never trusted. Only the algorithms of {@see DpopAlgorithm} exist
  * here: `none` and MACs are not refused, they are absent.
@@ -87,17 +88,20 @@ final readonly class JoseDpopProofVerifier implements DpopProofVerifier
 
         return match ($algorithm) {
             DpopAlgorithm::ES256 => $jwk->get('kty') === 'EC' && $jwk->get('crv') === 'P-256',
-            DpopAlgorithm::EdDSA => $jwk->get('kty') === 'OKP' && $jwk->get('crv') === 'Ed25519',
+            // Both names need an Ed25519 key: `EdDSA` never reaches another curve here (RFC 9864 §2.2).
+            DpopAlgorithm::Ed25519, DpopAlgorithm::EdDSA => $jwk->get('kty') === 'OKP'
+                && $jwk->get('crv') === 'Ed25519',
             DpopAlgorithm::RS256 => $jwk->get('kty') === 'RSA'
                 && is_string($modulus)
                 && strlen(self::base64UrlDecode($modulus)) >= 256,
         };
     }
 
-    private static function algorithm(DpopAlgorithm $algorithm): ES256|PolymorphicEdDsa|RS256
+    private static function algorithm(DpopAlgorithm $algorithm): ES256|Ed25519|PolymorphicEdDsa|RS256
     {
         return match ($algorithm) {
             DpopAlgorithm::ES256 => new ES256(),
+            DpopAlgorithm::Ed25519 => new Ed25519(),
             DpopAlgorithm::EdDSA => new PolymorphicEdDsa(),
             DpopAlgorithm::RS256 => new RS256(),
         };

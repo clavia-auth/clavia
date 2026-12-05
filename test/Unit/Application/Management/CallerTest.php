@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Management;
 
+use Clavia\Application\Metrics\NoMetrics;
 use ClaviaTest\Support\Fake\FakeDpopProofVerifier;
 use ClaviaTest\Support\Fake\InMemoryDpopNonces;
 use ClaviaTest\Support\Fake\InMemoryDpopReplayCache;
@@ -188,6 +189,7 @@ final class CallerTest extends TestCase
             new InMemoryDpopNonces($clock),
             $clock,
             60,
+            new NoMetrics(),
         ));
     }
 }

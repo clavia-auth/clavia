@@ -959,9 +959,11 @@ components:
       name: DPoP
       in: header
       description: |
-        A DPoP proof (RFC 9449 §4): a JWT of type `dpop+jwt`, signed with ES256, EdDSA or RS256 by the
+        A DPoP proof (RFC 9449 §4): a JWT of type `dpop+jwt`, signed with ES256, Ed25519 or RS256 by the
         key the tokens are to be bound to, for this request's method and URL, at most a minute old,
-        and carrying the server's nonce. One proof per request, one header.
+        and carrying the server's nonce. One proof per request, one header. `EdDSA`, the name RFC 9864
+        deprecates for Ed25519, is still accepted from an Ed25519 key, and goes in 1.0.0; a token bound
+        under one name is used under the other with the same key.
       schema:
         type: string
         pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
@@ -1756,7 +1758,7 @@ components:
           items: {$ref: '#/components/schemas/ClientAuthMethod'}
         dpop_signing_alg_values_supported:
           type: array
-          items: {type: string, enum: [ES256, EdDSA, RS256]}
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
         claim_types_supported: {type: array, items: {type: string}}
         claims_supported: {type: array, items: {type: string}}
         prompt_values_supported: {type: array, items: {type: string}}
@@ -2081,7 +2083,7 @@ components:
           - 'urn:ietf:params:oauth:grant-type:device_code'
         token_endpoint_auth_methods_supported: [client_secret_basic, client_secret_post, none]
         code_challenge_methods_supported: [S256]
-        dpop_signing_alg_values_supported: [ES256, EdDSA, RS256]
+        dpop_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         id_token_signing_alg_values_supported: [RS256]
         subject_types_supported: [public]
         authorization_response_iss_parameter_supported: true

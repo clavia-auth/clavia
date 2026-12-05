@@ -16,6 +16,7 @@ use Clavia\Domain\OAuth2\Dpop\DpopAlgorithm;
 use ClaviaTest\Support\DpopClient;
 use Fig\Http\Message\RequestMethodInterface;
 use Jose\Component\Core\JWK;
+use Jose\Component\KeyManagement\JWKFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +31,7 @@ final class JoseDpopProofVerifierTest extends TestCase
     public static function clients(): iterable
     {
         yield 'ES256' => [DpopClient::es256()];
+        yield 'Ed25519' => [DpopClient::ed25519()];
         yield 'EdDSA' => [DpopClient::edDsa()];
         yield 'RS256' => [DpopClient::rs256()];
     }
@@ -48,6 +50,27 @@ final class JoseDpopProofVerifierTest extends TestCase
         self::assertSame(self::URL, $proof->url);
         self::assertSame('n-1', $proof->nonce);
         self::assertNotNull($proof->accessTokenHash);
+    }
+
+    /** RFC 9864 §5: one key, either name, the same thumbprint, so a binding survives the rename. */
+    public function testOneEd25519KeySignsUnderBothNamesWithOneThumbprint(): void
+    {
+        $client = DpopClient::ed25519();
+        $verifier = new JoseDpopProofVerifier();
+
+        $new = $verifier->verify($client->proof(RequestMethodInterface::METHOD_POST, self::URL));
+        $old = $verifier->verify($client->as('EdDSA')->proof(RequestMethodInterface::METHOD_POST, self::URL));
+
+        self::assertNotNull($new);
+        self::assertNotNull($old);
+        self::assertSame(DpopAlgorithm::Ed25519, $new->algorithm);
+        self::assertSame(DpopAlgorithm::EdDSA, $old->algorithm);
+        self::assertSame($new->thumbprint->value, $old->thumbprint->value);
+    }
+
+    public function testTheEdwardsNamesComeInDiscoverysOrder(): void
+    {
+        self::assertSame(['ES256', 'Ed25519', 'EdDSA', 'RS256'], DpopAlgorithm::supported());
     }
 
     public function testTheThumbprintIsRfc7638s(): void
@@ -91,6 +114,25 @@ final class JoseDpopProofVerifierTest extends TestCase
             DpopClient::rs256(1024)->proof(RequestMethodInterface::METHOD_POST, self::URL),
         ];
         yield 'a MAC' => [self::mac()];
+        // Both Edwards names need an Ed25519 key, and a key's own `alg` must be the header's (§12.7).
+        $p256 = DpopClient::es256();
+        yield 'Ed25519 over a P-256 key' => [self::relabelled($p256, 'Ed25519')];
+        yield 'EdDSA over a P-256 key' => [self::relabelled($p256, 'EdDSA')];
+        yield 'EdDSA over an Ed448 key' => [self::relabelled(DpopClient::okp('Ed448', 'Ed448'), 'EdDSA')];
+        yield 'Ed25519 over an X25519 key' => [
+            self::relabelled(DpopClient::ed25519(), 'Ed25519', new JWKFactory()->okp('X25519')->toPublic()->all()),
+        ];
+        $ed = DpopClient::ed25519();
+        yield 'Ed25519 by a key that says EdDSA' => [
+            $ed->proof(RequestMethodInterface::METHOD_POST, self::URL, headers: [
+                'jwk' => [...$ed->key->toPublic()->all(), 'alg' => 'EdDSA'],
+            ]),
+        ];
+        yield 'EdDSA by a key that says Ed25519' => [
+            $ed->as('EdDSA')->proof(RequestMethodInterface::METHOD_POST, self::URL, headers: [
+                'jwk' => [...$ed->key->toPublic()->all(), 'alg' => 'Ed25519'],
+            ]),
+        ];
         yield 'PS256, which is not offered' => [self::ps256()];
     }
 
@@ -111,6 +153,20 @@ final class JoseDpopProofVerifierTest extends TestCase
         $header = rtrim(strtr(base64_encode((string) json_encode(
             ['typ' => 'dpop+jwt', 'alg' => 'PS256', 'jwk' => $client->key->toPublic()->all()],
         )), '+/', '-_'), '=');
+
+        return $header . '.' . $payload . '.' . $signature;
+    }
+
+    /** A proof whose header names another algorithm than the one its key signed with. */
+    /**
+     * @param array<array-key, mixed>|null $jwk The key the header names; the client's own by default.
+     */
+    private static function relabelled(DpopClient $client, string $algorithm, ?array $jwk = null): string
+    {
+        [, $payload, $signature] = explode('.', $client->proof(RequestMethodInterface::METHOD_POST, self::URL));
+        $header = self::b64((string) json_encode(
+            ['typ' => 'dpop+jwt', 'alg' => $algorithm, 'jwk' => $jwk ?? $client->key->toPublic()->all()],
+        ));
 
         return $header . '.' . $payload . '.' . $signature;
     }

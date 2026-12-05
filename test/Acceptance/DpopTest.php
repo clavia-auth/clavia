@@ -40,7 +40,7 @@ final class DpopTest extends AcceptanceTestCase
     {
         $document = self::json($this->get('/.well-known/openid-configuration'));
 
-        self::assertSame(['ES256', 'EdDSA', 'RS256'], $document['dpop_signing_alg_values_supported']);
+        self::assertSame(['ES256', 'Ed25519', 'EdDSA', 'RS256'], $document['dpop_signing_alg_values_supported']);
     }
 
     public function testAProofWithoutTheServersNonceIsAskedForIt(): void

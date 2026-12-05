@@ -34,7 +34,7 @@ final class DpopResourcesTest extends AcceptanceTestCase
     private const string USERS = 'https://management.clavia.test/api/v1/users';
     private const string USERINFO = 'https://auth.clavia.test/oidc/userinfo';
     private const string TOKEN = 'https://auth.clavia.test/oauth2/token';
-    private const string ALGS = 'algs="ES256 EdDSA RS256"';
+    private const string ALGS = 'algs="ES256 Ed25519 EdDSA RS256"';
 
     // ── The Management API ──────────────────────────────────────────────────────
 
@@ -141,6 +141,24 @@ final class DpopResourcesTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_OK, $withProof->getStatusCode(), (string) $withProof->getBody());
         self::assertSame(self::TEST_USER_EMAIL, self::json($withProof)['email']);
         self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $asBearer->getStatusCode());
+    }
+
+    /**
+     * RFC 9864 renamed the algorithm, not the key: a token bound by an `Ed25519` proof is used with an
+     * `EdDSA` proof from the same key, and the reverse (docs/design/dpop.md §12.2).
+     */
+    public function testABoundTokenWorksUnderEitherEdwardsNameOfItsKey(): void
+    {
+        foreach ([[DpopClient::ed25519(), 'EdDSA'], [DpopClient::edDsa(), 'Ed25519']] as [$client, $other]) {
+            $token = $this->boundAdminToken($client);
+
+            $response = $this->management(
+                $token,
+                $client->as($other)->proof(RequestMethodInterface::METHOD_GET, self::USERS, accessToken: $token),
+            );
+
+            self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode(), (string) $response->getBody());
+        }
     }
 
     /** A Management API token for the machine client, bound to `$client`'s key. */

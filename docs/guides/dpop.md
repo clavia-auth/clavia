@@ -28,8 +28,11 @@ Its claims say which request it is for:
 | `nonce` | The server's nonce, at the token endpoint only (below) |
 | `ath` | With a token, the base64url SHA-256 of the access token |
 
-Keys may be `ES256`, `EdDSA` or `RS256`. Keep the private key in memory or in a key store, never
-inside the proof (a proof carrying a private member is refused). Any JOSE library can make these;
+Keys may be `ES256`, `Ed25519` or `RS256`. `EdDSA`, the older name RFC 9864 replaced with `Ed25519`,
+is still accepted from an Ed25519 key, and goes in Clavia 1.0.0: name your proofs `Ed25519`. Either
+name works with tokens bound under the other, since the binding is the key's.
+
+Keep the private key in memory or in a key store, never inside the proof (a proof carrying a private member is refused). Any JOSE library can make these;
 generate one key per client instance and keep it as long as its tokens.
 
 ## Getting a bound token
@@ -89,7 +92,7 @@ A refusal under the DPoP scheme is challenged in that scheme, with the algorithm
 
 ```http
 WWW-Authenticate: DPoP realm="https://management.example.com/api/v1/", error="invalid_dpop_proof",
-  error_description="The DPoP proof is not valid for this request.", algs="ES256 EdDSA RS256"
+  error_description="The DPoP proof is not valid for this request.", algs="ES256 Ed25519 EdDSA RS256"
 ```
 
 The reason a proof was refused is logged on the server, never told to the caller.
