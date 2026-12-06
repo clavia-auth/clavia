@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Clients;
 
+use Clavia\Application\Clients\Registration\ClientMetadata;
 use Clavia\Application\Clients\Registration\RegistrationErrorCode;
 use Clavia\Application\Clients\Registration\RegistrationMetadata;
 use Clavia\Application\Clients\Registration\RegistrationRefused;
@@ -19,6 +20,7 @@ use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Shared\Url;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,7 +36,7 @@ final class RegistrationMetadataTest extends TestCase
 
     public function testTheDefaultsAreAConfidentialClientOfTheCodeFlow(): void
     {
-        $metadata = self::policy()->read(self::APP);
+        $metadata = self::read(self::APP);
 
         // RFC 7591 §2: client_secret_basic, authorization_code and code when nothing is said.
         self::assertSame(ClientAuthMethod::ClientSecretBasic, $metadata->authMethod);
@@ -48,7 +50,7 @@ final class RegistrationMetadataTest extends TestCase
 
     public function testNoAuthenticationIsAPublicClientWhichMayUseLoopback(): void
     {
-        $metadata = self::policy()->read([
+        $metadata = self::read([
             'client_name' => 'Acme CLI',
             'token_endpoint_auth_method' => 'none',
             'grant_types' => ['authorization_code', 'refresh_token', 'refresh_token'],
@@ -65,7 +67,7 @@ final class RegistrationMetadataTest extends TestCase
 
     public function testWhatIsTheOperatorsOrUnknownIsIgnored(): void
     {
-        $metadata = self::policy()->read(self::APP + [
+        $metadata = self::read(self::APP + [
             'require_pkce' => false,
             'mfa_policy' => 'required',
             'require_pushed_authorization_requests' => true,
@@ -81,7 +83,7 @@ final class RegistrationMetadataTest extends TestCase
 
     public function testABackChannelLogoutUriIsKeptWhenThisServerMayPostToIt(): void
     {
-        $metadata = self::policy()->read(self::APP + [
+        $metadata = self::read(self::APP + [
             'backchannel_logout_uri' => 'https://acme.example/logout',
             'backchannel_logout_session_required' => true,
         ]);
@@ -91,6 +93,25 @@ final class RegistrationMetadataTest extends TestCase
         self::assertTrue($metadata->backChannelLogout->sessionRequired);
     }
 
+    /** Nobody vetted the software: this server posts nothing to an address it gave itself. */
+    public function testOpenAccessRefusesABackChannelLogoutUri(): void
+    {
+        $this->expectException(RegistrationRefused::class);
+
+        self::policy()->read(
+            self::APP + ['backchannel_logout_uri' => 'https://acme.example/logout'],
+            RegistrationAccess::Open,
+        );
+    }
+
+    public function testOpenAccessKeepsTheRestOfThePolicy(): void
+    {
+        $metadata = self::policy()->read(self::APP, RegistrationAccess::Open);
+
+        self::assertSame('Acme', $metadata->name);
+        self::assertNull($metadata->backChannelLogout);
+    }
+
     /**
      * @param array<string, mixed> $members
      */
@@ -98,7 +119,7 @@ final class RegistrationMetadataTest extends TestCase
     public function testWhatASelfRegisteredClientMayNotHaveIsRefused(array $members, RegistrationErrorCode $error): void
     {
         try {
-            self::policy()->read($members);
+            self::read($members);
             self::fail('The metadata was accepted.');
         } catch (RegistrationRefused $refusal) {
             self::assertSame($error, $refusal->error);
@@ -151,6 +172,12 @@ final class RegistrationMetadataTest extends TestCase
             'redirect_uris' => ['http://localhost/cb'],
         ], $redirect];
         yield 'a fragment' => [['client_name' => 'x', 'redirect_uris' => ['https://acme.example/cb#here']], $redirect];
+    }
+
+    /** @param array<array-key, mixed> $members */
+    private static function read(array $members): ClientMetadata
+    {
+        return self::policy()->read($members, RegistrationAccess::Protected);
     }
 
     private static function policy(): RegistrationMetadata

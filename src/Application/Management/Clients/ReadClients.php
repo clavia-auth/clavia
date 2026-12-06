@@ -18,6 +18,7 @@ use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -37,11 +38,13 @@ final readonly class ReadClients
     /**
      * A page of clients, their registrations read in one query.
      *
+     * @param RegistrationAccess|null $registration Only the clients that registered themselves so.
+     *
      * @return Page<DescribedClient>
      */
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
     {
-        $page = $this->clients->page($request);
+        $page = $this->clients->page($request, $registration);
         $registrations = [];
         $ids = array_map(static fn (Client $client): ClientId => $client->id, $page->items);
         foreach ($this->registrations->ofClients($ids) as $registration) {

@@ -5,8 +5,9 @@ Clients are usually created by an operator, with `POST /api/v1/clients` (`create
 registers their own application instead, holding an **initial access token** you gave them. They
 never get a Management API token, and what they register is limited by construction.
 
-Registration is off unless the deployment sets `CLAVIA_CLIENT_REGISTRATION=token`. There is no
-open registration: every client registered this way was let in by a token you issued.
+Registration is off unless the deployment sets `CLAVIA_CLIENT_REGISTRATION=token`, or `open`. With
+`token`, every client registered this way was let in by a token you issued. With `open`, software
+may also register with no token at all: see [Registering without a token](#registering-without-a-token).
 
 ## 1. Issue an initial access token
 
@@ -121,7 +122,7 @@ A refusal is a `400`, naming the member at fault, never its value:
 |---|---|
 | `401` with no `error` | No initial access token |
 | `401` with `invalid_token` | An initial access token that is unknown, expired, revoked or used up |
-| `429` | Too many registrations from one address (`CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_WINDOW`) |
+| `429` | Too many registrations from one address (`CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_WINDOW`; an IPv6 address counts by its /64) |
 
 A refused registration spends no use of the token.
 
@@ -144,10 +145,38 @@ Each operation answers to its own client's token only: any other is the same
 `client_secret` that isn't the current one and a change between public and confidential. A refused
 `PUT` rotates nothing.
 
+## Registering without a token
+
+With `CLAVIA_CLIENT_REGISTRATION=open`, software that has never seen this server (an MCP client, say)
+registers with the same request and **no `Authorization` header**. A request that carries one is
+still the token's way, and a bad token is still `401`: it never becomes an open registration.
+
+Nobody has checked such a client, so it is held apart:
+
+- **It reaches no API until the API says so.** An API sets `allow_openly_registered_clients` (false by
+  default, never on a system API); any other is refused at the authorization endpoint
+  (`access_denied`), and at every code and refresh (`invalid_grant`). Without an `audience` it may
+  still sign people in with the OpenID Connect scopes.
+- **People are told.** Its sign-in pages show nothing of it; its consent screen says nobody has
+  checked it, gives its name as it named itself, and says where the browser will be sent.
+- **It may not name a `backchannel_logout_uri`** (`invalid_client_metadata`).
+
+What one address may do, and how many there may be:
+
+| Status | When |
+|---|---|
+| `429` | Too many open registrations from one address (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_OPEN_WINDOW`, counted when a client is made) |
+| `503` | As many clients registered this way and never used as `CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED` allows; a token's registration still works |
+
+**They do not last.** One never issued a token is deleted after
+`CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME` days (1), and one not issued a token for
+`CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME` days (45) after that, with its tokens.
+`GET /api/v1/clients?registration=open` lists them, and their `registration.access` says `open`.
+
 ## Afterwards
 
-- **`GET /api/v1/clients/{client_id}`** shows a client's `registration`: the initial access token
-  that let it in, and when. An operator's own clients show `null`.
+- **`GET /api/v1/clients/{client_id}`** shows a client's `registration`: how it came in (`access`),
+  the initial access token that let it in, and when. An operator's own clients show `null`.
 - **Clients never used are deleted.** `$CLAVIA clients:purge-unused` runs daily and removes a
   self-registered client that was never issued a token within
   `CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME` days (30) of registering. A client used once is kept.

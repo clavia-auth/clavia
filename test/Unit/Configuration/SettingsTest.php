@@ -238,7 +238,11 @@ final class SettingsTest extends TestCase
         yield 'a maybe for a boolean' => ['CLAVIA_SOCIAL_AUTO_LINK', 'maybe', 'must be true or false'];
         yield 'an unknown environment' => ['CLAVIA_ENV', 'prod', 'must be one of development, staging, production'];
         yield 'an unknown mail backend' => ['CLAVIA_EMAIL_BACKEND', 'sendmail', 'must be one of console, smtp, none'];
-        yield 'open client registration' => ['CLAVIA_CLIENT_REGISTRATION', 'open', 'must be one of off, token'];
+        yield 'an unknown client registration' => [
+            'CLAVIA_CLIENT_REGISTRATION',
+            'anybody',
+            'must be one of off, token, open',
+        ];
         yield 'a JSON object for a list' => ['CLAVIA_SCOPES_SUPPORTED', '[{"a":1}]', 'must be a list of strings'];
         yield 'broken JSON for a list' => ['CLAVIA_SCOPES_SUPPORTED', '["openid"', 'must be a list of strings'];
         yield 'a hostname for a proxy' => ['CLAVIA_TRUSTED_PROXIES', 'lb.internal', 'must be IP addresses'];

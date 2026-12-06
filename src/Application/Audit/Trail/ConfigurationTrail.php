@@ -112,8 +112,11 @@ final readonly class ConfigurationTrail implements EventSubscriber
             'first_party' => $client->isFirstParty(),
             'grant_types' => array_map(static fn (GrantType $grant): string => $grant->value, $client->grantTypes),
         ];
+        if ($event->access !== null) {
+            // A client that registered itself (RFC 7591): how it came in, and which token let it in, if any.
+            $detail['access'] = $event->access->value;
+        }
         if ($event->registeredWith !== null) {
-            // A client that registered itself (RFC 7591): which initial access token let it in.
             $detail['registered_with'] = $event->registeredWith->value;
         }
         $this->audit->record(AuditEventType::ClientCreated, AuditTarget::client($client->id), $detail);

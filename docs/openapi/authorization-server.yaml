@@ -667,17 +667,26 @@ paths:
       summary: Register a client
       operationId: registerClient
       description: |
-        A client registers itself (RFC 7591 §3.1), holding an initial access token an operator issued.
-        The client is always third-party (a `tpc_` id), so it never reaches a system API, and people are
-        asked for their consent. It holds the code grant, and the refresh grant if it asks; it
-        authenticates with `client_secret_basic` (the default), `client_secret_post` or `none`.
+        A client registers itself (RFC 7591 §3.1), holding an initial access token an operator issued,
+        or, when `CLAVIA_CLIENT_REGISTRATION` is `open`, with no credentials at all. The client is always
+        third-party (a `tpc_` id), so it never reaches a system API, and people are asked for their
+        consent. It holds the code grant, and the refresh grant if it asks; it authenticates with
+        `client_secret_basic` (the default), `client_secret_post` or `none`.
 
-        In order: the client address is counted (`CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per
-        `CLAVIA_CLIENT_REGISTRATION_WINDOW`, `429` past it); the initial access token is checked; the
-        metadata is read. A refused registration spends no use of the token. The answer carries the
-        client secret and the registration access token, once.
+        In order: the client address is counted (an IPv6 address by its /64;
+        `CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_WINDOW`, `429` past
+        it). A request with an `Authorization` header is the protected registration whatever the mode:
+        anything but a usable initial access token as `Bearer` is `401 invalid_token`; the metadata is
+        read; a refused registration spends no use of the token. A request without one, when
+        registration is open: the address's open registrations are bounded
+        (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_OPEN_WINDOW`,
+        `429`); the metadata is read, and a `backchannel_logout_uri` is refused; past
+        `CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED` openly registered clients never used, `503`. Such a
+        client is unvetted: it reaches only the APIs that accept it, and people are told nobody checked
+        it. The answer carries the client secret and the registration access token, once.
       security:
         - initialAccessToken: []
+        - {}
       requestBody:
         required: true
         content:
@@ -710,6 +719,8 @@ paths:
           $ref: '#/components/responses/TooManyRegistrations'
         '500':
           $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/RegistrationFull'
 
   /oauth2/register/{client_id}:
     parameters:
@@ -1161,6 +1172,23 @@ components:
           examples:
             TooManyRegistrations:
               $ref: '#/components/examples/TooManyRegistrations'
+    RegistrationFull:
+      description: |
+        Open registration is full: as many clients registered with no initial access token and never
+        used exist as `CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED` allows. A registration with an initial
+        access token, and every sign-in, are not concerned. Wait `Retry-After` seconds.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TemporarilyUnavailableError'
+          examples:
+            RegistrationFull:
+              $ref: '#/components/examples/RegistrationFull'
     InvalidClient:
       description: |
         The client did not authenticate (RFC 6749 §5.2): an unknown client, a wrong secret, a method
@@ -1803,7 +1831,9 @@ components:
           description: '`authorization_code` alone by default.'
         response_types: {type: array, items: {type: string, enum: [code]}}
         token_endpoint_auth_method: {$ref: '#/components/schemas/ClientAuthMethod'}
-        backchannel_logout_uri: {type: string, description: An https URL on a public address.}
+        backchannel_logout_uri:
+          type: string
+          description: An https URL on a public address. Refused without an initial access token.
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
 
@@ -2151,3 +2181,8 @@ components:
       value:
         error: temporarily_unavailable
         error_description: "Too many registrations. Retry later."
+    RegistrationFull:
+      summary: Open registration is full
+      value:
+        error: temporarily_unavailable
+        error_description: "Registration is not open to new applications right now. Retry later."

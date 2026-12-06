@@ -133,6 +133,17 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     }
 
     #[\Override]
+    public function countOpenNeverUsed(): int
+    {
+        /** @var mixed $count */
+        $count = $this->database->fetchValue(
+            "SELECT count(*) FROM client_registrations WHERE access = 'open' AND first_used_at IS NULL",
+        );
+
+        return is_numeric($count) ? (int) $count : 0;
+    }
+
+    #[\Override]
     public function openNeverUsedSince(DateTimeImmutable $before): array
     {
         /** @var list<string> $ids */

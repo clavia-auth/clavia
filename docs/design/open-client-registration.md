@@ -415,3 +415,14 @@ Slice 1, unvetted clients:
   both, and the device grant, already ask what a token may carry.
 - **`ClientRegistered` names the access with slice 3**, when an open registration first happens.
 
+Slice 3, the open endpoint:
+
+- **The handler tells the use case whether the request carried credentials at all**: a token in the
+  DPoP scheme names no initial access token, and is refused rather than read as none.
+- **`OpenRegistration` holds the mode and the two bounds** the use case reads; `RegistrationAddress`
+  the /64 rule, for both counts.
+- **The metric is counted by the handler**, which knows how each request ended; a refusal is counted
+  under the access the request asked for (`open` without credentials, `protected` with).
+- **Kits**: `deploy/compose/env.example` names the setting and the bounds, commented; the chart takes
+  them as any other `env` value.
+

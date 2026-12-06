@@ -26,6 +26,6 @@ final class IssueRegistrationTokenCommandFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        return new IssueRegistrationTokenCommand($issue, $settings->clientRegistration === ClientRegistration::Token);
+        return new IssueRegistrationTokenCommand($issue, $settings->clientRegistration !== ClientRegistration::Off);
     }
 }

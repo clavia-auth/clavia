@@ -16,18 +16,22 @@ use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Adapter\Primary\Http\Shared\ClientAddress;
 use Clavia\Application\Clients\Registration\InitialAccessTokenRejected;
 use Clavia\Application\Clients\Registration\RegisterClientDynamically;
+use Clavia\Application\Clients\Registration\RegistrationFull;
 use Clavia\Application\Clients\Registration\RegistrationRefused;
 use Clavia\Application\Clients\Registration\TooManyRegistrations;
+use Clavia\Application\Metrics\Metric;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
+use Clavia\Application\Port\Metrics;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * `POST /oauth2/register` (RFC 7591 §3): the client's metadata as a JSON object, and an initial
- * access token as `Authorization: Bearer` (RFC 6750 §2.1). Exists only when
- * `CLAVIA_CLIENT_REGISTRATION` is `token`.
+ * access token as `Authorization: Bearer` (RFC 6750 §2.1), or no credentials at all when
+ * `CLAVIA_CLIENT_REGISTRATION` is `open`. Exists unless it is `off`.
  *
  * Translates and nothing more: the token, the policy and the registration are
  * {@see RegisterClientDynamically}'s. The answer is the client as registered (§3.2.1), with its
@@ -42,6 +46,8 @@ final readonly class ClientRegistrationHandler implements RequestHandlerInterfac
         private OAuth2Responder $responder,
         private BearerChallenger $challenger,
         private string $issuer,
+        private LoggerInterface $logger,
+        private Metrics $metrics,
     ) {
     }
 
@@ -55,18 +61,37 @@ final readonly class ClientRegistrationHandler implements RequestHandlerInterfac
         }
         // An initial access token is a bearer token: the DPoP scheme names nothing it could be bound to.
         $token = $credentials?->scheme === TokenScheme::Bearer ? $credentials->accessToken : null;
+        // Counted by how the request came: an operator's token, or none (docs/design/open-client-registration.md §6).
+        $access = $credentials === null ? 'open' : 'protected';
 
         try {
-            $registered = ($this->register)($token, ClientMetadataBody::members($request), ClientAddress::of($request));
+            $registered = ($this->register)(
+                $token,
+                ClientMetadataBody::members($request),
+                ClientAddress::of($request),
+                $credentials !== null,
+            );
         } catch (TooManyRegistrations $refusal) {
+            $this->count($access, 'throttled');
+
             return $this->responder->tooManyRegistrations($refusal->retryAfterSeconds);
         } catch (InitialAccessTokenRejected $refusal) {
+            $this->count($access, 'refused');
+
             return $credentials === null
                 ? $this->challenger->missing()
                 : $this->challenger->refuse(BearerTokenError::invalidToken($refusal->getMessage()));
         } catch (RegistrationRefused $refusal) {
+            $this->count($access, 'refused');
+
             return $this->responder->registrationRefused($refusal);
+        } catch (RegistrationFull) {
+            $this->count($access, 'full');
+            $this->logger->warning('Open client registration is full: a registration was refused.');
+
+            return $this->responder->registrationFull(RegistrationFull::RETRY_AFTER_SECONDS);
         }
+        $this->count($registered->registration->access->value, 'registered');
 
         return $this->responder->created(ClientInformation::of(
             $registered->client,
@@ -75,5 +100,10 @@ final readonly class ClientRegistrationHandler implements RequestHandlerInterfac
             $registered->clientSecret,
             $registered->registrationAccessToken,
         ));
+    }
+
+    private function count(string $access, string $outcome): void
+    {
+        $this->metrics->count(Metric::ClientRegistrations, ['access' => $access, 'outcome' => $outcome]);
     }
 }

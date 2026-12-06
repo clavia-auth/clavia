@@ -178,6 +178,7 @@ final class ManagementViews
                 $client->claims->mappings,
             ),
             'registration' => $registration === null ? null : [
+                'access' => $registration->access->value,
                 'initial_access_token_id' => $registration->initialAccessTokenId?->value,
                 'registered_at' => self::instant($registration->registeredAt),
             ],

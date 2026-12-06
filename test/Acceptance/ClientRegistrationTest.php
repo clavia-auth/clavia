@@ -368,6 +368,145 @@ final class ClientRegistrationTest extends AcceptanceTestCase
         self::assertSame('3600', $third->getHeaderLine('Retry-After'));
     }
 
+    // ── Open registration (docs/design/open-client-registration.md §5.1) ─────────────
+
+    public function testOpenAnybodyRegistersAnUnvettedClientThatOperatorsCanFind(): void
+    {
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'open']);
+
+        $response = $this->registerItself(self::WEB_APP, null);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $response->getStatusCode(),
+            (string) $response->getBody(),
+        );
+        $document = self::json($response);
+        self::assertIsString($document['client_id']);
+        self::assertStringStartsWith('tpc_', $document['client_id']);
+        self::assertIsString($document['registration_access_token']);
+        $this->adminToken();
+        $listed = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/clients', query: [
+            'registration' => 'open',
+        ]));
+        self::assertSame([$document['client_id']], array_column((array) $listed['items'], 'client_id'));
+        $client = self::document(
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/clients/' . rawurlencode($document['client_id'])),
+        );
+        self::assertSame('open', $client['registration']['access'] ?? null);
+        self::assertSame(1, (int) TestStorage::database()->fetchValue(
+            "SELECT count(*) FROM audit_events WHERE type = :type AND details->>'access' = 'open'",
+            ['type' => AuditEventType::ClientCreated->value],
+        ));
+    }
+
+    public function testOpenAPresentedTokenIsNeverIgnored(): void
+    {
+        // A bad token is refused, never quietly turned into an open registration.
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'open']);
+
+        $bad = $this->registerItself(self::WEB_APP, 'not-a-token');
+        $good = $this->registerItself(self::WEB_APP, $this->initialAccessToken());
+
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $bad->getStatusCode());
+        self::assertStringContainsString('invalid_token', $bad->getHeaderLine('WWW-Authenticate'));
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $good->getStatusCode(), (string) $good->getBody());
+        $this->adminToken();
+        $client = self::document($this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/clients/' . rawurlencode((string) self::json($good)['client_id']),
+        ));
+        self::assertSame('protected', $client['registration']['access'] ?? null, 'A token still vets a client.');
+    }
+
+    public function testOpenAnAnonymousRegistrantMakesThisServerCallNobody(): void
+    {
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'open']);
+
+        $response = $this->registerItself(self::WEB_APP + [
+            'backchannel_logout_uri' => 'https://reports.acme.example/logout',
+        ], null);
+
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame('invalid_client_metadata', self::json($response)['error']);
+    }
+
+    public function testOpenRegistrationsFromOneAddressAreCountedWhenMade(): void
+    {
+        $this->boot([
+            'CLAVIA_CLIENT_REGISTRATION' => 'open',
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS' => '1',
+        ]);
+
+        // A refused one does not count: a developer fixing their request is not held back.
+        $this->registerItself(['client_name' => 'Missing its redirect'], null);
+        $first = $this->registerItself(self::WEB_APP, null);
+        $second = $this->registerItself(self::WEB_APP, null);
+
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $first->getStatusCode(), (string) $first->getBody());
+        self::assertSame(StatusCodeInterface::STATUS_TOO_MANY_REQUESTS, $second->getStatusCode());
+        self::assertSame('86400', $second->getHeaderLine('Retry-After'));
+    }
+
+    public function testPastTheCeilingOpenRegistrationIsFullButATokenStillRegisters(): void
+    {
+        $this->boot([
+            'CLAVIA_CLIENT_REGISTRATION' => 'open',
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED' => '100',
+            'CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS' => '10',
+        ]);
+        // A hundred unvetted clients nobody has used, as a flood from many addresses would leave.
+        TestStorage::database()->execute(
+            "INSERT INTO oauth2_clients (client_id, name, client_type) "
+            . "SELECT 'tpc_flood' || n, 'Flood', 'public' FROM generate_series(1, 100) AS n",
+        );
+        TestStorage::database()->execute(
+            "INSERT INTO client_registrations (client_id, access_token_hash, registered_at, access) "
+            . "SELECT 'tpc_flood' || n, md5(n::text) || md5(n::text), now(), 'open' FROM generate_series(1, 100) AS n",
+        );
+
+        $open = $this->registerItself(self::WEB_APP, null);
+        $protected = $this->registerItself(self::WEB_APP, $this->initialAccessToken());
+
+        self::assertSame(StatusCodeInterface::STATUS_SERVICE_UNAVAILABLE, $open->getStatusCode());
+        self::assertSame('3600', $open->getHeaderLine('Retry-After'));
+        self::assertSame('temporarily_unavailable', self::json($open)['error']);
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $protected->getStatusCode(),
+            (string) $protected->getBody(),
+        );
+    }
+
+    public function testAnOpenlyRegisteredClientSignsAPersonInAfterTheWarningButNeverReachesTheManagementApi(): void
+    {
+        $this->boot([
+            'CLAVIA_CLIENT_REGISTRATION' => 'open',
+            'CLAVIA_DEV_AUTOLOGIN_EMAIL' => self::TEST_USER_EMAIL,
+        ]);
+        $this->user();
+        $this->managementApi();
+        $web = self::json($this->registerItself(self::WEB_APP, null));
+        self::assertIsString($web['client_id']);
+        $parameters = [
+            'client_id' => $web['client_id'],
+            'redirect_uri' => 'https://reports.acme.example/callback',
+        ];
+
+        $asked = $this->get('/oauth2/authorize', $this->authorizeParams($this->makePkcePair()[1], $parameters));
+        $refused = $this->get('/oauth2/authorize', $this->authorizeParams($this->makePkcePair()[1], $parameters + [
+            'audience' => self::MANAGEMENT_API,
+            'scope' => 'read:users',
+        ]));
+
+        self::assertStringStartsWith('/auth/consent?state=', $asked->getHeaderLine('Location'));
+        self::assertStringContainsString(
+            'Nobody has checked this application.',
+            (string) $this->get($asked->getHeaderLine('Location'))->getBody(),
+        );
+        self::assertSame('access_denied', self::locationQuery($refused)['error'] ?? null);
+    }
+
     /**
      * @param array<string, mixed> $metadata
      */

@@ -12,12 +12,14 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Audit\AuditContext;
+use Clavia\Application\Clients\Registration\OpenRegistration;
 use Clavia\Application\Clients\Registration\RegisterClientDynamically;
 use Clavia\Application\Clients\Registration\RegistrationMetadata;
 use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Configuration\ClientRegistration;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
@@ -57,6 +59,16 @@ final class RegisterClientDynamicallyFactory
         $limit = $settings->clientRegistrationMaxPerAddress;
         $window = $settings->clientRegistrationWindow;
         assert($limit > 0 && $window > 0);
+        $perAddress = $settings->clientRegistrationOpenMaxPerAddress;
+        $openWindow = $settings->clientRegistrationOpenWindow;
+        $maxUnused = $settings->clientRegistrationOpenMaxUnused;
+        assert($perAddress > 0 && $openWindow > 0 && $maxUnused > 0);
+        $open = new OpenRegistration(
+            $settings->clientRegistration === ClientRegistration::Open,
+            $perAddress,
+            $openWindow,
+            $maxUnused,
+        );
 
         return new RegisterClientDynamically(
             $initialAccessTokens,
@@ -72,6 +84,7 @@ final class RegisterClientDynamicallyFactory
             $events,
             $limit,
             $window,
+            $open,
         );
     }
 }

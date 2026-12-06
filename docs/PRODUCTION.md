@@ -355,11 +355,23 @@ backup.
   | `clavia_oauth_errors_total` | `endpoint` (`token`, `authorize`), `error` | OAuth error answers |
   | `clavia_mail_total` | `outcome` (`sent`, `failed`) | Mail handed to the mail server |
   | `clavia_http_request_duration_seconds` | `route`, `method`, `status` | Request latency (a histogram) |
+  | `clavia_dpop_proofs_total` | `algorithm` | DPoP proofs accepted (`EdDSA` goes in 1.0.0: this says who still sends it) |
+  | `clavia_client_registrations_total` | `access` (`protected`, `open`), `outcome` (`registered`, `refused`, `throttled`, `full`) | Client registrations at `/oauth2/register` |
 
   Labels are kinds, never an account, a client or an address. A request's samples are written to
   Redis in one round trip once its response is out. `CLAVIA_METRICS_ENABLED=false` measures nothing.
 - **The audit trail**: `GET /api/v1/audit-events`, or the dashboard, or stream it to your SIEM with
   webhooks.
+- **Open client registration** (`CLAVIA_CLIENT_REGISTRATION=open`): anybody may register a client,
+  with no initial access token. Choose it only for software that registers with servers it has never
+  seen, such as MCP clients; otherwise `token` lets in only the partners you hand a token. What `open`
+  exposes is bounded: such a client is third-party and unvetted, so it reaches no system API and no API
+  that does not set `allow_openly_registered_clients`; its sign-in pages show nothing of it and its
+  consent screen warns the person; it may not name a back-channel logout URI. Rows are bounded per
+  address (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS`, an IPv6 /64 as one), in total for
+  clients never used (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED`, past which open registration is
+  `503` and a warning is logged), and in time (`clients:purge-unused`, daily: a day unused, 45 days
+  idle). Watch `clavia_client_registrations_total{access="open"}`.
 
 ## 12. Before you go live
 

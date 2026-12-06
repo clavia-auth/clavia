@@ -22,4 +22,11 @@ enum ClientRegistration: string
 
     /** A bearer of an initial access token an operator issued (RFC 7591 §3). */
     case Token = 'token';
+
+    /**
+     * Anybody (RFC 7591 §3, open registration; docs/design/open-client-registration.md): a client
+     * registered with no token is unvetted, and reaches only the APIs that accept it. An initial
+     * access token still registers a vetted client.
+     */
+    case Open = 'open';
 }

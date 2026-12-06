@@ -789,6 +789,14 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Search'
+        - name: registration
+          in: query
+          description: |
+            Only the clients that registered themselves this way: `open`, with no initial access token,
+            so nobody has checked them; `protected`, with one an operator issued.
+          schema:
+            type: string
+            enum: [open, protected]
       responses:
         '200':
           description: One page of clients.
@@ -3556,6 +3564,7 @@ components:
         initiate_login_uri: null
         logo_version: null
         registration:
+          access: "protected"
           initial_access_token_id: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
           registered_at: "2026-02-01T09:00:00Z"
         created_at: "2026-02-01T09:00:00Z"
@@ -3584,6 +3593,7 @@ components:
             initiate_login_uri: null
             logo_version: null
             registration:
+              access: "protected"
               initial_access_token_id: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
               registered_at: "2026-02-01T09:00:00Z"
             created_at: "2026-02-01T09:00:00Z"
@@ -5676,12 +5686,20 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [initial_access_token_id, registered_at]
+          required: [access, initial_access_token_id, registered_at]
           description: |
-            For a client that registered itself at `/oauth2/register` (RFC 7591): which initial
-            access token let it in, and when. Null for a client an operator made. Such a client is
-            always third-party.
+            For a client that registered itself at `/oauth2/register` (RFC 7591): how it came in,
+            which initial access token let it in, and when. Null for a client an operator made. Such a
+            client is always third-party.
           properties:
+            access:
+              type: string
+              enum: [protected, open]
+              description: |
+                `protected`: an initial access token an operator issued let it in. `open`: nothing did
+                (`CLAVIA_CLIENT_REGISTRATION=open`), so nobody has checked it. It reaches only the APIs
+                that set `allow_openly_registered_clients`, and its sign-in pages show nothing of it. An
+                operator changing it does not vet it.
             initial_access_token_id:
               type: string
               format: uuid
@@ -5830,12 +5848,20 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [initial_access_token_id, registered_at]
+          required: [access, initial_access_token_id, registered_at]
           description: |
-            For a client that registered itself at `/oauth2/register` (RFC 7591): which initial
-            access token let it in, and when. Null for a client an operator made. Such a client is
-            always third-party.
+            For a client that registered itself at `/oauth2/register` (RFC 7591): how it came in,
+            which initial access token let it in, and when. Null for a client an operator made. Such a
+            client is always third-party.
           properties:
+            access:
+              type: string
+              enum: [protected, open]
+              description: |
+                `protected`: an initial access token an operator issued let it in. `open`: nothing did
+                (`CLAVIA_CLIENT_REGISTRATION=open`), so nobody has checked it. It reaches only the APIs
+                that set `allow_openly_registered_clients`, and its sign-in pages show nothing of it. An
+                operator changing it does not vet it.
             initial_access_token_id:
               type: string
               format: uuid
