@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\Token\UserScope;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -29,6 +30,14 @@ final class UserScopeFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        return new UserScope($resourceServers, $roles, ScopeSet::fromString(implode(' ', $settings->scopesSupported)));
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new UserScope(
+            $resourceServers,
+            $roles,
+            ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
+            $vetted,
+        );
     }
 }

@@ -49,4 +49,10 @@ interface ConsentRepository
      * nothing is not an error.
      */
     public function withdraw(UserId $userId, ClientId $clientId): void;
+
+    /**
+     * Withdraw everything everybody allowed the application: what they agreed to was a name and a
+     * destination it no longer has (docs/design/open-client-registration.md §5.4).
+     */
+    public function withdrawAllFor(ClientId $clientId): void;
 }

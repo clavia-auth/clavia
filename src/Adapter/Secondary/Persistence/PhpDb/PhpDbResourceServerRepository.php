@@ -46,13 +46,13 @@ use Throwable;
  *     enforce_policies: bool, allow_skipping_consent: bool, access_token_format: string,
  *     mfa_policy: string, created_at: string, claims: string, authorization_enabled: bool,
  *     fga_store_id: string|null, fga_model_id: string|null, authorization_model: string|null,
- *     authorization_denial_reasons: bool}
+ *     authorization_denial_reasons: bool, allow_openly_registered_clients: bool}
  */
 final readonly class PhpDbResourceServerRepository implements ResourceServerRepository
 {
     private const string COLUMNS = 'id, identifier, name, is_system, enforce_policies, allow_skipping_consent, '
         . 'access_token_format, mfa_policy, created_at, claims, authorization_enabled, fga_store_id, fga_model_id, '
-        . 'authorization_model, authorization_denial_reasons';
+        . 'authorization_model, authorization_denial_reasons, allow_openly_registered_clients';
 
     public function __construct(
         private Database $database,
@@ -143,10 +143,11 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
                 INSERT INTO resource_servers
                     (id, identifier, name, is_system, enforce_policies, allow_skipping_consent, access_token_format,
                     mfa_policy, created_at, claims, authorization_enabled, fga_store_id, fga_model_id,
-                    authorization_model, authorization_denial_reasons)
+                    authorization_model, authorization_denial_reasons, allow_openly_registered_clients)
                 VALUES (:id, :identifier, :name, :is_system, :enforce_policies, :allow_skipping_consent,
                     :access_token_format, :mfa_policy, :created_at, CAST(:claims AS jsonb), :authorization_enabled,
-                    :fga_store_id, :fga_model_id, :authorization_model, :authorization_denial_reasons)
+                    :fga_store_id, :fga_model_id, :authorization_model, :authorization_denial_reasons,
+                    :allow_openly_registered_clients)
                 ON CONFLICT (id) DO UPDATE SET
                     name = EXCLUDED.name,
                     is_system = EXCLUDED.is_system,
@@ -159,7 +160,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
                     fga_store_id = EXCLUDED.fga_store_id,
                     fga_model_id = EXCLUDED.fga_model_id,
                     authorization_model = EXCLUDED.authorization_model,
-                    authorization_denial_reasons = EXCLUDED.authorization_denial_reasons
+                    authorization_denial_reasons = EXCLUDED.authorization_denial_reasons,
+                    allow_openly_registered_clients = EXCLUDED.allow_openly_registered_clients
                 RETURNING identifier
                 SQL,
             [
@@ -178,6 +180,7 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
                 'fga_model_id' => $authorization?->modelId->value,
                 'authorization_model' => $authorization?->model->json,
                 'authorization_denial_reasons' => $authorization?->denialReasons ?? false,
+                'allow_openly_registered_clients' => $resourceServer->allowOpenlyRegisteredClients,
             ],
         );
         if ($stored !== $resourceServer->identifier->value) {
@@ -270,6 +273,7 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
             MfaPolicy::from($row['mfa_policy']),
             ClaimMappings::forApiFromJson($row['claims']),
             $this->authorization($row),
+            $row['allow_openly_registered_clients'],
         );
     }
 

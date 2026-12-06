@@ -12,6 +12,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   for the Ed25519 signature, beside `ES256` and `RS256`. Discovery's `dpop_signing_alg_values_supported` and the
   `DPoP` challenge's `algs` now list `ES256 Ed25519 EdDSA RS256`. A token bound under one Edwards name is used under
   the other with the same key. A new metric, `clavia_dpop_proofs_total{algorithm}`, counts the proofs accepted.
+- **An API decides whether applications nobody vetted may hold its tokens** (#321, the first slice of open client
+  registration, `docs/design/open-client-registration.md`). `allow_openly_registered_clients` (Management API, false by
+  default, never on a system API) is checked when a code is asked for, redeemed and refreshed. An application that
+  registered itself with no initial access token, which a later release lets happen, shows no branding on the sign-in
+  pages, and its consent screen says nobody has checked it and where the browser will be sent. A self-registered
+  application that renames itself or changes its redirect URIs through RFC 7592 is asked for consent again by everybody.
+  Migration `0056` adds the two columns.
 
 - **An application or an API can ask for a passkey** (#308, #309, `docs/design/passkey-policies.md`).
   `mfa_policy` takes a third value, `phishing_resistant`, beside `optional` and `required`: only a sign-in that

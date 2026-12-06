@@ -166,7 +166,7 @@ final readonly class AuthorizationCodeGrant implements Grant
             return OAuth2Error::invalidGrant("There is no active user for this 'code'.");
         }
 
-        $scope = $this->userScope->now($code->scope, $user->id, $code->audience);
+        $scope = $this->userScope->now($code->scope, $user->id, $code->audience, $client->id);
         if ($scope instanceof OAuth2Error) {
             return $scope;
         }

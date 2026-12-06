@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Branding\DescribeBranding;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -25,6 +26,9 @@ final class DescribeBrandingFactory
         /** @var ClientLogoRepository $logos */
         $logos = $container->get(ClientLogoRepository::class);
 
-        return new DescribeBranding($clients, $logos);
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new DescribeBranding($clients, $logos, $vetted);
     }
 }

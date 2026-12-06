@@ -53,6 +53,8 @@ final readonly class UpdateResourceServer
      *                                                              null leaves it alone.
      * @param ClaimMappings|null              $claims               The API's custom claims, replacing its own; null
      *                                                              leaves them alone.
+     * @param bool|null                       $allowOpenlyRegisteredClients Whether applications nobody vetted
+     *                                                              may hold its tokens; null leaves it alone.
      *
      * @throws NotFound
      * @throws InvalidValue
@@ -69,6 +71,7 @@ final readonly class UpdateResourceServer
         ?string $accessTokenFormat = null,
         ?string $mfaPolicy = null,
         ?ClaimMappings $claims = null,
+        ?bool $allowOpenlyRegisteredClients = null,
     ): ResourceServer {
         $resourceServer = $this->resourceServers->find($id) ?? throw NotFound::of('API');
 
@@ -92,6 +95,9 @@ final readonly class UpdateResourceServer
         if ($claims !== null) {
             $resourceServer = $resourceServer->withClaims($claims);
         }
+        if ($allowOpenlyRegisteredClients !== null) {
+            $resourceServer = $resourceServer->acceptingOpenlyRegisteredClients($allowOpenlyRegisteredClients);
+        }
         if ($name !== null) {
             $resourceServer = $resourceServer->renamed($name);
         }
@@ -104,6 +110,7 @@ final readonly class UpdateResourceServer
             'access_token_format' => $accessTokenFormat !== null,
             'mfa_policy' => $mfaPolicy !== null,
             'claims' => $claims !== null,
+            'allow_openly_registered_clients' => $allowOpenlyRegisteredClients !== null,
         ]))));
 
         return $resourceServer;

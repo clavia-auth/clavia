@@ -62,6 +62,7 @@ final readonly class RegisterResourceServer
             allowSkippingConsent: $new->allowSkippingConsent,
             accessTokenFormat: $format,
             mfaPolicy: $mfaPolicy,
+            allowOpenlyRegisteredClients: $new->allowOpenlyRegisteredClients,
         );
         $this->resourceServers->save($resourceServer);
         $this->events->dispatch(new ResourceServerRegistered($resourceServer));

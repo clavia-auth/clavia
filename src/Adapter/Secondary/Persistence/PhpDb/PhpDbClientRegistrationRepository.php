@@ -15,6 +15,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Digest;
 use DateTimeImmutable;
 
@@ -23,12 +24,12 @@ use DateTimeImmutable;
  *
  * @psalm-type RegistrationRow = array{client_id: string, access_token_hash: string,
  *                                     initial_access_token_id: string|null, registered_at: string,
- *                                     first_used_at: string|null}
+ *                                     first_used_at: string|null, access: string}
  */
 final readonly class PhpDbClientRegistrationRepository implements ClientRegistrationRepository
 {
     private const string COLUMNS =
-        'client_id, access_token_hash, initial_access_token_id, registered_at, first_used_at';
+        'client_id, access_token_hash, initial_access_token_id, registered_at, first_used_at, access';
 
     public function __construct(private Database $database)
     {
@@ -40,14 +41,15 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
         $this->database->execute(
             <<<'SQL'
                 INSERT INTO client_registrations
-                    (client_id, access_token_hash, initial_access_token_id, registered_at)
-                VALUES (:client_id, :access_token_hash, :initial_access_token_id, :registered_at)
+                    (client_id, access_token_hash, initial_access_token_id, registered_at, access)
+                VALUES (:client_id, :access_token_hash, :initial_access_token_id, :registered_at, :access)
                 SQL,
             [
                 'client_id' => $registration->clientId->value,
                 'access_token_hash' => $registration->accessTokenDigest->toString(),
                 'initial_access_token_id' => $registration->initialAccessTokenId?->value,
                 'registered_at' => Timestamp::toDatabase($registration->registeredAt),
+                'access' => $registration->access->value,
             ],
         );
     }
@@ -135,6 +137,7 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
             $initialAccessTokenId === null ? null : InitialAccessTokenId::fromString($initialAccessTokenId),
             Timestamp::fromDatabase($row['registered_at']),
             $row['first_used_at'] === null ? null : Timestamp::fromDatabase($row['first_used_at']),
+            RegistrationAccess::from($row['access']),
         );
     }
 }

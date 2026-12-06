@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -32,12 +33,14 @@ final readonly class ReadRequestedAccess
     public function __construct(
         private ResourceServerRepository $resourceServers,
         private ScopeSet $supportedScopes,
+        private VettedClients $vetted,
     ) {
     }
 
     /**
      * @throws OAuth2Error `invalid_request` for a malformed audience, `invalid_target` for an unknown
-     *                     one, `access_denied` for a third-party application naming a system API,
+     *                     one, `access_denied` for a third-party application naming a system API or an
+     *                     unvetted one naming an API that does not accept it,
      *                     `invalid_scope` for a malformed scope or one nothing defines.
      */
     public function __invoke(RequestParameters $parameters, Client $client): RequestedAccess
@@ -48,6 +51,11 @@ final readonly class ReadRequestedAccess
             // operator's applications only: an outsider's application gets no token for it
             // on anybody's behalf, whatever the person would agree to.
             throw OAuth2Error::accessDenied('Third-party applications cannot access this API.');
+        }
+        // An application nobody vetted reaches only the APIs that accept it
+        // (docs/design/open-client-registration.md §5.2): refused before anyone signs in.
+        if (! $this->vetted->mayReach($client->id, $target)) {
+            throw OAuth2Error::accessDenied('This API does not accept applications that registered themselves.');
         }
 
         try {

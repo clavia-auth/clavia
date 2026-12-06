@@ -132,7 +132,7 @@ final readonly class DeviceCodeGrant implements Grant
             throw OAuth2Error::invalidGrant('There is no active user for this device code.');
         }
 
-        $scope = $this->userScope->now($request->scope, $user->id, $request->audience);
+        $scope = $this->userScope->now($request->scope, $user->id, $request->audience, $client->id);
         if ($scope instanceof OAuth2Error) {
             throw $scope;
         }

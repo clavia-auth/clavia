@@ -1,6 +1,6 @@
 # Design: open client registration
 
-**Status:** proposed · **Date:** 2026-12-06 · **Issue:** clavia-auth/clavia#81 ·
+**Status:** agreed · **Date:** 2026-12-06 · **Issue:** clavia-auth/clavia#81 ·
 **Specifications:** RFC 7591 (§3 open registration, §5 security considerations, Appendix A.1 open
 versus protected registration), RFC 7592 (§2.2 update, §5), RFC 6749 §10.2 (client impersonation),
 RFC 8252 (§7.3, §8.3 loopback redirects, §8.6 client impersonation), RFC 9700 §4.1 and §4.11
@@ -395,3 +395,23 @@ changelog for what it built; the first sets this document to **agreed**.
 5. **The defaults.** Ten open registrations a day per address, 10,000 unused at once, a day unused,
    45 days idle. *Recommendation:* as written; each is a setting, and the ceiling's `503` is logged so
    an operator sees a flood rather than guessing at one.
+
+## 11. As built
+
+What the slices settled differently from the sections above, so the code and this document agree.
+
+Slice 1, unvetted clients:
+
+- **`ClientRegistration` keeps its constructor**, with `access` a parameter defaulting to `protected`,
+  rather than two named constructors (§4): every existing registration is protected, and the open one
+  comes with slice 3.
+- **The migration is `0056`** (`0055` went to the passkey offer); it holds `access` and the API's
+  switch only. `last_used_at` and the purge's indexes come with slice 2.
+- **A system API refuses the switch with `409`**, as it refuses every other change it cannot take
+  (`SystemApiProtected`), not `422` (§5.6).
+- **The second-factor and enrolment pages leave the name out too** (§5.3 named the branding): they
+  print the application's name, which an unvetted client chose itself.
+- **`UserScope` holds the check for every grant** (§4 named the code and refresh grants): it is where
+  both, and the device grant, already ask what a token may carry.
+- **`ClientRegistered` names the access with slice 3**, when an open registration first happens.
+

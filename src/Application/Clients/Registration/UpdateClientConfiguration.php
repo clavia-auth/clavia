@@ -20,6 +20,7 @@ use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Event\ClientChanged;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -54,6 +55,7 @@ final readonly class UpdateClientConfiguration
         private TransactionManager $transactions,
         private AuditContext $audit,
         private DomainEvents $events,
+        private ConsentRepository $consents,
     ) {
     }
 
@@ -99,8 +101,14 @@ final readonly class UpdateClientConfiguration
             $registration = $current->registration->rotate(Digest::of($token));
             $this->clients->save($updated);
             $this->registrations->save($registration);
+            $changed = self::changed($client, $updated);
+            // People agreed to a name and a destination: a client that renames itself, or moves where a
+            // code goes, asks them again (docs/design/open-client-registration.md §5.4).
+            if (in_array('name', $changed, true) || in_array('redirect_uris', $changed, true)) {
+                $this->consents->withdrawAllFor($client->id);
+            }
             $this->audit->actAs(Actor::application($client->id));
-            $this->events->dispatch(new ClientChanged($client->id, self::changed($client, $updated)));
+            $this->events->dispatch(new ClientChanged($client->id, $changed));
 
             return new ClientConfiguration($updated, $registration, $token);
         });

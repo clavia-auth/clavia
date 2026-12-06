@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Mfa\DescribeSecondFactorPage;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Port\MfaChallengeStore;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -28,6 +29,9 @@ final class DescribeSecondFactorPageFactory
         /** @var SecondFactors $secondFactors */
         $secondFactors = $container->get(SecondFactors::class);
 
-        return new DescribeSecondFactorPage($challenges, $clients, $secondFactors);
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new DescribeSecondFactorPage($challenges, $clients, $secondFactors, $vetted);
     }
 }

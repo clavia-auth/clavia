@@ -505,6 +505,27 @@
   "consent.allow": "Allow",
   "consent.deny": "Don't allow",
   "consent.withdraw_later": "You can withdraw this later; the application will then have to ask again.",
+  "consent.unvetted.warning": "Nobody has checked this application. {application} is the name it gave itself. Allow it only if you started this sign-in yourself.",
+  "@consent.unvetted.warning": {
+    "description": "Above the scopes, for an application that registered itself with no operator vouching for it. The name is in bold.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Notes Sync"
+      }
+    }
+  },
+  "consent.unvetted.destination": "If you allow it, you will be sent to {host}.",
+  "@consent.unvetted.destination": {
+    "description": "The host the browser goes to after, in bold, as the address writes it.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "notes.example.com"
+      }
+    }
+  },
+  "consent.unvetted.this_device": "It runs on this device. Any program on this device could be the one asking.",
   "consent.expired.title": "Request expired",
   "consent.expired.hint": "Nothing was shared with the application. Go back to it and sign in again.",
   "consent.error.expired": "This request has expired. Please start again from the application.",

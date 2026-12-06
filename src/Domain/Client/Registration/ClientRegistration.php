@@ -27,6 +27,10 @@ final readonly class ClientRegistration
      *                                                        that token no longer exists.
      * @param DateTimeImmutable|null    $firstUsedAt          When it was first issued a token; null
      *                                                        until then.
+     * @param RegistrationAccess        $access               Whether an initial access token let it in
+     *                                                        (docs/design/open-client-registration.md §2):
+     *                                                        never inferred from the token's id, which a
+     *                                                        purge of the token clears.
      */
     public function __construct(
         public ClientId $clientId,
@@ -34,6 +38,7 @@ final readonly class ClientRegistration
         public ?InitialAccessTokenId $initialAccessTokenId,
         public DateTimeImmutable $registeredAt,
         public ?DateTimeImmutable $firstUsedAt = null,
+        public RegistrationAccess $access = RegistrationAccess::Protected,
     ) {
     }
 

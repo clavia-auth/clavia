@@ -74,6 +74,16 @@ final class InMemoryConsentRepository implements ConsentRepository
         }
     }
 
+    #[\Override]
+    public function withdrawAllFor(ClientId $clientId): void
+    {
+        foreach ($this->consents as $key => $consent) {
+            if ($consent->clientId->equals($clientId)) {
+                unset($this->consents[$key]);
+            }
+        }
+    }
+
     /** Whether everything the consent names still exists. */
     private function stands(UserConsent $consent): bool
     {

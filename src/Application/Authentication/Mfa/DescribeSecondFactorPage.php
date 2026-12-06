@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Mfa;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Port\MfaChallengeStore;
 use Clavia\Domain\Authentication\AuthenticationLevel;
 use Clavia\Domain\Client\ClientRepository;
@@ -28,6 +29,7 @@ final readonly class DescribeSecondFactorPage
         private MfaChallengeStore $challenges,
         private ClientRepository $clients,
         private SecondFactors $secondFactors,
+        private VettedClients $vetted,
     ) {
     }
 
@@ -50,7 +52,8 @@ final readonly class DescribeSecondFactorPage
             $offered->passkey,
             $offered->recoveryCode,
             $pending->isStepUp(),
-            $client?->name,
+            // A name nobody checked is not printed on a sign-in page (docs/design/open-client-registration.md §5.3).
+            $client !== null && $this->vetted->isVetted($client->id) ? $client->name : null,
             // A step-up only a passkey answers, for somebody who has already given every other factor
             // they hold: the one case where "I cannot use my passkey" has nowhere else to go
             // (docs/design/passkey-policies.md §5.3). Never for a one-factor session.

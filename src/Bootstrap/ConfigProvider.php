@@ -262,6 +262,7 @@ use Clavia\Application\Clients\Registration\RegisterClientDynamically;
 use Clavia\Application\Clients\Registration\RegisteredClients;
 use Clavia\Application\Clients\Registration\RegistrationMetadata;
 use Clavia\Application\Clients\Registration\UpdateClientConfiguration;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Connection\Saml\DescribeSamlServiceProvider;
 use Clavia\Application\Connection\Saml\GenerateServiceProviderKeys;
@@ -656,6 +657,7 @@ final class ConfigProvider
                     IssueToken::class => Container\IssueTokenFactory::class,
                     DeviceCodeGrant::class => Container\DeviceCodeGrantFactory::class,
                     ReadRequestedAccess::class => Container\ReadRequestedAccessFactory::class,
+                    VettedClients::class => Container\VettedClientsFactory::class,
                     RequestDeviceAuthorization::class => Container\RequestDeviceAuthorizationFactory::class,
                     PendingDeviceRequests::class => Container\PendingDeviceRequestsFactory::class,
                     DescribeDeviceRequest::class => Container\DescribeDeviceRequestFactory::class,

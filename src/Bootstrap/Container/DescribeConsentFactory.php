@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\Consent\DescribeConsent;
 use Clavia\Application\OAuth2\Consent\HeldConsents;
 use Clavia\Configuration\Settings;
@@ -26,6 +27,13 @@ final class DescribeConsentFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        return new DescribeConsent($held, ScopeSet::fromString(implode(' ', $settings->scopesSupported)));
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new DescribeConsent(
+            $held,
+            ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
+            $vetted,
+        );
     }
 }

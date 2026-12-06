@@ -50,6 +50,8 @@ final class ConsentPages
                 'consentState' => $consentState,
                 'clientName' => $screen->clientName,
                 'email' => $screen->email,
+                'vetted' => $screen->vetted,
+                'redirectHost' => $screen->redirectHost,
                 'scopes' => ScopeWording::of($screen->oidcScopes, $screen->api),
             ],
             error: $error,

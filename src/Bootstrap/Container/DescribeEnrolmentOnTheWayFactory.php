@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Mfa\DescribeEnrolmentOnTheWay;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -25,6 +26,9 @@ final class DescribeEnrolmentOnTheWayFactory
         /** @var ClientRepository $clients */
         $clients = $container->get(ClientRepository::class);
 
-        return new DescribeEnrolmentOnTheWay($loginStates, $clients);
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new DescribeEnrolmentOnTheWay($loginStates, $clients, $vetted);
     }
 }
