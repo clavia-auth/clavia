@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Client;
 
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -52,7 +53,10 @@ interface ClientRepository
      * Clients newest first, searching the id and the name: an operator arrives with
      * whichever one they were given.
      *
+     * @param RegistrationAccess|null $registration Only the clients that registered themselves so; null
+     *                                              for every client.
+     *
      * @return Page<Client>
      */
-    public function page(PageRequest $request): Page;
+    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page;
 }

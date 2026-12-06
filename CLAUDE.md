@@ -929,6 +929,17 @@ issued a token for `CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME` (45; never sh
 `last_used_at` at most once a day, in the same conditional `UPDATE` as `first_used_at`; the first
 pass reads protected registrations only.
 
+**Open registration** (`CLAVIA_CLIENT_REGISTRATION=open`, `RegisterClientDynamically`, design §5.1): a
+request with an `Authorization` header is the protected path whatever the mode (a bad token is `401`,
+never an open registration); one without, under `open`: the address's open registrations bounded
+(`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS` per `_OPEN_WINDOW`, counted when a client is made,
+`429`), the metadata read under the open policy (`RegistrationMetadata::read(…, Open)`: no
+`backchannel_logout_uri`), unvetted clients never used bounded (`_OPEN_MAX_UNUSED`, `RegistrationFull`,
+`503` with `Retry-After: 3600`, logged), then the client and its `open` registration in one
+transaction, `ClientRegistered` naming the access. Both address counts key an IPv6 address by its /64
+(`RegistrationAddress`). `clavia_client_registrations_total{access, outcome}`. The Management API
+shows `registration.access` and filters `GET /api/v1/clients?registration=open`.
+
 ### Device authorization (RFC 8628)
 
 `POST /oauth2/device/code` validates like an authorization request (`ReadRequestedAccess` is

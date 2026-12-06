@@ -151,6 +151,31 @@ final class ClientConfigurationTest extends AcceptanceTestCase
         self::assertNull($consents->find($person->id, $client, null));
     }
 
+    /** Nobody vetted it: it does not gain by updating what it could not register with. */
+    public function testAnUnvettedClientsUpdateIsHeldToTheOpenPolicy(): void
+    {
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'open']);
+        $response = $this->request(RequestMethodInterface::METHOD_POST, '/oauth2/register', [
+            'Content-Type' => 'application/json',
+        ], body: (string) json_encode(self::WEB_APP));
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $response->getStatusCode(),
+            (string) $response->getBody(),
+        );
+        $registered = self::json($response);
+
+        $refused = $this->configuration(RequestMethodInterface::METHOD_PUT, $registered, [
+            'client_id' => $registered['client_id'],
+            'client_secret' => $registered['client_secret'],
+            'backchannel_logout_uri' => 'https://reports.acme.example/logout',
+        ] + self::WEB_APP);
+
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
+        self::assertSame('invalid_client_metadata', self::json($refused)['error'] ?? null);
+        self::assertNull($this->clientOf($registered)->backChannelLogout);
+    }
+
     public function testAnUpdateThatOmitsAFieldTakesItsDefault(): void
     {
         $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'token']);

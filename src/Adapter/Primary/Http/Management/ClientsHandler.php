@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Management\Clients\NewClient;
 use Clavia\Application\Management\Clients\ReadClients;
 use Clavia\Application\Management\Clients\RegisterClient;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -40,7 +41,10 @@ final readonly class ClientsHandler implements RequestHandlerInterface
 
         return match ($request->getMethod()) {
             RequestMethodInterface::METHOD_GET => $this->responder->json(ManagementViews::page(
-                $this->read->page(Paging::fromRequest($management)),
+                $this->read->page(
+                    Paging::fromRequest($management),
+                    RegistrationAccess::tryFrom((string) $management->query('registration')),
+                ),
                 ManagementViews::client(...),
             )),
             RequestMethodInterface::METHOD_POST => $this->register($management->body),

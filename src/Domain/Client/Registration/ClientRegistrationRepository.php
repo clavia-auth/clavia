@@ -56,6 +56,9 @@ interface ClientRegistrationRepository
      */
     public function neverUsedSince(DateTimeImmutable $before): array;
 
+    /** How many clients that registered with no initial access token were never issued a token. */
+    public function countOpenNeverUsed(): int;
+
     /**
      * The clients that registered with no initial access token, never issued a token and registered
      * before `$before`, oldest first.

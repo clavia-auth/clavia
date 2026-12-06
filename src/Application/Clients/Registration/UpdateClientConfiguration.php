@@ -88,7 +88,9 @@ final readonly class UpdateClientConfiguration
             throw RegistrationRefused::metadata("'client_secret', when sent, is the client's current one.");
         }
 
-        $metadata = $this->metadata->read($members);
+        // An unvetted client's change is held to the open policy, as its registration was
+        // (docs/design/open-client-registration.md §5.4): it does not gain a back-channel URI by updating.
+        $metadata = $this->metadata->read($members, $current->registration->access);
         if ($metadata->type !== $client->type) {
             throw RegistrationRefused::metadata(
                 "'token_endpoint_auth_method' cannot make a confidential client public, or the reverse.",

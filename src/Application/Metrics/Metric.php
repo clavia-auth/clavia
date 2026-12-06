@@ -25,6 +25,7 @@ enum Metric
     case Mail;
     case RequestDuration;
     case DpopProofs;
+    case ClientRegistrations;
 
     public function name(): string
     {
@@ -36,6 +37,7 @@ enum Metric
             self::Mail => 'clavia_mail_total',
             self::RequestDuration => 'clavia_http_request_duration_seconds',
             self::DpopProofs => 'clavia_dpop_proofs_total',
+            self::ClientRegistrations => 'clavia_client_registrations_total',
         };
     }
 
@@ -49,6 +51,7 @@ enum Metric
             self::Mail => 'Mail handed to the mail server, by outcome.',
             self::RequestDuration => 'HTTP requests, by route, method and status, and how long they took.',
             self::DpopProofs => 'DPoP proofs accepted, by the algorithm they named.',
+            self::ClientRegistrations => 'Client registrations, by how they came in and what became of them.',
         };
     }
 
@@ -72,6 +75,7 @@ enum Metric
             self::Mail => ['outcome'],
             self::RequestDuration => ['route', 'method', 'status'],
             self::DpopProofs => ['algorithm'],
+            self::ClientRegistrations => ['access', 'outcome'],
         };
     }
 

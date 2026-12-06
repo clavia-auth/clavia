@@ -203,9 +203,10 @@ final readonly class Settings
         public int $dpopNonceLifetime = 300,
         /**
          * Who may register a client at `/oauth2/register` (RFC 7591; docs/design/
-         * dynamic-client-registration.md): nobody (`off`, the default), or a bearer of an initial
-         * access token an operator issued (`token`). Registration is never open to anybody at all:
-         * a client factory nobody vouches for is what phishing applications are made in.
+         * dynamic-client-registration.md): nobody (`off`, the default), a bearer of an initial
+         * access token an operator issued (`token`), or anybody (`open`, docs/design/
+         * open-client-registration.md). An openly registered client is held apart: nobody vouches for
+         * it, so it reaches only the APIs that accept it, and people are told so before they consent.
          */
         public ClientRegistration $clientRegistration = ClientRegistration::Off,
         /**
@@ -231,6 +232,22 @@ final readonly class Settings
          */
         #[Range(min: 1, max: 30)]
         public int $clientRegistrationOpenUnusedLifetime = 1,
+        /**
+         * Open registrations one client address (an IPv6 /64) may make per window, counted when a client
+         * is made: a developer fixing a refused request is not counted against.
+         */
+        #[Range(min: 1, max: 1000)]
+        public int $clientRegistrationOpenMaxPerAddress = 10,
+        /** The window those open registrations are counted in, seconds. */
+        #[Range(min: 3600, max: 604800)]
+        public int $clientRegistrationOpenWindow = 86400,
+        /**
+         * Unvetted clients never used that may exist at once: past it, open registration answers `503`
+         * while everything already made, and every sign-in, keeps working. A quota per address is
+         * defeated by many addresses; this bounds the rows anyone can make.
+         */
+        #[Range(min: 100, max: 1000000)]
+        public int $clientRegistrationOpenMaxUnused = 10000,
         /**
          * How long such a client not issued a token is kept, days: software registering per installation
          * leaves one behind each time. Never shorter than a refresh token's idle lifetime and a day, so

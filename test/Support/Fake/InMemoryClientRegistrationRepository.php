@@ -95,6 +95,16 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     }
 
     #[\Override]
+    public function countOpenNeverUsed(): int
+    {
+        return count($this->select(
+            static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
+                && $r->firstUsedAt === null,
+            static fn (ClientRegistration $r): array => [$r->clientId->value],
+        ));
+    }
+
+    #[\Override]
     public function openNeverUsedSince(DateTimeImmutable $before): array
     {
         return $this->select(

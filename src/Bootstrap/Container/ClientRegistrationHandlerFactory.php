@@ -15,8 +15,10 @@ use Clavia\Adapter\Primary\Http\OAuth2\ClientRegistrationHandler;
 use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Application\Clients\Registration\RegisterClientDynamically;
+use Clavia\Application\Port\Metrics;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 
 final class ClientRegistrationHandlerFactory
 {
@@ -33,6 +35,11 @@ final class ClientRegistrationHandlerFactory
         $issuer = $settings->issuer();
         assert($issuer !== '');
 
-        return new ClientRegistrationHandler($register, $responder, $challenger, $issuer);
+        /** @var LoggerInterface $logger */
+        $logger = $container->get(LoggerInterface::class);
+        /** @var Metrics $metrics */
+        $metrics = $container->get(Metrics::class);
+
+        return new ClientRegistrationHandler($register, $responder, $challenger, $issuer, $logger, $metrics);
     }
 }

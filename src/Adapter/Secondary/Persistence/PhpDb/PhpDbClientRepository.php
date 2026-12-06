@@ -23,6 +23,7 @@ use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\InitiateLoginUri;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Shared\Page;
@@ -98,18 +99,22 @@ final readonly class PhpDbClientRepository implements ClientRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
     {
         $search = Search::across($request, ['client_id', 'name']);
+        $conditions = $search->where === '' ? [] : ['(' . substr($search->where, strlen('WHERE ')) . ')'];
+        $parameters = $search->parameters;
+        if ($registration !== null) {
+            $conditions[] = 'client_id IN (SELECT client_id FROM client_registrations WHERE access = :access)';
+            $parameters['access'] = $registration->value;
+        }
+        $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
         /** @var int|string $total */
-        $total = $this->database->fetchValue(
-            'SELECT count(*) FROM oauth2_clients ' . $search->where,
-            $search->parameters,
-        );
+        $total = $this->database->fetchValue('SELECT count(*) FROM oauth2_clients ' . $where, $parameters);
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients ' . $search->where
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients ' . $where
             . ' ORDER BY created_at DESC, client_id LIMIT :limit OFFSET :offset',
-            $search->pageParameters($request),
+            $parameters + ['limit' => $request->perPage, 'offset' => $request->offset()],
         );
 
         return new Page(array_map($this->hydrate(...), $rows), max(0, (int) $total), $request);

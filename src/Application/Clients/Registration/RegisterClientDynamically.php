@@ -26,15 +26,17 @@ use Clavia\Domain\Client\Event\ClientRegistered;
 use Clavia\Domain\Client\Ownership;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Client\Registration\InitialAccessTokenId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
 
 /**
- * `POST /oauth2/register` (RFC 7591 §3; docs/design/dynamic-client-registration.md §5.1): software
- * holding an operator's initial access token registers itself as a client.
+ * `POST /oauth2/register` (RFC 7591 §3; docs/design/dynamic-client-registration.md §5.1,
+ * docs/design/open-client-registration.md §5.1): software registers itself as a client.
  *
  * The client is **third-party by construction**: its id is generated with
  * {@see Ownership::ThirdParty}, from nothing in the request, so it is refused every system API
@@ -42,10 +44,25 @@ use Clavia\Domain\Shared\SecretGenerator;
  * connections of its own. PKCE stays required, and the operator's levers (MFA policy, pushed
  * requests) keep their defaults.
  *
- * In order: the client address is counted (registrations, valid or not); the token is looked up,
- * spending nothing; the metadata is read; then one transaction spends a use — a race for the last
- * one is lost here — registers the client and its registration, and dispatches
- * `ClientRegistered`, with the new client as the actor and the token named.
+ * In order: the client address is counted (registrations, valid or not; an IPv6 address by its /64).
+ * Then the request decides the path:
+ *
+ * - **it carries credentials**: the protected path, whatever the mode. The token is looked up,
+ *   spending nothing; the metadata is read; then one transaction spends a use (a race for the last
+ *   one is lost here), registers the client and its registration, and dispatches `ClientRegistered`
+ *   with the token named. Anything but a usable initial access token is refused: under `open`, a bad
+ *   token is never quietly an open registration;
+ * - **it carries none, and registration is open**: the address's open registrations within the
+ *   window are bounded; the metadata is read under the open policy; the unvetted clients never used
+ *   are bounded (`RegistrationFull`); then one transaction registers the client unvetted and
+ *   dispatches `ClientRegistered` with no token, and the address's open count grows;
+ * - **it carries none otherwise**: refused, a bare challenge.
+ *
+ * Either way the new client is the actor.
+ *
+ * The bounds are checked, then counted, as the send limits are: a burst of concurrent requests can
+ * overshoot one by the size of the burst, which the count of every request per address bounds in turn.
+ * They are about volume over a window, where that does not matter.
  */
 final readonly class RegisterClientDynamically
 {
@@ -67,51 +84,105 @@ final readonly class RegisterClientDynamically
         private DomainEvents $events,
         private int $limit,
         private int $windowSeconds,
+        private OpenRegistration $open,
     ) {
     }
 
     /**
-     * @param string|null             $initialAccessToken The bearer token the request carried.
-     * @param array<array-key, mixed> $members            The request's JSON object.
+     * @param string|null             $initialAccessToken  The bearer token the request carried.
+     * @param array<array-key, mixed> $members             The request's JSON object.
+     * @param bool                    $carriesCredentials Whether the request named credentials at all: a
+     *                                                    token in another scheme is refused, never ignored.
      *
      * @throws TooManyRegistrations
      * @throws InitialAccessTokenRejected
      * @throws RegistrationRefused
+     * @throws RegistrationFull
      */
     public function __invoke(
         #[\SensitiveParameter] ?string $initialAccessToken,
         array $members,
         string $clientAddress,
+        ?bool $carriesCredentials = null,
     ): ClientRegisteredItself {
-        $subject = 'client-registration-address:' . $clientAddress;
+        $address = RegistrationAddress::of($clientAddress);
+        $subject = 'client-registration-address:' . $address;
         if ($this->counter->count($subject) >= $this->limit) {
             throw new TooManyRegistrations($this->windowSeconds);
         }
         $this->counter->increment($subject, $this->windowSeconds);
 
+        if (($carriesCredentials ?? $initialAccessToken !== null) || ! $this->open->open) {
+            return $this->protected($initialAccessToken, $members);
+        }
+
+        return $this->openly($members, $address);
+    }
+
+    /**
+     * @param array<array-key, mixed> $members
+     *
+     * @throws InitialAccessTokenRejected
+     * @throws RegistrationRefused
+     */
+    private function protected(
+        #[\SensitiveParameter] ?string $initialAccessToken,
+        array $members,
+    ): ClientRegisteredItself {
         $now = $this->clock->now();
         $digest = $initialAccessToken === null ? null : Digest::of($initialAccessToken);
         if ($digest === null || $this->initialAccessTokens->findByDigest($digest)?->isUsableAt($now) !== true) {
             throw new InitialAccessTokenRejected();
         }
 
-        $metadata = $this->metadata->read($members);
+        $metadata = $this->metadata->read($members, RegistrationAccess::Protected);
 
-        return $this->transactions->transactional(
-            fn (): ClientRegisteredItself => $this->register($digest, $metadata),
-        );
+        return $this->transactions->transactional(function () use ($digest, $metadata): ClientRegisteredItself {
+            $spentFrom = $this->initialAccessTokens->spendOne($digest, $this->clock->now())
+                ?? throw new InitialAccessTokenRejected();
+
+            return $this->register($metadata, RegistrationAccess::Protected, $spentFrom);
+        });
     }
 
     /**
-     * @throws InitialAccessTokenRejected
+     * @param array<array-key, mixed> $members
+     *
+     * @throws TooManyRegistrations
+     * @throws RegistrationRefused
+     * @throws RegistrationFull
+     */
+    private function openly(array $members, string $address): ClientRegisteredItself
+    {
+        // Successes only: a developer fixing a refused request is not counted against.
+        $subject = 'client-registration-open:' . $address;
+        if ($this->counter->count($subject) >= $this->open->perAddress) {
+            throw new TooManyRegistrations($this->open->windowSeconds);
+        }
+        $metadata = $this->metadata->read($members, RegistrationAccess::Open);
+        if ($this->registrations->countOpenNeverUsed() >= $this->open->maxUnused) {
+            throw new RegistrationFull();
+        }
+
+        $registered = $this->transactions->transactional(
+            fn (): ClientRegisteredItself => $this->register($metadata, RegistrationAccess::Open, null),
+        );
+        $this->counter->increment($subject, $this->open->windowSeconds);
+
+        return $registered;
+    }
+
+    /**
+     * In the caller's transaction: the client, its registration, the event.
+     *
      * @throws RegistrationRefused
      */
-    private function register(Digest $digest, ClientMetadata $metadata): ClientRegisteredItself
-    {
+    private function register(
+        ClientMetadata $metadata,
+        RegistrationAccess $access,
+        ?InitialAccessTokenId $spentFrom,
+    ): ClientRegisteredItself {
         $now = $this->clock->now();
-        $spentFrom = $this->initialAccessTokens->spendOne($digest, $now)
-            ?? throw new InitialAccessTokenRejected();
-
         $clientSecret = $metadata->type === ClientType::Confidential ? $this->secrets->token() : null;
         try {
             $client = Client::register(
@@ -138,11 +209,17 @@ final readonly class RegisterClientDynamically
         }
 
         $accessToken = $this->secrets->token();
-        $registration = new ClientRegistration($client->id, Digest::of($accessToken), $spentFrom, $now);
+        $registration = new ClientRegistration(
+            $client->id,
+            Digest::of($accessToken),
+            $spentFrom,
+            $now,
+            access: $access,
+        );
         $this->clients->save($client);
         $this->registrations->add($registration);
         $this->audit->actAs(Actor::application($client->id));
-        $this->events->dispatch(new ClientRegistered($client, $spentFrom));
+        $this->events->dispatch(new ClientRegistered($client, $spentFrom, $access));
 
         return new ClientRegisteredItself($client, $registration, $clientSecret, $accessToken);
     }

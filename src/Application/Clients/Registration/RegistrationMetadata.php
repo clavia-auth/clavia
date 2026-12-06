@@ -16,6 +16,7 @@ use Clavia\Domain\Client\BackChannelLogout;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
@@ -56,13 +57,21 @@ final readonly class RegistrationMetadata
 
     /**
      * @param array<array-key, mixed> $members The request's JSON object, member by member.
+     * @param RegistrationAccess      $access  How the client is let in: an open registration may not name a
+     *                                         back-channel logout URI (docs/design/open-client-registration.md
+     *                                         §2), so an anonymous registrant makes this server call nobody.
      *
      * @throws RegistrationRefused
      */
-    public function read(array $members): ClientMetadata
+    public function read(array $members, RegistrationAccess $access): ClientMetadata
     {
         if (array_key_exists('software_statement', $members)) {
             throw RegistrationRefused::softwareStatement();
+        }
+        if (! $access->isVetted() && self::string($members, 'backchannel_logout_uri') !== null) {
+            throw RegistrationRefused::metadata(
+                "'backchannel_logout_uri' needs an initial access token: nobody vouches for this client.",
+            );
         }
 
         $name = self::string($members, 'client_name');

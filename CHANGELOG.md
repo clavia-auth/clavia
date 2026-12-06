@@ -8,6 +8,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **Open client registration** (#323, `docs/design/open-client-registration.md`): with
+  `CLAVIA_CLIENT_REGISTRATION=open`, software may register a client with no initial access token, as MCP clients do.
+  Such a client is held apart (no API unless it sets `allow_openly_registered_clients`, no branding, a warning on its
+  consent screen, no back-channel logout URI) and bounded: per address (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS`,
+  10 a day, an IPv6 /64 as one address), in total for clients never used (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED`,
+  10,000, then `503`), and in time. A token still registers a vetted client, and a bad one is still refused. The
+  Management API shows a client's `registration.access` and lists them with `?registration=open`. A new metric,
+  `clavia_client_registrations_total{access, outcome}`. Registration counts per address now treat an IPv6 /64 as one.
+
 - **Applications nobody vetted are deleted when nobody uses them** (#322): `clients:purge-unused` deletes a client that
   registered itself with no initial access token a day after it registered if it was never issued a token
   (`CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME`), and 45 days after its last token otherwise

@@ -170,6 +170,24 @@ final readonly class OAuth2Responder
     }
 
     /**
+     * Open registration is full (docs/design/open-client-registration.md §5.1): RFC 6749's
+     * `temporarily_unavailable`, which RFC 7591 §3.2.2 lets a registration endpoint use, as a `503`.
+     *
+     * @param positive-int $retryAfterSeconds
+     */
+    public function registrationFull(int $retryAfterSeconds): ResponseInterface
+    {
+        return new JsonResponse(
+            [
+                'error' => ErrorCode::TemporarilyUnavailable->value,
+                'error_description' => 'Registration is not open to new applications right now. Retry later.',
+            ],
+            StatusCodeInterface::STATUS_SERVICE_UNAVAILABLE,
+            self::NO_STORE + ['Retry-After' => (string) $retryAfterSeconds],
+        );
+    }
+
+    /**
      * An error of the authorization endpoint that must not be redirected — the client or
      * its redirect URI could not be established — so it is shown where it happened, to
      * the person whose browser made the request (RFC 6749 §4.1.2.1: "inform the resource

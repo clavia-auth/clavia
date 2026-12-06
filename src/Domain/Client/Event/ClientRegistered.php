@@ -13,6 +13,7 @@ namespace Clavia\Domain\Client\Event;
 
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\DomainEvent;
 
 /**
@@ -24,6 +25,7 @@ final readonly class ClientRegistered implements DomainEvent
     public function __construct(
         public Client $client,
         public ?InitialAccessTokenId $registeredWith = null,
+        public ?RegistrationAccess $access = null,
     ) {
     }
 }

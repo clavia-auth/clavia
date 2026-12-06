@@ -14,14 +14,18 @@ namespace ClaviaTest\Support\Fake;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
+use LogicException;
 
 /**
  * Clients kept in an array, in the order they were first saved.
  */
 final class InMemoryClientRepository implements ClientRepository
 {
+    private ?InMemoryClientRegistrationRepository $registrations = null;
+
     /** @var array<string, Client> */
     private array $clients = [];
 
@@ -65,14 +69,30 @@ final class InMemoryClientRepository implements ClientRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
     {
+        $clients = array_values($this->clients);
+        if ($registration !== null) {
+            $registrations = $this->registrations
+                ?? throw new LogicException('Tell the double about registrations to filter by them.');
+            $clients = array_values(array_filter(
+                $clients,
+                static fn (Client $client): bool => $registrations->find($client->id)?->access === $registration,
+            ));
+        }
+
         return InMemoryPaging::page(
-            array_values($this->clients),
+            $clients,
             $request,
             static fn (Client $client): array => [$client->id->value, $client->name],
             static fn (Client $client): array => [$client->createdAt, $client->id->value],
         );
+    }
+
+    /** The registrations a filter by how clients came in reads. */
+    public function knowsRegistrations(InMemoryClientRegistrationRepository $registrations): void
+    {
+        $this->registrations = $registrations;
     }
 
     /**
