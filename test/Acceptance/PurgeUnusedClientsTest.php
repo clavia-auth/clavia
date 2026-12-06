@@ -17,6 +17,7 @@ use Clavia\Application\Management\InitialAccessTokens\NewInitialAccessToken;
 use Clavia\Domain\Audit\AuditEventType;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\Shared\ScopeSet;
@@ -57,7 +58,11 @@ final class PurgeUnusedClientsTest extends AcceptanceTestCase
         $tester = new CommandTester($this->container()->get(PurgeUnusedClientsCommand::class));
         self::assertSame(0, $tester->execute([]));
 
-        self::assertSame("Deleted 1 unused self-registered client.\n", $tester->getDisplay(true));
+        self::assertSame(
+            "Deleted 1 self-registered client: 1 let in by a token and never used, 0 nobody vetted and never used, "
+            . "0 nobody vetted and idle.\n",
+            $tester->getDisplay(true),
+        );
         $clients = $this->container()->get(ClientRepository::class);
         self::assertNull($clients->find($unused));
         self::assertNotNull($clients->find($used));
@@ -69,6 +74,61 @@ final class PurgeUnusedClientsTest extends AcceptanceTestCase
         ));
         $tester->execute([]);
         self::assertSame("No self-registered client is unused past its lifetime.\n", $tester->getDisplay(true));
+    }
+
+    /**
+     * docs/design/open-client-registration.md §5.5: a client nobody vetted is kept a day unused, and
+     * `CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME` days idle; one a token let in is not touched by either.
+     */
+    public function testClientsNobodyVettedAreDeletedUnusedAfterADayAndIdleAfterTheirLifetime(): void
+    {
+        $this->boot([
+            'CLAVIA_CLIENT_REGISTRATION' => 'token',
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME' => '45',
+            'CLAVIA_DEV_AUTOLOGIN_EMAIL' => self::TEST_USER_EMAIL,
+        ]);
+        $clock = $this->freezeClock('2026-01-01T10:00:00Z');
+        $this->publicClient();
+        $registrations = $this->container()->get(ClientRegistrationRepository::class);
+        $neverUsed = $this->registered('Never used, nobody vetted');
+        $idle = $this->registered('Used once, nobody vetted');
+        $busy = $this->registered('Used lately, nobody vetted');
+        $vetted = $this->registered('Never used, a token let it in');
+        foreach ([$neverUsed, $idle, $busy] as $client) {
+            $this->markOpen($client);
+        }
+        $this->signIn($idle);
+        $clock->advance(2 * 86_400);
+        $this->signIn($busy);
+
+        // Two days on: the one never used goes; a token's client waits its thirty days.
+        $tester = new CommandTester($this->container()->get(PurgeUnusedClientsCommand::class));
+        $tester->execute([]);
+        $clients = $this->container()->get(ClientRepository::class);
+        self::assertNull($clients->find($neverUsed));
+        self::assertNotNull($clients->find($vetted));
+
+        // Forty-five days after its last token, the idle one goes too, with what it was issued.
+        $clock->advance(44 * 86_400);
+        $tester->execute([]);
+        // The token's client has reached its own thirty days by now, and goes in the first pass.
+        self::assertSame(
+            "Deleted 2 self-registered clients: 1 let in by a token and never used, 0 nobody vetted and never used, "
+            . "1 nobody vetted and idle.\n",
+            $tester->getDisplay(true),
+        );
+        self::assertNull($clients->find($idle));
+        self::assertNull($registrations->find($idle));
+        self::assertNotNull($clients->find($busy), 'Used two days later: not idle yet.');
+    }
+
+    /** A registration as `CLAVIA_CLIENT_REGISTRATION=open` will make it: nobody let it in. */
+    private function markOpen(ClientId $client): void
+    {
+        TestStorage::database()->execute(
+            "UPDATE client_registrations SET access = 'open', initial_access_token_id = NULL WHERE client_id = :id",
+            ['id' => $client->value],
+        );
     }
 
     /** A public native client, registered with a fresh initial access token. */

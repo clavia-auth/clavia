@@ -224,6 +224,20 @@ final readonly class Settings
          */
         #[Range(min: 1, max: 365)]
         public int $clientRegistrationUnusedLifetime = 30,
+        /**
+         * How long a client that registered itself with no initial access token, and was never issued a
+         * token, is kept, days (docs/design/open-client-registration.md §3). Nobody vouched for it, and
+         * software registers and signs in within a minute: a day is generous.
+         */
+        #[Range(min: 1, max: 30)]
+        public int $clientRegistrationOpenUnusedLifetime = 1,
+        /**
+         * How long such a client not issued a token is kept, days: software registering per installation
+         * leaves one behind each time. Never shorter than a refresh token's idle lifetime and a day, so
+         * the purge never deletes a client still holding a live refresh token.
+         */
+        #[Range(min: 1, max: 3650)]
+        public int $clientRegistrationOpenIdleLifetime = 45,
         /** How long the audit trail keeps an event, days; `clavia audit:purge` removes what is older. */
         #[Range(min: 1)]
         public int $auditRetentionDays = 90,

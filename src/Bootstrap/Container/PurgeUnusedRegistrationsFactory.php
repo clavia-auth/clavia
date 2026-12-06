@@ -37,8 +37,19 @@ final class PurgeUnusedRegistrationsFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         $lifetime = $settings->clientRegistrationUnusedLifetime;
-        assert($lifetime > 0);
+        $openUnused = $settings->clientRegistrationOpenUnusedLifetime;
+        $openIdle = $settings->clientRegistrationOpenIdleLifetime;
+        assert($lifetime > 0 && $openUnused > 0 && $openIdle > 0);
 
-        return new PurgeUnusedRegistrations($registrations, $clients, $transactions, $clock, $events, $lifetime);
+        return new PurgeUnusedRegistrations(
+            $registrations,
+            $clients,
+            $transactions,
+            $clock,
+            $events,
+            $lifetime,
+            $openUnused,
+            $openIdle,
+        );
     }
 }

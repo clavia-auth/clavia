@@ -922,7 +922,12 @@ spent). `DescribeBranding`, the second-factor and enrolment pages print nothing 
 client; the consent screen says nobody checked it, names it as it named itself, names the redirect
 URI's host (or says it runs on this device, for a loopback), and focuses neither button. An RFC 7592
 update changing `client_name` or the redirect URIs withdraws every consent given to the client
-(`ConsentRepository::withdrawAllFor()`), in its transaction.
+(`ConsentRepository::withdrawAllFor()`), in its transaction. `clients:purge-unused` also deletes an
+unvetted client never used after `CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME` days (1) and one not
+issued a token for `CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME` (45; never shorter than
+`CLAVIA_REFRESH_TOKEN_LIFETIME` and a day, exit 78), its tokens with it. `markUsed()` writes
+`last_used_at` at most once a day, in the same conditional `UPDATE` as `first_used_at`; the first
+pass reads protected registrations only.
 
 ### Device authorization (RFC 8628)
 

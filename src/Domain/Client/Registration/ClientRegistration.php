@@ -31,6 +31,8 @@ final readonly class ClientRegistration
      *                                                        (docs/design/open-client-registration.md §2):
      *                                                        never inferred from the token's id, which a
      *                                                        purge of the token clears.
+     * @param DateTimeImmutable|null    $lastUsedAt           When it was last issued a token, to the day:
+     *                                                        how an idle unvetted client is found.
      */
     public function __construct(
         public ClientId $clientId,
@@ -39,6 +41,7 @@ final readonly class ClientRegistration
         public DateTimeImmutable $registeredAt,
         public ?DateTimeImmutable $firstUsedAt = null,
         public RegistrationAccess $access = RegistrationAccess::Protected,
+        public ?DateTimeImmutable $lastUsedAt = null,
     ) {
     }
 
