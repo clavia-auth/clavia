@@ -12,10 +12,15 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\Consent;
 
 use Clavia\Application\Authentication\EndUser;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Shared\Url;
 
 /**
  * `GET /auth/consent`: what the screen shows for a request on hold.
+ *
+ * For an application nobody vetted (docs/design/open-client-registration.md §5.3), the screen says so
+ * before anything else, and names the host the browser will be sent to, or says it runs on this device.
  *
  * Only what means something is shown: an OpenID Connect scope this server supports, or a
  * permission the named API defines. Anything else was refused at the authorization
@@ -29,6 +34,7 @@ final readonly class DescribeConsent
     public function __construct(
         private HeldConsents $held,
         private ScopeSet $supportedScopes,
+        private VettedClients $vetted,
     ) {
     }
 
@@ -43,6 +49,10 @@ final readonly class DescribeConsent
         }
 
         $pending = $held->pending;
+        $vetted = $this->vetted->isVetted($held->client->id);
+        // RFC 7591 §5: the one fact the registrant cannot choose freely is where a code goes. Printed as
+        // the URI writes it (an IDN stays in its A-label form), so a lookalike shows as one.
+        $redirect = $vetted ? null : Url::fromString($pending->redirectUri);
 
         return new ConsentScreen(
             $held->client->name === '' ? $held->client->id->value : $held->client->name,
@@ -50,6 +60,8 @@ final readonly class DescribeConsent
             ScopeDescriptions::oidc($pending->scope, $this->supportedScopes),
             $held->api === null ? null : ScopeDescriptions::api($held->api, $pending->scope),
             $held->client->redirectOrigins(),
+            $vetted,
+            $redirect === null || $redirect->isLoopback() ? null : $redirect->host(),
         );
     }
 }

@@ -3822,6 +3822,7 @@ components:
         is_system: false
         enforce_policies: true
         allow_skipping_consent: true
+        allow_openly_registered_clients: false
         access_token_format: "jwt"
         mfa_policy: "optional"
         created_at: "2026-01-15T10:00:00Z"
@@ -3845,6 +3846,7 @@ components:
             is_system: false
             enforce_policies: true
             allow_skipping_consent: true
+            allow_openly_registered_clients: false
             access_token_format: "jwt"
             mfa_policy: "optional"
             created_at: "2026-01-15T10:00:00Z"
@@ -6049,7 +6051,7 @@ components:
       type: object
       additionalProperties: false
       required: [id, identifier, name, permissions, is_system, enforce_policies, allow_skipping_consent,
-        access_token_format, mfa_policy, created_at, claims]
+        allow_openly_registered_clients, access_token_format, mfa_policy, created_at, claims]
       properties:
         id:
           type: string
@@ -6069,6 +6071,8 @@ components:
           $ref: '#/components/schemas/EnforcePolicies'
         allow_skipping_consent:
           $ref: '#/components/schemas/AllowSkippingConsent'
+        allow_openly_registered_clients:
+          $ref: '#/components/schemas/AllowOpenlyRegisteredClients'
         access_token_format:
           $ref: '#/components/schemas/AccessTokenFormat'
         mfa_policy:
@@ -6163,6 +6167,17 @@ components:
         the consent. A third-party application asks whatever this says. Always on for a
         system API, which no third-party application reaches.
 
+    AllowOpenlyRegisteredClients:
+      type: boolean
+      description: |
+        Whether an application that registered itself with no initial access token, which nobody
+        has checked, may be issued tokens for this API. False by default: opening registration is
+        the operator's choice about the whole server, exposing an API to such software is this
+        API's. Checked at the authorization endpoint (`access_denied` before anybody signs in), when
+        a code is redeemed and at every refresh (`invalid_grant`), so turning it off stops their
+        tokens at the next one. Never on a system API (409). An application an operator registered,
+        or one an initial access token let in, is not concerned.
+
     MfaPolicy:
       type: string
       enum: [optional, required, phishing_resistant]
@@ -6230,6 +6245,10 @@ components:
           type: boolean
           default: true
           description: See `ResourceServer.allow_skipping_consent`.
+        allow_openly_registered_clients:
+          type: boolean
+          default: false
+          description: See `ResourceServer.allow_openly_registered_clients`.
         access_token_format:
           type: string
           enum: [opaque, jwt]
@@ -6245,7 +6264,8 @@ components:
       description: |
         A system API may be renamed and nothing else: its permissions are the server's own,
         turning its roles off would hand them to anybody who can sign in, and no
-        third-party application reaches it to be asked about (409).
+        third-party application reaches it to be asked about, or opened to applications nobody
+        checked (409).
       properties:
         name:
           type: string
@@ -6258,6 +6278,8 @@ components:
         enforce_policies:
           type: boolean
         allow_skipping_consent:
+          type: boolean
+        allow_openly_registered_clients:
           type: boolean
         access_token_format:
           $ref: '#/components/schemas/AccessTokenFormat'

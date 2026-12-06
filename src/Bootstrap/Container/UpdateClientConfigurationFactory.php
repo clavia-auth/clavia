@@ -20,6 +20,7 @@ use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
 
@@ -46,6 +47,9 @@ final class UpdateClientConfigurationFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
+        /** @var ConsentRepository $consents */
+        $consents = $container->get(ConsentRepository::class);
+
         return new UpdateClientConfiguration(
             $registered,
             $metadata,
@@ -56,6 +60,7 @@ final class UpdateClientConfigurationFactory
             $transactions,
             $audit,
             $events,
+            $consents,
         );
     }
 }

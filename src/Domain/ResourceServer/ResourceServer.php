@@ -14,6 +14,7 @@ namespace Clavia\Domain\ResourceServer;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Authorization\AuthorizationSettings;
 use Clavia\Domain\Claims\ClaimMappings;
+use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Scope;
@@ -56,6 +57,7 @@ final readonly class ResourceServer
         public MfaPolicy $mfaPolicy,
         public ClaimMappings $claims,
         public ?AuthorizationSettings $authorization,
+        public bool $allowOpenlyRegisteredClients = false,
     ) {
     }
 
@@ -83,6 +85,10 @@ final readonly class ResourceServer
      *                                             to be issued a token for it.
      * @param AuthorizationSettings|null $authorization Fine-grained authorization on it, or none ever
      *                                                  set up (docs/design/fine-grained-authorization.md).
+     * @param bool              $allowOpenlyRegisteredClients Whether a client that registered itself with
+     *                                                        no initial access token may be issued its
+     *                                                        tokens (docs/design/open-client-registration.md
+     *                                                        §2). Never for a system API.
      *
      * @throws InvalidValue When the identifier is longer than 255 bytes, the name longer than
      *                      120 characters, a permission is defined twice, or a system API would
@@ -102,6 +108,7 @@ final readonly class ResourceServer
         MfaPolicy $mfaPolicy = MfaPolicy::Optional,
         ?ClaimMappings $claims = null,
         ?AuthorizationSettings $authorization = null,
+        bool $allowOpenlyRegisteredClients = false,
     ): self {
         if (strlen($identifier->value) > self::MAX_IDENTIFIER_LENGTH) {
             throw new InvalidValue('An API identifier is at most 255 bytes.');
@@ -114,6 +121,9 @@ final readonly class ResourceServer
         }
         if ($isSystem && ! $allowSkippingConsent) {
             throw new InvalidValue('A system API never asks for consent: only first-party applications reach it.');
+        }
+        if ($isSystem && $allowOpenlyRegisteredClients) {
+            throw new InvalidValue('A system API never accepts a client that registered itself.');
         }
         if ($isSystem && $authorization !== null) {
             throw new InvalidValue('A system API has no fine-grained authorization: its permissions are its rules.');
@@ -144,6 +154,7 @@ final readonly class ResourceServer
             $mfaPolicy,
             $claims ?? ClaimMappings::none(),
             $authorization,
+            $allowOpenlyRegisteredClients,
         );
     }
 
@@ -167,6 +178,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
     }
 
@@ -197,6 +209,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
     }
 
@@ -228,6 +241,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
     }
 
@@ -262,6 +276,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
     }
 
@@ -289,6 +304,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            false,
         );
     }
 
@@ -312,6 +328,7 @@ final readonly class ResourceServer
             $this->mfaPolicy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
     }
 
@@ -334,7 +351,33 @@ final readonly class ResourceServer
             $policy,
             $this->claims,
             $this->authorization,
+            $this->allowOpenlyRegisteredClients,
         );
+    }
+
+    /**
+     * The same API, accepting clients that registered themselves with no initial access token, or not
+     * (docs/design/open-client-registration.md §2): exposing an API to software nobody checked is its
+     * owner's choice. Taking it back stops their tokens at the next one.
+     *
+     * @throws SystemApiProtected For a system API, which no client registered so ever reaches.
+     */
+    public function acceptingOpenlyRegisteredClients(bool $accept): self
+    {
+        if ($this->isSystem && $accept) {
+            throw new SystemApiProtected('A system API never accepts a client that registered itself.');
+        }
+
+        return clone($this, ['allowOpenlyRegisteredClients' => $accept]);
+    }
+
+    /**
+     * Whether a client registered so may hold this API's tokens: always one with no registration (an
+     * operator's) or a vetted one, an unvetted one only where this API says so.
+     */
+    public function accepts(?ClientRegistration $registration): bool
+    {
+        return $registration === null || $registration->access->isVetted() || $this->allowOpenlyRegisteredClients;
     }
 
     /**

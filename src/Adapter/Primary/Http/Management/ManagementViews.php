@@ -204,6 +204,7 @@ final class ManagementViews
             'is_system' => $api->isSystem,
             'enforce_policies' => $api->enforcePolicies,
             'allow_skipping_consent' => $api->allowSkippingConsent,
+            'allow_openly_registered_clients' => $api->allowOpenlyRegisteredClients,
             'access_token_format' => $api->accessTokenFormat->value,
             'mfa_policy' => $api->mfaPolicy->value,
             'created_at' => self::instant($api->createdAt),

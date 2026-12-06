@@ -64,6 +64,7 @@ final readonly class ResourceServerHandler implements RequestHandlerInterface
                     $management->body->string('access_token_format'),
                     $management->body->string('mfa_policy'),
                     $claims,
+                    $management->body->bool('allow_openly_registered_clients'),
                 );
 
                 return $this->responder->json(ManagementViews::resourceServer($api));

@@ -75,6 +75,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
                 $registration->initialAccessTokenId,
                 $registration->registeredAt,
                 $at,
+                $registration->access,
             );
         }
     }

@@ -277,6 +277,15 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             self::message(),
             StatusCodeInterface::STATUS_BAD_REQUEST,
         )];
+        yield 'the consent screen of an unvetted application: its name and the host it sends to' => [
+            ConsentPages::question(
+                new ConsentScreen(self::HOSTILE, self::HOSTILE, [], null, [], false, self::HOSTILE),
+                self::HOSTILE,
+            ),
+        ];
+        yield 'the consent screen of an unvetted application on this device' => [
+            ConsentPages::question(new ConsentScreen(self::HOSTILE, self::HOSTILE, [], null, [], false), self::HOSTILE),
+        ];
         yield 'the expired consent screen' => [new HtmlPage(
             template: 'auth::consent-expired',
             title: self::message(),

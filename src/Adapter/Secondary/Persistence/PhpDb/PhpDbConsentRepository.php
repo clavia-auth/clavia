@@ -96,6 +96,15 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
         );
     }
 
+    #[\Override]
+    public function withdrawAllFor(ClientId $clientId): void
+    {
+        $this->database->execute(
+            'DELETE FROM user_consents WHERE client_id = :client_id',
+            ['client_id' => $clientId->value],
+        );
+    }
+
     /**
      * @param ConsentRow $row
      */

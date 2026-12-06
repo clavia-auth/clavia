@@ -25,6 +25,10 @@ final readonly class ConsentScreen
      * @param list<ScopeLine> $oidcScopes  The OpenID Connect scopes asked for.
      * @param list<string>    $formOrigins Where deciding sends the browser on to: the application's
      *                                     redirect origins.
+     * @param bool            $vetted      Whether anybody vouched for the application
+     *                                     (docs/design/open-client-registration.md §5.3).
+     * @param string|null     $redirectHost For an unvetted application, the host the browser is sent to
+     *                                     after, as the redirect URI writes it; null for a loopback one.
      */
     public function __construct(
         public string $clientName,
@@ -32,6 +36,8 @@ final readonly class ConsentScreen
         public array $oidcScopes,
         public ?ConsentedApi $api,
         public array $formOrigins,
+        public bool $vetted = true,
+        public ?string $redirectHost = null,
     ) {
     }
 }

@@ -22,6 +22,7 @@ use Clavia\Application\Authentication\Mfa\SecondFactors;
 use Clavia\Application\Authentication\Mfa\TotpSeeds;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Authentication\SignIn\SignedIn;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Mfa\MfaFactor;
 use Clavia\Domain\Authentication\Mfa\RecoveryCode;
@@ -35,6 +36,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakeSecretCipher;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
@@ -276,6 +278,7 @@ final class CompleteSecondFactorTest extends TestCase
             $this->challenges,
             new InMemoryClientRepository(),
             new SecondFactors($this->factors, new InMemoryRecoveryCodeRepository(), $passkeys),
+            new VettedClients(new InMemoryClientRegistrationRepository()),
         );
 
         $page = $describe(self::HANDLE);

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Mfa;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Authentication\SignIn\HeldSignInRequest;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Port\LoginStateStore;
@@ -27,6 +28,7 @@ final readonly class DescribeEnrolmentOnTheWay
     public function __construct(
         private LoginStateStore $loginStates,
         private ClientRepository $clients,
+        private VettedClients $vetted,
     ) {
     }
 
@@ -41,7 +43,8 @@ final readonly class DescribeEnrolmentOnTheWay
 
         return new EnrolmentOnTheWay(
             $loginState,
-            $client?->name,
+            // A name nobody checked is not printed on a sign-in page (docs/design/open-client-registration.md §5.3).
+            $client !== null && $this->vetted->isVetted($client->id) ? $client->name : null,
             $client?->redirectOrigins() ?? [],
             $held->passkeySetup,
             $client?->id,

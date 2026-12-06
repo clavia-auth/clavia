@@ -911,6 +911,19 @@ self-registered client still unused `CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME`
 registered, one transaction each, with its own `ClientDeleted`. It reads registration rows only, so
 it never reaches an operator's client, and a client used once is kept for good.
 
+**Unvetted clients** (`docs/design/open-client-registration.md`, built in slices): a registration's
+`access` (`RegistrationAccess`: `protected`, an initial access token let it in; `open`, nobody did)
+is a fact of the row, never read from the token's id. `Clients\VettedClients` is the one question
+(`isVetted()`, `mayReach(client, api)`; a client with no registration is the operator's, vetted).
+An API accepts unvetted clients only with `allow_openly_registered_clients` (false; refused on a
+system API, `409`, and by a check): `ReadRequestedAccess` refuses others before anybody signs in
+(`access_denied`), `UserScope` at every code, refresh and device token (`invalid_grant`, nothing
+spent). `DescribeBranding`, the second-factor and enrolment pages print nothing of an unvetted
+client; the consent screen says nobody checked it, names it as it named itself, names the redirect
+URI's host (or says it runs on this device, for a loopback), and focuses neither button. An RFC 7592
+update changing `client_name` or the redirect URIs withdraws every consent given to the client
+(`ConsentRepository::withdrawAllFor()`), in its transaction.
+
 ### Device authorization (RFC 8628)
 
 `POST /oauth2/device/code` validates like an authorization request (`ReadRequestedAccess` is
@@ -1380,7 +1393,10 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 - Refresh tokens rotate on every use; a replay revokes the family. No grace period.
 - Client credentials: confidential clients only, no refresh token, no subject.
 - A client that registered itself (RFC 7591) is third-party: its id is generated so, whatever the
-  request says, and a third-party client never gets a token for a system API.
+  request says, and a third-party client never gets a token for a system API. One that registered
+  with no initial access token is **unvetted** (`RegistrationAccess::Open`): it reaches only an API
+  that sets `allow_openly_registered_clients`, never a system one, checked at authorize, redemption
+  and refresh; its name and look never reach a sign-in page.
 - Failures at the machine endpoints are counted per client address, and per client only once it
   has proved itself with a secret: nobody locks a client out by sending its id.
 - A scope means nothing without an audience: check `aud` before any scope.

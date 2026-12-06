@@ -124,6 +124,25 @@ trait ConsentRepositoryContract
     }
 
     #[Test]
+    public function withdrawingForAnApplicationTakesEverybodysConsentToItOnly(): void
+    {
+        [$user, $client, $api] = $this->consentParties();
+        $stranger = $this->consentUser('00000000-0000-4000-8000-0000000000c3', 'stranger@example.com');
+        $otherClient = $this->consentClient('tpc_other');
+        $this->consents()->save(self::consent($user, $client, $api, 'invoices:read', '10:00'));
+        $this->consents()->save(self::consent($stranger, $client, null, 'openid', '10:00'));
+        $this->consents()->save(self::consent($user, $otherClient, null, 'openid', '10:00'));
+
+        $this->consents()->withdrawAllFor($client);
+
+        self::assertSame(['tpc_other'], array_map(
+            static fn ($consent): string => $consent->clientId->value,
+            $this->consents()->ofUser($user),
+        ));
+        self::assertSame([], $this->consents()->ofUser($stranger));
+    }
+
+    #[Test]
     public function aConsentGoesWithWhatItNames(): void
     {
         [$user, $client, $api] = $this->consentParties();

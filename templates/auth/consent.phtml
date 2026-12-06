@@ -12,6 +12,8 @@
  * @var string $consentState
  * @var string $clientName
  * @var string $email
+ * @var bool   $vetted       Whether anybody vouched for the application.
+ * @var string|null $redirectHost Where an unvetted application's answer goes; null when it runs on this device.
  * @var array{oidc: list<array<string, mixed>>, api: array<string, mixed>|null} $scopes What partial::scopes
  *      prints (Clavia\Adapter\Primary\Http\Auth\ScopeWording).
  */
@@ -19,13 +21,23 @@
 <?php $this->placeholder('subtitle')->captureStart() ?>
       <p class="subtitle"><?= $this->emphasised('consent.subtitle', ['application' => $clientName, 'email' => $email], 'application') ?></p>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
+<?php if (! $vetted): ?>
+    <div class="warning">
+      <p><?= $this->emphasised('consent.unvetted.warning', ['application' => $clientName], 'application') ?></p>
+<?php if ($redirectHost === null): ?>
+      <p><?= $this->escapeHtml($this->t('consent.unvetted.this_device')) ?></p>
+<?php else: ?>
+      <p><?= $this->emphasised('consent.unvetted.destination', ['host' => $redirectHost], 'host') ?></p>
+<?php endif ?>
+    </div>
+<?php endif ?>
 <?php if ($scopes['oidc'] !== []): ?>
     <p class="hint"><?= $this->escapeHtml($this->t('consent.asking')) ?></p>
 <?php endif ?>
 <?= $this->partial('partial::scopes', $scopes) ?>
     <form method="post" action="/auth/consent" class="decision">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $consentState]) ?>
-      <button type="submit" name="decision" value="allow" autofocus><?= $this->escapeHtml($this->t('consent.allow')) ?></button>
+      <button type="submit" name="decision" value="allow"<?php if ($vetted): ?> autofocus<?php endif ?>><?= $this->escapeHtml($this->t('consent.allow')) ?></button>
       <button type="submit" name="decision" value="deny" class="secondary"><?= $this->escapeHtml($this->t('consent.deny')) ?></button>
     </form>
     <p class="hint"><?= $this->escapeHtml($this->t('consent.withdraw_later')) ?></p>

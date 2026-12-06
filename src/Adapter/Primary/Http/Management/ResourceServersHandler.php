@@ -58,6 +58,7 @@ final readonly class ResourceServersHandler implements RequestHandlerInterface
             $body->bool('allow_skipping_consent') ?? true,
             $body->string('access_token_format') ?? 'opaque',
             $body->string('mfa_policy') ?? 'optional',
+            $body->bool('allow_openly_registered_clients') ?? false,
         ));
 
         return $this->responder->created(

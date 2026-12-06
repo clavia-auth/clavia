@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\OAuth2;
 
 use Clavia\Application\Authentication\EndUser;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\OAuth2\Consent\ConsentGiven;
 use Clavia\Application\OAuth2\Consent\DecideConsent;
@@ -23,6 +24,8 @@ use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\Registration\ClientRegistration;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Consent\PendingConsent;
 use Clavia\Domain\Consent\UserConsent;
@@ -33,9 +36,11 @@ use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\Audience;
+use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentStateStore;
@@ -56,6 +61,7 @@ final class ConsentScreenTest extends TestCase
     private InMemoryConsentStateStore $states;
     private InMemoryConsentRepository $consents;
     private InMemoryResourceServerRepository $resourceServers;
+    private InMemoryClientRegistrationRepository $registrations;
     private DescribeConsent $describe;
     private DecideConsent $decide;
     private EndUser $jane;
@@ -71,7 +77,12 @@ final class ConsentScreenTest extends TestCase
         $this->states = new InMemoryConsentStateStore($this->clock);
         $this->consents = new InMemoryConsentRepository($users, $clients, $this->resourceServers);
         $held = new HeldConsents($this->states, $users, $clients, $this->resourceServers);
-        $this->describe = new DescribeConsent($held, ScopeSet::fromString('openid profile email'));
+        $this->registrations = new InMemoryClientRegistrationRepository();
+        $this->describe = new DescribeConsent(
+            $held,
+            ScopeSet::fromString('openid profile email'),
+            new VettedClients($this->registrations),
+        );
         $this->decide = new DecideConsent($held, $this->consents, $this->clock, new InMemoryDomainEvents());
 
         $user = User::register(
@@ -136,6 +147,61 @@ final class ConsentScreenTest extends TestCase
         );
         self::assertSame(['https://partner.example'], $screen->formOrigins);
         self::assertNotNull($this->states->find(self::HANDLE), 'Showing the screen decides nothing.');
+    }
+
+    public function testAVettedApplicationsScreenSaysNothingMore(): void
+    {
+        $screen = ($this->describe)(self::HANDLE, $this->jane);
+
+        self::assertNotNull($screen);
+        self::assertTrue($screen->vetted);
+        self::assertNull($screen->redirectHost);
+    }
+
+    /** docs/design/open-client-registration.md §5.3: nobody checked it, and where the code goes. */
+    public function testAnUnvettedApplicationsScreenSaysSoAndNamesTheHostItSendsTo(): void
+    {
+        $this->registerOpenly();
+
+        $screen = ($this->describe)(self::HANDLE, $this->jane);
+
+        self::assertNotNull($screen);
+        self::assertFalse($screen->vetted);
+        self::assertSame('partner.example', $screen->redirectHost);
+        self::assertSame('Partner Analytics', $screen->clientName, 'The name it gave itself, under the warning.');
+    }
+
+    public function testAnUnvettedApplicationOnALoopbackRunsOnThisDevice(): void
+    {
+        $this->registerOpenly();
+        $pending = $this->states->find(self::HANDLE);
+        self::assertNotNull($pending);
+        $this->states->park(self::HANDLE, new PendingConsent(
+            $pending->resumeAt,
+            'http://127.0.0.1:53211/cb',
+            $pending->state,
+            $pending->userId,
+            $pending->clientId,
+            $pending->scope,
+            $pending->resourceServerId,
+        ));
+
+        $screen = ($this->describe)(self::HANDLE, $this->jane);
+
+        self::assertNotNull($screen);
+        self::assertFalse($screen->vetted);
+        self::assertNull($screen->redirectHost, 'Not a host: the page says it runs on this device.');
+    }
+
+    private function registerOpenly(): void
+    {
+        $this->registrations->add(new ClientRegistration(
+            ClientId::fromString('tpc_partner'),
+            Digest::of('registration access token'),
+            null,
+            $this->clock->now(),
+            access: RegistrationAccess::Open,
+        ));
     }
 
     public function testNobodyButThePersonAskedSeesTheScreen(): void

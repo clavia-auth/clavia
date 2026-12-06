@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use Clavia\Application\Clients\VettedClients;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\OAuth2\Token\AccessTokenMinter;
@@ -114,6 +116,7 @@ final class AuthorizationCodeGrantTest extends TestCase
                 $this->resourceServers,
                 new InMemoryRoleRepository($this->resourceServers, $this->users),
                 ScopeSet::fromString('openid profile email'),
+                new VettedClients(new InMemoryClientRegistrationRepository()),
             ),
             3600,
             86_400,

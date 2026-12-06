@@ -34,6 +34,8 @@ final readonly class NewResourceServer
      * @param string                     $accessTokenFormat `opaque` or `jwt`: see {@see AccessTokenFormat}.
      * @param string                     $mfaPolicy         `optional`, `required` or `phishing_resistant`: see
      *                                                      {@see MfaPolicy}.
+     * @param bool                       $allowOpenlyRegisteredClients Whether applications nobody vetted may hold
+     *                                                                 its tokens (open-client-registration.md §2).
      */
     public function __construct(
         public string $identifier,
@@ -43,6 +45,7 @@ final readonly class NewResourceServer
         public bool $allowSkippingConsent = true,
         public string $accessTokenFormat = 'opaque',
         public string $mfaPolicy = 'optional',
+        public bool $allowOpenlyRegisteredClients = false,
     ) {
     }
 

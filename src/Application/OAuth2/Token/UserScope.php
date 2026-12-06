@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\Token;
 
+use Clavia\Application\Clients\VettedClients;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -36,16 +38,18 @@ final readonly class UserScope
         private ResourceServerRepository $resourceServers,
         private RoleRepository $roles,
         private ScopeSet $supportedScopes,
+        private VettedClients $vetted,
     ) {
     }
 
     /**
      * `$authorized`, cut to what may be issued now — or why nothing may.
      *
-     * @return ScopeSet|OAuth2Error An `invalid_grant` when the API is gone, or when it enforces
-     *                              roles and the person holds nothing there any more.
+     * @return ScopeSet|OAuth2Error An `invalid_grant` when the API is gone, when it no longer accepts
+     *                              the client, or when it enforces roles and the person holds nothing
+     *                              there any more.
      */
-    public function now(ScopeSet $authorized, UserId $user, ?Audience $audience): ScopeSet|OAuth2Error
+    public function now(ScopeSet $authorized, UserId $user, ?Audience $audience, ClientId $client): ScopeSet|OAuth2Error
     {
         if ($audience === null) {
             return $authorized->intersect($this->supportedScopes);
@@ -54,6 +58,12 @@ final readonly class UserScope
         $resourceServer = $this->resourceServers->findByIdentifier($audience);
         if ($resourceServer === null) {
             return OAuth2Error::invalidGrant('The API this grant was issued for is no longer registered.');
+        }
+
+        // An API that stopped accepting applications nobody vetted stops their tokens at the next one
+        // (docs/design/open-client-registration.md §5.2), as roles taken away do.
+        if (! $this->vetted->mayReach($client, $resourceServer)) {
+            return OAuth2Error::invalidGrant('The API this grant was issued for no longer accepts this application.');
         }
 
         $apiScopes = $resourceServer->permissionScopes();

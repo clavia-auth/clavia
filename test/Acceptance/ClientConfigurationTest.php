@@ -16,11 +16,15 @@ use Clavia\Application\Management\InitialAccessTokens\NewInitialAccessToken;
 use Clavia\Domain\Audit\AuditEventType;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\Consent\ConsentRepository;
+use Clavia\Domain\Consent\UserConsent;
+use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
+use DateTimeImmutable;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -101,6 +105,50 @@ final class ClientConfigurationTest extends AcceptanceTestCase
         self::assertIsString($changed);
         self::assertStringContainsString('redirect_uris', $changed);
         self::assertStringNotContainsString('reports.acme.example', $changed, 'What changed, never to what.');
+    }
+
+    /**
+     * People agreed to a name and a destination (docs/design/open-client-registration.md §5.4): a client
+     * that renames itself, or moves where a code goes, asks everybody again; one that changes anything
+     * else keeps their consent.
+     */
+    public function testARenameOrANewRedirectWithdrawsEveryConsentAndNothingElseDoes(): void
+    {
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'token']);
+        $registered = $this->registered();
+        $client = ClientId::fromString((string) $registered['client_id']);
+        $consents = $this->container()->get(ConsentRepository::class);
+        $person = $this->user();
+        $consent = fn (): UserConsent => UserConsent::give(
+            $person->id,
+            $client,
+            null,
+            ScopeSet::fromString('openid'),
+            new DateTimeImmutable(),
+        );
+        $consents->save($consent());
+        $same = [
+            'client_id' => $registered['client_id'],
+            'client_name' => self::WEB_APP['client_name'],
+            'redirect_uris' => self::WEB_APP['redirect_uris'],
+        ];
+
+        $kept = $this->configuration(RequestMethodInterface::METHOD_PUT, $registered, $same);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $kept->getStatusCode(), (string) $kept->getBody());
+        self::assertNotNull($consents->find($person->id, $client, null), 'Nothing a person agreed to changed.');
+
+        $renamed = $this->configuration(RequestMethodInterface::METHOD_PUT, [
+            'registration_access_token' => self::json($kept)['registration_access_token'],
+        ] + $registered, ['client_name' => 'Somebody else'] + $same);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $renamed->getStatusCode(), (string) $renamed->getBody());
+        self::assertNull($consents->find($person->id, $client, null));
+
+        $consents->save($consent());
+        $moved = $this->configuration(RequestMethodInterface::METHOD_PUT, [
+            'registration_access_token' => self::json($renamed)['registration_access_token'],
+        ] + $registered, ['redirect_uris' => ['https://elsewhere.example/callback']] + $same);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $moved->getStatusCode(), (string) $moved->getBody());
+        self::assertNull($consents->find($person->id, $client, null));
     }
 
     public function testAnUpdateThatOmitsAFieldTakesItsDefault(): void

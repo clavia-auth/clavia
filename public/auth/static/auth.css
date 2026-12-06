@@ -216,6 +216,21 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
   border-radius: 8px;
 }
 
+/* An application nobody vetted (docs/design/open-client-registration.md §5.3): said before its scopes. */
+.warning {
+  margin: 0 0 1rem;
+  padding: .6rem .7rem;
+  font-size: .8125rem;
+  color: var(--text);
+  background: var(--error-bg);
+  border: 1px solid var(--error);
+  border-radius: 8px;
+}
+
+.warning p { margin: 0; }
+
+.warning p + p { margin-top: .4rem; }
+
 .footer {
   margin: 1.5rem 0 0;
   text-align: center;
