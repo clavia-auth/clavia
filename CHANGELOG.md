@@ -6,6 +6,25 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
+**Passkey policies** ([design](docs/design/passkey-policies.md)): an application or an API can ask for a passkey
+(`mfa_policy: phishing_resistant`), a person can make one on the way, be offered one after signing in, and sign in
+with passkeys only. **Open client registration** ([design](docs/design/open-client-registration.md)): software such
+as an MCP client may register itself with no initial access token, held apart and bounded, once
+`CLAVIA_CLIENT_REGISTRATION=open`. **`Ed25519` for DPoP proofs** (RFC 9864), with `EdDSA` deprecated. And
+`login_hint`, `offline_access`, and any port on a native application's loopback redirect.
+
+**Upgrading from 0.6**:
+- **Migrations `0054` to `0057`** run on start, as always. They add columns and widen checks; no row changes.
+- **Nothing is on until you turn it on**: open registration stays off until `CLAVIA_CLIENT_REGISTRATION=open`, no
+  API accepts a self-registered client until it sets `allow_openly_registered_clients`, and no application asks for
+  a passkey until its `mfa_policy` says so.
+- **If you set `CLAVIA_SCOPES_SUPPORTED`**, add `offline_access` to it to accept that scope; the default has it.
+- **A DPoP client signing with `EdDSA`** keeps working; it should move to `Ed25519` before 1.0.0 (see Deprecated).
+- **The dashboard 0.7.0** runs on the SDKs; setting the new policies and switches from it comes with 0.8.
+  Until then, the Management API sets them.
+
 ### Added
 
 - **Open client registration** (#323, `docs/design/open-client-registration.md`): with
@@ -893,7 +912,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/clavia-auth/clavia/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/clavia-auth/clavia/releases/tag/v0.6.1
 [0.6.0]: https://github.com/clavia-auth/clavia/releases/tag/v0.6.0
 [0.5.1]: https://github.com/clavia-auth/clavia/releases/tag/v0.5.1
