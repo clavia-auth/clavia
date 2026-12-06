@@ -466,6 +466,7 @@ paths:
         - {$ref: '#/components/parameters/AcrValues'}
         - {$ref: '#/components/parameters/DpopJkt'}
         - {$ref: '#/components/parameters/UiLocales'}
+        - {$ref: '#/components/parameters/LoginHint'}
         - {$ref: '#/components/parameters/RequestUri'}
       responses:
         '302':
@@ -666,17 +667,26 @@ paths:
       summary: Register a client
       operationId: registerClient
       description: |
-        A client registers itself (RFC 7591 §3.1), holding an initial access token an operator issued.
-        The client is always third-party (a `tpc_` id), so it never reaches a system API, and people are
-        asked for their consent. It holds the code grant, and the refresh grant if it asks; it
-        authenticates with `client_secret_basic` (the default), `client_secret_post` or `none`.
+        A client registers itself (RFC 7591 §3.1), holding an initial access token an operator issued,
+        or, when `CLAVIA_CLIENT_REGISTRATION` is `open`, with no credentials at all. The client is always
+        third-party (a `tpc_` id), so it never reaches a system API, and people are asked for their
+        consent. It holds the code grant, and the refresh grant if it asks; it authenticates with
+        `client_secret_basic` (the default), `client_secret_post` or `none`.
 
-        In order: the client address is counted (`CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per
-        `CLAVIA_CLIENT_REGISTRATION_WINDOW`, `429` past it); the initial access token is checked; the
-        metadata is read. A refused registration spends no use of the token. The answer carries the
-        client secret and the registration access token, once.
+        In order: the client address is counted (an IPv6 address by its /64;
+        `CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_WINDOW`, `429` past
+        it). A request with an `Authorization` header is the protected registration whatever the mode:
+        anything but a usable initial access token as `Bearer` is `401 invalid_token`; the metadata is
+        read; a refused registration spends no use of the token. A request without one, when
+        registration is open: the address's open registrations are bounded
+        (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_OPEN_WINDOW`,
+        `429`); the metadata is read, and a `backchannel_logout_uri` is refused; past
+        `CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED` openly registered clients never used, `503`. Such a
+        client is unvetted: it reaches only the APIs that accept it, and people are told nobody checked
+        it. The answer carries the client secret and the registration access token, once.
       security:
         - initialAccessToken: []
+        - {}
       requestBody:
         required: true
         content:
@@ -709,6 +719,8 @@ paths:
           $ref: '#/components/responses/TooManyRegistrations'
         '500':
           $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/RegistrationFull'
 
   /oauth2/register/{client_id}:
     parameters:
@@ -911,6 +923,19 @@ components:
         browser's own preference. A hint: malformed tags are dropped, at most ten kept, and nothing is
         refused for it. A person's own choice on the pages outranks it.
       schema: {type: string, example: 'fr-CA fr en'}
+    LoginHint:
+      name: login_hint
+      in: query
+      description: |
+        The address the person is expected to sign in with (OpenID Connect Core §3.1.2.1): the sign-in
+        form starts filled with it, and what the person types instead always wins. A hint and nothing
+        more — it identifies nobody, opens no connection and relieves no credential. Only an address is
+        used, at most 254 characters; anything else is dropped, and nothing is refused for it.
+
+        A browser already signed in as somebody else than the hint names is not taken as them: the
+        sign-in form is shown, filled with the hint, as for `prompt=login` — and with `prompt=none`,
+        the answer is `login_required`. A hint naming the person signed in (in any case) changes nothing.
+      schema: {type: string, format: email, example: 'ada@example.test'}
     DpopJkt:
       name: dpop_jkt
       in: query
@@ -945,9 +970,11 @@ components:
       name: DPoP
       in: header
       description: |
-        A DPoP proof (RFC 9449 §4): a JWT of type `dpop+jwt`, signed with ES256, EdDSA or RS256 by the
+        A DPoP proof (RFC 9449 §4): a JWT of type `dpop+jwt`, signed with ES256, Ed25519 or RS256 by the
         key the tokens are to be bound to, for this request's method and URL, at most a minute old,
-        and carrying the server's nonce. One proof per request, one header.
+        and carrying the server's nonce. One proof per request, one header. `EdDSA`, the name RFC 9864
+        deprecates for Ed25519, is still accepted from an Ed25519 key, and goes in 1.0.0; a token bound
+        under one name is used under the other with the same key.
       schema:
         type: string
         pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
@@ -1145,6 +1172,23 @@ components:
           examples:
             TooManyRegistrations:
               $ref: '#/components/examples/TooManyRegistrations'
+    RegistrationFull:
+      description: |
+        Open registration is full: as many clients registered with no initial access token and never
+        used exist as `CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED` allows. A registration with an initial
+        access token, and every sign-in, are not concerned. Wait `Retry-After` seconds.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        Cache-Control:
+          $ref: '#/components/headers/CacheControl'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TemporarilyUnavailableError'
+          examples:
+            RegistrationFull:
+              $ref: '#/components/examples/RegistrationFull'
     InvalidClient:
       description: |
         The client did not authenticate (RFC 6749 §5.2): an unknown client, a wrong secret, a method
@@ -1401,6 +1445,9 @@ components:
             ui_locales:
               type: string
               description: The languages the person's pages should be in, as at `/oauth2/authorize`.
+            login_hint:
+              type: string
+              description: The address the sign-in form starts filled with, as at `/oauth2/authorize`.
             dpop_jkt:
               type: string
               description: The thumbprint of the key the code is to be bound to (RFC 9449 §10).
@@ -1462,7 +1509,7 @@ components:
           description: The API the token is for. Absent for a token for no API.
         sub:
           type: string
-          description: The person, or the client acting as itself.
+          description: The person, or, for a token issued to a client as itself, the client's own id, as its JWT names it (RFC 9068 §2.2).
         username:
           type: string
           description: The person's address.
@@ -1614,6 +1661,7 @@ components:
         acr_values: {type: string}
         dpop_jkt: {type: string}
         ui_locales: {type: string}
+        login_hint: {type: string}
         request_uri: {type: string}
 
     EndSessionRequest:
@@ -1738,7 +1786,7 @@ components:
           items: {$ref: '#/components/schemas/ClientAuthMethod'}
         dpop_signing_alg_values_supported:
           type: array
-          items: {type: string, enum: [ES256, EdDSA, RS256]}
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
         claim_types_supported: {type: array, items: {type: string}}
         claims_supported: {type: array, items: {type: string}}
         prompt_values_supported: {type: array, items: {type: string}}
@@ -1783,7 +1831,9 @@ components:
           description: '`authorization_code` alone by default.'
         response_types: {type: array, items: {type: string, enum: [code]}}
         token_endpoint_auth_method: {$ref: '#/components/schemas/ClientAuthMethod'}
-        backchannel_logout_uri: {type: string, description: An https URL on a public address.}
+        backchannel_logout_uri:
+          type: string
+          description: An https URL on a public address. Refused without an initial access token.
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
 
@@ -2063,7 +2113,7 @@ components:
           - 'urn:ietf:params:oauth:grant-type:device_code'
         token_endpoint_auth_methods_supported: [client_secret_basic, client_secret_post, none]
         code_challenge_methods_supported: [S256]
-        dpop_signing_alg_values_supported: [ES256, EdDSA, RS256]
+        dpop_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         id_token_signing_alg_values_supported: [RS256]
         subject_types_supported: [public]
         authorization_response_iss_parameter_supported: true
@@ -2131,3 +2181,8 @@ components:
       value:
         error: temporarily_unavailable
         error_description: "Too many registrations. Retry later."
+    RegistrationFull:
+      summary: Open registration is full
+      value:
+        error: temporarily_unavailable
+        error_description: "Registration is not open to new applications right now. Retry later."

@@ -49,6 +49,10 @@ A permission belongs to an API. Neither a client nor a person holds one directly
   The Management API always enforces roles, so a person's token carries only the scopes asked
   for that one of their roles holds there.
 
+An application that **registered itself with no initial access token**, which nobody has checked, holds
+nothing on an API unless the API sets `allow_openly_registered_clients` (false by default, never on a
+system API). Turn it off and the next token, a refresh included, is refused.
+
 Roles are read **when a token is issued**, never trusted from an earlier one. Giving or taking a
 role, or changing what a role holds, takes effect on the person's next token, a refresh included.
 A token already issued keeps its scope until it expires.
