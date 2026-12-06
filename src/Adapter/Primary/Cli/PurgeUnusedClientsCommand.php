@@ -35,10 +35,21 @@ final class PurgeUnusedClientsCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $deleted = ($this->purge)();
-        $output->writeln($deleted === 0
-            ? 'No self-registered client is unused past its lifetime.'
-            : sprintf('Deleted %d unused self-registered client%s.', $deleted, $deleted === 1 ? '' : 's'));
+        $purged = ($this->purge)();
+        if ($purged->total() === 0) {
+            $output->writeln('No self-registered client is unused past its lifetime.');
+
+            return Command::SUCCESS;
+        }
+        $output->writeln(sprintf(
+            'Deleted %d self-registered client%s: %d let in by a token and never used, %d nobody vetted and '
+            . 'never used, %d nobody vetted and idle.',
+            $purged->total(),
+            $purged->total() === 1 ? '' : 's',
+            $purged->unused,
+            $purged->openUnused,
+            $purged->openIdle,
+        ));
 
         return Command::SUCCESS;
     }

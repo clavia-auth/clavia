@@ -8,6 +8,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
+- **Applications nobody vetted are deleted when nobody uses them** (#322): `clients:purge-unused` deletes a client that
+  registered itself with no initial access token a day after it registered if it was never issued a token
+  (`CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME`), and 45 days after its last token otherwise
+  (`CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME`, refused when shorter than a refresh token's idle lifetime and a
+  day). A client an initial access token let in is purged as before. The command now prints a count per pass.
+  Migration `0057` adds `last_used_at`.
+
 - **DPoP proofs may be signed with `Ed25519`** (#320, RFC 9864, `docs/design/dpop.md` §12): the fully specified name
   for the Ed25519 signature, beside `ES256` and `RS256`. Discovery's `dpop_signing_alg_values_supported` and the
   `DPoP` challenge's `algs` now list `ES256 Ed25519 EdDSA RS256`. A token bound under one Edwards name is used under

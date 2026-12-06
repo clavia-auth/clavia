@@ -24,12 +24,12 @@ use DateTimeImmutable;
  *
  * @psalm-type RegistrationRow = array{client_id: string, access_token_hash: string,
  *                                     initial_access_token_id: string|null, registered_at: string,
- *                                     first_used_at: string|null, access: string}
+ *                                     first_used_at: string|null, access: string, last_used_at: string|null}
  */
 final readonly class PhpDbClientRegistrationRepository implements ClientRegistrationRepository
 {
     private const string COLUMNS =
-        'client_id, access_token_hash, initial_access_token_id, registered_at, first_used_at, access';
+        'client_id, access_token_hash, initial_access_token_id, registered_at, first_used_at, access, last_used_at';
 
     public function __construct(private Database $database)
     {
@@ -106,9 +106,15 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     #[\Override]
     public function markUsed(ClientId $clientId, DateTimeImmutable $at): void
     {
+        // At most one write a day per client: the idle lifetime is in days, and a write per token is
+        // what the first use was kept to one write for.
         $this->database->execute(
-            'UPDATE client_registrations SET first_used_at = :at '
-            . 'WHERE client_id = :client_id AND first_used_at IS NULL',
+            <<<'SQL'
+                UPDATE client_registrations
+                SET first_used_at = COALESCE(first_used_at, :at), last_used_at = :at
+                WHERE client_id = :client_id
+                    AND (last_used_at IS NULL OR last_used_at < CAST(:at AS timestamptz) - interval '1 day')
+                SQL,
             ['at' => Timestamp::toDatabase($at), 'client_id' => $clientId->value],
         );
     }
@@ -118,8 +124,34 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
-            'SELECT client_id FROM client_registrations WHERE first_used_at IS NULL AND registered_at < :before '
-            . 'ORDER BY registered_at, client_id',
+            "SELECT client_id FROM client_registrations WHERE access = 'protected' AND first_used_at IS NULL "
+            . 'AND registered_at < :before ORDER BY registered_at, client_id',
+            ['before' => Timestamp::toDatabase($before)],
+        ), 'client_id');
+
+        return array_map(ClientId::fromString(...), $ids);
+    }
+
+    #[\Override]
+    public function openNeverUsedSince(DateTimeImmutable $before): array
+    {
+        /** @var list<string> $ids */
+        $ids = array_column($this->database->fetchAll(
+            "SELECT client_id FROM client_registrations WHERE access = 'open' AND first_used_at IS NULL "
+            . 'AND registered_at < :before ORDER BY registered_at, client_id',
+            ['before' => Timestamp::toDatabase($before)],
+        ), 'client_id');
+
+        return array_map(ClientId::fromString(...), $ids);
+    }
+
+    #[\Override]
+    public function openIdleSince(DateTimeImmutable $before): array
+    {
+        /** @var list<string> $ids */
+        $ids = array_column($this->database->fetchAll(
+            "SELECT client_id FROM client_registrations WHERE access = 'open' AND last_used_at < :before "
+            . 'ORDER BY last_used_at, client_id',
             ['before' => Timestamp::toDatabase($before)],
         ), 'client_id');
 
@@ -138,6 +170,7 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
             Timestamp::fromDatabase($row['registered_at']),
             $row['first_used_at'] === null ? null : Timestamp::fromDatabase($row['first_used_at']),
             RegistrationAccess::from($row['access']),
+            $row['last_used_at'] === null ? null : Timestamp::fromDatabase($row['last_used_at']),
         );
     }
 }

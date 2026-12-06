@@ -133,6 +133,23 @@ final class SettingsTest extends TestCase
         Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ISSUER_URL' => $issuer]);
     }
 
+    /** docs/design/open-client-registration.md §3: never deleted with a live refresh token. */
+    public function testAnIdleUnvettedClientOutlivesARefreshToken(): void
+    {
+        $settings = Settings::fromEnvironment(self::MINIMAL + [
+            'CLAVIA_REFRESH_TOKEN_LIFETIME' => (string) (30 * 86400),
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME' => '31',
+        ]);
+        self::assertSame(31, $settings->clientRegistrationOpenIdleLifetime);
+
+        $this->expectException(InvalidSettings::class);
+        $this->expectExceptionMessageIsOrContains('CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME');
+        Settings::fromEnvironment(self::MINIMAL + [
+            'CLAVIA_REFRESH_TOKEN_LIFETIME' => (string) (30 * 86400),
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME' => '30',
+        ]);
+    }
+
     #[DataProvider('loopbackIssuers')]
     public function testAPlaintextIssuerIsAllowedOnLoopbackInDevelopment(string $issuer): void
     {
@@ -595,6 +612,8 @@ final class SettingsTest extends TestCase
         self::assertSame(10, $settings->passkeyMaxPerUser);
         self::assertSame(600, $settings->passkeyReauthWindow);
         self::assertSame(30, $settings->passkeyOfferIntervalDays);
+        self::assertSame(1, $settings->clientRegistrationOpenUnusedLifetime);
+        self::assertSame(45, $settings->clientRegistrationOpenIdleLifetime);
         self::assertTrue($settings->passkeySatisfiesMfa);
     }
 
@@ -677,6 +696,8 @@ final class SettingsTest extends TestCase
         yield 'too many passkeys' => ['CLAVIA_PASSKEY_MAX_PER_USER', '51'];
         yield 'a window too short' => ['CLAVIA_PASSKEY_REAUTH_WINDOW', '59'];
         yield 'a window too long' => ['CLAVIA_PASSKEY_REAUTH_WINDOW', '86401'];
+        yield 'no day for an unvetted client' => ['CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME', '0'];
+        yield 'more than a month for an unvetted client' => ['CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME', '31'];
         yield 'no days between passkey offers' => ['CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS', '0'];
         yield 'more than a year between passkey offers' => ['CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS', '366'];
     }

@@ -14,6 +14,7 @@ namespace ClaviaTest\Support\Fake;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Shared\Digest;
 use DateTimeImmutable;
 
@@ -68,35 +69,69 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     public function markUsed(ClientId $clientId, DateTimeImmutable $at): void
     {
         $registration = $this->registrations[$clientId->value] ?? null;
-        if ($registration !== null && $registration->firstUsedAt === null) {
-            $this->registrations[$clientId->value] = new ClientRegistration(
-                $registration->clientId,
-                $registration->accessTokenDigest,
-                $registration->initialAccessTokenId,
-                $registration->registeredAt,
-                $at,
-                $registration->access,
-            );
+        $last = $registration?->lastUsedAt;
+        if ($registration === null || ($last !== null && $last >= $at->modify('-1 day'))) {
+            return;
         }
+        $this->registrations[$clientId->value] = new ClientRegistration(
+            $registration->clientId,
+            $registration->accessTokenDigest,
+            $registration->initialAccessTokenId,
+            $registration->registeredAt,
+            $registration->firstUsedAt ?? $at,
+            $registration->access,
+            $at,
+        );
     }
 
     #[\Override]
     public function neverUsedSince(DateTimeImmutable $before): array
     {
-        $unused = [];
+        return $this->select(
+            static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Protected
+                && $r->firstUsedAt === null && $r->registeredAt < $before,
+            static fn (ClientRegistration $r): array => [$r->registeredAt, $r->clientId->value],
+        );
+    }
+
+    #[\Override]
+    public function openNeverUsedSince(DateTimeImmutable $before): array
+    {
+        return $this->select(
+            static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
+                && $r->firstUsedAt === null && $r->registeredAt < $before,
+            static fn (ClientRegistration $r): array => [$r->registeredAt, $r->clientId->value],
+        );
+    }
+
+    #[\Override]
+    public function openIdleSince(DateTimeImmutable $before): array
+    {
+        return $this->select(
+            static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
+                && $r->lastUsedAt !== null && $r->lastUsedAt < $before,
+            static fn (ClientRegistration $r): array => [$r->lastUsedAt, $r->clientId->value],
+        );
+    }
+
+    /**
+     * @param callable(ClientRegistration): bool  $matches
+     * @param callable(ClientRegistration): array<mixed> $order
+     *
+     * @return list<ClientId>
+     */
+    private function select(callable $matches, callable $order): array
+    {
+        $found = [];
         foreach ($this->registrations as $registration) {
             $current = $this->find($registration->clientId);
-            if ($current !== null && $current->firstUsedAt === null && $current->registeredAt < $before) {
-                $unused[] = $current;
+            if ($current !== null && $matches($current)) {
+                $found[] = $current;
             }
         }
-        usort(
-            $unused,
-            static fn (ClientRegistration $a, ClientRegistration $b): int
-                => [$a->registeredAt, $a->clientId->value] <=> [$b->registeredAt, $b->clientId->value],
-        );
+        usort($found, static fn (ClientRegistration $a, ClientRegistration $b): int => $order($a) <=> $order($b));
 
-        return array_map(static fn (ClientRegistration $registration): ClientId => $registration->clientId, $unused);
+        return array_map(static fn (ClientRegistration $registration): ClientId => $registration->clientId, $found);
     }
 
     #[\Override]

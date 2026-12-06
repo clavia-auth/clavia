@@ -415,6 +415,15 @@ final class SettingsBuilder
             }
         }
 
+        // An idle unvetted client is deleted with its refresh tokens: none may still be alive by then
+        // (docs/design/open-client-registration.md §3).
+        if ($settings->clientRegistrationOpenIdleLifetime * 86400 < $settings->refreshTokenLifetime + 86400) {
+            throw new InvalidSettings(
+                'CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME must be at least CLAVIA_REFRESH_TOKEN_LIFETIME '
+                . 'plus a day, in days: an idle client would otherwise be deleted with a live refresh token.',
+            );
+        }
+
         if ($settings->emailBackend === EmailBackend::Smtp && ($settings->smtpHost ?? '') === '') {
             throw new InvalidSettings('CLAVIA_EMAIL_BACKEND=smtp requires CLAVIA_SMTP_HOST naming the mail server.');
         }

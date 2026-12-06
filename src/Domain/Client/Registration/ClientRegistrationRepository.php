@@ -42,16 +42,33 @@ interface ClientRegistrationRepository
     public function save(ClientRegistration $registration): void;
 
     /**
-     * Record the client's first token, at `$at`: one conditional write, a no-op for an operator's
-     * client (no registration) and for every token after the first.
+     * Record that the client was issued a token at `$at`: its first use when it has none, and its last
+     * use when the one recorded is more than a day old (docs/design/open-client-registration.md §2). One
+     * conditional write, a no-op for an operator's client (no registration) and for most tokens.
      */
     public function markUsed(ClientId $clientId, DateTimeImmutable $at): void;
 
     /**
-     * The self-registered clients never issued a token and registered before `$before`, oldest
-     * first.
+     * The clients an initial access token let in, never issued a token and registered before
+     * `$before`, oldest first.
      *
      * @return list<ClientId>
      */
     public function neverUsedSince(DateTimeImmutable $before): array;
+
+    /**
+     * The clients that registered with no initial access token, never issued a token and registered
+     * before `$before`, oldest first.
+     *
+     * @return list<ClientId>
+     */
+    public function openNeverUsedSince(DateTimeImmutable $before): array;
+
+    /**
+     * The clients that registered with no initial access token and were last issued a token before
+     * `$before`, the longest idle first.
+     *
+     * @return list<ClientId>
+     */
+    public function openIdleSince(DateTimeImmutable $before): array;
 }

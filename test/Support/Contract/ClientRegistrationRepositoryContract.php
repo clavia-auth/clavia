@@ -19,6 +19,7 @@ use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Url;
@@ -132,6 +133,45 @@ trait ClientRegistrationRepositoryContract
                 $this->clientRegistrations()->neverUsedSince($at('2026-01-15')),
             ),
         );
+    }
+
+    /** docs/design/open-client-registration.md §2: the last use, to the day; the open passes apart. */
+    #[Test]
+    public function theLastUseIsKeptToTheDayAndTheOpenPassesReadOpenRegistrationsOnly(): void
+    {
+        $at = static fn (string $when): DateTimeImmutable => new DateTimeImmutable($when);
+        $registrations = $this->clientRegistrations();
+        $accesses = [
+            'tpc_open_unused' => RegistrationAccess::Open,
+            'tpc_open_idle' => RegistrationAccess::Open,
+            'tpc_open_busy' => RegistrationAccess::Open,
+            'tpc_vetted' => RegistrationAccess::Protected,
+        ];
+        foreach ($accesses as $id => $access) {
+            $client = $this->aSelfRegisteredClient($id);
+            $registrations->add(new ClientRegistration(
+                $client->id,
+                Digest::of($id),
+                null,
+                $at('2026-01-01T10:00:00Z'),
+                access: $access,
+            ));
+        }
+        $idle = ClientId::fromString('tpc_open_idle');
+        $busy = ClientId::fromString('tpc_open_busy');
+
+        $registrations->markUsed($idle, $at('2026-01-02T10:00:00Z'));
+        $registrations->markUsed($idle, $at('2026-01-02T20:00:00Z'));
+        $registrations->markUsed($busy, $at('2026-01-02T10:00:00Z'));
+        $registrations->markUsed($busy, $at('2026-01-03T11:00:00Z'));
+
+        self::assertEquals($at('2026-01-02T10:00:00Z'), $registrations->find($idle)?->lastUsedAt, 'Once a day.');
+        self::assertEquals($at('2026-01-02T10:00:00Z'), $registrations->find($busy)?->firstUsedAt);
+        self::assertEquals($at('2026-01-03T11:00:00Z'), $registrations->find($busy)?->lastUsedAt);
+        $ids = static fn (array $list): array => array_map(static fn (ClientId $id): string => $id->value, $list);
+        self::assertSame(['tpc_open_unused'], $ids($registrations->openNeverUsedSince($at('2026-01-05T00:00:00Z'))));
+        self::assertSame(['tpc_vetted'], $ids($registrations->neverUsedSince($at('2026-01-05T00:00:00Z'))));
+        self::assertSame(['tpc_open_idle'], $ids($registrations->openIdleSince($at('2026-01-03T00:00:00Z'))));
     }
 
     #[Test]
