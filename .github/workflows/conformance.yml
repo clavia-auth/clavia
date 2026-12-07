@@ -37,12 +37,12 @@ jobs:
       - name: Resolve the stack's names
         run: echo '127.0.0.1 clavia.test auth.clavia.test management.clavia.test suite.clavia.test' | sudo tee -a /etc/hosts
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
