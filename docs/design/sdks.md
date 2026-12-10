@@ -1,8 +1,9 @@
 # Design: SDKs for JavaScript and PHP applications
 
 **Status:** built · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens) · **Issue:** clavia-auth/clavia#224 ·
-**Amended:** 2026-12-06, DPoP's `Ed25519` beside `EdDSA` (#279, `dpop.md` §12; proposed) ·
-**Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3), OpenID Connect Discovery 1.0,
+**Amended:** 2026-12-06, DPoP's `Ed25519` beside `EdDSA` (#279, `dpop.md` §12; proposed);
+2026-12-10, `idToken()` (#333; proposed) ·
+**Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3, §12.2), OpenID Connect Discovery 1.0,
 OpenID Connect RP-Initiated Logout 1.0, OpenID Connect Back-Channel Logout 1.0 (§2.4–§2.8),
 RFC 6749 §10.4, RFC 7636, RFC 9126 (PAR), RFC 9207 (`iss` in the authorization response),
 RFC 9449 (DPoP), RFC 9068 (JWT access tokens), RFC 7662 (introspection), RFC 7009
@@ -47,7 +48,8 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
   - `@clavia-auth/core/management`: a typed Management API client generated from
     `docs/openapi/management-api.yaml`, with its own client-credentials token.
 - **`@clavia-auth/next`** (repository `clavia-js-next`): the core adapted to a Next.js App Router
-  application. Routes in one line, `session()` and `accessToken()` on the server, cookies, the proxy.
+  application. Routes in one line, `session()`, `accessToken()` and `idToken()` on the server,
+  cookies, the proxy.
 - **`@clavia-auth/effect`** (repository `clavia-js-effect`): the core with an Effect-native surface,
   for applications built with [Effect](https://effect.website): a `ClaviaClient` service provided by
   a `Layer` from `Config`, the core's errors as `Data.TaggedError`s, `Schema` for claims, and an
@@ -87,7 +89,8 @@ sign-out on `GET`), the SDK keeps the rule, and says why in §2.
 | The Effect package | **An adapter on the core, nothing more**: no protocol logic, `effect` (4, which carries the HTTP platform) as its only Effect peer dependency | It exists so an Effect application keeps typed errors, layers, interruption and `Schema` end to end, which wrapping Promises in `Effect.tryPromise` loses. Every rule stays in the core, tested once |
 | Where the session lives | **On the server, in a store** (Redis, or the application's own through a port); the browser holds a 256-bit handle in one cookie, the store keys it by its SHA-256, the record is sealed (AES-256-GCM, the digest as associated data) | Refresh needs one lock per session across processes (next row), and a cookie cannot be locked: two requests carrying the same cookie both refresh. A handle never changes when the tokens do, so a server component, which cannot set a cookie, can still refresh. Auth0's default (the whole session in an encrypted cookie) works only because Auth0 offers a reuse interval; question 1 |
 | Refresh | **Serialised per session**: under the store's lock, read the session again, refresh only if it is still due, save, release. A refresh refused (`invalid_grant`) ends the session. Refreshed a minute ahead of `exp` | The server spends a refresh token on every use and revokes the family on replay (RFC 6749 §10.4, RFC 9700 §4.14.2). Re-reading under the lock means the requests that waited take the new tokens instead of spending the old one |
-| Tokens and the browser | **Never.** No route hands an access token to the browser; `session()` returns the person and the scopes, never a token; `accessToken()` is server-only (`@clavia-auth/next` imports `server-only`) | The point of a backend for frontend (Browser-Based Apps §6.1). Auth0's `/auth/access-token` route and its client-side `getAccessToken()` put the token where an XSS reads it |
+| Tokens and the browser | **Never.** No route hands a token to the browser; `session()` returns the person and the scopes, never a token; `accessToken()` and `idToken()` are server-only (`@clavia-auth/next` imports `server-only`) | The point of a backend for frontend (Browser-Based Apps §6.1). Auth0's `/auth/access-token` route and its client-side `getAccessToken()` put the token where an XSS reads it |
+| The ID token (#333) | **`idToken()`, beside `accessToken()`**, in every SDK: the session's compact ID token, or `null` without a session. It reads the session as `session()` does and refreshes nothing. The `TokenSet` keeps the last ID token the issuer returned and checked (§5.2) | An application needs the token itself, not its claims: to show an operator their own session (clavia-auth/clavia-dashboard#112), to pass `id_token_hint` to another endpoint, or later for token exchange. Without a method it reaches into the sealed record. Decoded claims on `session()` (`idTokenClaims`) were rejected: enough for display, useless to a client that must pass the token on, and more of the token in a value applications tend to serialise. Refreshing first was rejected: an expired ID token is still the record of the sign-in (OIDC Core §2 asserts an authentication that happened; `exp` bounds its acceptance as a fresh proof, and Clavia ignores it in an `id_token_hint`), and Clavia issues none at a refresh anyway |
 | Client components | **No client package.** A server component reads the session and passes the person down as props | A `useUser()` hook needs a profile route the browser polls: one more endpoint, one more cache to keep fresh, for what a server component already has |
 | Authorization request | **PAR whenever discovery names the endpoint**, then the authorization URL carries `client_id` and `request_uri` alone. PKCE S256, `state`, `nonce` always; RFC 9207's `iss` checked when `authorization_response_iss_parameter_supported` | The request's parameters never reach the address bar, and a client registered with `require_pushed_authorization_requests` works with no setting |
 | Client authentication | `client_secret_basic` (the default) or `client_secret_post`, as registered. No public client | A server keeps a secret. What Clavia supports (`ClientAuthMethod`) |
@@ -139,8 +142,8 @@ packages on it; in PHP they are namespaces of one package. Names below are TypeS
 same names as classes and interfaces.
 
 **Values.** `TokenSet` (access token, its expiry, refresh token or null, ID token, scopes, DPoP
-key or null), `Person` (`sub`, `name`, `email`, `email_verified`, `picture`), `Session` (person,
-`sid`, tokens, `createdAt`, `expiresAt`, `lastSeenAt`, the application's own `data`, at most
+key or null; the ID token is the sign-in's, or the last one a refresh returned and §5.2 checked),
+`Person` (`sub`, `name`, `email`, `email_verified`, `picture`), `Session` (person, `sid`, tokens, `createdAt`, `expiresAt`, `lastSeenAt`, the application's own `data`, at most
 4 KiB of JSON), `SignInAttempt` (`state`, `nonce`, verifier, `returnTo`, `acrValues`, DPoP key),
 `ReturnTo` (the local path), `AccessToken` (for an API: `sub` or null for a machine, `client_id`,
 `machine` (true when its `sub` is its `client_id`: §2, _Step-up and machine tokens_),
@@ -228,6 +231,21 @@ of the access token's expiry, refreshes under `exclusively()`: read again; still
 any other failure throws (`provider_error` or `unreachable`) and keeps the session, since the
 refresh token was not spent. The handle never changes.
 
+A refresh may return an ID token (OpenID Connect Core §12.2; Clavia returns none, another provider
+may). It is checked as at sign-in (§5.1 step 7: the JWKS key, the key's algorithm, `iss` exact,
+`aud` containing the client, `azp` when several audiences, `exp`, `iat`) but for `nonce`, which a
+refresh does not carry, and then against the ID token it replaces, as §12.2 requires: the same
+`iss`, `sub`, `aud` and `azp`, and the same `auth_time` when the old one had one. A new ID token
+that passes replaces the old in the `TokenSet`, saved with the tokens it came with; a response
+without one keeps the old. One that fails ends the session, as `invalid_grant` does (`null`), and is
+logged as `provider_error` by the check that failed: the refresh token was spent, so the session
+cannot go on with the old tokens, and an issuer that names another person at a refresh is not one
+to go on with at all. The new refresh token is revoked, best effort, as at sign-out.
+
+`idToken()` reads the session as `session()` does (it may end it, and write `lastSeenAt` back) and
+returns the `TokenSet`'s ID token, or `null` without a session. It takes no lock and refreshes
+nothing: the ID token it returns may have expired, and still records the sign-in.
+
 ### 5.3 Sign-out
 
 `POST {base}/sign-out`. An `Origin` that is not `appUrl`'s is `403`. The session is destroyed
@@ -285,6 +303,7 @@ const clavia = createClavia({ store: redisStore(redis), audience: "https://repor
 const response = await clavia.handle(request);     // the four routes, Fetch API Request to Response
 const session = await clavia.session(request);     // { person, scopes, data } | null
 const token = await clavia.accessToken(request);   // string | null; throws StepUpRequired
+const idToken = await clavia.idToken(request);     // string | null; refreshes nothing
 ```
 
 **`@clavia-auth/next`**
@@ -303,6 +322,7 @@ export const proxy = clavia.proxy({ public: [/^\/$/, /^\/pricing/] });
 const session = await clavia.session();            // { person, scopes, data } | null
 const session = await clavia.requireSession();     // redirects to sign in
 const token = await clavia.accessToken();          // string | null; throws StepUpRequired
+const idToken = await clavia.idToken();            // string | null; server-only like accessToken()
 const response = await clavia.fetch(url, init);    // the token attached, DPoP when on
 ```
 
@@ -326,6 +346,8 @@ const report = Effect.gen(function* () {
   return yield* fetchReport(token);
 });
 
+const hint = Effect.flatMap(ClaviaClient, (clavia) => clavia.idToken); // string | null, never fails
+
 // an HttpApi: one middleware per set of requirements (a request is checked once: a DPoP proof is used once),
 // the AccessToken in context, refusals sent as the core renders them
 class ReadReports extends ClaviaAuthentication.Service<ReadReports>()("ReadReports") {} // its scopes given in its layer
@@ -334,8 +356,8 @@ class ReadReports extends ClaviaAuthentication.Service<ReadReports>()("ReadRepor
 **`clavia-auth/clavia-php`** (PHP)
 
 - `Clavia\Sdk\Application\Authentication`: `beginSignIn()`, `completeSignIn()`, `session()`,
-  `accessToken()`, `signOut()`, `backChannelLogout()`, each taking a `ServerRequestInterface`
-  and returning a `ResponseInterface` or a value; and `send()`, `clavia.fetch()`'s counterpart,
+  `accessToken()`, `idToken()` (`?string`), `signOut()`, `backChannelLogout()`, each taking a
+  `ServerRequestInterface` and returning a `ResponseInterface` or a value; and `send()`, `clavia.fetch()`'s counterpart,
   taking it and the API call (a PSR-7 `RequestInterface`), sent through the SDK's PSR-18 client
   with the token attached, `DPoP` when on.
 - `Clavia\Sdk\Application\Routes`, a PSR-15 handler for the four paths; `RequireSession`, a
@@ -359,7 +381,13 @@ own `core/auth`: the first user of the SDK is the one it was taken from.
   after reading the session again. *Test*: twenty parallel `accessToken()` calls across two
   processes against the stack make one refresh, and the session survives.
 - **No token reaches the browser**: no route returns one, `session()` holds none, the record is
-  sealed, and `accessToken()` cannot be imported into a client component.
+  sealed, and neither `accessToken()` nor `idToken()` can be imported into a client component.
+- **An ID token is not a credential for an API.** It proves the sign-in to this client (its `aud`
+  is the client), and an API that accepted it would take a token made for somebody else. Each
+  SDK's documentation of `idToken()` says so; `fetch()` and `send()` attach the access token only,
+  and the API checks of §5.6 refuse it (`typ` `at+jwt`, `aud` the API's).
+- **A refresh never changes who is signed in**: an ID token a refresh returns is held to OIDC Core
+  §12.2 against the one it replaces, and a failure ends the session (§5.2).
 - **A callback is honoured only by the browser that started it, once**: the state cookie, the
   attempt taken from the store, PKCE S256, the nonce, RFC 9207's `iss`.
 - **An ID token is never trusted beyond its checks** (OIDC Core §3.1.3.7): the JWKS key by `kid`,
@@ -400,6 +428,9 @@ own `core/auth`: the first user of the SDK is the one it was taken from.
   logout token, beside keys for others) and with several (refused), a wrong `typ`, an `htu` from `Host`). A route requiring a
   level, against a person's token without it (refused), a machine token whose `sub` is its
   `client_id` (accepted), and a token with no `sub` (refused), as a JWT and by introspection.
+  `idToken()` with a session, without one, past the ID token's `exp` (still returned, no refresh),
+  and after a refresh that returned a new ID token (kept), none (the old kept) and one naming another
+  `sub`, `iss`, `aud` or `auth_time`, or badly signed (the session ended, the refresh token revoked).
 - **Contracts**: `SessionStoreContract`, `AttemptStoreContract`, `ReplayCacheContract`, run by the
   in-memory adapters and by the Redis ones against a real Redis; published for applications' own
   stores.
@@ -467,11 +498,16 @@ Each slice is a pull request in the repository named.
     `client_id` on a route requiring a level, and refuse a person's token without the level, and a
     token with no `sub`. Clavia's introspection naming such a token by its `sub` is #269 (open
     question 6).
+14. **The ID token** (#333: clavia-auth/clavia-js-core#72, then clavia-auth/clavia-js-next#34 and
+    clavia-auth/clavia-js-effect#22; clavia-auth/clavia-php#65). `idToken()` (§6), §5.2's refresh
+    rule, §7's documentation, §8's tests. *Done when* each SDK returns the session's ID token, `null`
+    without a session, keeps a new ID token a refresh returns once checked, and ends the session on
+    one that fails §12.2.
 
 ## Where it stands
 
-Every slice above is built (clavia-auth/clavia#224). Released: `@clavia-auth/core` 0.6, `@clavia-auth/next` 0.5,
-`@clavia-auth/effect` 0.3 (on Effect 4), and `clavia-auth/clavia-php`; the dashboard runs on `@clavia-auth/next` and
+Every slice above is built (clavia-auth/clavia#224) but slice 14, proposed (#333). Released: `@clavia-auth/core` 0.6,
+`@clavia-auth/next` 0.5, `@clavia-auth/effect` 0.3 (on Effect 4), and `clavia-auth/clavia-php`; the dashboard runs on `@clavia-auth/next` and
 `@clavia-auth/core/management`. Each SDK runs the relying-party plans nightly against the OpenID Foundation suite,
 compared with a baseline (§8):
 
@@ -514,3 +550,11 @@ algorithm), merged on `main` and released with its next version.
    the same token as a JWT was spared. The introspection answer will carry `sub` equal to
    `client_id` for a client acting as itself, as its JWTs do (RFC 7662 §2.2, RFC 9068 §2.2), in #269.
    The SDKs need nothing more for it.
+7. **A refreshed ID token that fails its checks** (#333). *Settled.* §5.2 holds a new ID token a
+   refresh returns to all of OpenID Connect Core §12.2 (the same `iss`, `sub`, `aud`, `azp`, and
+   `auth_time` when there was one) and to the sign-in's checks but `nonce`, and ends the session when
+   it fails, revoking the new refresh token. Keeping the session on the old ID token was rejected: a
+   refresh that names another person, or comes back badly signed, is a provider that cannot be
+   trusted for the tokens it sent with it, and `accessToken()` would hand out tokens the SDK could
+   not vouch for. Ending the session costs a sign-in. Clavia sends no ID token at a refresh, so no
+   Clavia deployment sees the difference.
