@@ -262,7 +262,7 @@ What the slices settled differently from the sections above, so the code and thi
 
 ## 12. Amendment: `Ed25519` beside `EdDSA` (#279)
 
-**Status:** proposed · **Date:** 2026-12-06 · **Issue:** clavia-auth/clavia#279
+**Status:** agreed · **Date:** 2026-12-06 · **Issue:** clavia-auth/clavia#279
 
 ### 12.1 Summary
 

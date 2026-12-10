@@ -1,8 +1,8 @@
 # Design: SDKs for JavaScript and PHP applications
 
 **Status:** built · **Date:** 2026-11-28 (revised: the JavaScript repositories; step-up and machine tokens) · **Issue:** clavia-auth/clavia#224 ·
-**Amended:** 2026-12-06, DPoP's `Ed25519` beside `EdDSA` (#279, `dpop.md` §12; proposed);
-2026-12-10, `idToken()` (#333; proposed) ·
+**Amended:** 2026-12-06, DPoP's `Ed25519` beside `EdDSA` (#279, `dpop.md` §12; agreed);
+2026-12-10, `idToken()` (#333; agreed) ·
 **Specifications:** OpenID Connect Core 1.0 (§3.1, §5.3, §12.2), OpenID Connect Discovery 1.0,
 OpenID Connect RP-Initiated Logout 1.0, OpenID Connect Back-Channel Logout 1.0 (§2.4–§2.8),
 RFC 6749 §10.4, RFC 7636, RFC 9126 (PAR), RFC 9207 (`iss` in the authorization response),
@@ -506,7 +506,7 @@ Each slice is a pull request in the repository named.
 
 ## Where it stands
 
-Every slice above is built (clavia-auth/clavia#224) but slice 14, proposed (#333). Released: `@clavia-auth/core` 0.6,
+Every slice above is built (clavia-auth/clavia#224) but slice 14, agreed (#333). Released: `@clavia-auth/core` 0.6,
 `@clavia-auth/next` 0.5, `@clavia-auth/effect` 0.3 (on Effect 4), and `clavia-auth/clavia-php`; the dashboard runs on `@clavia-auth/next` and
 `@clavia-auth/core/management`. Each SDK runs the relying-party plans nightly against the OpenID Foundation suite,
 compared with a baseline (§8):
