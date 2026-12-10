@@ -550,11 +550,11 @@ algorithm), merged on `main` and released with its next version.
    the same token as a JWT was spared. The introspection answer will carry `sub` equal to
    `client_id` for a client acting as itself, as its JWTs do (RFC 7662 §2.2, RFC 9068 §2.2), in #269.
    The SDKs need nothing more for it.
-7. **A refreshed ID token that fails its checks** (#333). The issue asked for §12.2's `iss` and `sub`;
-   §5.2 holds the new token to all of §12.2 (`aud`, `azp` and `auth_time` too) and to the sign-in's
-   checks but `nonce`, and ends the session when it fails. Keeping the session on the old ID token
-   was the alternative: the new access and refresh tokens are valid, and Clavia never sends one, so
-   no Clavia deployment would ever see the difference. *Recommendation*: end the session. A refresh
-   that names another person, or comes back badly signed, is a provider that cannot be trusted for
-   the tokens it sent with it; ending the session costs a sign-in, keeping it would put tokens the
-   SDK could not vouch for behind `accessToken()`.
+7. **A refreshed ID token that fails its checks** (#333). *Settled.* §5.2 holds a new ID token a
+   refresh returns to all of OpenID Connect Core §12.2 (the same `iss`, `sub`, `aud`, `azp`, and
+   `auth_time` when there was one) and to the sign-in's checks but `nonce`, and ends the session when
+   it fails, revoking the new refresh token. Keeping the session on the old ID token was rejected: a
+   refresh that names another person, or comes back badly signed, is a provider that cannot be
+   trusted for the tokens it sent with it, and `accessToken()` would hand out tokens the SDK could
+   not vouch for. Ending the session costs a sign-in. Clavia sends no ID token at a refresh, so no
+   Clavia deployment sees the difference.
