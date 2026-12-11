@@ -19,6 +19,7 @@ use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Scope;
 use Clavia\Domain\Shared\ScopeSet;
+use LogicException;
 
 /**
  * Client grants in `client_grants`, one row per client and API.
@@ -40,16 +41,20 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
     #[\Override]
     public function find(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
     {
-        /** @var GrantRow|null $row */
-        $row = $this->database->fetchOne(
-            <<<'SQL'
-                SELECT client_id, resource_server_id, scopes, created_at, updated_at FROM client_grants
-                WHERE client_id = :client_id AND resource_server_id = :resource_server_id
-                SQL,
-            ['client_id' => $client->value, 'resource_server_id' => $resourceServer->value],
-        );
+        return $this->one($client, $resourceServer, '');
+    }
 
-        return $row === null ? null : self::grant($row);
+    #[\Override]
+    public function lockForIssuance(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
+    {
+        // A lock outside a transaction is released by the statement that took it: it would protect nothing.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A client grant can only be locked for issuance inside a transaction.');
+        }
+
+        // Shared: tokens issued under one grant at once do not wait for each other, only for a write to it,
+        // whose upsert or delete takes the row's exclusive lock.
+        return $this->one($client, $resourceServer, ' FOR SHARE');
     }
 
     #[\Override]
@@ -91,6 +96,20 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
     public function forResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page
     {
         return $this->page('resource_server_id', $resourceServer->value, 'client_id', $request);
+    }
+
+    private function one(ClientId $client, ResourceServerId $resourceServer, string $lock): ?ClientGrant
+    {
+        /** @var GrantRow|null $row */
+        $row = $this->database->fetchOne(
+            <<<SQL
+                SELECT client_id, resource_server_id, scopes, created_at, updated_at FROM client_grants
+                WHERE client_id = :client_id AND resource_server_id = :resource_server_id{$lock}
+                SQL,
+            ['client_id' => $client->value, 'resource_server_id' => $resourceServer->value],
+        );
+
+        return $row === null ? null : self::grant($row);
     }
 
     /**

@@ -28,6 +28,14 @@ interface ClientGrantRepository
     public function find(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant;
 
     /**
+     * Read the grant a token is about to be issued under, and hold it until the token is stored: a grant
+     * being narrowed or removed waits for that token, so its revocation sees it, and a token asked for
+     * while a grant is being written waits for the new grant (docs/design/client-grants.md §7.3). Only
+     * inside a transaction, which the lock lasts as long as.
+     */
+    public function lockForIssuance(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant;
+
+    /**
      * Record the grant, replacing whatever the client held on that API. A replacement keeps
      * the first grant's creation date and takes this one's `updatedAt`.
      */

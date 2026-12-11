@@ -18,6 +18,7 @@ use Clavia\Configuration\Settings;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
+use Clavia\Application\Port\TransactionManager;
 use Psr\Container\ContainerInterface;
 
 final class ClientCredentialsGrantFactory
@@ -41,6 +42,9 @@ final class ClientCredentialsGrantFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
+
         return new ClientCredentialsGrant(
             $resourceServers,
             $clientGrants,
@@ -48,6 +52,7 @@ final class ClientCredentialsGrantFactory
             $clock,
             $lifetime,
             $events,
+            $transactions,
         );
     }
 }
