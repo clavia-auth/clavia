@@ -240,7 +240,10 @@ Once, on a new installation. `$CLAVIA` stands for how you run a command:
    - Or create it without one, and mail it a link with `POST /api/v1/users/{id}/password-reset`.
      That needs `create:user_tickets` in the grant.
    - Then give it the role: `$CLAVIA roles:create Administrator` (every Management API
-     permission), and `$CLAVIA roles:assign Administrator you@example.com`.
+     permission), and `$CLAVIA roles:assign Administrator you@example.com`. Among them,
+     `read:client_grants` and `update:client_grants` let an administrator see and change which
+     machine applications may call your APIs, from the dashboard. The Management API's own grants
+     stay with `clients:grant`.
 6. **Sign in** at `https://management.example.com/dashboard`. The Management API requires a second
    factor when its MFA policy says so; enrol one when asked. Then **delete the Bootstrap client**
    from the dashboard's Applications: a client cannot delete itself.
@@ -327,7 +330,8 @@ backup.
    The migrations run before the new version starts.
 4. **Do what the notes ask.** The usual steps:
    - `bin/clavia management-api:register` when there are new scopes, then give them to the roles
-     that should hold them;
+     that should hold them: `bin/clavia roles:create Administrator` again adds every permission the
+     role lacks, and takes none away;
    - a new scheduled command, such as `bin/clavia fga:sync` every minute from 0.6: with Compose,
      take the release's `scheduler.sh`, which your copy of the kit mounts; with Helm, the chart's
      CronJobs come with `helm upgrade`;

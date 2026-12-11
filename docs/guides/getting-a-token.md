@@ -41,8 +41,26 @@ however you run the console: `docker compose exec php php bin/clavia`, for insta
    A client holds nothing until it is granted. Running `clients:grant` again replaces the grant,
    so fewer scopes take the others away. Without `--scope`, it grants every scope of the API.
 
-Grants are written from the shell only. No endpoint writes them, because a token that could would
-be able to widen its own access.
+The Management API is a system API, so its grants are written from the shell only. A grant on one
+of your own APIs can also be written over the Management API, by a person:
+
+```bash
+curl -s -X PUT https://management.example.com/api/v1/clients/EXQQefLXZfX3jGqKZB3q7bw9nBvJU0kq/grants/rs_A7d2Kq9Lm4Xp1Zt8 \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"scopes": ["reports:read"]}'
+```
+
+- **Only a person's token writes a grant**, one with `update:client_grants` from their roles, as the
+  dashboard's is. A machine client's own token is refused (`403`) whatever its scopes: one that
+  could write grants could widen its own access.
+- **A system API is granted from the shell only** (`409` over HTTP): the Management API and the
+  Authorization API administer the deployment.
+- **Narrowing or removing a grant revokes** the client's tokens on that API (`DELETE` on the same
+  address removes it), from the shell too. A JWT stays good where an API checks it alone, until it
+  expires.
+- **Reading grants** needs `read:client_grants`, a machine's token included:
+  `GET /api/v1/clients/{client_id}/grants`, or `GET /api/v1/resource-servers/{resource_server_id}/grants`
+  for the clients that may call an API.
 
 Then ask for a token ([`POST /oauth2/token`](../openapi/authorization-server.yaml#tag/tokens/POST/oauth2/token)). The client
 authenticates with HTTP Basic, and names the API in `audience`:
