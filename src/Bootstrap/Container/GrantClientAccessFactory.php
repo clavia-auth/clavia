@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
@@ -34,6 +35,9 @@ final class GrantClientAccessFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new GrantClientAccess($clients, $resourceServers, $clientGrants, $clock, $events);
+        /** @var AccessTokenRepository $tokens */
+        $tokens = $container->get(AccessTokenRepository::class);
+
+        return new GrantClientAccess($clients, $resourceServers, $clientGrants, $clock, $events, $tokens);
     }
 }

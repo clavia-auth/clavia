@@ -35,6 +35,7 @@ use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -334,7 +335,14 @@ final class DevelopmentCommandsTest extends TestCase
             null,
             $this->hasher,
             $clock,
-            new GrantClientAccess($this->clients, $apis, $grants, $clock, new InMemoryDomainEvents()),
+            new GrantClientAccess(
+                $this->clients,
+                $apis,
+                $grants,
+                $clock,
+                new InMemoryDomainEvents(),
+                new InMemoryAccessTokenRepository(),
+            ),
             new EnsureRole(
                 $roles,
                 $apis,

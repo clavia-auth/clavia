@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\OAuth2;
 
+use Clavia\Domain\Shared\Audience;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Shared\Digest;
 use DateTimeImmutable;
 
@@ -48,4 +50,14 @@ interface AccessTokenRepository
      * @return int How many tokens were revoked.
      */
     public function revokeFamily(RefreshTokenId $family, DateTimeImmutable $now): int;
+
+    /**
+     * Revoke every live token a client holds on an API as itself (client credentials, no subject), when
+     * its grant there is narrowed or removed (docs/design/client-grants.md §2): taking access away takes
+     * effect now for every token this server can recall. A JWT's copy is revoked here too, and stops at
+     * introspection, but a resource server that checks it alone accepts it until it expires.
+     *
+     * @return int How many tokens were revoked.
+     */
+    public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int;
 }

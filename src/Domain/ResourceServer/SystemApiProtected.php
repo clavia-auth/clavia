@@ -62,4 +62,14 @@ final class SystemApiProtected extends DomainException
             $api->identifier->value,
         ));
     }
+
+    public static function grants(ResourceServer $api): self
+    {
+        return new self(sprintf(
+            "The system API '%s' is granted from the shell only: "
+            . '`clavia clients:grant <client_id> --audience %s --scope "…"`.',
+            $api->identifier->value,
+            $api->identifier->value,
+        ));
+    }
 }

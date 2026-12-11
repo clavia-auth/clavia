@@ -36,6 +36,7 @@ use Clavia\Domain\Oidc\Event\SigningKeyRotated;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenIssued;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenRevoked;
 use Clavia\Domain\ResourceServer\Event\ClientAccessGranted;
+use Clavia\Domain\ResourceServer\Event\ClientAccessRevoked;
 use Clavia\Domain\Authorization\Event\AuthorizationDisabled;
 use Clavia\Domain\Authorization\Event\AuthorizationEnabled;
 use Clavia\Domain\Authorization\Event\AuthorizationModelWritten;
@@ -83,6 +84,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
             AuthorizationDisabled::class => $this->authorizationDisabled(...),
             AuthorizationModelWritten::class => $this->authorizationModelWritten(...),
             ClientAccessGranted::class => $this->clientAccessGranted(...),
+            ClientAccessRevoked::class => $this->clientAccessRevoked(...),
             ConnectionCreated::class => $this->connectionCreated(...),
             ConnectionChanged::class => $this->connectionChanged(...),
             ConnectionDeleted::class => $this->connectionDeleted(...),
@@ -223,6 +225,16 @@ final readonly class ConfigurationTrail implements EventSubscriber
         $this->audit->record(AuditEventType::ClientGranted, AuditTarget::client($event->grant->clientId), [
             'audience' => $event->audience->value,
             'scope' => $event->grant->scopes->toString(),
+            // What it held before, so a narrowing reads as one; null for a first grant.
+            'previous_scope' => $event->previous?->toString(),
+        ]);
+    }
+
+    private function clientAccessRevoked(ClientAccessRevoked $event): void
+    {
+        $this->audit->record(AuditEventType::ClientGrantRevoked, AuditTarget::client($event->clientId), [
+            'audience' => $event->audience->value,
+            'previous_scope' => $event->previous->toString(),
         ]);
     }
 

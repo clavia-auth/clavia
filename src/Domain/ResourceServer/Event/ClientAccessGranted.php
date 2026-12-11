@@ -14,18 +14,21 @@ namespace Clavia\Domain\ResourceServer\Event;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\DomainEvent;
+use Clavia\Domain\Shared\ScopeSet;
 
 /**
- * A machine client was granted access to an API, as itself.
+ * A machine client was granted access to an API, as itself, or its grant there was replaced.
  */
 final readonly class ClientAccessGranted implements DomainEvent
 {
     /**
-     * @param Audience $audience The API, by identifier.
+     * @param Audience      $audience The API, by identifier.
+     * @param ScopeSet|null $previous What the client held there before; null when it held no grant.
      */
     public function __construct(
         public ClientGrant $grant,
         public Audience $audience,
+        public ?ScopeSet $previous = null,
     ) {
     }
 }

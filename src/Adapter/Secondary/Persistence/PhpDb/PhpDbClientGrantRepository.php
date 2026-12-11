@@ -73,6 +73,15 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
     }
 
     #[\Override]
+    public function remove(ClientId $client, ResourceServerId $resourceServer): bool
+    {
+        return $this->database->execute(
+            'DELETE FROM client_grants WHERE client_id = :client_id AND resource_server_id = :resource_server_id',
+            ['client_id' => $client->value, 'resource_server_id' => $resourceServer->value],
+        ) > 0;
+    }
+
+    #[\Override]
     public function forClient(ClientId $client, PageRequest $request): Page
     {
         return $this->page('client_id', $client->value, 'resource_server_id', $request);

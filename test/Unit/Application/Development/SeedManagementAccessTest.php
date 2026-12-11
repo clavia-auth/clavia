@@ -36,6 +36,7 @@ use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -229,7 +230,14 @@ final class SeedManagementAccessTest extends TestCase
             $authorization,
             $this->hasher,
             $clock,
-            new GrantClientAccess($this->clients, $this->apis, $this->grants, $clock, new InMemoryDomainEvents()),
+            new GrantClientAccess(
+                $this->clients,
+                $this->apis,
+                $this->grants,
+                $clock,
+                new InMemoryDomainEvents(),
+                new InMemoryAccessTokenRepository(),
+            ),
             new EnsureRole($this->roles, $this->apis, $transactions, $secrets, $clock, new InMemoryDomainEvents()),
             new AssignRole($this->roles, $this->users, $clock, new InMemoryDomainEvents()),
             $transactions,

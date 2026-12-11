@@ -50,6 +50,7 @@ enum AuditEventType: string
     case ClientDeleted = 'client.deleted';
     case ClientSecretRotated = 'client.secret_rotated';
     case ClientGranted = 'client.granted';
+    case ClientGrantRevoked = 'client.grant_revoked';
     case UserCreated = 'user.created';
     case UserUpdated = 'user.updated';
     case UserDeleted = 'user.deleted';

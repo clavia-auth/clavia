@@ -18,9 +18,10 @@ use Clavia\Domain\Shared\PageRequest;
 /**
  * What each client holds on each API, as itself.
  *
- * Written only from the shell, never over HTTP: an endpoint that wrote client grants
- * would let its caller widen its own access, which would make every other permission
- * on this server advisory.
+ * Written from the shell, and over HTTP by a person only, never on a system API
+ * (docs/design/client-grants.md): an endpoint a machine could write them through would let
+ * its caller widen its own access, which would make every other permission on this server
+ * advisory.
  */
 interface ClientGrantRepository
 {
@@ -31,6 +32,13 @@ interface ClientGrantRepository
      * the first grant's creation date and takes this one's `updatedAt`.
      */
     public function save(ClientGrant $grant): void;
+
+    /**
+     * Remove the client's grant on that API.
+     *
+     * @return bool Whether there was one.
+     */
+    public function remove(ClientId $client, ResourceServerId $resourceServer): bool;
 
     /**
      * A client's grants, one per API, oldest first. The search is ignored.

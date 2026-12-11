@@ -252,6 +252,18 @@ Management client does the same.
 
 Slice 1 can ship alone, and the dashboard's read-only view can follow it.
 
+## As built
+
+- **Undefined scopes** are refused by `SetClientGrant` before the grant is written, as
+  `UndefinedScopes`, so the problem points at `/scopes`. The domain's own check stays behind it.
+- **The shell revokes too.** Narrowing is detected in `GrantClientAccess`, which `clients:grant` and
+  `SetClientGrant` share, so a narrowing from the shell revokes the client's tokens on that API as
+  one over HTTP does.
+- **Both writes are transactional**: the grant, the revocation and the audit event together.
+- **`403` for a machine's token** is a problem document (`application/problem+json`) with no
+  `WWW-Authenticate` challenge, since no scope would help. The operations' `403` response
+  (`PersonRequired`) describes both that and `insufficient_scope`.
+
 ## Answers
 
 Agreed by the maintainer on 2026-12-11, each as recommended:

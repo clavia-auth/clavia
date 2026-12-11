@@ -41,6 +41,7 @@ use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
 use Clavia\Adapter\Primary\Http\Management\AuditEventsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientConnectionsHandler;
+use Clavia\Adapter\Primary\Http\Management\ClientGrantHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientGrantsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientLogoHandler;
@@ -328,6 +329,12 @@ return static function (Application $app, ContainerInterface $container): void {
         '/api/v1/clients/{client_id}/grants',
         $management(ClientGrantsHandler::class),
         'api.client.grants',
+    );
+    $app->route(
+        '/api/v1/clients/{client_id}/grants/{resource_server_id}',
+        $management(ClientGrantHandler::class),
+        [RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
+        'api.client.grant',
     );
     $app->post(
         '/api/v1/connections/{name}/refresh-metadata',
