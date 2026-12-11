@@ -148,4 +148,18 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             ['now' => Timestamp::toDatabase($now), 'code_id' => $code->value],
         );
     }
+
+    #[\Override]
+    public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int
+    {
+        return $this->database->execute(
+            <<<'SQL'
+                UPDATE oauth2_access_tokens
+                SET revoked_at = :now
+                WHERE client_id = :client_id AND user_id IS NULL AND audience = :audience
+                    AND revoked_at IS NULL AND expires_at > :now
+                SQL,
+            ['now' => Timestamp::toDatabase($now), 'client_id' => $client->value, 'audience' => $audience->value],
+        );
+    }
 }

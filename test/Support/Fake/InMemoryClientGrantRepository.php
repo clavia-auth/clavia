@@ -46,6 +46,16 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     }
 
     #[\Override]
+    public function remove(ClientId $client, ResourceServerId $resourceServer): bool
+    {
+        $key = $client->value . '|' . $resourceServer->value;
+        $held = isset($this->grants[$key]);
+        unset($this->grants[$key]);
+
+        return $held;
+    }
+
+    #[\Override]
     public function forClient(ClientId $client, PageRequest $request): Page
     {
         return $this->page(

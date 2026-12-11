@@ -45,6 +45,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\FakeDecisionEngine;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -364,6 +365,7 @@ final class ResourceServersTest extends TestCase
             $this->grants,
             $this->clock,
             new InMemoryDomainEvents(),
+            new InMemoryAccessTokenRepository(),
         );
     }
 

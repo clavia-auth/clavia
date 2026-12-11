@@ -58,6 +58,12 @@ enum ManagementPermission: string
      * access rather than configuration, so neither `read:clients` nor `read:resource_servers` covers it.
      */
     case ReadClientGrants = 'read:client_grants';
+    /**
+     * Writing them, which only a person may do and never on a system API (docs/design/client-grants.md §2): a
+     * machine's own token carrying it writes nothing. No stronger than `update:roles`, which can already give
+     * anyone, the caller included, any permission on any API.
+     */
+    case UpdateClientGrants = 'update:client_grants';
     case ReadResourceServers = 'read:resource_servers';
     case CreateResourceServers = 'create:resource_servers';
     case UpdateResourceServers = 'update:resource_servers';

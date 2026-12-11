@@ -25,9 +25,10 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Deliberately shell-only, with no `/api/v1` equivalent: an endpoint that wrote client
- * grants would let a token widen its own access. Replaces the client's grant on that
- * API — it states what the client should hold, so fewer scopes take the others away.
+ * The only way to grant a system API: the Management API writes grants for a person only, and
+ * never on a system API (docs/design/client-grants.md), since a grant there administers this
+ * deployment. Replaces the client's grant on that API — it states what the client should hold,
+ * so fewer scopes take the others away, and the client's tokens there are revoked.
  */
 #[AsCommand(
     name: 'clients:grant',

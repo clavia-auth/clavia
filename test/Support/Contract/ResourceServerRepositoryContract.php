@@ -294,6 +294,24 @@ trait ResourceServerRepositoryContract
     }
 
     #[Test]
+    public function aRemovedGrantIsGoneAndRemovingItAgainSaysSo(): void
+    {
+        $client = $this->aClient('m2m');
+        $api = $this->anApi('https://invoices.example/api/', ['a']);
+        $other = $this->anApi('https://other.example/api/', ['a']);
+        $this->resourceServers()->save($api);
+        $this->resourceServers()->save($other);
+        $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $this->clientGrants()->save(ClientGrant::grant($client, $api, ScopeSet::fromString('a'), $at));
+        $this->clientGrants()->save(ClientGrant::grant($client, $other, ScopeSet::fromString('a'), $at));
+
+        self::assertTrue($this->clientGrants()->remove($client, $api->id));
+        self::assertFalse($this->clientGrants()->remove($client, $api->id));
+        self::assertNull($this->clientGrants()->find($client, $api->id));
+        self::assertNotNull($this->clientGrants()->find($client, $other->id), 'Its grant elsewhere stays.');
+    }
+
+    #[Test]
     public function aGrantMayHoldNothing(): void
     {
         $client = $this->aClient('m2m');

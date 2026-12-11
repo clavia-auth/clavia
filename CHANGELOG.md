@@ -12,7 +12,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   may ask each API for, from either side: `GET /api/v1/clients/{client_id}/grants` and
   `GET /api/v1/resource-servers/{resource_server_id}/grants`, under a new scope, `read:client_grants`. Each grant
   names its API's audience, whether it is a system API, the scopes recorded and those a token can carry now, and
-  when it was last written (`updated_at`, migration `0058`). Grants are still written from the shell.
+  when it was last written (`updated_at`, migration `0058`).
+- **Client grants on the Management API, to write** (#339): `PUT` and `DELETE
+  /api/v1/clients/{client_id}/grants/{resource_server_id}`, under a new scope, `update:client_grants`, for a person
+  only: a machine client's own token is refused (`403`) whatever its scopes, so no token can widen its own access. A
+  system API is still granted from the shell only (`409`). Narrowing or removing a grant revokes the tokens the
+  client holds on that API, from the shell too; a JWT stays good where a resource server checks it alone. Audited as
+  `client.granted` (with `previous_scope`) and a new event type, `client.grant_revoked`.
 
 ## [0.7.0] - 2026-12-06
 

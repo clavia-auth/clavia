@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support\Fake;
 
+use Clavia\Domain\Shared\Audience;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\OAuth2\AccessToken;
 use Clavia\Domain\OAuth2\AccessTokenId;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
@@ -50,6 +52,18 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     {
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->authorizationCodeId?->equals($code) === true,
+            $now,
+        );
+    }
+
+    #[\Override]
+    public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int
+    {
+        return $this->revokeWhere(
+            static fn (AccessToken $token): bool => $token->userId === null
+                && $token->clientId->equals($client)
+                && $token->audience?->equals($audience) === true
+                && ! $token->isExpiredAt($now),
             $now,
         );
     }

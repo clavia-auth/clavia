@@ -852,9 +852,12 @@ whole grant. `grantableOn()` intersects the grant with the API's permissions now
 a permission takes effect on the next token. The token has no subject, so every surface that
 describes a person (userinfo) refuses it; introspection's `sub` names the client acting as
 itself, as its JWT does (RFC 9068 §2.2), so a resource server tells it from a person by `sub`
-alone. Client grants are written from the shell only (`clients:grant`): an endpoint writing them
-would let a caller widen its own access. The Management API reads them (`read:client_grants`), a
-client's and an API's (`docs/design/client-grants.md`). A third-party client never gets a token for a system
+alone. Client grants (`docs/design/client-grants.md`) are read on the Management API
+(`read:client_grants`), a client's and an API's, and written there (`update:client_grants`) **by a
+person only**: a machine's own token writes none whatever its scopes (`PersonRequired`, 403), or it
+could widen its own access. **A system API is granted from the shell only** (`clients:grant`; 409
+over HTTP). Narrowing or removing a grant revokes the client's own live tokens on that API, the
+shell's included; a JWT stays good where a resource server checks it alone. A third-party client never gets a token for a system
 API.
 
 ### Dynamic client registration

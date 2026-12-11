@@ -16,6 +16,7 @@ use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\Event\ClientAccessGranted;
@@ -28,13 +29,14 @@ use Clavia\Domain\Shared\ScopeSet;
 /**
  * Grant a client the scopes it may request from an API, as itself: `clavia clients:grant`.
  *
- * Shell only, with no HTTP equivalent: an endpoint that wrote client grants would let
- * its caller widen its own access, which would make every other permission on this
+ * The shell's, and the Management API's through {@see \Clavia\Application\Management\ClientGrants\SetClientGrant},
+ * which lets a person only, never on a system API: an endpoint a machine could write grants through
+ * would let its caller widen its own access, which would make every other permission on this
  * server decorative. Escalation should take access to the deployment, not a leaked token.
  *
  * Replaces what the client held on that API rather than adding to it: the command
  * states what the client should have, so running it with fewer scopes takes the others
- * away.
+ * away, and revokes the tokens the client holds there as itself.
  */
 final readonly class GrantClientAccess
 {
@@ -44,6 +46,7 @@ final readonly class GrantClientAccess
         private ClientGrantRepository $clientGrants,
         private Clock $clock,
         private DomainEvents $events,
+        private AccessTokenRepository $tokens,
     ) {
     }
 
@@ -78,14 +81,21 @@ final readonly class GrantClientAccess
             ));
         }
 
+        $now = $this->clock->now();
+        $previous = $this->clientGrants->find($client->id, $resourceServer->id)?->scopes;
         $grant = ClientGrant::grant(
             $client->id,
             $resourceServer,
             $scopes ?? $resourceServer->permissionScopes(),
-            $this->clock->now(),
+            $now,
         );
         $this->clientGrants->save($grant);
-        $this->events->dispatch(new ClientAccessGranted($grant, $audience));
+        if ($previous !== null && ! $previous->without($grant->scopes)->isEmpty()) {
+            // Narrowed: the tokens it holds there may carry what it no longer holds, and taking access
+            // away takes effect now for every token this server can recall (docs/design/client-grants.md §2).
+            $this->tokens->revokeIssuedToClient($client->id, $resourceServer->identifier, $now);
+        }
+        $this->events->dispatch(new ClientAccessGranted($grant, $audience, $previous));
 
         return $grant;
     }

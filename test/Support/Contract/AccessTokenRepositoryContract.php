@@ -200,6 +200,40 @@ trait AccessTokenRepositoryContract
     }
 
     #[Test]
+    public function revokingWhatAClientHoldsOnAnApiAsItselfLeavesEverythingElse(): void
+    {
+        $code = $this->aStoredCode('code-1');
+        $client = $code->clientId;
+        $invoices = Audience::fromString('https://invoices.example/api/');
+        $machine = static fn (string $value, Audience $audience, string $issuedAt): AccessToken =>
+            AccessToken::issueToClient(
+                AccessTokenId::generate(new SeededRandomSource(crc32($value))),
+                Digest::of($value),
+                $client,
+                $audience,
+                ScopeSet::fromString('invoices:read'),
+                new DateTimeImmutable($issuedAt),
+                600,
+            );
+        $this->tokens()->add($machine('live', $invoices, '2026-01-15T10:00:00Z'));
+        $this->tokens()->add($machine('expired', $invoices, '2026-01-15T09:00:00Z'));
+        $this->tokens()->add(
+            $machine('elsewhere', Audience::fromString('https://reports.example/api/'), '2026-01-15T10:00:00Z'),
+        );
+        $this->tokens()->add($this->aToken('a-person', $code));
+
+        $now = new DateTimeImmutable('2026-01-15T10:05:00Z');
+        $revoked = $this->tokens()->revokeIssuedToClient($client, $invoices, $now);
+
+        self::assertSame(1, $revoked);
+        self::assertTrue($this->tokens()->findByDigest(Digest::of('live'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('expired'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('elsewhere'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('a-person'))?->isRevoked());
+        self::assertSame(0, $this->tokens()->revokeIssuedToClient($client, $invoices, $now), 'Once.');
+    }
+
+    #[Test]
     public function revokingACodeThatMintedNothingRevokesNothing(): void
     {
         $code = $this->aStoredCode('code-1');

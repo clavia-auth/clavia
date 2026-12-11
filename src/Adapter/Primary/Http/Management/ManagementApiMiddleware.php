@@ -19,6 +19,8 @@ use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\Connections\OfferPasskeysRefused;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Management\PersonRequired;
+use Clavia\Application\Management\ClientGrants\UndefinedScopes;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
 use Clavia\Domain\Connection\BuiltInConnection;
@@ -116,6 +118,17 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
                 StatusCodeInterface::STATUS_BAD_REQUEST,
                 ContractViolation::DETAIL,
                 [['parameter' => $refusal->parameter, 'detail' => $refusal->getMessage()]],
+            ));
+        } catch (PersonRequired $refusal) {
+            // No scope would help, so no bearer challenge: a problem document saying who may.
+            return $this->responder->problem(
+                new Problem(StatusCodeInterface::STATUS_FORBIDDEN, $refusal->getMessage()),
+            );
+        } catch (UndefinedScopes $refusal) {
+            return $this->responder->problem(new Problem(
+                StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+                ContractViolation::REFUSED,
+                [['pointer' => '/scopes', 'detail' => $refusal->getMessage()]],
             ));
         } catch (NotFound $refusal) {
             return $this->responder->problem(

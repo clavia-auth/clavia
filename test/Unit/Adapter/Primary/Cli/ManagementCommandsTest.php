@@ -27,6 +27,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -130,6 +131,7 @@ final class ManagementCommandsTest extends TestCase
                 $this->grants,
                 new FrozenClock(),
                 new InMemoryDomainEvents(),
+                new InMemoryAccessTokenRepository(),
             ),
             self::MANAGEMENT_API,
             self::ISSUER,
