@@ -43,8 +43,10 @@ A few scopes are worth knowing before you grant them:
 A permission belongs to an API. Neither a client nor a person holds one directly:
 
 - **A machine client** holds what its grant on the API allows. Grants are written from the shell
-  (`$CLAVIA clients:grant`), never through the API. A token asks for some or all of the grant.
-  Withdraw a scope from the grant and the next token goes without it.
+  (`$CLAVIA clients:grant`), or through the API by a person holding `update:client_grants`, never by
+  a machine's own token and never on a system API ([Getting a token](getting-a-token.md#a-machine-client)).
+  A token asks for some or all of the grant. Withdraw a scope from the grant and the client's tokens
+  on that API are revoked, and the next one goes without it.
 - **A person** holds what **their roles** grant. A role is a named set of permissions, across APIs.
   The Management API always enforces roles, so a person's token carries only the scopes asked
   for that one of their roles holds there.

@@ -6,6 +6,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+**Upgrading from 0.7**:
+- **Migration `0058`** runs on start, as always. It adds a column to `client_grants`; no grant changes.
+- **Run `bin/clavia management-api:register`** for the two new Management API scopes, `read:client_grants` and
+  `update:client_grants`, then give them to your administrators' role (`bin/clavia roles:create Administrator`
+  adds what the role lacks), **before upgrading the dashboard** to a version that asks for them: a Clavia without
+  them refuses its sign-in (`invalid_scope`).
+- **`clients:grant` now revokes** the client's tokens on that API when it narrows a grant. A script that narrows a
+  grant and keeps using a token it took before will be refused, and should ask for a new one.
+
 ### Added
 
 - **Client grants on the Management API, to read** (#338, `docs/design/client-grants.md`): what a machine client

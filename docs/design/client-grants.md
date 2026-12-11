@@ -1,6 +1,6 @@
 # Design: client grants on the Management API
 
-**Status:** agreed · **Date:** 2026-12-11 · **Issue:** clavia-auth/clavia#336 ·
+**Status:** built · **Date:** 2026-12-11 · **Issue:** clavia-auth/clavia#336 ·
 **Specifications:** RFC 6749 (§4.4 client credentials, §3.3 scope), RFC 9068 (§2.2 `sub` of a
 client's own token), RFC 9470 (step-up), RFC 9457 (problem details)
 
@@ -253,6 +253,9 @@ Management client does the same.
 Slice 1 can ship alone, and the dashboard's read-only view can follow it.
 
 ## As built
+
+Built in #338, #339 and #340. Left open: a token issued while its grant is being narrowed can be
+inserted after the revocation ran, and live out its lifetime (#343).
 
 - **Undefined scopes** are refused by `SetClientGrant` before the grant is written, as
   `UndefinedScopes`, so the problem points at `/scopes`. The domain's own check stays behind it.
