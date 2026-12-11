@@ -857,7 +857,9 @@ alone. Client grants (`docs/design/client-grants.md`) are read on the Management
 person only**: a machine's own token writes none whatever its scopes (`PersonRequired`, 403), or it
 could widen its own access. **A system API is granted from the shell only** (`clients:grant`; 409
 over HTTP). Narrowing or removing a grant revokes the client's own live tokens on that API, the
-shell's included; a JWT stays good where a resource server checks it alone. A third-party client never gets a token for a system
+shell's included; a JWT stays good where a resource server checks it alone. Issuance reads the
+grant `FOR SHARE` (`lockForIssuance()`) until its token is stored, so no token slips past a
+narrowing. A third-party client never gets a token for a system
 API.
 
 ### Dynamic client registration

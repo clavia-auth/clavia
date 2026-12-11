@@ -29,6 +29,13 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
         return $this->grants[$client->value . '|' . $resourceServer->value] ?? null;
     }
 
+    /** Nothing runs alongside in memory: the lock is the database's. */
+    #[\Override]
+    public function lockForIssuance(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
+    {
+        return $this->find($client, $resourceServer);
+    }
+
     #[\Override]
     public function save(ClientGrant $grant): void
     {

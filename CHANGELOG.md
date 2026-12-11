@@ -26,7 +26,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   /api/v1/clients/{client_id}/grants/{resource_server_id}`, under a new scope, `update:client_grants`, for a person
   only: a machine client's own token is refused (`403`) whatever its scopes, so no token can widen its own access. A
   system API is still granted from the shell only (`409`). Narrowing or removing a grant revokes the tokens the
-  client holds on that API, from the shell too; a JWT stays good where a resource server checks it alone. Audited as
+  client holds on that API, from the shell too, a token being issued at that moment included (#343); a JWT stays
+  good where a resource server checks it alone. Audited as
   `client.granted` (with `previous_scope`) and a new event type, `client.grant_revoked`.
 
 ## [0.7.0] - 2026-12-06

@@ -254,8 +254,14 @@ Slice 1 can ship alone, and the dashboard's read-only view can follow it.
 
 ## As built
 
-Built in #338, #339 and #340. Left open: a token issued while its grant is being narrowed can be
-inserted after the revocation ran, and live out its lifetime (#343).
+Built in #338, #339, #340 and #343.
+
+- **Issuance and a grant write are serialised on the grant's row** (#343). `ClientCredentialsGrant`
+  reads the grant with `lockForIssuance()` (`FOR SHARE`) in a transaction that lasts until its
+  token is stored. A narrowing's upsert or a removal's `DELETE` takes the row's exclusive lock, so
+  it waits for a token in flight, and its revocation, a later statement, sees that token. A token
+  asked for during a write waits for it and reads the new grant. Tokens under one grant don't wait
+  for each other: the lock is shared.
 
 - **Undefined scopes** are refused by `SetClientGrant` before the grant is written, as
   `UndefinedScopes`, so the problem points at `/scopes`. The domain's own check stays behind it.

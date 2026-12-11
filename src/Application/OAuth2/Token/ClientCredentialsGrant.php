@@ -13,6 +13,7 @@ namespace Clavia\Application\OAuth2\Token;
 
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
@@ -69,6 +70,7 @@ final readonly class ClientCredentialsGrant implements Grant
         private Clock $clock,
         private int $accessTokenLifetimeSeconds,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -90,6 +92,22 @@ final readonly class ClientCredentialsGrant implements Grant
         $requested = $this->requestedScope($parameters);
         $audience = $this->audience($parameters);
 
+        // The grant is read, the token minted and stored, in one transaction: the grant stays locked for
+        // its length (docs/design/client-grants.md §7.3).
+        return $this->transactions->transactional(
+            fn (): IssuedToken => $this->issueUnder($audience, $requested, $client, $dpopKey),
+        );
+    }
+
+    /**
+     * @throws OAuth2Error
+     */
+    private function issueUnder(
+        Audience $audience,
+        ?ScopeSet $requested,
+        Client $client,
+        ?JwkThumbprint $dpopKey,
+    ): IssuedToken {
         $resourceServer = $this->resourceServers->findByIdentifier($audience)
             ?? throw OAuth2Error::invalidTarget('No API is registered with this audience.');
         if ($resourceServer->isSystem && ! $client->isFirstParty()) {
@@ -98,7 +116,8 @@ final readonly class ClientCredentialsGrant implements Grant
             throw OAuth2Error::accessDenied('Third-party applications cannot access this API.');
         }
 
-        $grant = $this->clientGrants->find($client->id, $resourceServer->id)
+        // Held until the token is stored, so a grant being narrowed or removed cannot miss it.
+        $grant = $this->clientGrants->lockForIssuance($client->id, $resourceServer->id)
             ?? throw OAuth2Error::accessDenied('The client has not been granted access to this API.');
         $grantable = $grant->grantableOn($resourceServer);
 

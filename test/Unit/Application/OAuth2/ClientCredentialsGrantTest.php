@@ -39,6 +39,7 @@ use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,7 @@ final class ClientCredentialsGrantTest extends TestCase
     private InMemoryResourceServerRepository $resourceServers;
     private InMemoryClientGrantRepository $clientGrants;
     private InMemoryAccessTokenRepository $tokens;
+    private InMemoryTransactionManager $transactions;
     private InMemorySigningKeys $keys;
     private ClientCredentialsGrant $grant;
     private Client $client;
@@ -81,6 +83,7 @@ final class ClientCredentialsGrantTest extends TestCase
             $this->clock,
             900,
             new InMemoryDomainEvents(),
+            $this->transactions = new InMemoryTransactionManager(),
         );
 
         $this->client = Clients::confidential('machine', '$hash$');
@@ -117,6 +120,16 @@ final class ClientCredentialsGrantTest extends TestCase
         self::assertNull($stored->authorizationCodeId);
         self::assertSame('machine', $stored->clientId->value);
         self::assertSame(self::AUDIENCE, $stored->audience?->value);
+    }
+
+    public function testTheGrantIsReadAndTheTokenStoredInOneTransaction(): void
+    {
+        $this->issue();
+
+        // The grant stays locked until the token is stored, so a narrowing cannot miss it
+        // (docs/design/client-grants.md §7.3): PhpDbClientGrantRepository refuses the lock outside one.
+        self::assertSame(1, $this->transactions->committed);
+        self::assertSame(0, $this->transactions->rolledBack);
     }
 
     public function testANarrowerScopeIsWhatIsIssued(): void
@@ -165,6 +178,7 @@ final class ClientCredentialsGrantTest extends TestCase
         }
 
         self::assertSame([], $this->tokens->all());
+        self::assertSame(0, $this->transactions->committed);
     }
 
     /** @return iterable<string, array{array<string, string|null>, ErrorCode}> */
