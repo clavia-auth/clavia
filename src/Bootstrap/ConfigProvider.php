@@ -76,6 +76,7 @@ use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
 use Clavia\Adapter\Primary\Http\Management\AuditEventsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientConnectionsHandler;
+use Clavia\Adapter\Primary\Http\Management\ClientGrantsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientsHandler;
@@ -275,6 +276,7 @@ use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Event\EventSubscriber;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
+use Clavia\Application\Management\ClientGrants\ReadClientGrants;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\DeleteClient;
@@ -801,6 +803,7 @@ final class ConfigProvider
                     MfaPolicies::class => Container\MfaPoliciesFactory::class,
                     RegisterClient::class => Container\RegisterClientFactory::class,
                     ClientConnections::class => Container\ClientConnectionsFactory::class,
+                    ReadClientGrants::class => Container\ReadClientGrantsFactory::class,
                     ReadConnections::class => Container\ReadConnectionsFactory::class,
                     OidcConfiguration::class => Container\OidcConfigurationFactory::class,
                     CreateConnection::class => Container\CreateConnectionFactory::class,
@@ -1025,6 +1028,7 @@ final class ConfigProvider
                     ConnectionsHandler::class => Container\ConnectionsHandlerFactory::class,
                     ConnectionHandler::class => Container\ConnectionHandlerFactory::class,
                     ClientConnectionsHandler::class => Container\ClientConnectionsHandlerFactory::class,
+                    ClientGrantsHandler::class => Container\ClientGrantsHandlerFactory::class,
 
                     // Primary adapter: CLI
                     ConsoleApplication::class => Container\ConsoleApplicationFactory::class,

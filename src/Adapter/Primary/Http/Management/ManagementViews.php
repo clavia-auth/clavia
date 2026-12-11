@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 
 use Clavia\Application\Audit\AuditEventDocument;
 use Clavia\Application\Connection\Saml\ServiceProviderKeyRotation;
+use Clavia\Application\Management\ClientGrants\DescribedClientGrant;
 use Clavia\Application\Management\Clients\ClientWithSecret;
 use Clavia\Application\Management\Clients\DescribedClient;
 use Clavia\Application\Management\Connections\DescribedConnection;
@@ -183,6 +184,28 @@ final class ManagementViews
                 'registered_at' => self::instant($registration->registeredAt),
             ],
             'created_at' => self::instant($client->createdAt),
+        ];
+    }
+
+    /**
+     * A client grant with its API's audience, whether the API is a system one (granted from the shell
+     * only), and the scopes a token can carry now (docs/design/client-grants.md §6).
+     *
+     * @return array<string, mixed>
+     */
+    public static function clientGrant(DescribedClientGrant $described): array
+    {
+        $grant = $described->grant;
+
+        return [
+            'client_id' => $grant->clientId->value,
+            'resource_server_id' => $grant->resourceServerId->value,
+            'audience' => $described->resourceServer->identifier->value,
+            'is_system' => $described->resourceServer->isSystem,
+            'scopes' => $grant->scopes->toList(),
+            'grantable' => $described->grantable()->toList(),
+            'created_at' => self::instant($grant->createdAt),
+            'updated_at' => self::instant($grant->updatedAt),
         ];
     }
 

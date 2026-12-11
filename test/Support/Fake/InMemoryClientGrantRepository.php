@@ -15,6 +15,8 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\Shared\Page;
+use Clavia\Domain\Shared\PageRequest;
 
 final class InMemoryClientGrantRepository implements ClientGrantRepository
 {
@@ -39,6 +41,27 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
             $grant->resourceServerId,
             $grant->scopes,
             $existing->createdAt,
+            $grant->updatedAt,
+        );
+    }
+
+    #[\Override]
+    public function forClient(ClientId $client, PageRequest $request): Page
+    {
+        return $this->page(
+            static fn (ClientGrant $grant): bool => $grant->clientId->equals($client),
+            static fn (ClientGrant $grant): string => $grant->resourceServerId->value,
+            $request,
+        );
+    }
+
+    #[\Override]
+    public function forResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page
+    {
+        return $this->page(
+            static fn (ClientGrant $grant): bool => $grant->resourceServerId->equals($resourceServer),
+            static fn (ClientGrant $grant): string => $grant->clientId->value,
+            $request,
         );
     }
 
@@ -49,5 +72,23 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
             $this->grants,
             static fn (ClientGrant $grant): bool => ! $grant->resourceServerId->equals($resourceServer),
         );
+    }
+
+    /**
+     * @param callable(ClientGrant): bool   $matches
+     * @param callable(ClientGrant): string $tieBreaker
+     *
+     * @return Page<ClientGrant>
+     */
+    private function page(callable $matches, callable $tieBreaker, PageRequest $request): Page
+    {
+        $grants = array_values(array_filter($this->grants, $matches));
+        usort(
+            $grants,
+            static fn (ClientGrant $a, ClientGrant $b): int => [$a->createdAt, $tieBreaker($a)]
+                <=> [$b->createdAt, $tieBreaker($b)],
+        );
+
+        return new Page(array_slice($grants, $request->offset(), $request->perPage), count($grants), $request);
     }
 }

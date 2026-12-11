@@ -254,6 +254,43 @@ trait ResourceServerRepositoryContract
         $stored = $this->clientGrants()->find($client, $api->id);
         self::assertSame('c', $stored?->scopes->toString());
         self::assertEquals($at, $stored?->createdAt);
+        self::assertEquals($at->modify('+1 day'), $stored?->updatedAt, 'A replacement moves the last write.');
+    }
+
+    #[Test]
+    public function aClientsGrantsAndAnApisArePagedOldestFirst(): void
+    {
+        $first = $this->aClient('m2m-first');
+        $second = $this->aClient('m2m-second');
+        $invoices = $this->anApi('https://invoices.example/api/', ['a']);
+        $reports = $this->anApi('https://reports.example/api/', ['a']);
+        $this->resourceServers()->save($invoices);
+        $this->resourceServers()->save($reports);
+        $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $this->clientGrants()->save(ClientGrant::grant($first, $reports, ScopeSet::fromString('a'), $at));
+        $this->clientGrants()->save(
+            ClientGrant::grant($first, $invoices, ScopeSet::fromString('a'), $at->modify('+1 hour')),
+        );
+        $this->clientGrants()->save(ClientGrant::grant($second, $reports, ScopeSet::empty(), $at));
+
+        $ofFirst = $this->clientGrants()->forClient($first, PageRequest::of());
+        $onReports = $this->clientGrants()->forResourceServer($reports->id, PageRequest::of());
+        $secondPage = $this->clientGrants()->forResourceServer($reports->id, PageRequest::of(2, 1));
+
+        self::assertSame(2, $ofFirst->total);
+        self::assertSame(
+            [$reports->id->value, $invoices->id->value],
+            array_map(static fn (ClientGrant $grant): string => $grant->resourceServerId->value, $ofFirst->items),
+        );
+        self::assertSame(2, $onReports->total);
+        self::assertSame(
+            ['m2m-first', 'm2m-second'],
+            array_map(static fn (ClientGrant $grant): string => $grant->clientId->value, $onReports->items),
+            'Granted at the same instant: the client breaks the tie.',
+        );
+        self::assertCount(1, $secondPage->items);
+        self::assertSame('m2m-second', $secondPage->items[0]->clientId->value);
+        self::assertSame(0, $this->clientGrants()->forClient($this->aClient('m2m-none'), PageRequest::of())->total);
     }
 
     #[Test]

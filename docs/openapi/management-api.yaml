@@ -28,7 +28,7 @@ info:
 
     There is no endpoint that grants a client access to an API: a scope that could write
     client grants would be the scope that grants every other scope. Grants are written
-    from the shell (`clavia clients:grant`).
+    from the shell (`clavia clients:grant`), and read here.
 
     **Versions.** `info.version` is the version of this API, `1`, the `v1` of its paths. Additions
     (an operation, an optional field, a value) never change it; a change that would break a client
@@ -1150,6 +1150,41 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
 
+  /api/v1/clients/{client_id}/grants:
+    parameters:
+      - $ref: '#/components/parameters/ClientId'
+    get:
+      tags: [clients]
+      operationId: listClientGrants
+      summary: List a client's grants
+      description: |
+        What a machine client may ask each API for, as itself (the client credentials grant),
+        oldest first: one grant per API, system APIs included. A client that no longer uses
+        client credentials keeps its grants, unused, and they are listed.
+      security:
+        - managementToken: [read:client_grants]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of client grants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientGrantPage'
+              examples:
+                ClientGrantPage:
+                  $ref: '#/components/examples/ClientGrantPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/connections:
     get:
       tags: [connections]
@@ -1538,6 +1573,40 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+
+  /api/v1/resource-servers/{resource_server_id}/grants:
+    parameters:
+      - $ref: '#/components/parameters/ResourceServerId'
+    get:
+      tags: [resource-servers]
+      operationId: listResourceServerGrants
+      summary: List the grants on an API
+      description: |
+        Which machine clients may ask this API for what, as themselves (the client credentials
+        grant), oldest first: one grant per client.
+      security:
+        - managementToken: [read:client_grants]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of client grants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientGrantPage'
+              examples:
+                ClientGrantPage:
+                  $ref: '#/components/examples/ClientGrantPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/resource-servers/{resource_server_id}/authorization:
     parameters:
@@ -3008,6 +3077,7 @@ components:
             create:clients: Create client applications
             update:clients: Modify client applications
             delete:clients: Delete client applications
+            read:client_grants: View which machine applications may call which APIs
             read:resource_servers: View APIs
             create:resource_servers: Create APIs
             update:resource_servers: Modify APIs
@@ -4174,6 +4244,21 @@ components:
             created_at: "2026-03-01T09:00:00Z"
             promoted_at: null
             retired_at: null
+    ClientGrantPage:
+      summary: A page of client grants
+      value:
+        items:
+          - client_id: "Rx7mQ2bN9vK4tL8pZ3cW6yH1jD5fG0sA"
+            resource_server_id: "rs_A7d2Kq9Lm4Xp1Zt8"
+            audience: "https://api.example.com/reports"
+            is_system: false
+            scopes: ["read:reports", "write:reports"]
+            grantable: ["read:reports", "write:reports"]
+            created_at: "2026-01-15T10:00:00Z"
+            updated_at: "2026-02-03T14:30:00Z"
+        total: 1
+        page: 1
+        per_page: 50
     InitialAccessTokenPage:
       summary: A page of initial access tokens
       value:
@@ -6111,6 +6196,64 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/ClaimMapping'
+
+    ClientGrant:
+      type: object
+      additionalProperties: false
+      required: [client_id, resource_server_id, audience, is_system, scopes, grantable, created_at, updated_at]
+      description: |
+        What one machine client may ask one API for, as itself: the whole authorization decision of
+        the client credentials grant. A request beyond it is refused, and an omitted `scope` is all
+        of it.
+      properties:
+        client_id:
+          type: string
+        resource_server_id:
+          type: string
+        audience:
+          type: string
+          description: The API's identifier, which the client names in `audience`.
+        is_system:
+          type: boolean
+          description: |
+            Whether the API is a system one (the Management API, the Authorization API), whose
+            grants are written from the shell only.
+        scopes:
+          type: array
+          description: The scopes granted, as recorded. The API may have stopped defining some since.
+          uniqueItems: true
+          items:
+            type: string
+        grantable:
+          type: array
+          description: The granted scopes the API still defines, which a token can carry now.
+          uniqueItems: true
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: When the scopes were last written.
+
+    ClientGrantPage:
+      description: One page of client grants, oldest first.
+      type: object
+      additionalProperties: false
+      required: [items, total, page, per_page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientGrant'
+        total:
+          $ref: '#/components/schemas/Total'
+        page:
+          $ref: '#/components/schemas/PageNumber'
+        per_page:
+          $ref: '#/components/schemas/PerPage'
 
     ClaimMapping:
       type: object
