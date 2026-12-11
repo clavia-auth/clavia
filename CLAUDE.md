@@ -853,7 +853,8 @@ a permission takes effect on the next token. The token has no subject, so every 
 describes a person (userinfo) refuses it; introspection's `sub` names the client acting as
 itself, as its JWT does (RFC 9068 §2.2), so a resource server tells it from a person by `sub`
 alone. Client grants are written from the shell only (`clients:grant`): an endpoint writing them
-would let a caller widen its own access. A third-party client never gets a token for a system
+would let a caller widen its own access. The Management API reads them (`read:client_grants`), a
+client's and an API's (`docs/design/client-grants.md`). A third-party client never gets a token for a system
 API.
 
 ### Dynamic client registration

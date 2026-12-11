@@ -1,6 +1,6 @@
 # Design: client grants on the Management API
 
-**Status:** proposed · **Date:** 2026-12-11 · **Issue:** clavia-auth/clavia#336 ·
+**Status:** agreed · **Date:** 2026-12-11 · **Issue:** clavia-auth/clavia#336 ·
 **Specifications:** RFC 6749 (§4.4 client credentials, §3.3 scope), RFC 9068 (§2.2 `sub` of a
 client's own token), RFC 9470 (step-up), RFC 9457 (problem details)
 
@@ -80,9 +80,9 @@ None.
     `forResourceServer(ResourceServerId, PageRequest): Page<ClientGrant>`, ordered by `created_at`
     then the other key, for a stable order;
   - `remove(ClientId, ResourceServerId): bool`, which returns whether a grant was there.
-- **`ClientGrant`** keeps `createdAt`, which `save()` today rewrites on every replace. It gains
-  **`updatedAt`**, so a replace keeps the first date. `ClientGrant::replace(ResourceServer,
-  ScopeSet, now)` returns the new grant with the same `createdAt`.
+- **`ClientGrant`** gains **`updatedAt`**. Storage already keeps the first grant's `createdAt` when
+  a grant replaces another (the upsert writes the scopes only), so a replacement moves `updatedAt`
+  alone, and no `replace()` is needed.
 - **Events**: `ClientAccessGranted` gains `?ScopeSet $previous` (null for a new grant), and a new
   **`ClientAccessRevoked(ClientId, ResourceServerId, Audience, ScopeSet $previous)`**.
 - **`AccessTokenRepository`** gains `revokeIssuedToClient(ClientId, Audience, now): int`, for the
@@ -164,8 +164,9 @@ away.
 - **Schemas**:
   - `ClientGrant`: `client_id`, `resource_server_id`, `audience` (the API's identifier, so a reader
     needs no second call), `scopes` (as recorded; the API may have dropped some since, see
-    `grantable`), `grantable` (the scopes a token can carry now, `grantableOn()`), `system` (whether
-    the API is a system one, so a reader knows it can't write it), `created_at` and `updated_at`.
+    `grantable`), `grantable` (the scopes a token can carry now, `grantableOn()`), `is_system`
+    (whether the API is a system one, so a reader knows it can't write it; named as on
+    `ResourceServer`), `created_at` and `updated_at`.
   - `ClientGrantPage`.
   - `ClientGrantInput`: `{ scopes: string[] }`, unique items, no other field.
 - **Scopes**: `read:client_grants` and `update:client_grants` in the list `management-api:register`
@@ -219,7 +220,7 @@ Management client does the same.
     or API, a client without client credentials, and undefined scopes;
   - narrowing and removing revoke the client's tokens on that API and widening revokes none;
   - events carry the previous scopes;
-  - `ClientGrant::replace()` keeps `createdAt`.
+  - a replaced grant keeps its `createdAt` and moves its `updatedAt`.
 - **Persistence**: both lists page in a stable order; `remove()` reports absence; the migration
   fills `updated_at`.
 - **HTTP**:
@@ -251,15 +252,11 @@ Management client does the same.
 
 Slice 1 can ship alone, and the dashboard's read-only view can follow it.
 
-## Open questions
+## Answers
 
-1. **Revoking issued tokens on narrowing or removal.** Recommended: yes, for the client's own opaque
-   tokens on that API. Without it, an operator who switches a machine off in the dashboard leaves its
-   token working for up to `CLAVIA_ACCESS_TOKEN_LIFETIME`. JWTs can't be recalled, which the
-   dashboard's switch should say for an API whose format is `jwt`. The alternative is to leave tokens
-   alone, as `clients:grant` does today, and let narrowing take effect at the next token only.
-2. **`200` or `201` for a new grant.** Recommended: `200` in both cases, as `setClientConnections`
-   answers. A `PUT` that replaces states the outcome, and the body says what is held.
-3. **A system API's grants in the client's list.** Recommended: listed, with `system: true`, so the
-   dashboard shows them read-only with the command. Hiding them would make a machine client look
-   powerless when it holds the Management API.
+Agreed by the maintainer on 2026-12-11, each as recommended:
+
+1. **Narrowing or removing a grant revokes** the client's live opaque tokens on that API. A JWT
+   lives out its lifetime, which the dashboard says for an API whose format is `jwt`.
+2. **`200`** for a `PUT`, whether it creates the grant or replaces it.
+3. **System APIs' grants are listed** in a client's grants, with `is_system: true`, read-only.

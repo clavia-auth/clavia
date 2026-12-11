@@ -6,6 +6,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **Client grants on the Management API, to read** (#338, `docs/design/client-grants.md`): what a machine client
+  may ask each API for, from either side: `GET /api/v1/clients/{client_id}/grants` and
+  `GET /api/v1/resource-servers/{resource_server_id}/grants`, under a new scope, `read:client_grants`. Each grant
+  names its API's audience, whether it is a system API, the scopes recorded and those a token can carry now, and
+  when it was last written (`updated_at`, migration `0058`). Grants are still written from the shell.
+
 ## [0.7.0] - 2026-12-06
 
 **Passkey policies** ([design](docs/design/passkey-policies.md)): an application or an API can ask for a passkey

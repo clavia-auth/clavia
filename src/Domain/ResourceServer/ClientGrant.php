@@ -33,6 +33,7 @@ final readonly class ClientGrant
         public ResourceServerId $resourceServerId,
         public ScopeSet $scopes,
         public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $updatedAt,
     ) {
     }
 
@@ -59,7 +60,9 @@ final readonly class ClientGrant
             ));
         }
 
-        return new self($client, $resourceServer->id, $scopes, $now);
+        // Created and last written now: storage keeps the first creation date when a grant
+        // replaces another, so a replacement only moves `updatedAt`.
+        return new self($client, $resourceServer->id, $scopes, $now, $now);
     }
 
     /**
@@ -71,8 +74,9 @@ final readonly class ClientGrant
         ResourceServerId $resourceServerId,
         ScopeSet $scopes,
         DateTimeImmutable $createdAt,
+        DateTimeImmutable $updatedAt,
     ): self {
-        return new self($client, $resourceServerId, $scopes, $createdAt);
+        return new self($client, $resourceServerId, $scopes, $createdAt, $updatedAt);
     }
 
     /**

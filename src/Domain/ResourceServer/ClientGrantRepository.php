@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Domain\ResourceServer;
 
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Shared\Page;
+use Clavia\Domain\Shared\PageRequest;
 
 /**
  * What each client holds on each API, as itself.
@@ -24,6 +26,23 @@ interface ClientGrantRepository
 {
     public function find(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant;
 
-    /** Record the grant, replacing whatever the client held on that API. */
+    /**
+     * Record the grant, replacing whatever the client held on that API. A replacement keeps
+     * the first grant's creation date and takes this one's `updatedAt`.
+     */
     public function save(ClientGrant $grant): void;
+
+    /**
+     * A client's grants, one per API, oldest first. The search is ignored.
+     *
+     * @return Page<ClientGrant>
+     */
+    public function forClient(ClientId $client, PageRequest $request): Page;
+
+    /**
+     * The grants on an API, one per client, oldest first. The search is ignored.
+     *
+     * @return Page<ClientGrant>
+     */
+    public function forResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page;
 }

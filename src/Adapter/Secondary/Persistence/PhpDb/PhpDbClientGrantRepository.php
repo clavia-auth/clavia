@@ -15,11 +15,21 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\Shared\Page;
+use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Scope;
 use Clavia\Domain\Shared\ScopeSet;
 
 /**
  * Client grants in `client_grants`, one row per client and API.
+ *
+ * @psalm-type GrantRow = array{
+ *     client_id: string,
+ *     resource_server_id: string,
+ *     scopes: string,
+ *     created_at: string,
+ *     updated_at: string,
+ * }
  */
 final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
 {
@@ -30,21 +40,16 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
     #[\Override]
     public function find(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
     {
-        /** @var array{scopes: string, created_at: string}|null $row */
+        /** @var GrantRow|null $row */
         $row = $this->database->fetchOne(
             <<<'SQL'
-                SELECT scopes, created_at FROM client_grants
+                SELECT client_id, resource_server_id, scopes, created_at, updated_at FROM client_grants
                 WHERE client_id = :client_id AND resource_server_id = :resource_server_id
                 SQL,
             ['client_id' => $client->value, 'resource_server_id' => $resourceServer->value],
         );
 
-        return $row === null ? null : ClientGrant::reconstitute(
-            $client,
-            $resourceServer,
-            ScopeSet::of(...array_map(Scope::fromString(...), Jsonb::decodeStrings($row['scopes']))),
-            Timestamp::fromDatabase($row['created_at']),
-        );
+        return $row === null ? null : self::grant($row);
     }
 
     #[\Override]
@@ -52,16 +57,72 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
     {
         $this->database->execute(
             <<<'SQL'
-                INSERT INTO client_grants (client_id, resource_server_id, scopes, created_at)
-                VALUES (:client_id, :resource_server_id, CAST(:scopes AS jsonb), :created_at)
-                ON CONFLICT (client_id, resource_server_id) DO UPDATE SET scopes = EXCLUDED.scopes
+                INSERT INTO client_grants (client_id, resource_server_id, scopes, created_at, updated_at)
+                VALUES (:client_id, :resource_server_id, CAST(:scopes AS jsonb), :created_at, :updated_at)
+                ON CONFLICT (client_id, resource_server_id)
+                    DO UPDATE SET scopes = EXCLUDED.scopes, updated_at = EXCLUDED.updated_at
                 SQL,
             [
                 'client_id' => $grant->clientId->value,
                 'resource_server_id' => $grant->resourceServerId->value,
                 'scopes' => Jsonb::encode($grant->scopes->toList()),
                 'created_at' => Timestamp::toDatabase($grant->createdAt),
+                'updated_at' => Timestamp::toDatabase($grant->updatedAt),
             ],
+        );
+    }
+
+    #[\Override]
+    public function forClient(ClientId $client, PageRequest $request): Page
+    {
+        return $this->page('client_id', $client->value, 'resource_server_id', $request);
+    }
+
+    #[\Override]
+    public function forResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page
+    {
+        return $this->page('resource_server_id', $resourceServer->value, 'client_id', $request);
+    }
+
+    /**
+     * The grants whose `$column` is `$value`, oldest first, the other key breaking ties.
+     *
+     * @param 'client_id'|'resource_server_id' $column
+     * @param 'client_id'|'resource_server_id' $tieBreaker
+     *
+     * @return Page<ClientGrant>
+     */
+    private function page(string $column, string $value, string $tieBreaker, PageRequest $request): Page
+    {
+        /** @var int|string $total */
+        $total = $this->database->fetchValue(
+            "SELECT count(*) FROM client_grants WHERE {$column} = :value",
+            ['value' => $value],
+        );
+        /** @var list<GrantRow> $rows */
+        $rows = $this->database->fetchAll(
+            <<<SQL
+                SELECT client_id, resource_server_id, scopes, created_at, updated_at FROM client_grants
+                WHERE {$column} = :value
+                ORDER BY created_at, {$tieBreaker} LIMIT :limit OFFSET :offset
+                SQL,
+            ['value' => $value, 'limit' => $request->perPage, 'offset' => $request->offset()],
+        );
+
+        return new Page(array_map(self::grant(...), $rows), max(0, (int) $total), $request);
+    }
+
+    /**
+     * @param GrantRow $row
+     */
+    private static function grant(array $row): ClientGrant
+    {
+        return ClientGrant::reconstitute(
+            ClientId::fromString($row['client_id']),
+            ResourceServerId::fromString($row['resource_server_id']),
+            ScopeSet::of(...array_map(Scope::fromString(...), Jsonb::decodeStrings($row['scopes']))),
+            Timestamp::fromDatabase($row['created_at']),
+            Timestamp::fromDatabase($row['updated_at']),
         );
     }
 }

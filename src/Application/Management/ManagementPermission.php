@@ -53,6 +53,11 @@ enum ManagementPermission: string
     case CreateClients = 'create:clients';
     case UpdateClients = 'update:clients';
     case DeleteClients = 'delete:clients';
+    /**
+     * Reading which machine clients may call which APIs, as themselves (docs/design/client-grants.md):
+     * access rather than configuration, so neither `read:clients` nor `read:resource_servers` covers it.
+     */
+    case ReadClientGrants = 'read:client_grants';
     case ReadResourceServers = 'read:resource_servers';
     case CreateResourceServers = 'create:resource_servers';
     case UpdateResourceServers = 'update:resource_servers';
@@ -106,6 +111,7 @@ enum ManagementPermission: string
             'users' => 'end users',
             'users_app_metadata' => 'the application metadata of end users',
             'clients' => 'client applications',
+            'client_grants' => 'which machine applications may call which APIs',
             'roles' => 'roles and who holds them',
             'connections' => 'the ways users sign in',
             'user_tickets' => 'links for end users to choose a password',
