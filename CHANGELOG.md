@@ -30,6 +30,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   good where a resource server checks it alone. Audited as
   `client.granted` (with `previous_scope`) and a new event type, `client.grant_revoked`.
 
+### Security
+
+- **Dependencies with security advisories** (#346), updated: `spomky-labs/cbor-php` 3.5.0, which a few kilobytes of
+  a passkey's attestation could make exhaust memory; `simplesamlphp/xml-common` 2.8.4, which could read a signed
+  QName differently from what was signed, on the SAML path; `web-auth/webauthn-lib` 5.3.18 (an attestation chain
+  sent as a CBOR map); `laminas/laminas-stratigility` 4.4.1 (a path-segregated pipe bypassed by percent-encoding,
+  which Clavia's pipeline does not use); and `guzzlehttp/guzzle` 8.7.0 (two low advisories).
+
 ## [0.7.0] - 2026-12-06
 
 **Passkey policies** ([design](docs/design/passkey-policies.md)): an application or an API can ask for a passkey
