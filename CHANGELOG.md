@@ -18,6 +18,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `/oauth2/par` and `/oauth2/device/code`, an application without a user grant on a `granted` API is refused
   with `access_denied` before anyone is asked to sign in, and one asking for the API's scopes beyond its grant
   with `invalid_scope`, naming them.
+- **User grants and the user access policy on the Management API and the shell** (#354): `GET` on
+  `/clients/{client_id}/user-grants` and `/resource-servers/{resource_server_id}/user-grants`, `PUT` and
+  `DELETE` on `/clients/{client_id}/user-grants/{resource_server_id}`, with the client grants' scopes and
+  rules (a person only, never a system API); `subject_type` on every grant; `user_access` on an API, which
+  creating and updating one accept. Narrowing or removing a user grant on a `granted` API, and switching an
+  API to `granted`, revoke the tokens held there for people that no longer stand. From the shell,
+  `clients:grant --for-people` and `apis:user-access <identifier> all|granted`, system APIs included.
+  `client.granted` and `client.grant_revoked` audit events carry `subject_type`.
 
 ### Upgrading
 

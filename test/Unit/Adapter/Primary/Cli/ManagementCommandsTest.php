@@ -11,9 +11,11 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Adapter\Primary\Cli\GrantClientAccessCommand;
 use Clavia\Adapter\Primary\Cli\ListManagementScopesCommand;
 use Clavia\Adapter\Primary\Cli\RegisterManagementApiCommand;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
@@ -132,6 +134,7 @@ final class ManagementCommandsTest extends TestCase
                 new FrozenClock(),
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
+                new VettedClients(new InMemoryClientRegistrationRepository()),
             ),
             self::MANAGEMENT_API,
             self::ISSUER,

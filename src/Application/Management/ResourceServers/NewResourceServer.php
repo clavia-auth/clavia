@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\ResourceServers;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\ResourceServer\AccessTokenFormat;
 use Clavia\Domain\ResourceServer\Permission;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -36,6 +37,8 @@ final readonly class NewResourceServer
      *                                                      {@see MfaPolicy}.
      * @param bool                       $allowOpenlyRegisteredClients Whether applications nobody vetted may hold
      *                                                                 its tokens (open-client-registration.md §2).
+     * @param string                     $userAccess `all` or `granted`: which applications may act for people
+     *                                               on it (docs/design/user-grants.md §2).
      */
     public function __construct(
         public string $identifier,
@@ -46,6 +49,7 @@ final readonly class NewResourceServer
         public string $accessTokenFormat = 'opaque',
         public string $mfaPolicy = 'optional',
         public bool $allowOpenlyRegisteredClients = false,
+        public string $userAccess = 'all',
     ) {
     }
 
@@ -65,6 +69,15 @@ final readonly class NewResourceServer
             ),
             $definitions,
         );
+    }
+
+    /**
+     * @throws InvalidValue When the value names no policy.
+     */
+    public static function userAccess(string $value): UserAccess
+    {
+        return UserAccess::tryFrom($value)
+            ?? throw new InvalidValue("A user access policy is 'all' or 'granted'.");
     }
 
     /**

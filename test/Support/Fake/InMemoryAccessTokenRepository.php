@@ -69,6 +69,30 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     }
 
     #[\Override]
+    public function revokeHeldForPeople(ClientId $client, Audience $audience, DateTimeImmutable $now): int
+    {
+        return $this->revokeWhere(
+            static fn (AccessToken $token): bool => $token->userId !== null
+                && $token->clientId->equals($client)
+                && $token->audience?->equals($audience) === true
+                && ! $token->isExpiredAt($now),
+            $now,
+        );
+    }
+
+    #[\Override]
+    public function revokeHeldForPeopleExcept(Audience $audience, array $kept, DateTimeImmutable $now): int
+    {
+        return $this->revokeWhere(
+            static fn (AccessToken $token): bool => $token->userId !== null
+                && $token->audience?->equals($audience) === true
+                && ! array_any($kept, static fn (ClientId $client): bool => $client->equals($token->clientId))
+                && ! $token->isExpiredAt($now),
+            $now,
+        );
+    }
+
+    #[\Override]
     public function revokeFamily(RefreshTokenId $family, DateTimeImmutable $now): int
     {
         return $this->revokeWhere(

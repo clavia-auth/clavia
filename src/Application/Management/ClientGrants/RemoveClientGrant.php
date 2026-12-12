@@ -14,11 +14,11 @@ namespace Clavia\Application\Management\ClientGrants;
 use Clavia\Application\Management\Caller\ManagementCaller;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PersonRequired;
+use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
-use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\Event\ClientAccessRevoked;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -33,14 +33,18 @@ use Clavia\Domain\Shared\Clock;
  *
  * The same guards as {@see SetClientGrant}: a person only, never a system API. The tokens the client holds
  * there are revoked, so switching a client off means off now for every token this server can recall.
+ *
+ * And `DELETE /api/v1/clients/{client_id}/user-grants/{resource_server_id}` (docs/design/user-grants.md §5.3):
+ * the application may no longer act for people there, once the API admits only granted applications; the
+ * tokens it holds there for people are then revoked.
  */
 final readonly class RemoveClientGrant
 {
     public function __construct(
         private ClientRepository $clients,
+        private GrantClientAccess $access,
         private ResourceServerRepository $resourceServers,
         private ClientGrantRepository $grants,
-        private AccessTokenRepository $tokens,
         private Clock $clock,
         private DomainEvents $events,
         private TransactionManager $transactions,
@@ -52,8 +56,12 @@ final readonly class RemoveClientGrant
      * @throws NotFound           When the client, the API or the grant does not exist.
      * @throws SystemApiProtected When the API is a system one.
      */
-    public function __invoke(ManagementCaller $caller, ClientId $client, ResourceServerId $resourceServer): void
-    {
+    public function __invoke(
+        ManagementCaller $caller,
+        ClientId $client,
+        ResourceServerId $resourceServer,
+        SubjectType $subject = SubjectType::Client,
+    ): void {
         if ($caller->userId === null) {
             throw PersonRequired::toWriteClientGrants();
         }
@@ -62,14 +70,16 @@ final readonly class RemoveClientGrant
         }
         $api = $this->resourceServers->find($resourceServer) ?? throw NotFound::of('API');
         if ($api->isSystem) {
-            throw SystemApiProtected::grants($api);
+            throw SystemApiProtected::grants($api, $subject);
         }
-        $grant = $this->grants->find($client, $api->id, SubjectType::Client) ?? throw NotFound::of('client grant');
+        $grant = $this->grants->find($client, $api->id, $subject) ?? throw NotFound::of('client grant');
 
-        $this->transactions->transactional(function () use ($client, $api, $grant): void {
-            $this->grants->remove($client, $api->id, SubjectType::Client);
-            $this->tokens->revokeIssuedToClient($client, $api->identifier, $this->clock->now());
-            $this->events->dispatch(new ClientAccessRevoked($client, $api->id, $api->identifier, $grant->scopes));
+        $this->transactions->transactional(function () use ($client, $api, $grant, $subject): void {
+            $this->grants->remove($client, $api->id, $subject);
+            $this->access->withdrawTokens($client, $api, $subject, $this->clock->now());
+            $this->events->dispatch(
+                new ClientAccessRevoked($client, $api->id, $api->identifier, $grant->scopes, $subject),
+            );
         });
     }
 }

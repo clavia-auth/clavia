@@ -51,6 +51,7 @@ final readonly class RegisterResourceServer
         NewResourceServer::checkIdentifier($new->identifier);
         $format = NewResourceServer::accessTokenFormat($new->accessTokenFormat);
         $mfaPolicy = $this->policies->named($new->mfaPolicy);
+        $userAccess = NewResourceServer::userAccess($new->userAccess);
 
         $resourceServer = ResourceServer::register(
             ResourceServerId::generate($this->secrets),
@@ -63,6 +64,7 @@ final readonly class RegisterResourceServer
             accessTokenFormat: $format,
             mfaPolicy: $mfaPolicy,
             allowOpenlyRegisteredClients: $new->allowOpenlyRegisteredClients,
+            userAccess: $userAccess,
         );
         $this->resourceServers->save($resourceServer);
         $this->events->dispatch(new ResourceServerRegistered($resourceServer));

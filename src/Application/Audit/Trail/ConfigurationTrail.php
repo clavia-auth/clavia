@@ -227,6 +227,8 @@ final readonly class ConfigurationTrail implements EventSubscriber
             'scope' => $event->grant->scopes->toString(),
             // What it held before, so a narrowing reads as one; null for a first grant.
             'previous_scope' => $event->previous?->toString(),
+            // As itself, or for the people it acts for (docs/design/user-grants.md §6).
+            'subject_type' => $event->grant->subject->value,
         ]);
     }
 
@@ -235,6 +237,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
         $this->audit->record(AuditEventType::ClientGrantRevoked, AuditTarget::client($event->clientId), [
             'audience' => $event->audience->value,
             'previous_scope' => $event->previous->toString(),
+            'subject_type' => $event->subject->value,
         ]);
     }
 

@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Management;
 
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
@@ -23,6 +25,7 @@ use Clavia\Application\Management\ResourceServers\PermissionDefinition;
 use Clavia\Application\Management\ResourceServers\ReadResourceServers;
 use Clavia\Application\Management\ResourceServers\RegisterResourceServer;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
+use Clavia\Application\Management\ResourceServers\WithdrawUngrantedTokens;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -136,7 +139,7 @@ final class ResourceServersTest extends TestCase
     public function testAnUpdateRenamesOrReplacesThePermissions(): void
     {
         $api = $this->register(new NewResourceServer('https://x.test/', 'X', [new PermissionDefinition('a')]));
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
+        $update = $this->update();
 
         $renamed = $update($api->id, 'Y', null);
         self::assertSame('Y', $renamed->name);
@@ -161,7 +164,7 @@ final class ResourceServersTest extends TestCase
         }
         self::assertNull($this->apis->findByIdentifier(Audience::fromString('https://safe.test/')));
 
-        $off = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(false));
+        $off = $this->update(passkeys: false);
         // What needs no passkey is still the operator's to set.
         self::assertSame(MfaPolicy::Required, $off($api->id, null, null, mfaPolicy: 'required')->mfaPolicy);
         $this->expectException(PolicyCannotBeMet::class);
@@ -239,7 +242,7 @@ final class ResourceServersTest extends TestCase
         }
 
         $this->expectException(SystemApiProtected::class);
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
+        $update = $this->update();
         $update($api->id, null, [new PermissionDefinition('read:users')]);
     }
 
@@ -318,7 +321,7 @@ final class ResourceServersTest extends TestCase
         $api = $this->register(new NewResourceServer('https://x.test/', 'X', allowSkippingConsent: false));
         self::assertFalse($api->allowSkippingConsent);
 
-        $update = new UpdateResourceServer($this->apis, new InMemoryDomainEvents(), new MfaPolicies(true));
+        $update = $this->update();
 
         self::assertTrue($update($api->id, null, null, allowSkippingConsent: true)->allowSkippingConsent);
         self::assertTrue($update($api->id, 'Y', null)->allowSkippingConsent, 'Left alone when not named.');
@@ -361,6 +364,17 @@ final class ResourceServersTest extends TestCase
         );
     }
 
+    private function update(bool $passkeys = true): UpdateResourceServer
+    {
+        return new UpdateResourceServer(
+            $this->apis,
+            new InMemoryDomainEvents(),
+            new MfaPolicies($passkeys),
+            new InMemoryTransactionManager(),
+            new WithdrawUngrantedTokens($this->grants, new InMemoryAccessTokenRepository(), $this->clock),
+        );
+    }
+
     private function grant(): GrantClientAccess
     {
         return new GrantClientAccess(
@@ -370,6 +384,7 @@ final class ResourceServersTest extends TestCase
             $this->clock,
             new InMemoryDomainEvents(),
             new InMemoryAccessTokenRepository(),
+            new VettedClients(new InMemoryClientRegistrationRepository()),
         );
     }
 
