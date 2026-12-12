@@ -49,7 +49,7 @@ This design adds both, as two halves of one rotation model:
   a reference out of `CLAVIA_SIGNING_RETIRED_KEY_REFS` and disables the key version at the provider.
   The API answers `409` there, as rotation does.
 - **Ending sessions on a revocation.** A revoked key's tokens are refused; the sessions they came
-  from carry on, and their next tokens are signed by the new key (§10, question 2).
+  from carry on, and their next tokens are signed by the new key (§10.2).
 - **Reaching relying parties faster than their JWKS cache.** A relying party that cached the JWKS
   keeps a revoked key until its copy expires (`PublishSigningKeys::CACHE_MAX_AGE`, an hour). Nothing a
   server says can reach into a cache; the dashboard and the document say so (§7).
@@ -60,18 +60,18 @@ This design adds both, as two halves of one rotation model:
 |---|---|---|
 | The places | `SigningKeyStatus` gains **`next`** and **`revoked`**: `next → active → retired`, and `retired → revoked` (or `active → revoked` within *rotate and revoke*). At most one next key and one active key (unique partial indexes, as today's one active) | One model for both issues. The SAML keys already rotate next → current → retired (docs/design/saml-connections.md §2); token keys follow the same words where they can. Revoked is a place of its own, not a flag on retired: a revoked key is never published again, whatever its window said |
 | What a next key does | **Published, never signs a token.** It is in the JWKS (after the active key) with its certificate, and in the list. `TokenSigner::sign()` refuses it as it refuses a retired key | Publishing ahead is the whole point; signing with it before the rotation would defeat it, since a relying party that had not added it yet would refuse the token |
-| When there is a next key | **Always, once one exists**: `keys:generate` makes the active key and a next key; every rotation makes a new next key. A server upgraded with an active key and no next key gets one at its first rotation (which then switches at once, as today) or with `keys:generate --next` | A next key that is sometimes there would make "rotate" mean two different things. On an upgrade, nothing can make a key in a migration (SQL cannot generate one), so the operator either rotates or asks for a next key explicitly (§10, question 1) |
-| Rotation | **Promote the next key**: the active key retires (grace unchanged), the next key becomes active, a new next key is made. Without a next key (the upgrade case), a fresh key becomes active, as today, and a next key is made. One transaction, the active and next keys locked first | What Auth0 calls "Rotate key", and what OIDC Core §10.1.1 describes. Promoting needs no waiting: the next key has been in the JWKS since it was made (§10, question 3) |
+| When there is a next key | **Always, once one exists**: `keys:generate` makes the active key and a next key; every rotation makes a new next key. A server upgraded with an active key and no next key gets one when the operator asks: **Prepare next key** (`POST /api/v1/signing-keys/next`, `create:signing_keys`, `keys:generate --next`), or at its first rotation, which then switches at once, as today. Never on its own | A next key that is sometimes there would make "rotate" mean two different things. Nothing creates a key by itself (CLAUDE.md, "Nothing creates a key on first use"): a key that appears by accident is one nobody knows to back up. A migration cannot make one anyway (SQL cannot generate a key). The upgrade note and the dashboard say how to get one (§10.1) |
+| Rotation | **Promote the next key**: the active key retires (grace unchanged), the next key becomes active, a new next key is made. Without a next key (the upgrade case), a fresh key becomes active, as today, and a next key is made. One transaction, the active and next keys locked first. **No minimum** age for the next key before it is promoted | What Auth0 calls "Rotate key", and what OIDC Core §10.1.1 describes. A relying party caching the JWKS refetches it on an unknown `kid` (§10.1.1); one that pins keys updates by hand, on a schedule no minimum could match. The list and the dashboard show how long the next key has been published, for the operator to judge (§10.3) |
 | Certificates of a next key | The next key **signs its own certificate**, through a narrow method, `TokenSigner::signCertificate()`, which accepts the active or the next key and **only a DER `SEQUENCE`** (first byte `0x30`); `sign()` stays the active key's alone | #364 builds a key's certificate the first time it is asked for while the key is active, because only the active key signs. A relying party that pins certificates needs the next key's *before* it is active. Opening `sign()` to the next key would let it sign tokens; a method that signs only something no JWS signing input can be (base64url never starts with `0x30`) keeps the invariant "only the active key signs a token" exact |
 | Revoking | **Retired keys only**, by `kid`. A revoked key leaves the JWKS **at once** (`published_until` becomes now), keeps its row (`revoked_at`), and is never published again | The active key cannot be revoked alone: there would be no key to sign with. Revoking the active key is *rotate and revoke* (next row). Rows are kept as today, so the list can still say which key a stored token named |
 | Rotate and revoke | One operation: a **fresh** key becomes active (made now, never the next key), the active key is **revoked**, and the next key is **revoked and replaced** too. Nothing waits | If the active key may be compromised, whatever exposed it (a backup with the encryption key, a host) exposed the next key as well: both are sealed in the same table under the same key. Promoting the next key would hand the attacker a key that is still trusted. Auth0's "Rotate & Revoke" makes the same choice for the active key |
 | What Clavia refuses | Everything it **recorded** under the revoked key: **JWT access tokens** it signed (recorded by digest; introspection answers `active: false`, userinfo refuses them, the Management API stops accepting them), found by a new `signing_kid` column, and for tokens issued before it, by the key's active window. **ID tokens** presented back (`id_token_hint`) fail on their own: they are verified against the published keys | Clavia resolves its own tokens from its database, not by their signature, so leaving the JWKS is not enough there. Recording the `kid` makes the match exact; the window (one active key at a time, enforced by the database) covers rows written before the column existed |
-| Refresh tokens | **Untouched.** They are opaque, and the next access and ID tokens they bring are signed by the new key | Revoking every refresh token would sign out every person and every application at once; the operator can do that from the sessions if they want it (§10, question 2) |
+| Refresh tokens and sessions | **Untouched.** Refresh tokens are opaque, sessions are held by digest, and the next access and ID tokens they bring are signed by the new key. The confirmation names the sessions, for an operator who wants to end them too | A compromised signing key exposes neither: it signs, it does not authenticate a session. Revoking every refresh token would sign out every person and every application at once, which is a separate decision the operator can take (§10.2) |
 | Scope | **`delete:signing_keys`**, for revoking and for *rotate and revoke*; rotating stays `create:signing_keys` | Revoking is the destructive act, as `delete:initial_access_tokens` revokes an initial access token. An operator who may rotate on a schedule need not be able to break every relying party's tokens |
 | Remote backends | A **next key** is a reference too: `CLAVIA_SIGNING_NEXT_KEY_REF`, published and certified, never signing a token. Rotation stays the operator's act at the provider: the next reference becomes `CLAVIA_SIGNING_KEY_REF`, the old one moves to the retired list, a new next one is named. Revocation: take the reference out, and disable it at the provider. Both operations answer `409` there, as rotation does today | The provider keeps the keys, and Clavia never creates or deletes one there; configuration is how those keys are named today. A key version disabled at the provider stops signing anyway |
 | Audit | `signing_key.rotated` gains the next key; new **`signing_key.revoked`** (the `kid`, whether within a rotation). Never key material | Revocation is the most consequential act on keys; the trail must show who did it and when |
 | Order in the JWKS | **Active, next, then retired** newest first | Some libraries take the first key when a token has no `kid`; it must be the one that signs |
-| Order in the list | **Next, active, retired, revoked**, each newest first | The order the rotation moves keys in, as the hosted providers show it |
+| Order in the list | **Next, active, retired, revoked**, each newest first; **every** revoked key is listed, as every retired key is today | The order the rotation moves keys in, as the hosted providers show it. Auth0 lists the last three revoked keys; the table holds a handful of rows, and the list is what says which key a stored token named (§10.4) |
 
 ## 3. Settings
 
@@ -136,6 +136,15 @@ No setting for `postgres`: its next key lives in `oidc_signing_keys`.
 
 Refusals: a remote backend, `409`; the encryption key unavailable, `503`, nothing written.
 
+### 5.1.1 Prepare a next key (`keys:generate --next`, `POST /api/v1/signing-keys/next`, `create:signing_keys`)
+
+For a server upgraded with an active key and no next key.
+
+1. Lock the next key. One already: `409` ("there is a next key: rotate to promote it").
+2. A next key is made and certified (§2, *Certificates of a next key*).
+
+Refusals: a remote backend, `409`; the encryption key unavailable, `503`, nothing written.
+
 ### 5.2 Rotate and revoke (`keys:rotate --revoke`, `POST /api/v1/signing-keys/rotate` with `{"revoke": true}`, `delete:signing_keys` as well)
 
 1. In one transaction: lock the active key, then the next key.
@@ -169,6 +178,8 @@ For a key found compromised after it was rotated away normally.
 - `POST /api/v1/signing-keys/rotate`: an optional body `{"revoke": boolean}`; the answer gains
   `next` (the new next key) and `revoked` (the keys revoked, empty unless asked).
 - `POST /api/v1/signing-keys/{kid}/revoke`: new, `delete:signing_keys`, answers the key.
+- `POST /api/v1/signing-keys/next`: new, `create:signing_keys`, makes a next key when there is none
+  and answers it; `409` when there is one already, and on a remote backend.
 - `ManagementPermission::DeleteSigningKeys` (`delete:signing_keys`), registered by
   `management-api:register` like every scope.
 
@@ -178,16 +189,20 @@ The next key, with `x5c` and `x5t#S256`, after the active key. A revoked key nev
 
 ### Shell
 
-`keys:list` shows the next and revoked keys; `keys:rotate --revoke`; `keys:revoke <kid>`;
-`keys:generate --next`.
+`keys:list` shows the next and revoked keys, and how long the next key has been published;
+`keys:rotate --revoke`; `keys:revoke <kid>`; `keys:generate --next`.
 
 ### Dashboard (clavia-auth/clavia-dashboard#125)
 
 - The keys table shows **Next**, **Active**, **Retired** and **Revoked**, in the order of §2.
-- **Rotate key** says the next key takes over and a new one is made.
+- **Rotate key** says the next key takes over and a new one is made, and how long the next key has
+  been published.
+- With no next key (after an upgrade): "No next key: rotating switches at once", and a **Prepare next
+  key** button.
 - **Rotate and revoke**, red, under `delete:signing_keys`, through `ConfirmAction` with a typed
   confirmation: it says that every token the current key signed stops verifying at Clavia at once
-  and at relying parties within an hour, and that the next key is replaced too.
+  and at relying parties within an hour, that the next key is replaced too, and that sessions carry
+  on, with a link to them for an operator who wants to end them.
 - **Revoke** in a retired key's row menu, same confirmation.
 - **View certificate** in every published key's row menu (the PEM, both fingerprints, copy and
   download), already possible from #364.
@@ -220,7 +235,8 @@ The next key, with `x5c` and `x5t#S256`, after the active key. A revoked key nev
   `SEQUENCE` with the active or next key and refuses anything else and any other key.
 - **Integration**: the store's indexes (a second next key refused), `revokeSignedBy` by `kid` and by
   window.
-- **Acceptance**: the JWKS lists active, next and retired in order, each with `x5c`; a rotation
+- **Acceptance**: the JWKS lists active, next and retired in order, each with `x5c`; preparing a next
+  key once, and `409` the second time; a rotation
   promotes the next key without a new `kid` appearing in tokens before it; rotate and revoke takes
   both keys out of the JWKS and introspection answers `active: false` for a JWT access token signed
   before; an `id_token_hint` signed by a revoked key is refused at end-session; the scopes; `409` on
@@ -234,8 +250,9 @@ The next key, with `x5c` and `x5t#S256`, after the active key. A revoked key nev
 
 1. **The next key (`postgres`).** Domain places `next` and `activated_at`; the migration; generate
    and rotate as in §5.1; `signCertificate()` on `PostgresTokenSigner`, and the next key certified;
-   the JWKS and list orders; the API's `status` and `activated_at`, the rotation's `next`; `keys:list`,
-   `keys:generate --next`; CLAUDE.md and the guides.
+   the JWKS and list orders; the API's `status` and `activated_at`, the rotation's `next`,
+   `POST /api/v1/signing-keys/next`; `keys:list`, `keys:generate --next`; the upgrade note; CLAUDE.md and
+   the guides.
    *Done when* a rotation promotes the key the JWKS already showed, with its certificate.
 2. **The next key for remote backends.** `CLAVIA_SIGNING_NEXT_KEY_REF`, checked at boot;
    `RemoteTokenSigner::signCertificate()`; `docs/PRODUCTION.md` §4's rotation steps.
@@ -248,21 +265,15 @@ The next key, with `x5c` and `x5t#S256`, after the active key. A revoked key nev
 4. **The dashboard** (clavia-auth/clavia-dashboard#125), after the release carrying slices 1 and 3:
    the places, *Rotate and revoke*, *Revoke*, and the certificate dialog.
 
-## 10. Open questions
+## 10. Questions settled
 
-1. **A server upgraded with no next key.** Its first rotation can only switch at once, as today.
-   *Recommendation:* make a next key on startup? No: nothing creates a key on its own (CLAUDE.md,
-   "Nothing creates a key on first use"). Instead, `keys:generate --next` and the upgrade note tell
-   the operator to run it, and the dashboard shows "No next key: rotating switches at once" with a
-   **Prepare next key** button (`POST /api/v1/signing-keys/next`, `create:signing_keys`).
-2. **Should rotate and revoke also end every session?** A compromised key does not expose sessions
-   or refresh tokens, which are opaque and stored by digest. *Recommendation:* no; the confirmation
-   names the sessions page for an operator who wants that too.
-3. **A minimum time between a next key's creation and its promotion.** Relying parties that cache the
-   JWKS for an hour might not have it if a rotation follows within the hour. *Recommendation:* no
-   minimum. Those relying parties refetch on an unknown `kid` (OIDC Core §10.1.1), and the ones that
-   pin keys update by hand on their own schedule, which no minimum can match; the dashboard shows
-   how long the next key has been published.
-4. **How long revoked keys are listed.** Auth0 shows the last three. *Recommendation:* all of them,
-   as retired keys are today: the table holds a handful of rows, and the list says which key a
-   stored token named.
+Agreed with the maintainer on the design's pull request (clavia-auth/clavia#368), each as recommended:
+
+1. **A server upgraded with no next key** gets one only when asked: **Prepare next key**
+   (`POST /api/v1/signing-keys/next`, `keys:generate --next`), or at its first rotation, which then
+   switches at once. Never made on its own.
+2. **Rotate and revoke leaves sessions and refresh tokens alone.** A signing key authenticates no
+   session; the confirmation links to the sessions for an operator who wants to end them too.
+3. **No minimum age** before a next key is promoted. The list and the dashboard show how long it has
+   been published.
+4. **Every revoked key stays listed**, as retired keys are.
