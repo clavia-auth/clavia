@@ -57,18 +57,41 @@ final class RemoteTokenSigner implements TokenSigner
         return new SigningKeyReference($this->publicKeyOf($this->active)->kid, $this->algorithm);
     }
 
+    /** A remote backend has no next key yet (#370). */
+    #[\Override]
+    public function nextKey(): ?SigningKeyReference
+    {
+        return null;
+    }
+
     #[\Override]
     public function sign(SigningKeyReference $key, string $signingInput): string
+    {
+        return $this->signWithActive($key, $signingInput);
+    }
+
+    #[\Override]
+    public function signCertificate(SigningKeyReference $key, string $tbsCertificate): string
+    {
+        if ($tbsCertificate === '' || $tbsCertificate[0] !== "\x30") {
+            throw new SigningFailed('Only a DER SEQUENCE, a TBSCertificate, is signed this way.');
+        }
+
+        return $this->signWithActive($key, $tbsCertificate);
+    }
+
+    /** @return non-empty-string */
+    private function signWithActive(SigningKeyReference $key, string $input): string
     {
         $active = $this->publicKeyOf($this->active);
         if ($key->kid !== $active->kid || $key->algorithm !== $this->algorithm) {
             throw new SigningFailed(sprintf('Signing key %s is not the active key.', $key->kid));
         }
 
-        $digest = hash($this->algorithm->hashAlgorithm(), $signingInput, true);
+        $digest = hash($this->algorithm->hashAlgorithm(), $input, true);
         $signature = $this->active->sign($digest, $this->algorithm);
 
-        if (! self::verifier($this->algorithm)->verify(new JWK($active->toArray()), $signingInput, $signature)) {
+        if (! self::verifier($this->algorithm)->verify(new JWK($active->toArray()), $input, $signature)) {
             throw new SigningFailed(
                 'The signature the signing service returned does not verify against its public key: the key, '
                 . 'its algorithm or the service is not what this server expects.',

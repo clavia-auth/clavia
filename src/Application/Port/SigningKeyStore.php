@@ -41,17 +41,34 @@ interface SigningKeyStore
     public function create(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey;
 
     /**
+     * Generate a key pair for `$algorithm`, store its private half sealed, and record it as the next
+     * key: published, never signing a token until a rotation promotes it.
+     *
+     * Must run inside a transaction that holds the lock of {@see lockNext()} and found none: at most
+     * one key is ever next.
+     *
+     * @throws EncryptionUnavailable As {@see create()}.
+     */
+    public function prepare(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey;
+
+    /**
      * The active key, locked until the surrounding transaction ends, so that two
      * rotations cannot both retire it. Refuses to run outside a transaction.
      */
     public function lockActive(): ?SigningKey;
 
+    /**
+     * The next key, locked until the surrounding transaction ends, so that two rotations cannot both
+     * promote it, nor two preparations both make one. Refuses to run outside a transaction.
+     */
+    public function lockNext(): ?SigningKey;
+
     /** Record a status change of a key this store returned. */
     public function save(SigningKey $key): void;
 
     /**
-     * Every key ever created, published or not: the active one first, then the others
-     * newest first.
+     * Every key ever created, published or not, in the order the rotation moves them: the next
+     * key, the active one, then the others newest first.
      *
      * @return list<SigningKey>
      */

@@ -265,6 +265,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
     {
         $this->audit->record(AuditEventType::SigningKeyCreated, AuditTarget::signingKey($event->key->kid()), [
             'algorithm' => $event->key->algorithm()->value,
+            'status' => $event->key->status()->value,
         ]);
     }
 
@@ -273,6 +274,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
         $this->audit->record(AuditEventType::SigningKeyRotated, AuditTarget::signingKey($event->active->kid()), [
             'algorithm' => $event->active->algorithm()->value,
             'retired_kid' => $event->retired?->kid(),
+            'next_kid' => $event->next->kid(),
         ]);
     }
 

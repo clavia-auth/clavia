@@ -21,7 +21,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'keys:rotate',
-    description: 'Replace the active signing key, keeping the old one published (postgres backend).',
+    description: 'Promote the next signing key, keeping the old one published, and make a new next key '
+        . '(postgres backend).',
 )]
 final class RotateSigningKeyCommand extends Command
 {
@@ -54,6 +55,10 @@ final class RotateSigningKeyCommand extends Command
         } else {
             $output->writeln('There was no active key to retire.');
         }
+        $output->writeln(sprintf(
+            'Signing key %s is the next key: published from now on, it signs once the next rotation promotes it.',
+            $rotation->next->kid(),
+        ));
 
         return Command::SUCCESS;
     }

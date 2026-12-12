@@ -14,11 +14,17 @@ namespace Clavia\Domain\Oidc;
 /**
  * Where a signing key is in its life.
  *
- * There is no "pending" state: a key is created active (the first one, or by a
- * rotation) and only ever goes one way.
+ * A key only ever goes one way: next, then active, then retired (docs/design/signing-key-rotation.md).
+ * A key may also be created active, when there is no next key to promote: the first one, or a
+ * rotation on a server that has none yet.
  */
 enum SigningKeyStatus: string
 {
+    /**
+     * Published, with its certificate, and signs no token: the key a rotation promotes, so relying
+     * parties that pin keys can add it first. At most one key is next at a time.
+     */
+    case Next = 'next';
     /** Signs every new token. At most one key is active at a time. */
     case Active = 'active';
 

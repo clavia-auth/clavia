@@ -20,18 +20,22 @@ use Clavia\Domain\Oidc\SigningKeyCertificate;
 final readonly class Rotation
 {
     /**
-     * @param SigningKey                 $active             The key that signs from now on.
+     * @param SigningKey                 $active             The key that signs from now on: the next key promoted,
+     *                                                       or a fresh one when there was none.
      * @param SigningKey|null            $retired            The key it replaced, still published for the grace
      *                                                       period; null when there was no active key to replace.
-     * @param SigningKeyCertificate|null $activeCertificate  The new key's, built as soon as it signs; null only if
-     *                                                       the signer refused.
+     * @param SigningKey                 $next               The new next key, published from now on.
+     * @param SigningKeyCertificate|null $activeCertificate  The new active key's; null only if the signer refused.
      * @param SigningKeyCertificate|null $retiredCertificate The replaced key's, if it was ever given one.
+     * @param SigningKeyCertificate|null $nextCertificate    The new next key's; null only if the signer refused.
      */
     public function __construct(
         public SigningKey $active,
         public ?SigningKey $retired,
+        public SigningKey $next,
         public ?SigningKeyCertificate $activeCertificate = null,
         public ?SigningKeyCertificate $retiredCertificate = null,
+        public ?SigningKeyCertificate $nextCertificate = null,
     ) {
     }
 }

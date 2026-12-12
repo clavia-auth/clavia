@@ -19,8 +19,8 @@ use Clavia\Domain\Oidc\SigningKeyCertificate;
 use DateTimeImmutable;
 
 /**
- * A stand-in for the certificates: it keeps the port's rules (only the active key is certified, and a
- * certificate never changes once given) without building one. Its "certificate" is a DER `SEQUENCE`
+ * A stand-in for the certificates: it keeps the port's rules (only the active and the next key are
+ * certified, and a certificate never changes once given) without building one. Its "certificate" is a DER `SEQUENCE`
  * naming the key, which nothing but a test reads.
  */
 final class InMemorySigningKeyCertificates implements SigningKeyCertificates
@@ -42,10 +42,11 @@ final class InMemorySigningKeyCertificates implements SigningKeyCertificates
         }
 
         try {
-            if ($this->signer->activeKey()->kid !== $key->kid) {
-                return null;
-            }
+            $active = $this->signer->activeKey()->kid;
         } catch (NoActiveSigningKey) {
+            $active = null;
+        }
+        if ($key->kid !== $active && $key->kid !== $this->signer->nextKey()?->kid) {
             return null;
         }
         $body = sprintf('%s#%d', $key->kid, ++$this->issued);

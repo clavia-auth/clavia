@@ -47,6 +47,8 @@ final class ListSigningKeysCommand extends Command
                 $key->status()->value,
                 $key->createdAt->format(DateTimeInterface::RFC3339),
                 match (true) {
+                    $key->isNext() => 'yes, since ' . $key->createdAt->format(DateTimeInterface::RFC3339)
+                        . ', signs nothing yet',
                     $until === null => 'yes',
                     $entry->published => 'until ' . $until->format(DateTimeInterface::RFC3339),
                     default => 'no, since ' . $until->format(DateTimeInterface::RFC3339),

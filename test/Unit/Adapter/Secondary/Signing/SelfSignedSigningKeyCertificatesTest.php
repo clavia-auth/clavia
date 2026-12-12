@@ -116,11 +116,23 @@ final class SelfSignedSigningKeyCertificatesTest extends TestCase
             }
 
             #[\Override]
+            public function nextKey(): ?SigningKeyReference
+            {
+                return $this->signer->nextKey();
+            }
+
+            #[\Override]
             public function sign(SigningKeyReference $key, string $signingInput): string
+            {
+                return $this->signer->sign($key, $signingInput);
+            }
+
+            #[\Override]
+            public function signCertificate(SigningKeyReference $key, string $tbsCertificate): string
             {
                 return $this->refuses
                     ? throw new SigningFailed('The provider is unreachable.')
-                    : $this->signer->sign($key, $signingInput);
+                    : $this->signer->signCertificate($key, $tbsCertificate);
             }
 
             #[\Override]

@@ -13,6 +13,7 @@ namespace Clavia\Domain\Oidc;
 
 use Clavia\Domain\Shared\InvalidValue;
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * A key this server signs tokens with, described by its public half and its place in
@@ -30,6 +31,7 @@ final class SigningKey
         public readonly PublicJwk $publicJwk,
         private SigningKeyStatus $status,
         public readonly DateTimeImmutable $createdAt,
+        private ?DateTimeImmutable $activatedAt,
         private ?DateTimeImmutable $retiredAt,
         private ?DateTimeImmutable $publishedUntil,
     ) {
@@ -38,29 +40,44 @@ final class SigningKey
     /** A key that has just been created and signs from now on. */
     public static function activate(PublicJwk $publicJwk, DateTimeImmutable $now): self
     {
-        return new self($publicJwk, SigningKeyStatus::Active, $now, null, null);
+        return new self($publicJwk, SigningKeyStatus::Active, $now, $now, null, null);
+    }
+
+    /**
+     * A key that has just been created to sign later: published from now on, so that relying parties
+     * that pin keys can add it before a rotation promotes it ({@see promote()}).
+     */
+    public static function prepare(PublicJwk $publicJwk, DateTimeImmutable $now): self
+    {
+        return new self($publicJwk, SigningKeyStatus::Next, $now, null, null, null);
     }
 
     /**
      * Rebuild a key from storage.
      *
-     * @throws InvalidValue When the dates contradict the status: an active key has neither, a
-     *                      retired one has both.
+     * @throws InvalidValue When the dates contradict the status: a next key has none, an active one
+     *                      its activation only, a retired one an activation, a retirement and a
+     *                      publication end.
      */
     public static function reconstitute(
         PublicJwk $publicJwk,
         SigningKeyStatus $status,
         DateTimeImmutable $createdAt,
+        ?DateTimeImmutable $activatedAt,
         ?DateTimeImmutable $retiredAt,
         ?DateTimeImmutable $publishedUntil,
     ): self {
         $retired = $status === SigningKeyStatus::Retired;
-        if ($retired !== ($retiredAt !== null) || $retired !== ($publishedUntil !== null)) {
-            throw new InvalidValue('A retired signing key has a retirement date and a publication end; '
-                . 'an active one has neither.');
+        if (
+            ($status === SigningKeyStatus::Next) !== ($activatedAt === null)
+            || $retired !== ($retiredAt !== null)
+            || $retired !== ($publishedUntil !== null)
+        ) {
+            throw new InvalidValue('A next signing key has no dates but its creation; an active one has been '
+                . 'activated; a retired one has been activated, retired, and has a publication end.');
         }
 
-        return new self($publicJwk, $status, $createdAt, $retiredAt, $publishedUntil);
+        return new self($publicJwk, $status, $createdAt, $activatedAt, $retiredAt, $publishedUntil);
     }
 
     /** @return non-empty-string */
@@ -82,6 +99,35 @@ final class SigningKey
     public function isActive(): bool
     {
         return $this->status === SigningKeyStatus::Active;
+    }
+
+    public function isNext(): bool
+    {
+        return $this->status === SigningKeyStatus::Next;
+    }
+
+    /** When it started signing; null while it is next. */
+    public function activatedAt(): ?DateTimeImmutable
+    {
+        return $this->activatedAt;
+    }
+
+    /**
+     * Make the next key the one that signs, from `$now`. The rotation that promotes it retires the
+     * active key in the same transaction: at most one key is ever active.
+     *
+     * @throws LogicException When the key is not the next key: only it can be promoted.
+     */
+    public function promote(DateTimeImmutable $now): void
+    {
+        if (! $this->isNext()) {
+            throw new LogicException(
+                sprintf('Signing key %s is %s: only the next key is promoted.', $this->kid(), $this->status->value),
+            );
+        }
+
+        $this->status = SigningKeyStatus::Active;
+        $this->activatedAt = $now;
     }
 
     public function retiredAt(): ?DateTimeImmutable
@@ -119,8 +165,8 @@ final class SigningKey
     }
 
     /**
-     * Whether a relying party must still find this key in the JWKS: while it signs, and
-     * until its publication window closes.
+     * Whether a relying party must find this key in the JWKS: from the moment it is made, next or
+     * active, and until its publication window closes once it is retired.
      */
     public function isPublishedAt(DateTimeImmutable $now): bool
     {

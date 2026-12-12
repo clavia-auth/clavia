@@ -38,6 +38,24 @@ trait SigningKeyCertificatesContract
     }
 
     #[Test]
+    public function theNextKeyIsCertifiedBeforeItSignsAndKeepsItOncePromoted(): void
+    {
+        $now = new \DateTimeImmutable('2026-03-04T09:00:00Z');
+        $active = $this->signingKeys()->create(SigningAlgorithm::RS256, $now);
+        $next = $this->signingKeys()->prepare(SigningAlgorithm::RS256, $now);
+
+        $certificate = $this->certificates()->of($next->publicJwk);
+        self::assertNotNull($certificate, 'A relying party that pins certificates can add it ahead of the rotation.');
+
+        $active->retire($now, 3600);
+        $this->signingKeys()->save($active);
+        $next->promote($now);
+        $this->signingKeys()->save($next);
+
+        self::assertSame($certificate->der(), $this->certificates()->of($next->publicJwk)?->der());
+    }
+
+    #[Test]
     public function aKeyThatIsNotActiveIsNotCertified(): void
     {
         $now = new \DateTimeImmutable('2026-03-04T09:00:00Z');

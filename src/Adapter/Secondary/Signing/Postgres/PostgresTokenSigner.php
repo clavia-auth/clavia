@@ -23,9 +23,9 @@ use Clavia\Domain\Shared\Clock;
 /**
  * The `postgres` signing backend: keys kept, sealed, in `oidc_signing_keys`.
  *
- * {@see sign()} is the one place in the codebase that opens a private key. It does so
- * for one signature, only for the key that is active at that moment, and lets go of it
- * when it returns.
+ * {@see signWith()} is the one place in the codebase that opens a private key. It does so
+ * for one signature, only for the key that is active at that moment (a token), or for the
+ * active or next key signing its own certificate, and lets go of it when it returns.
  *
  * RS256 is spelled out as what it is — RSASSA-PKCS1-v1_5 over SHA-256 (RFC 7518 §3.3) —
  * because a remote backend has to name the same primitive exactly (AWS KMS calls it
@@ -53,18 +53,48 @@ final readonly class PostgresTokenSigner implements TokenSigner
     }
 
     #[\Override]
+    public function nextKey(): ?SigningKeyReference
+    {
+        /** @var array{kid: non-empty-string, algorithm: string}|null $row */
+        $row = $this->database->fetchOne("SELECT kid, algorithm FROM oidc_signing_keys WHERE status = 'next'");
+
+        return $row === null ? null : new SigningKeyReference($row['kid'], SigningAlgorithm::from($row['algorithm']));
+    }
+
+    #[\Override]
     public function sign(SigningKeyReference $key, string $signingInput): string
     {
+        return $this->signWith($key, false, $signingInput);
+    }
+
+    #[\Override]
+    public function signCertificate(SigningKeyReference $key, string $tbsCertificate): string
+    {
+        if ($tbsCertificate === '' || $tbsCertificate[0] !== "\x30") {
+            throw new SigningFailed('Only a DER SEQUENCE, a TBSCertificate, is signed this way.');
+        }
+
+        return $this->signWith($key, true, $tbsCertificate);
+    }
+
+    /**
+     * Sign `$input` with `$key` if it is the active key, or, with `$orNext`, the next key.
+     *
+     * @return non-empty-string
+     */
+    private function signWith(SigningKeyReference $key, bool $orNext, string $input): string
+    {
+        $statuses = $orNext ? "status IN ('active', 'next')" : "status = 'active'";
         /** @var string|null $sealed */
         $sealed = $this->database->fetchValue(
-            <<<'SQL'
-                SELECT private_key_encrypted FROM oidc_signing_keys
-                WHERE kid = :kid AND algorithm = :algorithm AND status = 'active'
-                SQL,
+            'SELECT private_key_encrypted FROM oidc_signing_keys WHERE kid = :kid AND algorithm = :algorithm AND '
+            . $statuses,
             ['kid' => $key->kid, 'algorithm' => $key->algorithm->value],
         );
         if ($sealed === null) {
-            throw new SigningFailed(sprintf('Signing key %s is not the active key.', $key->kid));
+            throw new SigningFailed(
+                sprintf('Signing key %s is not the %s key.', $key->kid, $orNext ? 'active or the next' : 'active'),
+            );
         }
 
         // The kid is the associated data: a ciphertext copied from another row fails here.
@@ -76,7 +106,7 @@ final readonly class PostgresTokenSigner implements TokenSigner
         $algorithm = match ($key->algorithm) {
             SigningAlgorithm::RS256 => OPENSSL_ALGO_SHA256,
         };
-        if (! openssl_sign($signingInput, $signature, $privateKey, $algorithm) || $signature === '') {
+        if (! openssl_sign($input, $signature, $privateKey, $algorithm) || $signature === '') {
             throw new SigningFailed('OpenSSL could not sign: ' . (string) openssl_error_string());
         }
 
@@ -91,7 +121,7 @@ final readonly class PostgresTokenSigner implements TokenSigner
         $published = [];
         foreach (
             $this->database->fetchAll(
-                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys ' . SigningKeyRow::ORDER,
+                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys ' . SigningKeyRow::PUBLISHED_ORDER,
             ) as $row
         ) {
             // The domain decides what is still published; the table is a handful of rows.

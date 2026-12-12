@@ -1385,12 +1385,21 @@ those are the ones worth having in production.
   `RemoteSigningKey` implementation. `CLAVIA_SIGNING_KEY_REF` names the key version,
   `CLAVIA_SIGNING_RETIRED_KEY_REFS` the retired ones still published. The SDKs (`aws/aws-sdk-php`,
   `google/auth`) are Composer suggestions; Azure is REST. Nothing calls a provider at boot.
-- **Lifecycle**: one active key (the database enforces it). `keys:generate` only when there is
-  none; `keys:rotate` retires the active key for `RotateSigningKey::grace()` (twice the longest
-  token lifetime plus a day). The Management API does what `keys:list` and `keys:rotate` do
-  (`GET /api/v1/signing-keys`, `read:signing_keys`; `POST /api/v1/signing-keys/rotate`,
+- **Lifecycle** (docs/design/signing-key-rotation.md): **next → active → retired**, at most one
+  next and one active key (the database enforces both). The **next key** is published, with its
+  certificate, and signs no token: relying parties that pin keys add it before it signs.
+  `keys:generate` only when there is no active key, and makes a next key beside it;
+  `keys:generate --next` (`PrepareNextSigningKey`) makes one for a server that has none (an
+  upgrade). `keys:rotate` promotes the next key (a fresh key when there is none), retires the
+  active key for `RotateSigningKey::grace()` (twice the longest token lifetime plus a day), and
+  makes a new next key, in one transaction that locks the active key then the next. The JWKS
+  lists active, next, retired (a library given a token without `kid` may take the first key);
+  the list next, active, retired. The Management API does what `keys:list`, `keys:rotate` and
+  `keys:generate --next` do (`GET /api/v1/signing-keys`, `read:signing_keys`;
+  `POST /api/v1/signing-keys/rotate` and `POST /api/v1/signing-keys/next`,
   `create:signing_keys`), naming keys by `kid`, algorithm, place in the rotation and
-  certificate, never by private material; with a remote backend both answer `409`, and the key store is never built. Nothing creates a key on first use: issuing without one is
+  certificate, never by private material; with a remote backend all three answer `409`, and the
+  key store is never built. Nothing creates a key on first use: issuing without one is
   `NoActiveSigningKey`, a loud error. With a remote backend, rotation is a new key made the
   reference and the old one listed as retired until its tokens expire. The JWKS and discovery
   cache lifetimes (`PublishSigningKeys::CACHE_MAX_AGE`, `DiscoveryHandler::CACHE_MAX_AGE`) are
@@ -1399,10 +1408,12 @@ those are the ones worth having in production.
   parties that verify with one, published in the JWKS as `x5c` and `x5t#S256` (RFC 7517 §4.7, §4.9)
   and listed by the Management API with its SHA-1 and SHA-256 fingerprints. The port is
   `SigningKeyCertificates`, one adapter for every backend (`Signing\X509\SelfSignedSigningKeyCertificates`):
-  a certificate needs its own key's signature and a key signs only while active, so the
-  `TBSCertificate` is signed through `TokenSigner::sign()` (RS256 is `sha256WithRSAEncryption`; a DER
-  `SEQUENCE` cannot pass for a JWS signing input, nor the reverse) the first time the active key's
-  certificate is asked for (the JWKS, the list, or the rotation or generation that made the key), and
+  a certificate needs its own key's signature, so the `TBSCertificate` is signed through
+  `TokenSigner::signCertificate()` (RS256 is `sha256WithRSAEncryption`), which takes the active or the
+  next key and **only a DER `SEQUENCE`** (first byte `0x30`, which no base64url JWS signing input can
+  be): only the active key signs a token, through `sign()`, and the next key signs nothing but its own
+  certificate. It is built the first time the key's certificate is asked for while it is next or
+  active (the JWKS, the list, or the rotation or generation that made the key), and
   kept for good in `oidc_signing_key_certificates` by `kid` (the first writer wins). A key retired
   before then has none, and is published without `x5c`; a signer that refuses leaves the key without
   one until the next request. `CN=<issuer host>`, ten years, `keyUsage` `digitalSignature`.

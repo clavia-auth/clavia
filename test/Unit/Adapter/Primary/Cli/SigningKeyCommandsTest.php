@@ -16,6 +16,7 @@ use Clavia\Adapter\Primary\Cli\ListSigningKeysCommand;
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
+use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use ClaviaTest\Support\Fake\FrozenClock;
@@ -45,9 +46,27 @@ final class SigningKeyCommandsTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertSame(
-            "Created signing key {$this->keys->activeKey()->kid} (RS256). It signs from now on.\n",
+            "Created signing key {$this->keys->activeKey()->kid} (RS256). It signs from now on; a next key is "
+            . "published beside it (`clavia keys:list`).\n",
             $tester->getDisplay(true),
         );
+        self::assertNotNull($this->keys->nextKey());
+    }
+
+    public function testGenerateNextMakesANextKeyForAServerThatHasNone(): void
+    {
+        // As a server upgraded with an active key, made before next keys existed.
+        $this->keys->create(SigningAlgorithm::RS256, $this->clock->now());
+        $tester = $this->generate();
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['--next' => true]));
+        $next = $this->keys->nextKey();
+        self::assertNotNull($next);
+        self::assertStringContainsString("Created next signing key {$next->kid} (RS256).", $tester->getDisplay(true));
+
+        $again = $this->generate();
+        self::assertSame(Command::FAILURE, $again->execute(['--next' => true]));
+        self::assertStringContainsString('Rotate to promote it', $again->getDisplay(true));
     }
 
     public function testGenerateRefusesToReplaceAnActiveKey(): void
@@ -57,19 +76,23 @@ final class SigningKeyCommandsTest extends TestCase
 
         self::assertSame(Command::FAILURE, $tester->execute([]));
         self::assertStringContainsString('Run `clavia keys:rotate`', $tester->getDisplay(true));
-        self::assertCount(1, $this->keys->all());
+        self::assertCount(2, $this->keys->all(), 'The active key and the next key, nothing more.');
     }
 
     public function testRotateSaysWhichKeySignsAndUntilWhenTheOldOneIsPublished(): void
     {
         $this->generate()->execute([]);
         $old = $this->keys->activeKey()->kid;
+        $promoted = $this->keys->nextKey()?->kid;
         $tester = $this->rotate();
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertSame($promoted, $this->keys->activeKey()->kid, 'The next key took over.');
         self::assertSame(
-            "Signing key {$this->keys->activeKey()->kid} is now active.\n"
-            . "Signing key {$old} is retired and stays in the JWKS until 2026-01-15T11:00:00+00:00.\n",
+            "Signing key {$promoted} is now active.\n"
+            . "Signing key {$old} is retired and stays in the JWKS until 2026-01-15T11:00:00+00:00.\n"
+            . "Signing key {$this->keys->nextKey()?->kid} is the next key: published from now on, it signs once "
+            . "the next rotation promotes it.\n",
             $tester->getDisplay(true),
         );
     }
@@ -99,6 +122,7 @@ final class SigningKeyCommandsTest extends TestCase
             $display,
         );
         self::assertMatchesRegularExpression('/active .*\| yes/', $display);
+        self::assertMatchesRegularExpression('/next .*\| yes, since .*, signs nothing yet/', $display);
     }
 
     public function testListWithNoKeySaysHowToCreateOne(): void
@@ -120,6 +144,14 @@ final class SigningKeyCommandsTest extends TestCase
     {
         return new CommandTester(new GenerateSigningKeyCommand(
             new GenerateSigningKey(
+                $this->keys,
+                new InMemoryTransactionManager(),
+                $this->clock,
+                SigningAlgorithm::RS256,
+                new InMemoryDomainEvents(),
+                new InMemorySigningKeyCertificates($this->keys),
+            ),
+            new PrepareNextSigningKey(
                 $this->keys,
                 new InMemoryTransactionManager(),
                 $this->clock,

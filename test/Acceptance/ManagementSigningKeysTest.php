@@ -64,9 +64,12 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         self::assertSame('retired', $rotation['retired']['status']);
         self::assertIsString($rotation['retired']['published_until']);
         self::assertNotSame($before[0]['kid'], $rotation['active']['kid']);
-        // Both are published: relying parties find the new key, and the old one's tokens verify.
-        self::assertEqualsCanonicalizing(
-            [$rotation['active']['kid'], $rotation['retired']['kid']],
+        self::assertIsArray($rotation['next']);
+        self::assertSame('next', $rotation['next']['status']);
+        self::assertNull($rotation['next']['activated_at']);
+        // All are published: relying parties find the new key and the next one, and the old one's tokens verify.
+        self::assertSame(
+            [$rotation['active']['kid'], $rotation['next']['kid'], $rotation['retired']['kid']],
             $this->publishedKids(),
         );
         self::assertNoKeyMaterialIn((string) $rotated->getBody());
@@ -114,6 +117,45 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         }
     }
 
+    public function testANextKeyIsPreparedOnceListedFirstAndPromotedByTheNextRotation(): void
+    {
+        // The installed key is a server's from before next keys: it has none.
+        $this->adminToken();
+
+        $prepared = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next');
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $prepared->getStatusCode(),
+            (string) $prepared->getBody(),
+        );
+        $next = self::document($prepared);
+        self::assertSame('next', $next['status']);
+        self::assertTrue($next['published']);
+        self::assertNull($next['activated_at']);
+        self::assertIsString($next['certificate'], 'Certified before it signs.');
+        self::assertNoKeyMaterialIn((string) $prepared->getBody());
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next')->getStatusCode(),
+        );
+        $keys = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys'));
+        self::assertIsArray($keys[0]);
+        self::assertIsArray($keys[1]);
+        self::assertSame([$next['kid'], 'active'], [$keys[0]['kid'], $keys[1]['status']], 'Next, then active.');
+
+        $rotation = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate'));
+
+        self::assertIsArray($rotation['active']);
+        self::assertSame($next['kid'], $rotation['active']['kid']);
+        self::assertSame($next['certificate'], $rotation['active']['certificate']);
+        self::assertIsString($rotation['active']['activated_at']);
+        self::assertSame(1, (int) TestStorage::database()->fetchValue(
+            "SELECT count(*) FROM audit_events WHERE type = :type AND details->>'status' = 'next'",
+            ['type' => AuditEventType::SigningKeyCreated->value],
+        ));
+    }
+
     public function testEachOperationNeedsItsScope(): void
     {
         $this->adminToken(['read:signing_keys']);
@@ -125,6 +167,10 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_FORBIDDEN,
             $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate')->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next')->getStatusCode(),
         );
     }
 
@@ -143,6 +189,10 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_CONFLICT,
             $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate')->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next')->getStatusCode(),
         );
     }
 

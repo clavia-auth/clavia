@@ -6,6 +6,22 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **A next signing key, published before it signs** (#369, `docs/design/signing-key-rotation.md`). The `postgres`
+  backend keeps a next key beside the active one: in the JWKS, with its certificate, so relying parties that pin keys
+  or certificates can add it ahead of time, but never used to sign a token. A rotation promotes it, retires the active
+  key as before, and makes a new next key. The JWKS lists the active key, the next key, then the retired ones;
+  `GET /api/v1/signing-keys` lists the next key first, with `status: next` and a new `activated_at`, and the
+  rotation's answer names the new `next` key. `POST /api/v1/signing-keys/next` (`create:signing_keys`) and
+  `bin/clavia keys:generate --next` make one for a server that has none.
+
+**Upgrading**:
+- **Migration `0061`** runs on start: the `next` status and `activated_at` on the signing keys.
+- **A server upgraded with an active key has no next key**, and nothing makes one on its own. Run
+  `bin/clavia keys:generate --next` (or `POST /api/v1/signing-keys/next`) to publish one ahead of your next rotation;
+  otherwise that rotation switches to a fresh key at once, as rotations did before, and makes one.
+
 ## [0.10.0] - 2026-12-12
 
 **A certificate for each token signing key.** Relying parties and gateways that verify tokens with an X.509

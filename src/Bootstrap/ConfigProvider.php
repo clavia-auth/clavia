@@ -87,6 +87,7 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionMetadataRefreshHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
+use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\ManagementApiMiddleware;
@@ -394,6 +395,7 @@ use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
+use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Oidc\Logout\BackChannelLogout;
@@ -616,6 +618,7 @@ final class ConfigProvider
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,
+                    PrepareNextSigningKeyHandler::class => Container\PrepareNextSigningKeyHandlerFactory::class,
                     SamlKeysHandler::class => Container\SamlKeysHandlerFactory::class,
                     SamlMetadataHandler::class => Container\SamlMetadataHandlerFactory::class,
                     SamlSignInHandler::class => Container\SamlSignInHandlerFactory::class,
@@ -701,6 +704,7 @@ final class ConfigProvider
                     PublishSigningKeys::class => Container\PublishSigningKeysFactory::class,
                     GenerateSigningKey::class => Container\GenerateSigningKeyFactory::class,
                     RotateSigningKey::class => Container\RotateSigningKeyFactory::class,
+                    PrepareNextSigningKey::class => Container\PrepareNextSigningKeyFactory::class,
                     ListSigningKeys::class => Container\ListSigningKeysFactory::class,
                     GenerateServiceProviderKeys::class => Container\GenerateServiceProviderKeysFactory::class,
                     RotateServiceProviderKeys::class => Container\RotateServiceProviderKeysFactory::class,

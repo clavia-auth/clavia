@@ -123,11 +123,14 @@ tags:
     x-displayName: Signing keys
     description: |
       The keys ID tokens, logout tokens and JWT access tokens are signed with, for the
-      `postgres` backend, whose keys this server keeps. Never any private material: the private
-      keys never leave the backend, and the public ones are the JWKS's to publish
-      (`/oidc/jwks.json`). Each key has a self-signed X.509 certificate, given while it signs, with
-      its fingerprints, for relying parties that verify with a certificate. With any other backend the keys live at the provider and are rotated there;
-      both operations answer 409.
+      `postgres` backend, whose keys this server keeps. A key goes **next → active → retired**:
+      the next key is published before it signs, so relying parties that pin keys can add it;
+      a rotation promotes it and makes a new one. Never any private material: the private keys
+      never leave the backend, and the public ones are the JWKS's to publish
+      (`/oidc/jwks.json`). Each key has a self-signed X.509 certificate with its fingerprints,
+      given while it is next or active, for relying parties that verify with a certificate.
+      With any other backend the keys live at the provider and are rotated there; every
+      operation here answers 409.
   - name: saml-keys
     x-displayName: SAML keys
     description: |
@@ -2406,8 +2409,9 @@ paths:
       description: |
         The signing keys, newest first.
 
-        The active key, and every retired one with when it stopped signing and how long it stays
-        published. A retired key stays in the JWKS until every token it signed has expired.
+        The next key, the active key, and every retired one with when it stopped signing and how
+        long it stays published, in that order. A retired key stays in the JWKS until every token
+        it signed has expired.
 
         Each key comes with its certificate and fingerprints, as the JWKS's `x5c` carries it. A key
         is certified while it is active, the first time anything asks (this list, the JWKS or the
@@ -2441,16 +2445,17 @@ paths:
       operationId: rotateSigningKey
       summary: Rotate the signing key
       description: |
-        A new key signs from now on. The one it replaces stops signing at once and stays in the
-        JWKS for the grace period — twice the longest token lifetime, plus a day — so every
-        token it signed keeps verifying until it expires. Relying parties that refetch the JWKS
-        on an unknown `kid` find the new key straight away. The new key's certificate is built at
-        once. Recorded as `signing_key.rotated`.
+        The next key signs from now on: relying parties that pinned it already have it. The key
+        it replaces stops signing at once and stays in the JWKS for the grace period — twice the
+        longest token lifetime, plus a day — so every token it signed keeps verifying until it
+        expires. A new next key is made and published at once. On a server with no next key yet,
+        a fresh key signs instead, which relying parties that refetch the JWKS on an unknown
+        `kid` find straight away. Recorded as `signing_key.rotated`.
       security:
         - managementToken: [create:signing_keys]
       responses:
         '200':
-          description: The key that signs now, and the one it replaced.
+          description: The key that signs now, the one it replaced, and the new next key.
           content:
             application/json:
               schema:
@@ -2458,6 +2463,39 @@ paths:
               examples:
                 SigningKeyRotation:
                   $ref: '#/components/examples/SigningKeyRotation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/signing-keys/next:
+    post:
+      tags: [signing-keys]
+      operationId: prepareNextSigningKey
+      summary: Prepare a next signing key
+      description: |
+        A next key for a server that has none, which is the case after upgrading from a release
+        without next keys: published from now on, with its certificate, and promoted by the next
+        rotation. `409` when there is a next key already: a rotation promotes it and makes the
+        one after. Recorded as `signing_key.created`.
+      security:
+        - managementToken: [create:signing_keys]
+      responses:
+        '201':
+          description: The next key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningKey'
+              examples:
+                NextSigningKey:
+                  $ref: '#/components/examples/NextSigningKey'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4403,13 +4441,26 @@ components:
       value:
         user_ids: ["3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f", "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"]
     SigningKeys:
-      summary: The active key and the one it replaced
+      summary: The next key, the active key and the one it replaced
       value:
+        - kid: "q2P8mYcR4tVxW6zB9nK3jL7fH1sD5gA0uE4iO8pT2wQ"
+          algorithm: "RS256"
+          status: "next"
+          published: true
+          created_at: "2026-03-01T00:00:00Z"
+          activated_at: null
+          retired_at: null
+          published_until: null
+          certificate: "MIIC0jCCAbqgAwIBAgIQbmV4dC1ub3QtcmVhbA=="
+          certificate_sha1: "3c1f7e9a2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f2a"
+          certificate_sha256: "9e1d3c5b7a9f2e4d6c8b0a1f3e5d7c9b2a4f6e8d0c1b3a5f7e9d2c4b6a8f0e1d"
+          certificate_valid_until: "2036-03-01T00:00:00Z"
         - kid: "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
           algorithm: "RS256"
           status: "active"
           published: true
-          created_at: "2026-03-01T00:00:00Z"
+          created_at: "2026-01-20T00:00:00Z"
+          activated_at: "2026-03-01T00:00:00Z"
           retired_at: null
           published_until: null
           certificate: "MIIC0jCCAbqgAwIBAgIQZXhhbXBsZS1ub3QtcmVhbA=="
@@ -4421,6 +4472,7 @@ components:
           status: "retired"
           published: true
           created_at: "2026-01-15T10:00:00Z"
+          activated_at: "2026-01-15T10:00:00Z"
           retired_at: "2026-03-01T00:00:00Z"
           published_until: "2026-03-03T01:00:00Z"
           certificate: null
@@ -4435,7 +4487,8 @@ components:
           algorithm: "RS256"
           status: "active"
           published: true
-          created_at: "2026-03-01T00:00:00Z"
+          created_at: "2026-01-20T00:00:00Z"
+          activated_at: "2026-03-01T00:00:00Z"
           retired_at: null
           published_until: null
           certificate: "MIIC0jCCAbqgAwIBAgIQZXhhbXBsZS1ub3QtcmVhbA=="
@@ -4448,12 +4501,41 @@ components:
           status: "retired"
           published: true
           created_at: "2026-01-15T10:00:00Z"
+          activated_at: "2026-01-15T10:00:00Z"
           retired_at: "2026-03-01T00:00:00Z"
           published_until: "2026-03-03T01:00:00Z"
           certificate: null
           certificate_sha1: null
           certificate_sha256: null
           certificate_valid_until: null
+        next:
+          kid: "q2P8mYcR4tVxW6zB9nK3jL7fH1sD5gA0uE4iO8pT2wQ"
+          algorithm: "RS256"
+          status: "next"
+          published: true
+          created_at: "2026-03-01T00:00:00Z"
+          activated_at: null
+          retired_at: null
+          published_until: null
+          certificate: "MIIC0jCCAbqgAwIBAgIQbmV4dC1ub3QtcmVhbA=="
+          certificate_sha1: "3c1f7e9a2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f2a"
+          certificate_sha256: "9e1d3c5b7a9f2e4d6c8b0a1f3e5d7c9b2a4f6e8d0c1b3a5f7e9d2c4b6a8f0e1d"
+          certificate_valid_until: "2036-03-01T00:00:00Z"
+    NextSigningKey:
+      summary: A next key, published before it signs
+      value:
+        kid: "q2P8mYcR4tVxW6zB9nK3jL7fH1sD5gA0uE4iO8pT2wQ"
+        algorithm: "RS256"
+        status: "next"
+        published: true
+        created_at: "2026-03-01T00:00:00Z"
+        activated_at: null
+        retired_at: null
+        published_until: null
+        certificate: "MIIC0jCCAbqgAwIBAgIQbmV4dC1ub3QtcmVhbA=="
+        certificate_sha1: "3c1f7e9a2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f2a"
+        certificate_sha256: "9e1d3c5b7a9f2e4d6c8b0a1f3e5d7c9b2a4f6e8d0c1b3a5f7e9d2c4b6a8f0e1d"
+        certificate_valid_until: "2036-03-01T00:00:00Z"
     SamlKeys:
       summary: A pair in use, the next one published
       value:
@@ -4886,8 +4968,8 @@ components:
     SigningKey:
       type: object
       additionalProperties: false
-      required: [kid, algorithm, status, published, created_at, retired_at, published_until, certificate,
-        certificate_sha1, certificate_sha256, certificate_valid_until]
+      required: [kid, algorithm, status, published, created_at, activated_at, retired_at, published_until,
+        certificate, certificate_sha1, certificate_sha256, certificate_valid_until]
       properties:
         kid:
           type: string
@@ -4897,13 +4979,22 @@ components:
           enum: [RS256]
         status:
           type: string
-          enum: [active, retired]
+          enum: [next, active, retired]
+          description: |
+            `next` is published and signs no token until a rotation promotes it; `active` signs
+            every new token; `retired` signs nothing and stays published until its tokens expire.
         published:
           type: boolean
           description: Whether the key is in the JWKS now.
         created_at:
           type: string
           format: date-time
+          description: When it was made, and published.
+        activated_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it started signing; null for the next key.
         retired_at:
           type: string
           format: date-time
@@ -4912,7 +5003,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: When a retired key leaves the JWKS; null for the active key.
+          description: When a retired key leaves the JWKS; null for the next and the active key.
         certificate:
           type: string
           nullable: true
@@ -4939,17 +5030,19 @@ components:
     SigningKeyRotation:
       type: object
       additionalProperties: false
-      required: [active, retired]
+      required: [active, retired, next]
       properties:
         active:
+          $ref: '#/components/schemas/SigningKey'
+        next:
           $ref: '#/components/schemas/SigningKey'
         retired:
           type: object
           nullable: true
           description: The key that was active, now retired; null when there was none.
           additionalProperties: false
-          required: [kid, algorithm, status, published, created_at, retired_at, published_until, certificate,
-            certificate_sha1, certificate_sha256, certificate_valid_until]
+          required: [kid, algorithm, status, published, created_at, activated_at, retired_at, published_until,
+            certificate, certificate_sha1, certificate_sha256, certificate_valid_until]
           properties:
             kid:
               type: string
@@ -4962,6 +5055,9 @@ components:
             published:
               type: boolean
             created_at:
+              type: string
+              format: date-time
+            activated_at:
               type: string
               format: date-time
             retired_at:

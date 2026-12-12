@@ -15,7 +15,8 @@ use Clavia\Domain\Oidc\SigningKey;
 use Clavia\Domain\Shared\DomainEvent;
 
 /**
- * The first signing key was generated: tokens are signed with it from now on.
+ * A signing key was made outside a rotation: the first one, active, which signs tokens from now on,
+ * or a next key, published to be promoted by a rotation.
  */
 final readonly class SigningKeyCreated implements DomainEvent
 {

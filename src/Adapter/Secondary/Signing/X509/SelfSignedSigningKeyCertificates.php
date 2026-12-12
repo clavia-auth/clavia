@@ -28,11 +28,12 @@ use Psr\Log\LoggerInterface;
  * held at a provider is certified as one held here, and no private key is read for it.
  *
  * - **Signed by the key it certifies** (self-signed), `sha256WithRSAEncryption`, which is the RS256
- *   primitive (RSASSA-PKCS1-v1_5 over SHA-256): the signer signs the `TBSCertificate` as it signs a JWS
- *   signing input. A DER `SEQUENCE` begins with `0x30`, which no JWS signing input (base64url, then a
- *   dot) can: neither signature can pass for the other.
- * - **Only the active key** is certified, since only it signs; a key retired before anything asked for
- *   its certificate never gets one.
+ *   primitive (RSASSA-PKCS1-v1_5 over SHA-256), through {@see TokenSigner::signCertificate()}, which signs
+ *   a DER `SEQUENCE` and nothing else: it begins with `0x30`, which no JWS signing input (base64url, then
+ *   a dot) can, so neither signature can pass for the other.
+ * - **The active and the next key** are certified, the next one before it signs, so a relying party
+ *   that pins certificates can add it ahead of a rotation. A key retired before anything asked for its
+ *   certificate never gets one.
  * - **Built once, kept for good** ({@see SigningKeyCertificateStore}): the bytes a relying party pinned
  *   never change, and serving the JWKS calls no provider.
  * - `CN=<issuer host>`, ten years of validity from when it is built (those who use it pin the key and
@@ -64,13 +65,11 @@ final readonly class SelfSignedSigningKeyCertificates implements SigningKeyCerti
         }
 
         try {
-            $active = $this->signer->activeKey();
-            if ($active->kid !== $key->kid || $active->algorithm !== $key->algorithm) {
+            $reference = $this->signingReference($key);
+            if ($reference === null) {
                 return null;
             }
-            $certificate = $this->build($key, $active);
-        } catch (NoActiveSigningKey) {
-            return null;
+            $certificate = $this->build($key, $reference);
         } catch (SigningFailed $failed) {
             // A rotation in the meantime, or the provider refusing: the key is published without its
             // certificate for now, and the next request tries again.
@@ -83,6 +82,28 @@ final readonly class SelfSignedSigningKeyCertificates implements SigningKeyCerti
         }
 
         return $this->store->putIfAbsent($key->kid, $certificate);
+    }
+
+    /**
+     * The reference that signs `$key`'s certificate: the active key's or the next key's, when `$key` is
+     * one of them; null for any other key, which can no longer sign.
+     *
+     * @throws SigningFailed When the signer cannot say which keys those are now.
+     */
+    private function signingReference(PublicJwk $key): ?SigningKeyReference
+    {
+        try {
+            $candidates = [$this->signer->activeKey(), $this->signer->nextKey()];
+        } catch (NoActiveSigningKey) {
+            $candidates = [$this->signer->nextKey()];
+        }
+        foreach ($candidates as $candidate) {
+            if ($candidate !== null && $candidate->kid === $key->kid && $candidate->algorithm === $key->algorithm) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /** @throws SigningFailed */
@@ -103,7 +124,7 @@ final readonly class SelfSignedSigningKeyCertificates implements SigningKeyCerti
                 $this->serial(),
                 $now,
                 $until,
-                fn (string $tbs): string => $this->signer->sign($reference, $tbs),
+                fn (string $tbs): string => $this->signer->signCertificate($reference, $tbs),
             ),
             $until,
         );

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Acceptance;
 
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Port\SecretCipher;
@@ -190,10 +191,32 @@ final class OidcTest extends AcceptanceTestCase
 
         $this->container()->get(RotateSigningKey::class)();
 
+        // The installed key had no next key, so a fresh one took over, and a next key was made.
         $keys = $this->jwksKeys();
-        self::assertCount(2, $keys);
+        self::assertCount(3, $keys);
         self::assertNotSame($before, self::assertCertifiesItsKey($keys[0]));
-        self::assertSame($before, self::assertCertifiesItsKey($keys[1]), 'A relying party that pinned it finds it.');
+        self::assertCertifiesItsKey($keys[1]);
+        self::assertSame($before, self::assertCertifiesItsKey($keys[2]), 'A relying party that pinned it finds it.');
+    }
+
+    public function testTheNextKeyIsPublishedWithItsCertificateAndARotationPromotesIt(): void
+    {
+        $this->publicClient();
+        $this->loggedIn();
+        $next = $this->container()->get(PrepareNextSigningKey::class)()->key;
+
+        $keys = $this->jwksKeys();
+        self::assertSame($next->kid(), $keys[1]['kid'] ?? null, 'After the active key.');
+        $pinned = self::assertCertifiesItsKey($keys[1]);
+        $signed = $this->verifiedIdToken($this->completeFlow()['id_token'] ?? null);
+        self::assertNotSame($next->kid(), $signed['header']['kid'] ?? null, 'The next key signs no token.');
+
+        $this->container()->get(RotateSigningKey::class)();
+
+        self::assertSame($next->kid(), $this->jwksKeys()[0]['kid'] ?? null);
+        self::assertSame($pinned, self::assertCertifiesItsKey($this->jwksKeys()[0]), 'The certificate pinned ahead.');
+        $fresh = $this->verifiedIdToken($this->completeFlow()['id_token'] ?? null);
+        self::assertSame($next->kid(), $fresh['header']['kid'] ?? null);
     }
 
     public function testPrivateKeyIsStoredEncrypted(): void
@@ -389,13 +412,13 @@ final class OidcTest extends AcceptanceTestCase
         self::assertNotNull($until);
 
         self::assertSame(
-            [$rotation->active->kid(), $rotation->retired?->kid()],
+            [$rotation->active->kid(), $rotation->next->kid(), $rotation->retired?->kid()],
             $this->publishedKids(),
         );
 
         $clock->setTo($until->format(DATE_ATOM));
 
-        self::assertSame([$rotation->active->kid()], $this->publishedKids());
+        self::assertSame([$rotation->active->kid(), $rotation->next->kid()], $this->publishedKids());
     }
 
     public function testIssuingWithoutAKeyFailsLoudly(): void
