@@ -48,6 +48,18 @@
           ]
         },
         {
+          "task": "Consent",
+          "optional": true,
+          "match": "https://auth.{DOMAIN}/auth/consent*",
+          "commands": [
+            [
+              "click",
+              "xpath",
+              "//form[@action=\"/auth/consent\"]//button[@name=\"decision\"][@value=\"allow\"]"
+            ]
+          ]
+        },
+        {
           "task": "Verify Complete",
           "match": "*/test/*/callback*",
           "commands": [

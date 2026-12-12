@@ -103,7 +103,8 @@ The suite needs Java 17, Maven, Docker and Python 3. Everything below runs on on
 
    It registers three confidential clients relieved of PKCE (`require_pkce: false`) — the
    suite sends a `nonce` and never PKCE — and fills `oidcc-plan.json.dist`, which also tells the
-   suite's browser how to sign in and which pages to photograph.
+   suite's browser how to sign in, to allow the consent screen (the suite sends `prompt=consent`
+   with `offline_access`, OIDC Core §11, and Clavia asks), and which pages to photograph.
 4. **The plans**:
 
    ```sh
