@@ -622,6 +622,7 @@ paths:
         The public keys tokens are signed with (RFC 7517 §5): the active key and the retired ones whose
         tokens may still be live. Pick a key by the token's `kid`, and the algorithm by the key's `alg`,
         never the token's header. A token with an unknown `kid` is a reason to fetch this again, once.
+        Each key carries its self-signed certificate (`x5c`, `x5t#S256`) where it has one.
       responses:
         '200':
           description: The key set. Cacheable for a short while.
@@ -1732,6 +1733,19 @@ components:
         crv: {type: string}
         x: {type: string}
         y: {type: string}
+        x5c:
+          description: |
+            The key's self-signed X.509 certificate (RFC 7517 §4.7), DER in standard base64: a chain of
+            one, holding this very key. For relying parties that verify with a certificate; the others
+            ignore it. Absent from a key retired before it was certified, and while the signer cannot
+            sign one.
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: {type: string}
+        x5t#S256:
+          description: SHA-256 of that certificate's DER, base64url (RFC 7517 §4.9). Present with `x5c`.
+          type: string
 
     ProviderMetadata:
       description: |
@@ -2090,6 +2104,8 @@ components:
             alg: RS256
             n: "example-modulus-not-a-real-key"
             e: "AQAB"
+            x5c: ["MIIC0jCCAbqgAwIBAgIQZXhhbXBsZS1ub3QtcmVhbA=="]
+            x5t#S256: "XSyPChs-fZxPaosOLUxqjx47XXyaDy5NtowaPl99sMA"
     ProviderMetadata:
       summary: This server's metadata
       value:
