@@ -156,6 +156,105 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         ));
     }
 
+    public function testRotateAndRevokeTakesBothKeysOutOfTheJwksAtOnce(): void
+    {
+        $this->adminToken();
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next');
+        $before = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys'));
+        self::assertIsArray($before[0]);
+        self::assertIsArray($before[1]);
+        $next = $before[0]['kid'];
+        $active = $before[1]['kid'];
+        self::assertIsString($next);
+        self::assertIsString($active);
+
+        $rotated = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate', ['revoke' => true]);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $rotated->getStatusCode(), (string) $rotated->getBody());
+        $rotation = self::document($rotated);
+        self::assertIsArray($rotation['active']);
+        self::assertIsArray($rotation['next']);
+        self::assertIsArray($rotation['revoked']);
+        self::assertNull($rotation['retired']);
+        self::assertNotContains($rotation['active']['kid'], [$next, $active], 'A fresh key, never the next one.');
+        $revoked = array_map(static function (mixed $key): array {
+            self::assertIsArray($key);
+
+            return [$key['kid'], $key['status'], $key['published'], is_string($key['revoked_at'])];
+        }, $rotation['revoked']);
+        self::assertSame([[$active, 'revoked', false, true], [$next, 'revoked', false, true]], $revoked);
+        self::assertSame([$rotation['active']['kid'], $rotation['next']['kid']], $this->publishedKids());
+        self::assertNoKeyMaterialIn((string) $rotated->getBody());
+        self::assertSame(2, (int) TestStorage::database()->fetchValue(
+            'SELECT count(*) FROM audit_events WHERE type = :type',
+            ['type' => AuditEventType::SigningKeyRevoked->value],
+        ));
+        $listed = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys'));
+        self::assertSame(
+            ['next', 'active', 'revoked', 'revoked'],
+            array_map(static fn (mixed $key): mixed => is_array($key) ? $key['status'] : null, $listed),
+        );
+    }
+
+    public function testARetiredKeyIsRevokedAloneAndTheKeysInUseAreRefused(): void
+    {
+        $this->adminToken();
+        $rotation = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate'));
+        self::assertIsArray($rotation['retired']);
+        self::assertIsArray($rotation['active']);
+        self::assertIsArray($rotation['next']);
+        $retired = $rotation['retired']['kid'];
+        self::assertIsString($retired);
+
+        $revoked = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/' . $retired . '/revoke');
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $revoked->getStatusCode(), (string) $revoked->getBody());
+        $key = self::document($revoked);
+        self::assertSame(['revoked', false], [$key['status'], $key['published']]);
+        self::assertIsString($key['retired_at'], 'What it was, kept.');
+        self::assertNotContains($retired, $this->publishedKids());
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/' . $retired . '/revoke')
+                ->getStatusCode(),
+            'Revoking a revoked key changes nothing.',
+        );
+        foreach ([$rotation['active']['kid'], $rotation['next']['kid']] as $inUse) {
+            self::assertIsString($inUse);
+            self::assertSame(
+                StatusCodeInterface::STATUS_CONFLICT,
+                $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/' . $inUse . '/revoke')
+                    ->getStatusCode(),
+            );
+        }
+        self::assertSame(
+            StatusCodeInterface::STATUS_NOT_FOUND,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/no-such-key/revoke')->getStatusCode(),
+        );
+        self::assertSame(1, (int) TestStorage::database()->fetchValue(
+            'SELECT count(*) FROM audit_events WHERE type = :type',
+            ['type' => AuditEventType::SigningKeyRevoked->value],
+        ));
+    }
+
+    public function testRevokingNeedsItsOwnScopeOnTopOfRotating(): void
+    {
+        $this->adminToken(['read:signing_keys', 'create:signing_keys']);
+        $before = $this->publishedKids();
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate', ['revoke' => true])
+                ->getStatusCode(),
+        );
+        self::assertSame($before, $this->publishedKids(), 'Refused before anything changed.');
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/' . $before[0] . '/revoke')
+                ->getStatusCode(),
+        );
+    }
+
     public function testEachOperationNeedsItsScope(): void
     {
         $this->adminToken(['read:signing_keys']);
@@ -193,6 +292,15 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_CONFLICT,
             $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next')->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate', ['revoke' => true])
+                ->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/any-kid/revoke')->getStatusCode(),
         );
     }
 

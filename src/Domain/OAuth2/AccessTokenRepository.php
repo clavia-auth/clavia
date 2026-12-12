@@ -53,6 +53,23 @@ interface AccessTokenRepository
     public function revokeFamily(RefreshTokenId $family, DateTimeImmutable $now): int;
 
     /**
+     * Revoke every live JWT access token a revoked signing key signed (docs/design/signing-key-rotation.md
+     * §5.2): the ones recorded with its `kid`, and, for rows recorded before the `kid` was kept, the JWTs
+     * issued while the key was active, from `$activeFrom` to `$activeUntil`, for an API that takes JWTs.
+     * Opaque tokens are signed by nothing, and are left alone.
+     *
+     * @param non-empty-string $kid
+     *
+     * @return int How many tokens were revoked.
+     */
+    public function revokeSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): int;
+
+    /**
      * Revoke every live token a client holds on an API as itself (client credentials, no subject), when
      * its grant there is narrowed or removed (docs/design/client-grants.md §2): taking access away takes
      * effect now for every token this server can recall. A JWT's copy is revoked here too, and stops at

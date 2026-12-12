@@ -36,6 +36,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
+use Clavia\Domain\Oidc\SigningKey;
 use Clavia\Domain\Provisioning\ProvisioningToken;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Connection\ConnectionName;
@@ -498,6 +499,7 @@ final class ManagementViews
         $activatedAt = $key->activatedAt();
         $retiredAt = $key->retiredAt();
         $until = $key->publishedUntil();
+        $revokedAt = $key->revokedAt();
 
         $certificate = $listed->certificate;
 
@@ -510,6 +512,7 @@ final class ManagementViews
             'activated_at' => $activatedAt === null ? null : self::instant($activatedAt),
             'retired_at' => $retiredAt === null ? null : self::instant($retiredAt),
             'published_until' => $until === null ? null : self::instant($until),
+            'revoked_at' => $revokedAt === null ? null : self::instant($revokedAt),
             'certificate' => $certificate?->base64(),
             'certificate_sha1' => $certificate?->sha1(),
             'certificate_sha256' => $certificate?->sha256(),
@@ -531,6 +534,10 @@ final class ManagementViews
                 ? null
                 : self::signingKey(new ListedSigningKey($rotation->retired, true, $rotation->retiredCertificate)),
             'next' => self::signingKey(new ListedSigningKey($rotation->next, true, $rotation->nextCertificate)),
+            'revoked' => array_map(
+                static fn (SigningKey $key): array => self::signingKey(new ListedSigningKey($key, false)),
+                $rotation->revoked,
+            ),
         ];
     }
 

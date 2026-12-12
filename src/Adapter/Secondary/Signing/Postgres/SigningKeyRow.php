@@ -23,10 +23,15 @@ use Clavia\Domain\Oidc\SigningKeyStatus;
  */
 final class SigningKeyRow
 {
-    public const string COLUMNS = 'public_jwk, status, created_at, activated_at, retired_at, published_until';
+    public const string COLUMNS
+        = 'public_jwk, status, created_at, activated_at, retired_at, published_until, revoked_at';
 
-    /** The order the rotation moves keys in: the next key, the active key, then the others newest first. */
-    public const string ORDER = "ORDER BY status = 'next' DESC, status = 'active' DESC, created_at DESC, kid";
+    /**
+     * The order the rotation moves keys in: the next key, the active key, the retired keys, then the revoked
+     * ones, each newest first.
+     */
+    public const string ORDER = "ORDER BY status = 'next' DESC, status = 'active' DESC, status = 'retired' DESC, "
+        . 'created_at DESC, kid';
 
     /**
      * The JWKS's order: the active key first (a library given a token without `kid` may take the first
@@ -45,7 +50,7 @@ final class SigningKeyRow
     {
         /**
          * @var array{public_jwk: string, status: string, created_at: string, activated_at: string|null,
-         *            retired_at: string|null, published_until: string|null} $row
+         *            retired_at: string|null, published_until: string|null, revoked_at: string|null} $row
          */
         return SigningKey::reconstitute(
             PublicJwk::fromArray(Jsonb::decodeObject($row['public_jwk'])),
@@ -54,6 +59,7 @@ final class SigningKeyRow
             Timestamp::fromDatabaseOrNull($row['activated_at']),
             Timestamp::fromDatabaseOrNull($row['retired_at']),
             Timestamp::fromDatabaseOrNull($row['published_until']),
+            Timestamp::fromDatabaseOrNull($row['revoked_at']),
         );
     }
 }

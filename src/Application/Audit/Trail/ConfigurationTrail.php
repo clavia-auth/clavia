@@ -32,6 +32,7 @@ use Clavia\Domain\Connection\Event\ConnectionDeleted;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysGenerated;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysRotated;
 use Clavia\Domain\Oidc\Event\SigningKeyCreated;
+use Clavia\Domain\Oidc\Event\SigningKeyRevoked;
 use Clavia\Domain\Oidc\Event\SigningKeyRotated;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenIssued;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenRevoked;
@@ -90,6 +91,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
             ConnectionDeleted::class => $this->connectionDeleted(...),
             SigningKeyCreated::class => $this->signingKeyCreated(...),
             SigningKeyRotated::class => $this->signingKeyRotated(...),
+            SigningKeyRevoked::class => $this->signingKeyRevoked(...),
             ServiceProviderKeysGenerated::class => $this->serviceProviderKeysGenerated(...),
             ServiceProviderKeysRotated::class => $this->serviceProviderKeysRotated(...),
             InitialAccessTokenIssued::class => $this->initialAccessTokenIssued(...),
@@ -275,6 +277,16 @@ final readonly class ConfigurationTrail implements EventSubscriber
             'algorithm' => $event->active->algorithm()->value,
             'retired_kid' => $event->retired?->kid(),
             'next_kid' => $event->next->kid(),
+            'revoked' => $event->revoked,
+        ]);
+    }
+
+    private function signingKeyRevoked(SigningKeyRevoked $event): void
+    {
+        $this->audit->record(AuditEventType::SigningKeyRevoked, AuditTarget::signingKey($event->key->kid()), [
+            'algorithm' => $event->key->algorithm()->value,
+            'within_rotation' => $event->withinRotation,
+            'jwts_revoked' => $event->tokensRevoked,
         ]);
     }
 

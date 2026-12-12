@@ -132,13 +132,28 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
     }
 
     #[\Override]
+    public function lockByKid(string $kid): ?SigningKey
+    {
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A signing key can only be locked inside a transaction.');
+        }
+
+        $row = $this->database->fetchOne(
+            'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys WHERE kid = :kid FOR UPDATE',
+            ['kid' => $kid],
+        );
+
+        return $row === null ? null : SigningKeyRow::hydrate($row);
+    }
+
+    #[\Override]
     public function save(SigningKey $key): void
     {
         $this->database->execute(
             <<<'SQL'
                 UPDATE oidc_signing_keys
                 SET status = :status, activated_at = :activated_at, retired_at = :retired_at,
-                    published_until = :published_until
+                    published_until = :published_until, revoked_at = :revoked_at
                 WHERE kid = :kid
                 SQL,
             [
@@ -147,6 +162,7 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
                 'activated_at' => Timestamp::toDatabaseOrNull($key->activatedAt()),
                 'retired_at' => Timestamp::toDatabaseOrNull($key->retiredAt()),
                 'published_until' => Timestamp::toDatabaseOrNull($key->publishedUntil()),
+                'revoked_at' => Timestamp::toDatabaseOrNull($key->revokedAt()),
             ],
         );
     }

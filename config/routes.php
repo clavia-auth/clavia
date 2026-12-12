@@ -61,6 +61,7 @@ use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerAuthorizationHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServersHandler;
+use Clavia\Adapter\Primary\Http\Management\RevokeSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleHandler;
 use Clavia\Adapter\Primary\Http\Management\RolesHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleUsersHandler;
@@ -422,6 +423,11 @@ return static function (Application $app, ContainerInterface $container): void {
         '/api/v1/signing-keys/next',
         $management(PrepareNextSigningKeyHandler::class),
         'api.signing-keys.next',
+    );
+    $app->post(
+        '/api/v1/signing-keys/{kid}/revoke',
+        $management(RevokeSigningKeyHandler::class),
+        'api.signing-key.revoke',
     );
     $app->get('/api/v1/saml-keys', $management(SamlKeysHandler::class), 'api.saml-keys');
     $app->post('/api/v1/saml-keys/rotate', $management(SamlKeysHandler::class), 'api.saml-keys.rotate');

@@ -11,12 +11,15 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Cli;
 
+use Clavia\Application\Oidc\Keys\NoSigningKeyToRevoke;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Port\EncryptionUnavailable;
 use DateTimeInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
@@ -26,17 +29,32 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final class RotateSigningKeyCommand extends Command
 {
-    public function __construct(private readonly RotateSigningKey $rotate)
-    {
+    public function __construct(
+        private readonly RotateSigningKey $rotate,
+        private readonly RotateAndRevokeSigningKey $rotateAndRevoke,
+    ) {
         parent::__construct();
+    }
+
+    #[\Override]
+    protected function configure(): void
+    {
+        $this->addOption(
+            'revoke',
+            null,
+            InputOption::VALUE_NONE,
+            'Rotate and revoke, for a key that may be compromised: a fresh key signs, and the active and next keys '
+            . 'leave the JWKS at once, with every JWT access token the active key signed.',
+        );
     }
 
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $revoke = $input->getOption('revoke') === true;
         try {
-            $rotation = ($this->rotate)();
-        } catch (EncryptionUnavailable $refusal) {
+            $rotation = $revoke ? ($this->rotateAndRevoke)() : ($this->rotate)();
+        } catch (NoSigningKeyToRevoke | EncryptionUnavailable $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
 
             return Command::FAILURE;
@@ -44,6 +62,14 @@ final class RotateSigningKeyCommand extends Command
 
         $output->writeln(sprintf('Signing key %s is now active.', $rotation->active->kid()));
 
+        foreach ($rotation->revoked as $key) {
+            $output->writeln(sprintf(
+                'Signing key %s (was %s) is revoked: out of the JWKS now. Relying parties that cached the JWKS '
+                . 'keep it until their copy expires, at most an hour.',
+                $key->kid(),
+                $key->activatedAt() === null ? 'next' : 'active',
+            ));
+        }
         $retired = $rotation->retired;
         $until = $retired?->publishedUntil();
         if ($retired !== null && $until !== null) {
@@ -52,7 +78,7 @@ final class RotateSigningKeyCommand extends Command
                 $retired->kid(),
                 $until->format(DateTimeInterface::RFC3339),
             ));
-        } else {
+        } elseif (! $revoke) {
             $output->writeln('There was no active key to retire.');
         }
         $output->writeln(sprintf(

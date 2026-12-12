@@ -13,13 +13,17 @@ namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
 use Clavia\Adapter\Primary\Cli\GenerateSigningKeyCommand;
 use Clavia\Adapter\Primary\Cli\ListSigningKeysCommand;
+use Clavia\Adapter\Primary\Cli\RevokeSigningKeyCommand;
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
+use Clavia\Application\Oidc\Keys\RevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemorySigningKeyCertificates;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
@@ -105,6 +109,38 @@ final class SigningKeyCommandsTest extends TestCase
         self::assertStringContainsString('There was no active key to retire.', $tester->getDisplay(true));
     }
 
+    public function testRotateAndRevokeSaysWhichKeysLeftTheJwksAtOnce(): void
+    {
+        $this->generate()->execute([]);
+        $old = $this->keys->activeKey()->kid;
+        $next = $this->keys->nextKey()?->kid;
+        $tester = $this->rotate();
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['--revoke' => true]));
+        $display = $tester->getDisplay(true);
+        self::assertNotSame($next, $this->keys->activeKey()->kid, 'A fresh key, never the next one.');
+        self::assertStringContainsString("Signing key {$old} (was active) is revoked", $display);
+        self::assertStringContainsString("Signing key {$next} (was next) is revoked", $display);
+        self::assertStringNotContainsString('There was no active key to retire.', $display);
+    }
+
+    public function testRevokeWithdrawsARetiredKeyAndRefusesTheActiveOne(): void
+    {
+        $this->generate()->execute([]);
+        $old = $this->keys->activeKey()->kid;
+        $this->rotate()->execute([]);
+
+        $tester = $this->revoke();
+        self::assertSame(Command::SUCCESS, $tester->execute(['kid' => $old]));
+        self::assertStringContainsString("Signing key {$old} is revoked", $tester->getDisplay(true));
+
+        $refused = $this->revoke();
+        self::assertSame(Command::FAILURE, $refused->execute(['kid' => $this->keys->activeKey()->kid]));
+        self::assertStringContainsString('keys:rotate --revoke', $refused->getDisplay(true));
+        $unknown = $this->revoke();
+        self::assertSame(Command::FAILURE, $unknown->execute(['kid' => 'no-such-key']));
+    }
+
     public function testListShowsEachKeyAndWhetherItIsPublished(): void
     {
         $this->generate()->execute([]);
@@ -164,12 +200,35 @@ final class SigningKeyCommandsTest extends TestCase
 
     private function rotate(): CommandTester
     {
-        return new CommandTester(new RotateSigningKeyCommand(new RotateSigningKey(
+        return new CommandTester(new RotateSigningKeyCommand(
+            new RotateSigningKey(
+                $this->keys,
+                new InMemoryTransactionManager(),
+                $this->clock,
+                SigningAlgorithm::RS256,
+                3600,
+                new InMemoryDomainEvents(),
+                new InMemorySigningKeyCertificates($this->keys),
+            ),
+            new RotateAndRevokeSigningKey(
+                $this->keys,
+                new InMemoryAccessTokenRepository(),
+                new InMemoryTransactionManager(),
+                $this->clock,
+                SigningAlgorithm::RS256,
+                new InMemoryDomainEvents(),
+                new InMemorySigningKeyCertificates($this->keys),
+            ),
+        ));
+    }
+
+    private function revoke(): CommandTester
+    {
+        return new CommandTester(new RevokeSigningKeyCommand(new RevokeSigningKey(
             $this->keys,
+            new InMemoryAccessTokenRepository(),
             new InMemoryTransactionManager(),
             $this->clock,
-            SigningAlgorithm::RS256,
-            3600,
             new InMemoryDomainEvents(),
             new InMemorySigningKeyCertificates($this->keys),
         )));

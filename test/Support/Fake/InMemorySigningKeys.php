@@ -87,13 +87,25 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     }
 
     #[\Override]
+    public function lockByKid(string $kid): ?SigningKey
+    {
+        $entry = $this->keys[$kid] ?? null;
+
+        return $entry === null ? null : clone $entry['key'];
+    }
+
+    #[\Override]
     public function save(SigningKey $key): void
     {
         if (! isset($this->keys[$key->kid()])) {
             return;
         }
         $other = $this->find($key->status());
-        if ($key->status() !== SigningKeyStatus::Retired && $other !== null && $other->kid() !== $key->kid()) {
+        if (
+            in_array($key->status(), [SigningKeyStatus::Active, SigningKeyStatus::Next], true)
+            && $other !== null
+            && $other->kid() !== $key->kid()
+        ) {
             throw new LogicException(sprintf('A second %s signing key.', $key->status()->value));
         }
         $this->keys[$key->kid()]['key'] = clone $key;
@@ -210,6 +222,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
             SigningKeyStatus::Next => 0,
             SigningKeyStatus::Active => 1,
             SigningKeyStatus::Retired => 2,
+            SigningKeyStatus::Revoked => 3,
         };
     }
 }

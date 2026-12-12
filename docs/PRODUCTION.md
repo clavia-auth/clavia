@@ -124,6 +124,15 @@ Every token is signed through the backend `CLAVIA_SIGNING_BACKEND` names.
   (`bin/clavia keys:list`, or its certificate from the dashboard). A server upgraded from a release
   without next keys has none until you run `bin/clavia keys:generate --next`.
 
+**A key that may be compromised.** With postgres, run `bin/clavia keys:rotate --revoke` (or
+`POST /api/v1/signing-keys/rotate` with `{"revoke": true}`, which needs `delete:signing_keys`): a fresh
+key signs at once, the active and next keys leave the JWKS straight away, and every JWT access token
+the active key signed is refused here. A key found compromised after it was rotated away is revoked
+with `bin/clavia keys:revoke <kid>`. Relying parties that cached the JWKS keep a revoked key until their
+copy expires, at most an hour; APIs that validate JWT access tokens on their own accept them until then
+or until `exp`. With a KMS, remove the key from `CLAVIA_SIGNING_RETIRED_KEY_REFS` and disable it at the
+provider.
+
 **Certificates.** Each key gets a self-signed X.509 certificate, published in the JWKS (`x5c`) and
 listed by the Management API with its fingerprints, for relying parties that are configured with a
 certificate. It is signed by the key itself, once, while the key is active: with a KMS, that is one

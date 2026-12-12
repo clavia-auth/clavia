@@ -34,6 +34,7 @@ final class SigningKey
         private ?DateTimeImmutable $activatedAt,
         private ?DateTimeImmutable $retiredAt,
         private ?DateTimeImmutable $publishedUntil,
+        private ?DateTimeImmutable $revokedAt = null,
     ) {
     }
 
@@ -57,7 +58,7 @@ final class SigningKey
      *
      * @throws InvalidValue When the dates contradict the status: a next key has none, an active one
      *                      its activation only, a retired one an activation, a retirement and a
-     *                      publication end.
+     *                      publication end; a revoked one its revocation, which ended its publication.
      */
     public static function reconstitute(
         PublicJwk $publicJwk,
@@ -66,18 +67,25 @@ final class SigningKey
         ?DateTimeImmutable $activatedAt,
         ?DateTimeImmutable $retiredAt,
         ?DateTimeImmutable $publishedUntil,
+        ?DateTimeImmutable $revokedAt = null,
     ): self {
-        $retired = $status === SigningKeyStatus::Retired;
-        if (
-            ($status === SigningKeyStatus::Next) !== ($activatedAt === null)
-            || $retired !== ($retiredAt !== null)
-            || $retired !== ($publishedUntil !== null)
-        ) {
+        $consistent = match ($status) {
+            SigningKeyStatus::Next => $activatedAt === null && $retiredAt === null && $publishedUntil === null
+                && $revokedAt === null,
+            SigningKeyStatus::Active => $activatedAt !== null && $retiredAt === null && $publishedUntil === null
+                && $revokedAt === null,
+            SigningKeyStatus::Retired => $activatedAt !== null && $retiredAt !== null && $publishedUntil !== null
+                && $revokedAt === null,
+            SigningKeyStatus::Revoked => $revokedAt !== null
+                && $publishedUntil?->format('U.u') === $revokedAt->format('U.u'),
+        };
+        if (! $consistent) {
             throw new InvalidValue('A next signing key has no dates but its creation; an active one has been '
-                . 'activated; a retired one has been activated, retired, and has a publication end.');
+                . 'activated; a retired one has been activated, retired, and has a publication end; a revoked one '
+                . 'has been revoked, which ended its publication.');
         }
 
-        return new self($publicJwk, $status, $createdAt, $activatedAt, $retiredAt, $publishedUntil);
+        return new self($publicJwk, $status, $createdAt, $activatedAt, $retiredAt, $publishedUntil, $revokedAt);
     }
 
     /** @return non-empty-string */
@@ -135,7 +143,7 @@ final class SigningKey
         return $this->retiredAt;
     }
 
-    /** When the key leaves the JWKS; null while it is active. */
+    /** When the key leaves the JWKS: its grace's end once retired, its revocation once revoked; null before. */
     public function publishedUntil(): ?DateTimeImmutable
     {
         return $this->publishedUntil;
@@ -164,12 +172,48 @@ final class SigningKey
         $this->publishedUntil = $now->modify(sprintf('+%d seconds', $graceSeconds));
     }
 
+    public function isRevoked(): bool
+    {
+        return $this->status === SigningKeyStatus::Revoked;
+    }
+
+    /** When it was withdrawn; null unless it is revoked. */
+    public function revokedAt(): ?DateTimeImmutable
+    {
+        return $this->revokedAt;
+    }
+
+    /**
+     * Withdraw the key at `$now`, for one that may be compromised: it leaves the JWKS at once, rather
+     * than at the end of its grace, and is never published nor promoted again
+     * (docs/design/signing-key-rotation.md §5.2, §5.3). Whatever it was keeps its dates: a revoked key
+     * that was retired still says when it stopped signing.
+     *
+     * Revoking the active or the next key alone would leave nothing to sign with, or a key the same
+     * compromise exposed: that is a use case's to refuse, which does it within *rotate and revoke* only.
+     * Revoking a revoked key changes nothing: the first instant stands.
+     */
+    public function revoke(DateTimeImmutable $now): void
+    {
+        if ($this->isRevoked()) {
+            return;
+        }
+
+        $this->status = SigningKeyStatus::Revoked;
+        $this->revokedAt = $now;
+        $this->publishedUntil = $now;
+    }
+
     /**
      * Whether a relying party must find this key in the JWKS: from the moment it is made, next or
-     * active, and until its publication window closes once it is retired.
+     * active, and until its publication window closes once it is retired. Never once it is revoked.
      */
     public function isPublishedAt(DateTimeImmutable $now): bool
     {
+        if ($this->isRevoked()) {
+            return false;
+        }
+
         return $this->publishedUntil === null || $now < $this->publishedUntil;
     }
 }

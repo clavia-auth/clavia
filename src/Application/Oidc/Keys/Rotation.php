@@ -28,6 +28,9 @@ final readonly class Rotation
      * @param SigningKeyCertificate|null $activeCertificate  The new active key's; null only if the signer refused.
      * @param SigningKeyCertificate|null $retiredCertificate The replaced key's, if it was ever given one.
      * @param SigningKeyCertificate|null $nextCertificate    The new next key's; null only if the signer refused.
+     * @param list<SigningKey>           $revoked            Within *rotate and revoke*, the keys it revoked: the
+     *                                                       active key, and the next key if there was one. Empty
+     *                                                       otherwise; `$retired` is null then.
      */
     public function __construct(
         public SigningKey $active,
@@ -36,6 +39,7 @@ final readonly class Rotation
         public ?SigningKeyCertificate $activeCertificate = null,
         public ?SigningKeyCertificate $retiredCertificate = null,
         public ?SigningKeyCertificate $nextCertificate = null,
+        public array $revoked = [],
     ) {
     }
 }

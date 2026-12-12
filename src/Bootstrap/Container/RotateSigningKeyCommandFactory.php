@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class RotateSigningKeyCommandFactory
         /** @var RotateSigningKey $useCase */
         $useCase = $container->get(RotateSigningKey::class);
 
-        return new RotateSigningKeyCommand($useCase);
+        /** @var RotateAndRevokeSigningKey $rotateAndRevoke */
+        $rotateAndRevoke = $container->get(RotateAndRevokeSigningKey::class);
+
+        return new RotateSigningKeyCommand($useCase, $rotateAndRevoke);
     }
 }

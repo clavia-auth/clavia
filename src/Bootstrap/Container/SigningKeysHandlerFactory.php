@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
@@ -34,9 +35,11 @@ final class SigningKeysHandlerFactory
         $list = $managed ? $container->get(ListSigningKeys::class) : null;
         /** @var RotateSigningKey|null $rotate */
         $rotate = $managed ? $container->get(RotateSigningKey::class) : null;
+        /** @var RotateAndRevokeSigningKey|null $rotateAndRevoke */
+        $rotateAndRevoke = $managed ? $container->get(RotateAndRevokeSigningKey::class) : null;
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new SigningKeysHandler($list, $rotate, $responder);
+        return new SigningKeysHandler($list, $rotate, $rotateAndRevoke, $responder);
     }
 }

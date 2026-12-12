@@ -76,6 +76,8 @@ enum AuditEventType: string
     case ConnectionDeleted = 'connection.deleted';
     case SigningKeyCreated = 'signing_key.created';
     case SigningKeyRotated = 'signing_key.rotated';
+    /** A signing key was withdrawn at once, alone or within a rotation that revoked it. */
+    case SigningKeyRevoked = 'signing_key.revoked';
     /** The first pair of SAML service provider keys was made. */
     case SamlKeyGenerated = 'saml_key.generated';
     /** A SAML service provider key pair was introduced as next, or promoted to current. */
