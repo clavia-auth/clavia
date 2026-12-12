@@ -26,6 +26,8 @@ use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\PageRequest;
@@ -244,14 +246,14 @@ trait ResourceServerRepositoryContract
 
         $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
         $this->clientGrants()->save(ClientGrant::grant($client, $api, ScopeSet::fromString('a b'), $at));
-        self::assertSame('a b', $this->clientGrants()->find($client, $api->id)?->scopes->toString());
-        self::assertNull($this->clientGrants()->find($client, $other->id));
+        self::assertSame('a b', $this->machineGrant($client, $api)?->scopes->toString());
+        self::assertNull($this->machineGrant($client, $other));
 
         $this->clientGrants()->save(
             ClientGrant::grant($client, $api, ScopeSet::fromString('c'), $at->modify('+1 day')),
         );
 
-        $stored = $this->clientGrants()->find($client, $api->id);
+        $stored = $this->machineGrant($client, $api);
         self::assertSame('c', $stored?->scopes->toString());
         self::assertEquals($at, $stored?->createdAt);
         self::assertEquals($at->modify('+1 day'), $stored?->updatedAt, 'A replacement moves the last write.');
@@ -273,9 +275,10 @@ trait ResourceServerRepositoryContract
         );
         $this->clientGrants()->save(ClientGrant::grant($second, $reports, ScopeSet::empty(), $at));
 
-        $ofFirst = $this->clientGrants()->forClient($first, PageRequest::of());
-        $onReports = $this->clientGrants()->forResourceServer($reports->id, PageRequest::of());
-        $secondPage = $this->clientGrants()->forResourceServer($reports->id, PageRequest::of(2, 1));
+        $machine = SubjectType::Client;
+        $ofFirst = $this->clientGrants()->forClient($first, $machine, PageRequest::of());
+        $onReports = $this->clientGrants()->forResourceServer($reports->id, $machine, PageRequest::of());
+        $secondPage = $this->clientGrants()->forResourceServer($reports->id, $machine, PageRequest::of(2, 1));
 
         self::assertSame(2, $ofFirst->total);
         self::assertSame(
@@ -290,7 +293,8 @@ trait ResourceServerRepositoryContract
         );
         self::assertCount(1, $secondPage->items);
         self::assertSame('m2m-second', $secondPage->items[0]->clientId->value);
-        self::assertSame(0, $this->clientGrants()->forClient($this->aClient('m2m-none'), PageRequest::of())->total);
+        $none = $this->clientGrants()->forClient($this->aClient('m2m-none'), $machine, PageRequest::of());
+        self::assertSame(0, $none->total);
     }
 
     #[Test]
@@ -305,10 +309,10 @@ trait ResourceServerRepositoryContract
         $this->clientGrants()->save(ClientGrant::grant($client, $api, ScopeSet::fromString('a'), $at));
         $this->clientGrants()->save(ClientGrant::grant($client, $other, ScopeSet::fromString('a'), $at));
 
-        self::assertTrue($this->clientGrants()->remove($client, $api->id));
-        self::assertFalse($this->clientGrants()->remove($client, $api->id));
-        self::assertNull($this->clientGrants()->find($client, $api->id));
-        self::assertNotNull($this->clientGrants()->find($client, $other->id), 'Its grant elsewhere stays.');
+        self::assertTrue($this->clientGrants()->remove($client, $api->id, SubjectType::Client));
+        self::assertFalse($this->clientGrants()->remove($client, $api->id, SubjectType::Client));
+        self::assertNull($this->machineGrant($client, $api));
+        self::assertNotNull($this->machineGrant($client, $other), 'Its grant elsewhere stays.');
     }
 
     #[Test]
@@ -322,7 +326,55 @@ trait ResourceServerRepositoryContract
             ClientGrant::grant($client, $api, ScopeSet::empty(), new DateTimeImmutable('2026-01-15T10:00:00Z')),
         );
 
-        self::assertTrue($this->clientGrants()->find($client, $api->id)?->scopes->isEmpty());
+        self::assertTrue($this->machineGrant($client, $api)?->scopes->isEmpty());
+    }
+
+    #[Test]
+    public function aClientsGrantForPeopleAndItsOwnAreKeptApartEverywhere(): void
+    {
+        $client = $this->aClient('both');
+        $api = $this->anApi('https://invoices.example/api/', ['a', 'b']);
+        $this->resourceServers()->save($api);
+        $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $this->clientGrants()->save(ClientGrant::grant($client, $api, ScopeSet::fromString('a'), $at));
+        $this->clientGrants()->save(
+            ClientGrant::grant($client, $api, ScopeSet::fromString('b'), $at, SubjectType::User),
+        );
+
+        self::assertSame('a', $this->machineGrant($client, $api)?->scopes->toString());
+        $forPeople = $this->clientGrants()->find($client, $api->id, SubjectType::User);
+        self::assertSame('b', $forPeople?->scopes->toString());
+        self::assertSame(SubjectType::User, $forPeople?->subject);
+        self::assertSame(1, $this->clientGrants()->forClient($client, SubjectType::Client, PageRequest::of())->total);
+        $onApi = $this->clientGrants()->forResourceServer($api->id, SubjectType::User, PageRequest::of());
+        self::assertCount(1, $onApi->items);
+        self::assertSame('b', $onApi->items[0]->scopes->toString());
+
+        self::assertTrue($this->clientGrants()->remove($client, $api->id, SubjectType::User));
+        self::assertNull($this->clientGrants()->find($client, $api->id, SubjectType::User));
+        self::assertSame('a', $this->machineGrant($client, $api)?->scopes->toString(), 'Its own grant stays.');
+    }
+
+    #[Test]
+    public function anApiKeepsItsUserAccessPolicy(): void
+    {
+        $api = $this->anApi('https://invoices.example/api/', ['a']);
+        $this->resourceServers()->save($api);
+        self::assertSame(UserAccess::All, $this->resourceServers()->find($api->id)?->userAccess, 'All, by default.');
+
+        $this->resourceServers()->save($api->withUserAccess(UserAccess::Granted));
+
+        self::assertSame(UserAccess::Granted, $this->resourceServers()->find($api->id)?->userAccess);
+        self::assertSame(
+            UserAccess::Granted,
+            $this->resourceServers()->find($api->id)?->renamed('Invoices')->userAccess,
+            'Every other change keeps it.',
+        );
+    }
+
+    private function machineGrant(ClientId $client, ResourceServer $api): ?ClientGrant
+    {
+        return $this->clientGrants()->find($client, $api->id, SubjectType::Client);
     }
 
     #[Test]
@@ -392,7 +444,7 @@ trait ResourceServerRepositoryContract
         $this->resourceServers()->delete($api->id);
 
         self::assertNull($this->resourceServers()->find($api->id));
-        self::assertNull($this->clientGrants()->find($client, $api->id));
+        self::assertNull($this->clientGrants()->find($client, $api->id, SubjectType::Client));
     }
 
     /**

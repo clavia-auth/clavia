@@ -26,7 +26,9 @@ use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\ResourceServer\SystemApiProtected;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
@@ -181,6 +183,57 @@ final class ResourceServerTest extends TestCase
         $this->expectException(InvalidValue::class);
 
         $grant->grantableOn($other);
+    }
+
+    // ── User access ─────────────────────────────────────────────────────────────
+
+    public function testAnApiAdmitsEveryApplicationForPeopleUntilSwitched(): void
+    {
+        $api = $this->api(['a', 'b']);
+
+        self::assertSame(UserAccess::All, $api->userAccess);
+        self::assertNull($api->delegationCeiling(null), 'No cap without a grant.');
+        self::assertNull($api->delegationCeiling($this->userGrant($api, 'a')), 'A grant is kept but not read.');
+    }
+
+    public function testAGrantedApiAdmitsAnApplicationUpToItsUserGrantOnly(): void
+    {
+        $api = $this->api(['a', 'b'])->withUserAccess(UserAccess::Granted);
+
+        self::assertFalse($api->delegationCeiling(null), 'No grant: refused.');
+        self::assertSame('a', self::scopes($api->delegationCeiling($this->userGrant($api, 'a'))));
+        $nothing = $api->delegationCeiling($this->userGrant($api, ''));
+        self::assertSame('', self::scopes($nothing), 'Admitted, and nothing more.');
+
+        $shrunk = $api->withPermissions([Permission::of('b')]);
+        self::assertSame('', self::scopes($shrunk->delegationCeiling($this->userGrant($api, 'a'))));
+    }
+
+    public function testAMachinesOwnGrantSaysNothingOfWhatItMayDoForPeople(): void
+    {
+        $api = $this->api(['a'])->withUserAccess(UserAccess::Granted);
+
+        $this->expectException(InvalidValue::class);
+
+        $api->delegationCeiling(ClientGrant::grant(
+            ClientId::fromString('machine'),
+            $api,
+            ScopeSet::fromString('a'),
+            new DateTimeImmutable(),
+        ));
+    }
+
+    public function testTheUserAccessPolicySurvivesEveryOtherChange(): void
+    {
+        $api = $this->api(['a'])->withUserAccess(UserAccess::Granted);
+
+        self::assertSame(UserAccess::Granted, $api->renamed('Renamed')->userAccess);
+        self::assertSame(UserAccess::Granted, $api->enforcingPolicies(true)->userAccess);
+        self::assertSame(UserAccess::Granted, $api->allowingConsentSkip(false)->userAccess);
+        self::assertSame(UserAccess::Granted, $api->withPermissions([Permission::of('b')])->userAccess);
+        self::assertSame(UserAccess::Granted, $api->issuingAccessTokensAs(AccessTokenFormat::Jwt)->userAccess);
+        self::assertSame(UserAccess::Granted, $api->requiringMfa(MfaPolicy::Required)->userAccess);
+        self::assertSame(UserAccess::Granted, $api->asSystem('System', [])->userAccess);
     }
 
     // ── System APIs ─────────────────────────────────────────────────────────────
@@ -389,6 +442,24 @@ final class ResourceServerTest extends TestCase
             [ClientId::fromString('invoices-backend')],
             false,
         );
+    }
+
+    private function userGrant(ResourceServer $api, string $scopes): ClientGrant
+    {
+        return ClientGrant::grant(
+            ClientId::fromString('spa'),
+            $api,
+            ScopeSet::fromString($scopes),
+            new DateTimeImmutable(),
+            SubjectType::User,
+        );
+    }
+
+    private static function scopes(ScopeSet|false|null $ceiling): string
+    {
+        self::assertInstanceOf(ScopeSet::class, $ceiling);
+
+        return $ceiling->toString();
     }
 
     /**

@@ -19,6 +19,7 @@ use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -55,7 +56,7 @@ final readonly class ReadClientGrants
         $apis = [];
 
         return $this->describe(
-            $this->grants->forClient($client, $request),
+            $this->grants->forClient($client, SubjectType::Client, $request),
             function (ResourceServerId $id) use (&$apis): ?ResourceServer {
                 return $apis[$id->value] ??= $this->resourceServers->find($id);
             },
@@ -74,7 +75,7 @@ final readonly class ReadClientGrants
         $api = $this->resourceServers->find($resourceServer) ?? throw NotFound::of('API');
 
         return $this->describe(
-            $this->grants->forResourceServer($resourceServer, $request),
+            $this->grants->forResourceServer($resourceServer, SubjectType::Client, $request),
             static fn (): ResourceServer => $api,
         );
     }

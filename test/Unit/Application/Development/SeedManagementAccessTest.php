@@ -30,6 +30,7 @@ use Clavia\Domain\Client\Ownership;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\Role;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
@@ -92,7 +93,7 @@ final class SeedManagementAccessTest extends TestCase
         self::assertCount(count(ManagementPermission::cases()), $seeded->scopes->toList());
         self::assertSame(
             $seeded->scopes->toString(),
-            $this->grants->find($client->id, $api->id)?->scopes->toString(),
+            $this->grants->find($client->id, $api->id, SubjectType::Client)?->scopes->toString(),
         );
     }
 

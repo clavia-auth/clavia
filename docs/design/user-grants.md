@@ -1,6 +1,6 @@
 # Design: granting applications access to an API on a person's behalf
 
-**Status:** proposed · **Date:** 2026-12-12 · **Issue:** clavia-auth/clavia#350 ·
+**Status:** agreed · **Date:** 2026-12-12 · **Issue:** clavia-auth/clavia#350 ·
 **Specifications:** RFC 6749 (§3.3 scope, §4.1.2.1 error response, §5.2 `invalid_grant`), RFC 8628
 (§3.5 device grant errors), RFC 9126 (§2.3 pushed request errors), RFC 9207 (`iss` in the
 authorization response), RFC 9068 (§2.2.3 `scope` of a JWT access token)
@@ -306,3 +306,14 @@ Then the dashboard issue (§6), against the core built from the release.
 3. **Paths**: separate `/user-grants` collections (as proposed) or a `subject_type` on the existing
    `/grants` ones? Recommended: separate. The shipped `/grants` paths and the dashboard's machine
    tabs keep their meaning, and no write needs a key half in the path and half in the query.
+
+## Answers
+
+Agreed by the maintainer on 2026-12-12, each as recommended:
+
+1. **The dashboard offers `granted`** when an API is created, with `all` preselected. The server's
+   default stays `all`.
+2. **The system APIs stay `all`** in this release. The shell commands ship, and `PRODUCTION.md`
+   describes the hardening.
+3. **User grants have their own `/user-grants` paths.** The `/grants` paths keep listing client
+   grants only.

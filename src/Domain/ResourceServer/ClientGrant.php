@@ -17,14 +17,17 @@ use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
 
 /**
- * Permission for one client to request scopes from one API, as itself — the whole
- * authorization decision of the Client Credentials grant, since no person stands
- * behind the request who could have consented to less.
+ * Permission for one client to request scopes from one API, as its {@see SubjectType} says:
  *
- * One per client and API: two would be two answers to "may this client ask for this
- * scope", and the more permissive one would always win. Kept apart from anything a
- * client may ask *a user* for, because "holds this outright" and "may ask a person for
- * this" are different statements.
+ * - **as itself** (`client`): the whole authorization decision of the Client Credentials grant,
+ *   since no person stands behind the request who could have consented to less;
+ * - **for a person** (`user`): the most the client's tokens may carry when it acts for someone,
+ *   on top of that person's roles and consent, read only on an API whose {@see UserAccess} is
+ *   `granted` (docs/design/user-grants.md).
+ *
+ * One per client, API and subject type: two would be two answers to "may this client ask for this
+ * scope", and the more permissive one would always win. The two subject types are kept apart,
+ * because "holds this outright" and "may carry this for a person" are different statements.
  */
 final readonly class ClientGrant
 {
@@ -34,11 +37,13 @@ final readonly class ClientGrant
         public ScopeSet $scopes,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public SubjectType $subject,
     ) {
     }
 
     /**
-     * Grant `$client` the `$scopes` of `$resourceServer`.
+     * Grant `$client` the `$scopes` of `$resourceServer`, as itself unless `$subject` says it acts for
+     * people.
      *
      * Scopes the API does not define are refused, so a typo fails where it is made and
      * not, months later, as a quietly narrower token.
@@ -50,6 +55,7 @@ final readonly class ClientGrant
         ResourceServer $resourceServer,
         ScopeSet $scopes,
         DateTimeImmutable $now,
+        SubjectType $subject = SubjectType::Client,
     ): self {
         $undefined = $scopes->without($resourceServer->permissionScopes());
         if (! $undefined->isEmpty()) {
@@ -62,7 +68,7 @@ final readonly class ClientGrant
 
         // Created and last written now: storage keeps the first creation date when a grant
         // replaces another, so a replacement only moves `updatedAt`.
-        return new self($client, $resourceServer->id, $scopes, $now, $now);
+        return new self($client, $resourceServer->id, $scopes, $now, $now, $subject);
     }
 
     /**
@@ -75,8 +81,9 @@ final readonly class ClientGrant
         ScopeSet $scopes,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
+        SubjectType $subject,
     ): self {
-        return new self($client, $resourceServerId, $scopes, $createdAt, $updatedAt);
+        return new self($client, $resourceServerId, $scopes, $createdAt, $updatedAt, $subject);
     }
 
     /**

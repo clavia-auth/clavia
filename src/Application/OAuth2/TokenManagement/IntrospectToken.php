@@ -23,6 +23,7 @@ use Clavia\Domain\OAuth2\Refresh;
 use Clavia\Domain\OAuth2\RefreshToken;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 
@@ -139,6 +140,6 @@ final readonly class IntrospectToken
     {
         $api = $this->resourceServers->findByIdentifier($audience);
 
-        return $api !== null && $this->clientGrants->find($caller->id, $api->id) !== null;
+        return $api !== null && $this->clientGrants->find($caller->id, $api->id, SubjectType::Client) !== null;
     }
 }
