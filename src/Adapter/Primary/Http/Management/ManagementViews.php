@@ -485,9 +485,10 @@ final class ManagementViews
     }
 
     /**
-     * A signing key as an operator sees it: its `kid`, algorithm and place in the rotation — never
-     * its material. The public key is the JWKS's to publish; the private one never leaves the
-     * signing backend.
+     * A signing key as an operator sees it: its `kid`, algorithm and place in the rotation, and its
+     * self-signed certificate with the fingerprints a relying party is configured with (null for a key
+     * retired before it was given one). Never private material: the private key never leaves the
+     * signing backend, and the certificate holds only the public key, which the JWKS publishes anyway.
      *
      * @return array<string, mixed>
      */
@@ -497,6 +498,8 @@ final class ManagementViews
         $retiredAt = $key->retiredAt();
         $until = $key->publishedUntil();
 
+        $certificate = $listed->certificate;
+
         return [
             'kid' => $key->kid(),
             'algorithm' => $key->algorithm()->value,
@@ -505,6 +508,10 @@ final class ManagementViews
             'created_at' => self::instant($key->createdAt),
             'retired_at' => $retiredAt === null ? null : self::instant($retiredAt),
             'published_until' => $until === null ? null : self::instant($until),
+            'certificate' => $certificate?->base64(),
+            'certificate_sha1' => $certificate?->sha1(),
+            'certificate_sha256' => $certificate?->sha256(),
+            'certificate_valid_until' => $certificate === null ? null : self::instant($certificate->validUntil),
         ];
     }
 
@@ -517,10 +524,10 @@ final class ManagementViews
     public static function rotation(Rotation $rotation): array
     {
         return [
-            'active' => self::signingKey(new ListedSigningKey($rotation->active, true)),
+            'active' => self::signingKey(new ListedSigningKey($rotation->active, true, $rotation->activeCertificate)),
             'retired' => $rotation->retired === null
                 ? null
-                : self::signingKey(new ListedSigningKey($rotation->retired, true)),
+                : self::signingKey(new ListedSigningKey($rotation->retired, true, $rotation->retiredCertificate)),
         ];
     }
 

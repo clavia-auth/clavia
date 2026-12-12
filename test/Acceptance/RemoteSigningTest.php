@@ -22,6 +22,7 @@ use ClaviaTest\Support\Fake\LocalHsm;
 use ClaviaTest\Support\Fake\LocalSigningKey;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\OidcFixtures;
+use ClaviaTest\Support\TestStorage;
 use Laminas\ServiceManager\Exception\ServiceNotCreatedException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -168,6 +169,24 @@ final class RemoteSigningTest extends AcceptanceTestCase
             'The active key, then the retired one.',
         );
         self::assertSame(new LocalHsm(5)->kid(), $idToken['header']['kid'] ?? null);
+    }
+
+    public function testAKeyTheServerNeverHoldsIsCertifiedThroughItsProvider(): void
+    {
+        $this->bootCustom();
+
+        $published = self::json($this->get('/oidc/jwks.json'))['keys'];
+
+        self::assertIsArray($published);
+        self::assertIsArray($published[0]);
+        self::assertIsArray($published[1]);
+        self::assertSame(new LocalHsm(5)->kid(), $published[0]['kid']);
+        $der = self::assertCertifiesItsKey($published[0]);
+        self::assertArrayNotHasKey('x5c', $published[1], 'A retired key signs nothing, its certificate included.');
+        self::assertSame(1, (int) TestStorage::database()->fetchValue(
+            'SELECT count(*) FROM oidc_signing_key_certificates WHERE kid = :kid AND certificate = :certificate',
+            ['kid' => new LocalHsm(5)->kid(), 'certificate' => base64_encode($der)],
+        ), 'Kept, so serving the JWKS calls the provider once.');
     }
 
     public function testKeysTheProviderHoldsAreNotManagedHere(): void

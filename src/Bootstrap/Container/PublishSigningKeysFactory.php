@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\TokenSigner;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class PublishSigningKeysFactory
         /** @var TokenSigner $signer */
         $signer = $container->get(TokenSigner::class);
 
-        return new PublishSigningKeys($signer);
+        /** @var SigningKeyCertificates $certificates */
+        $certificates = $container->get(SigningKeyCertificates::class);
+
+        return new PublishSigningKeys($signer, $certificates);
     }
 }

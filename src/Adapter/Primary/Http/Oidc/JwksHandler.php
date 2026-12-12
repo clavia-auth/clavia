@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Oidc;
 
+use Clavia\Application\Oidc\Keys\PublishedSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
-use Clavia\Domain\Oidc\PublicJwk;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -25,6 +25,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Cacheable for {@see PublishSigningKeys::CACHE_MAX_AGE}, the number key rotation is
  * designed around. Rendered from stored public keys only.
+ *
+ * A key with a certificate carries it as `x5c` (RFC 7517 §4.7: a one-element chain, the certificate
+ * holding this very key) and its SHA-256 thumbprint as `x5t#S256` (§4.9), for relying parties that
+ * verify with a certificate. A key without one is published as it was.
  */
 final readonly class JwksHandler implements RequestHandlerInterface
 {
@@ -35,7 +39,15 @@ final readonly class JwksHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $keys = array_map(static fn (PublicJwk $key): array => $key->toArray(), ($this->publish)());
+        $keys = array_map(static function (PublishedSigningKey $key): array {
+            $certificate = $key->certificate;
+
+            return $certificate === null ? $key->jwk->toArray() : [
+                ...$key->jwk->toArray(),
+                'x5c' => [$certificate->base64()],
+                'x5t#S256' => $certificate->thumbprintS256(),
+            ];
+        }, ($this->publish)());
 
         return new JsonResponse(
             ['keys' => $keys],

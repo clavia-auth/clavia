@@ -1389,12 +1389,23 @@ those are the ones worth having in production.
   none; `keys:rotate` retires the active key for `RotateSigningKey::grace()` (twice the longest
   token lifetime plus a day). The Management API does what `keys:list` and `keys:rotate` do
   (`GET /api/v1/signing-keys`, `read:signing_keys`; `POST /api/v1/signing-keys/rotate`,
-  `create:signing_keys`), naming keys by `kid`, algorithm and place in the rotation, never by
-  their material; with a remote backend both answer `409`, and the key store is never built. Nothing creates a key on first use: issuing without one is
+  `create:signing_keys`), naming keys by `kid`, algorithm, place in the rotation and
+  certificate, never by private material; with a remote backend both answer `409`, and the key store is never built. Nothing creates a key on first use: issuing without one is
   `NoActiveSigningKey`, a loud error. With a remote backend, rotation is a new key made the
   reference and the old one listed as retired until its tokens expire. The JWKS and discovery
   cache lifetimes (`PublishSigningKeys::CACHE_MAX_AGE`, `DiscoveryHandler::CACHE_MAX_AGE`) are
   part of that reasoning.
+- **Certificates** (#364): every token signing key has a self-signed X.509 certificate, for relying
+  parties that verify with one, published in the JWKS as `x5c` and `x5t#S256` (RFC 7517 §4.7, §4.9)
+  and listed by the Management API with its SHA-1 and SHA-256 fingerprints. The port is
+  `SigningKeyCertificates`, one adapter for every backend (`Signing\X509\SelfSignedSigningKeyCertificates`):
+  a certificate needs its own key's signature and a key signs only while active, so the
+  `TBSCertificate` is signed through `TokenSigner::sign()` (RS256 is `sha256WithRSAEncryption`; a DER
+  `SEQUENCE` cannot pass for a JWS signing input, nor the reverse) the first time the active key's
+  certificate is asked for (the JWKS, the list, or the rotation or generation that made the key), and
+  kept for good in `oidc_signing_key_certificates` by `kid` (the first writer wins). A key retired
+  before then has none, and is published without `x5c`; a signer that refuses leaves the key without
+  one until the next request. `CN=<issuer host>`, ten years, `keyUsage` `digitalSignature`.
 - **SAML service provider keys** (`docs/design/saml-connections.md` §2, §5.1) follow the same rule
   behind their own port, `Saml\ServiceProviderKeys`: it signs (the current signing key, RSASSA-PKCS1-v1_5
   over SHA-256) and decrypts a content key (an encryption key, next, current or retired, RSA-OAEP

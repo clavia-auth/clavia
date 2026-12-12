@@ -11,12 +11,13 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Oidc\Keys;
 
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Domain\Oidc\PublicJwk;
 
 /**
  * The public keys relying parties verify this server's tokens with: the JWK Set
- * (RFC 7517 §5) published at the `jwks_uri`.
+ * (RFC 7517 §5) published at the `jwks_uri`, each key with its certificate where it has one.
  */
 final readonly class PublishSigningKeys
 {
@@ -31,13 +32,18 @@ final readonly class PublishSigningKeys
      */
     public const int CACHE_MAX_AGE = 3600;
 
-    public function __construct(private TokenSigner $signer)
-    {
+    public function __construct(
+        private TokenSigner $signer,
+        private SigningKeyCertificates $certificates,
+    ) {
     }
 
-    /** @return list<PublicJwk> */
+    /** @return list<PublishedSigningKey> */
     public function __invoke(): array
     {
-        return $this->signer->publicKeys();
+        return array_map(
+            fn (PublicJwk $key): PublishedSigningKey => new PublishedSigningKey($key, $this->certificates->of($key)),
+            $this->signer->publicKeys(),
+        );
     }
 }

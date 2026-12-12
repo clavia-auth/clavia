@@ -76,6 +76,44 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         ));
     }
 
+    /** @psalm-suppress WeakHash The SHA-1 fingerprint is checked against the one computed here. */
+    public function testEachKeyComesWithTheCertificateTheJwksPublishes(): void
+    {
+        $this->adminToken();
+
+        $keys = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys'));
+
+        self::assertIsArray($keys[0]);
+        self::assertIsString($keys[0]['certificate']);
+        self::assertSame([$keys[0]['certificate']], $this->publishedKeys()[0]['x5c'] ?? null);
+        $der = base64_decode($keys[0]['certificate'], true);
+        self::assertIsString($der);
+        self::assertSame(hash('sha1', $der), $keys[0]['certificate_sha1']);
+        self::assertSame(hash('sha256', $der), $keys[0]['certificate_sha256']);
+        self::assertIsString($keys[0]['certificate_valid_until']);
+        $pem = "-----BEGIN CERTIFICATE-----\n" . chunk_split($keys[0]['certificate'], 64, "\n")
+            . "-----END CERTIFICATE-----\n";
+        /** @var array{validTo_time_t: int}|false $parsed */
+        $parsed = openssl_x509_parse($pem);
+        self::assertIsArray($parsed);
+        self::assertSame($parsed['validTo_time_t'], strtotime($keys[0]['certificate_valid_until']));
+    }
+
+    public function testAKeyRetiredBeforeItWasCertifiedHasNoCertificateAndItsSuccessorHasOne(): void
+    {
+        // The key installed before the test was never asked for its certificate, as after an upgrade.
+        $this->adminToken();
+
+        $rotation = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate'));
+
+        self::assertIsArray($rotation['active']);
+        self::assertIsArray($rotation['retired']);
+        self::assertIsString($rotation['active']['certificate'], 'Certified as soon as it signs.');
+        foreach (['certificate', 'certificate_sha1', 'certificate_sha256', 'certificate_valid_until'] as $field) {
+            self::assertNull($rotation['retired'][$field], $field);
+        }
+    }
+
     public function testEachOperationNeedsItsScope(): void
     {
         $this->adminToken(['read:signing_keys']);
@@ -111,14 +149,23 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
     /** @return list<string> */
     private function publishedKids(): array
     {
-        $keys = self::json($this->get('/oidc/jwks.json'))['keys'];
-        self::assertIsArray($keys);
-
-        return array_map(static function (mixed $key): string {
-            self::assertIsArray($key);
+        return array_map(static function (array $key): string {
             self::assertIsString($key['kid']);
 
             return $key['kid'];
+        }, $this->publishedKeys());
+    }
+
+    /** @return list<array<array-key, mixed>> */
+    private function publishedKeys(): array
+    {
+        $keys = self::json($this->get('/oidc/jwks.json'))['keys'];
+        self::assertIsArray($keys);
+
+        return array_map(static function (mixed $key): array {
+            self::assertIsArray($key);
+
+            return $key;
         }, array_values($keys));
     }
 

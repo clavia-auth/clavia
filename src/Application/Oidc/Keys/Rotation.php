@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Oidc\Keys;
 
 use Clavia\Domain\Oidc\SigningKey;
+use Clavia\Domain\Oidc\SigningKeyCertificate;
 
 /**
  * The outcome of a key rotation.
@@ -19,13 +20,18 @@ use Clavia\Domain\Oidc\SigningKey;
 final readonly class Rotation
 {
     /**
-     * @param SigningKey      $active  The key that signs from now on.
-     * @param SigningKey|null $retired The key it replaced, still published for the grace period;
-     *                                 null when there was no active key to replace.
+     * @param SigningKey                 $active             The key that signs from now on.
+     * @param SigningKey|null            $retired            The key it replaced, still published for the grace
+     *                                                       period; null when there was no active key to replace.
+     * @param SigningKeyCertificate|null $activeCertificate  The new key's, built as soon as it signs; null only if
+     *                                                       the signer refused.
+     * @param SigningKeyCertificate|null $retiredCertificate The replaced key's, if it was ever given one.
      */
     public function __construct(
         public SigningKey $active,
         public ?SigningKey $retired,
+        public ?SigningKeyCertificate $activeCertificate = null,
+        public ?SigningKeyCertificate $retiredCertificate = null,
     ) {
     }
 }

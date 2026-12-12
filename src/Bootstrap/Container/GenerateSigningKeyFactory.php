@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Oidc\SigningAlgorithm;
@@ -34,6 +35,9 @@ final class GenerateSigningKeyFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new GenerateSigningKey($keys, $transactions, $clock, $algorithm, $events);
+        /** @var SigningKeyCertificates $certificates */
+        $certificates = $container->get(SigningKeyCertificates::class);
+
+        return new GenerateSigningKey($keys, $transactions, $clock, $algorithm, $events, $certificates);
     }
 }

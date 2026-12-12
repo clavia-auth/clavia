@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Secondary\Signing;
 
+use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
-use Clavia\Domain\Connection\Saml\ServiceProviderKeyUsage;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +56,7 @@ PEM;
 
     public function testItIsReadVerifiedAndSaysWhatItWasGiven(): void
     {
-        $pem = SelfSignedCertificate::pem(self::certificate(ServiceProviderKeyUsage::Signing));
+        $pem = SelfSignedCertificate::pem(self::certificate(KeyUsage::SigningAndCertificates));
         /** @var array{version: int, subject: array{CN: string}, issuer: array{CN: string}, serialNumberHex: string,
          *     signatureTypeSN: string, validFrom_time_t: int, validTo_time_t: int,
          *     extensions: array{keyUsage: string}}|false $parsed */
@@ -74,15 +74,19 @@ PEM;
         self::assertSame(1, openssl_x509_verify($pem, self::publicKey()));
         /** @var array{extensions: array{keyUsage: string}}|false $encryption */
         $encryption = openssl_x509_parse(
-            SelfSignedCertificate::pem(self::certificate(ServiceProviderKeyUsage::Encryption)),
+            SelfSignedCertificate::pem(self::certificate(KeyUsage::Encryption)),
         );
         self::assertIsArray($encryption);
         self::assertSame('Key Encipherment', $encryption['extensions']['keyUsage']);
+        /** @var array{extensions: array{keyUsage: string}}|false $tokens */
+        $tokens = openssl_x509_parse(SelfSignedCertificate::pem(self::certificate(KeyUsage::Signing)));
+        self::assertIsArray($tokens);
+        self::assertSame('Digital Signature', $tokens['extensions']['keyUsage'], 'A token signing key.');
     }
 
     public function testItsBytesArePinned(): void
     {
-        self::assertSame(self::KNOWN_ANSWER, hash('sha256', self::certificate(ServiceProviderKeyUsage::Signing)));
+        self::assertSame(self::KNOWN_ANSWER, hash('sha256', self::certificate(KeyUsage::SigningAndCertificates)));
     }
 
     public function testASignatureTheIssuerKeyDoesNotVerifyIsRefused(): void
@@ -96,7 +100,7 @@ PEM;
             'x',
             self::publicKey(),
             self::publicKey(),
-            ServiceProviderKeyUsage::Signing,
+            KeyUsage::SigningAndCertificates,
             "\x01",
             new DateTimeImmutable('2026-03-04T09:00:00Z'),
             new DateTimeImmutable('2027-03-04T09:00:00Z'),
@@ -108,7 +112,7 @@ PEM;
         );
     }
 
-    private static function certificate(ServiceProviderKeyUsage $usage): string
+    private static function certificate(KeyUsage $usage): string
     {
         return SelfSignedCertificate::build(
             'auth.clavia.test SAML SP',

@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Configuration\Settings;
@@ -43,6 +44,9 @@ final class RotateSigningKeyFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
+        /** @var SigningKeyCertificates $certificates */
+        $certificates = $container->get(SigningKeyCertificates::class);
+
         return new RotateSigningKey(
             $keys,
             $transactions,
@@ -50,6 +54,7 @@ final class RotateSigningKeyFactory
             $algorithm,
             RotateSigningKey::grace($longest),
             $events,
+            $certificates,
         );
     }
 }

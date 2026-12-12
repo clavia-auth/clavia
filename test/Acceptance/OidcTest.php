@@ -174,6 +174,28 @@ final class OidcTest extends AcceptanceTestCase
         );
     }
 
+    public function testEachPublishedKeyCarriesItsCertificate(): void
+    {
+        // The key installed before the test has none yet, as after an upgrade: it is certified on demand.
+        $keys = $this->jwksKeys();
+
+        self::assertCount(1, $keys);
+        $der = self::assertCertifiesItsKey($keys[0]);
+        self::assertSame($der, self::assertCertifiesItsKey($this->jwksKeys()[0]), 'Built once, then kept.');
+    }
+
+    public function testARotatedKeyKeepsItsCertificateAndTheNewOneHasItsOwn(): void
+    {
+        $before = self::assertCertifiesItsKey($this->jwksKeys()[0]);
+
+        $this->container()->get(RotateSigningKey::class)();
+
+        $keys = $this->jwksKeys();
+        self::assertCount(2, $keys);
+        self::assertNotSame($before, self::assertCertifiesItsKey($keys[0]));
+        self::assertSame($before, self::assertCertifiesItsKey($keys[1]), 'A relying party that pinned it finds it.');
+    }
+
     public function testPrivateKeyIsStoredEncrypted(): void
     {
         // A database backup alone must not yield the signing key.
@@ -618,6 +640,19 @@ final class OidcTest extends AcceptanceTestCase
             '/oidc/userinfo',
             ['Authorization' => 'Bearer ' . $accessToken],
         );
+    }
+
+    /** @return list<array<array-key, mixed>> */
+    private function jwksKeys(): array
+    {
+        $keys = self::json($this->get('/oidc/jwks.json'))['keys'];
+        self::assertIsArray($keys);
+
+        return array_map(static function (mixed $key): array {
+            self::assertIsArray($key);
+
+            return $key;
+        }, array_values($keys));
     }
 
     /** @return list<string> */

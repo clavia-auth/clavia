@@ -11,18 +11,21 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Oidc\Keys;
 
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Domain\Oidc\SigningKey;
 use Clavia\Domain\Shared\Clock;
 
 /**
- * Every signing key, newest first, with its place in the rotation: `clavia keys:list`.
+ * Every signing key, newest first, with its place in the rotation and its certificate: `clavia keys:list`, and
+ * `GET /api/v1/signing-keys`. Asking for the active key's certificate builds it if it has none yet.
  */
 final readonly class ListSigningKeys
 {
     public function __construct(
         private SigningKeyStore $keys,
         private Clock $clock,
+        private SigningKeyCertificates $certificates,
     ) {
     }
 
@@ -32,7 +35,11 @@ final readonly class ListSigningKeys
         $now = $this->clock->now();
 
         return array_map(
-            static fn (SigningKey $key): ListedSigningKey => new ListedSigningKey($key, $key->isPublishedAt($now)),
+            fn (SigningKey $key): ListedSigningKey => new ListedSigningKey(
+                $key,
+                $key->isPublishedAt($now),
+                $this->certificates->of($key->publicJwk),
+            ),
             $this->keys->all(),
         );
     }

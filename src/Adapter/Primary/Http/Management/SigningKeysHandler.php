@@ -27,8 +27,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * (`rotateSigningKey`): what `clavia keys:list` and `keys:rotate` do, for the `postgres`
  * backend, whose keys this server keeps.
  *
- * A key is described by its `kid`, algorithm and place in the rotation, never by its material:
- * the private key never leaves the signing backend, and the public one is the JWKS's to publish.
+ * A key is described by its `kid`, algorithm, place in the rotation and self-signed certificate,
+ * never by private material: the private key never leaves the signing backend, and the certificate
+ * holds only the public key, which the JWKS publishes anyway.
  * Any other backend keeps its keys at the provider, where they are rotated; both operations
  * answer `409` there, and the use cases are not even built (they would need a key store this
  * server does not have).

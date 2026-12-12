@@ -6,6 +6,20 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **A certificate for each token signing key** (#364). Every signing key now has a self-signed X.509
+  certificate, for relying parties and gateways that verify with a certificate rather than a JWK. The
+  JWKS carries it as `x5c`, with `x5t#S256`; `GET /api/v1/signing-keys` lists it as `certificate` (DER,
+  base64) with `certificate_sha1`, `certificate_sha256` and `certificate_valid_until`, and so does the
+  rotation's answer. It is built the first time it is needed while the key signs, through the signing
+  backend, KMS keys included, and never changes afterwards.
+
+**Upgrading**:
+- **Migration `0060`** runs on start: a table for the certificates. The active key is certified the first
+  time the JWKS is served. A key already retired keeps no certificate: it can no longer sign one, and
+  leaves the JWKS when its tokens expire.
+
 ## [0.9.0] - 2026-12-12
 
 **User grants: which applications may act for people on an API, and how far**

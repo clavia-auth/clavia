@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Secondary\Saml\Postgres;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Timestamp;
+use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
 use Clavia\Application\Port\Saml\ServiceProviderKeyStore;
 use Clavia\Application\Port\SecretCipher;
@@ -85,7 +86,7 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
                 $issuer,
                 $signingPublic,
                 $signingPublic,
-                ServiceProviderKeyUsage::Signing,
+                KeyUsage::SigningAndCertificates,
                 $this->serial(),
                 $now,
                 $until,
@@ -103,7 +104,7 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
                 $issuer,
                 self::publicPem($encryptionKey),
                 $signingPublic,
-                ServiceProviderKeyUsage::Encryption,
+                KeyUsage::Encryption,
                 $this->serial(),
                 $now,
                 $until,

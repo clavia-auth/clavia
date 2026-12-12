@@ -14,8 +14,11 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Configuration\Settings;
 use LogicException;
 
-/** The sign-in host, as the service provider's certificates name it (`CN=<host> SAML SP`). */
-final class SamlServiceProviderHost
+/**
+ * The issuer's host, which this server's certificates are named by: `CN=<host> SAML SP` for the SAML
+ * service provider's keys, `CN=<host>` for the token signing keys'.
+ */
+final class IssuerHost
 {
     private function __construct()
     {

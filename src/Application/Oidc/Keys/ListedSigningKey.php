@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Oidc\Keys;
 
 use Clavia\Domain\Oidc\SigningKey;
+use Clavia\Domain\Oidc\SigningKeyCertificate;
 
 /**
  * A signing key as `clavia keys:list` reports it.
@@ -19,11 +20,14 @@ use Clavia\Domain\Oidc\SigningKey;
 final readonly class ListedSigningKey
 {
     /**
-     * @param bool $published Whether the key is in the JWKS right now.
+     * @param bool                       $published   Whether the key is in the JWKS right now.
+     * @param SigningKeyCertificate|null $certificate Its certificate; null for a key retired before it was given
+     *                                                one.
      */
     public function __construct(
         public SigningKey $key,
         public bool $published,
+        public ?SigningKeyCertificate $certificate = null,
     ) {
     }
 }
