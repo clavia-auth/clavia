@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\GenerateSigningKeyCommand;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Psr\Container\ContainerInterface;
 
 final class GenerateSigningKeyCommandFactory
@@ -22,6 +23,9 @@ final class GenerateSigningKeyCommandFactory
         /** @var GenerateSigningKey $useCase */
         $useCase = $container->get(GenerateSigningKey::class);
 
-        return new GenerateSigningKeyCommand($useCase);
+        /** @var PrepareNextSigningKey $prepare */
+        $prepare = $container->get(PrepareNextSigningKey::class);
+
+        return new GenerateSigningKeyCommand($useCase, $prepare);
     }
 }

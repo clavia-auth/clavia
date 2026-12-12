@@ -58,6 +58,31 @@ final class RemoteTokenSignerTest extends TestCase
         ));
     }
 
+    public function testTheActiveKeySignsItsOwnCertificateAndNothingButADerSequenceThatWay(): void
+    {
+        $signer = $this->signer(new LocalSigningKey('local:2'));
+        $tbs = "\x30\x03\x02\x01\x01";
+
+        $signature = $signer->signCertificate($signer->activeKey(), $tbs);
+
+        self::assertTrue(new RS256()->verify(new JWK(TestSigningKeys::publicJwk(1)->toArray()), $tbs, $signature));
+        self::assertNull($signer->nextKey(), 'A remote backend names no next key yet (#370).');
+        $refused = 0;
+        foreach (
+            [
+                [$signer->activeKey(), 'eyJhbGciOiJSUzI1NiJ9.e30'],
+                [new SigningKeyReference(new LocalHsm(2)->kid(), SigningAlgorithm::RS256), $tbs],
+            ] as [$key, $input]
+        ) {
+            try {
+                $_ = $signer->signCertificate($key, $input);
+            } catch (SigningFailed) {
+                ++$refused;
+            }
+        }
+        self::assertSame(2, $refused, 'Neither a JWS signing input, nor a retired key.');
+    }
+
     public function testTheActiveKeyIsPublishedFirstThenEachRetiredOne(): void
     {
         $signer = $this->signer(new LocalSigningKey('local:2'), new LocalSigningKey('local:3'));

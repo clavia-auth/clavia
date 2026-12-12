@@ -57,9 +57,44 @@ final class SigningKeyTest extends TestCase
         self::assertEquals($this->at('11:01:00'), $key->publishedUntil());
     }
 
+    public function testANextKeyIsPublishedFromTheStartAndSignsOnlyOncePromoted(): void
+    {
+        $key = SigningKey::prepare(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+
+        self::assertTrue($key->isNext());
+        self::assertFalse($key->isActive());
+        self::assertNull($key->activatedAt());
+        self::assertTrue($key->isPublishedAt($this->at('10:00:00')), 'Relying parties can add it before it signs.');
+
+        $key->retire($this->at('10:30:00'), 60);
+        self::assertTrue($key->isNext(), 'Only the active key retires: a next key has never signed.');
+
+        $key->promote($this->at('11:00:00'));
+        self::assertTrue($key->isActive());
+        self::assertEquals($this->at('11:00:00'), $key->activatedAt());
+        self::assertEquals($this->at('10:00:00'), $key->createdAt);
+    }
+
+    public function testOnlyTheNextKeyIsPromoted(): void
+    {
+        $active = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+
+        $this->expectException(\LogicException::class);
+
+        $active->promote($this->at('11:00:00'));
+    }
+
+    public function testAKeyCreatedActiveWasActivatedWhenItWasCreated(): void
+    {
+        $key = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+
+        self::assertEquals($this->at('10:00:00'), $key->activatedAt());
+    }
+
     #[DataProvider('contradictions')]
     public function testStoredDatesMustAgreeWithTheStatus(
         SigningKeyStatus $status,
+        ?string $activatedAt,
         ?string $retiredAt,
         ?string $publishedUntil,
     ): void {
@@ -69,18 +104,23 @@ final class SigningKeyTest extends TestCase
             TestSigningKeys::publicJwk(),
             $status,
             $this->at('10:00:00'),
+            $activatedAt === null ? null : $this->at($activatedAt),
             $retiredAt === null ? null : $this->at($retiredAt),
             $publishedUntil === null ? null : $this->at($publishedUntil),
         );
     }
 
-    /** @return iterable<string, array{SigningKeyStatus, string|null, string|null}> */
+    /** @return iterable<string, array{SigningKeyStatus, string|null, string|null, string|null}> */
     public static function contradictions(): iterable
     {
-        yield 'an active key with a retirement' => [SigningKeyStatus::Active, '11:00:00', null];
-        yield 'an active key with a publication end' => [SigningKeyStatus::Active, null, '12:00:00'];
-        yield 'a retired key with neither date' => [SigningKeyStatus::Retired, null, null];
-        yield 'a retired key with no publication end' => [SigningKeyStatus::Retired, '11:00:00', null];
+        yield 'a next key that was activated' => [SigningKeyStatus::Next, '10:00:00', null, null];
+        yield 'a next key with a retirement' => [SigningKeyStatus::Next, null, '11:00:00', '12:00:00'];
+        yield 'an active key never activated' => [SigningKeyStatus::Active, null, null, null];
+        yield 'an active key with a retirement' => [SigningKeyStatus::Active, '10:00:00', '11:00:00', null];
+        yield 'an active key with a publication end' => [SigningKeyStatus::Active, '10:00:00', null, '12:00:00'];
+        yield 'a retired key with neither date' => [SigningKeyStatus::Retired, '10:00:00', null, null];
+        yield 'a retired key with no publication end' => [SigningKeyStatus::Retired, '10:00:00', '11:00:00', null];
+        yield 'a retired key never activated' => [SigningKeyStatus::Retired, null, '11:00:00', '12:00:00'];
     }
 
     private function at(string $time): DateTimeImmutable

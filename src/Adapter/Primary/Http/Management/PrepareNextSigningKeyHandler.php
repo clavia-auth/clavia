@@ -1,0 +1,58 @@
+<?php
+
+/**
+ * This file is part of Clavia, an open-source OAuth 2.1 / OpenID Connect authorization server.
+ *
+ * @license   BSD-3-Clause — see the LICENSE file distributed with this source code.
+ * @copyright Copyright (c) 2026 Phayne Limited. (https://phayne.io)
+ */
+
+declare(strict_types=1);
+
+namespace Clavia\Adapter\Primary\Http\Management;
+
+use Clavia\Application\Management\Conflict;
+use Clavia\Application\Oidc\Keys\NextSigningKeyAlreadyPrepared;
+use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
+use Clavia\Application\Port\EncryptionUnavailable;
+use Fig\Http\Message\StatusCodeInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+/**
+ * `POST /api/v1/signing-keys/next` (`prepareNextSigningKey`): a next key for a server that has none,
+ * as `clavia keys:generate --next` makes (docs/design/signing-key-rotation.md §5.1.1). `409` when there
+ * is one already, and where the keys are the provider's, as for the other signing key operations.
+ */
+final readonly class PrepareNextSigningKeyHandler implements RequestHandlerInterface
+{
+    /**
+     * @param PrepareNextSigningKey|null $prepare Null when the keys are the provider's.
+     */
+    public function __construct(
+        private ?PrepareNextSigningKey $prepare,
+        private ManagementResponder $responder,
+    ) {
+    }
+
+    #[\Override]
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        if ($this->prepare === null) {
+            throw new Conflict('This deployment keeps its signing keys at the provider: name the next one there.');
+        }
+
+        try {
+            $prepared = ($this->prepare)();
+        } catch (NextSigningKeyAlreadyPrepared $already) {
+            throw new Conflict($already->getMessage(), previous: $already);
+        } catch (EncryptionUnavailable $unavailable) {
+            return $this->responder->problem(
+                new Problem(StatusCodeInterface::STATUS_SERVICE_UNAVAILABLE, $unavailable->getMessage()),
+            );
+        }
+
+        return $this->responder->json(ManagementViews::signingKey($prepared), StatusCodeInterface::STATUS_CREATED);
+    }
+}

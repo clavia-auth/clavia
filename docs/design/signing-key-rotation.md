@@ -1,6 +1,6 @@
 # Design: signing key rotation, a next key and revocation
 
-**Status:** proposed · **Date:** 2026-12-12 · **Issues:** clavia-auth/clavia#362 (a next key),
+**Status:** agreed · **Date:** 2026-12-12 · **Issues:** clavia-auth/clavia#362 (a next key),
 clavia-auth/clavia#363 (rotate and revoke), and the dashboard's clavia-auth/clavia-dashboard#125 ·
 **Specifications:** RFC 7517 §5 (JWK Set), OpenID Connect Core 1.0 §10.1.1 (rotation of asymmetric
 signing keys), RFC 9068 (JWT access tokens), RFC 7662 (introspection)

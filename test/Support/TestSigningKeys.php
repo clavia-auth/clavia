@@ -82,8 +82,9 @@ final class TestSigningKeys
 
         $database->execute(
             <<<'SQL'
-                INSERT INTO oidc_signing_keys (kid, algorithm, private_key_encrypted, public_jwk, status, created_at)
-                VALUES (:kid, :algorithm, :sealed, CAST(:public_jwk AS jsonb), 'active', :created_at)
+                INSERT INTO oidc_signing_keys (
+                    kid, algorithm, private_key_encrypted, public_jwk, status, created_at, activated_at
+                ) VALUES (:kid, :algorithm, :sealed, CAST(:public_jwk AS jsonb), 'active', :created_at, :created_at)
                 SQL,
             [
                 'kid' => $key->kid(),

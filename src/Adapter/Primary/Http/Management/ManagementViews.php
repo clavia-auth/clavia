@@ -495,6 +495,7 @@ final class ManagementViews
     public static function signingKey(ListedSigningKey $listed): array
     {
         $key = $listed->key;
+        $activatedAt = $key->activatedAt();
         $retiredAt = $key->retiredAt();
         $until = $key->publishedUntil();
 
@@ -506,6 +507,7 @@ final class ManagementViews
             'status' => $key->status()->value,
             'published' => $listed->published,
             'created_at' => self::instant($key->createdAt),
+            'activated_at' => $activatedAt === null ? null : self::instant($activatedAt),
             'retired_at' => $retiredAt === null ? null : self::instant($retiredAt),
             'published_until' => $until === null ? null : self::instant($until),
             'certificate' => $certificate?->base64(),
@@ -516,8 +518,8 @@ final class ManagementViews
     }
 
     /**
-     * What a rotation did: the key that signs now, and the one it replaced, which stays published
-     * for the grace period.
+     * What a rotation did: the key that signs now, the one it replaced, which stays published for the
+     * grace period, and the new next key.
      *
      * @return array<string, mixed>
      */
@@ -528,6 +530,7 @@ final class ManagementViews
             'retired' => $rotation->retired === null
                 ? null
                 : self::signingKey(new ListedSigningKey($rotation->retired, true, $rotation->retiredCertificate)),
+            'next' => self::signingKey(new ListedSigningKey($rotation->next, true, $rotation->nextCertificate)),
         ];
     }
 

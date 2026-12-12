@@ -109,8 +109,11 @@ Every token is signed through the backend `CLAVIA_SIGNING_BACKEND` names.
 - With a KMS: create a new key version and make it `CLAVIA_SIGNING_KEY_REF`. List the old one in
   `CLAVIA_SIGNING_RETIRED_KEY_REFS` until every token it signed has expired, at least the longest
   token lifetime plus the JWKS cache's hour.
-- With postgres: run `bin/clavia keys:rotate`. It keeps the old key published for that long by
-  itself.
+- With postgres: run `bin/clavia keys:rotate`. It promotes the **next key**, which has been in the
+  JWKS since it was made, keeps the old key published for that long by itself, and makes a new next
+  key. Give relying parties that pin keys or certificates the next key ahead of time
+  (`bin/clavia keys:list`, or its certificate from the dashboard). A server upgraded from a release
+  without next keys has none until you run `bin/clavia keys:generate --next`.
 
 **Certificates.** Each key gets a self-signed X.509 certificate, published in the JWKS (`x5c`) and
 listed by the Management API with its fingerprints, for relying parties that are configured with a

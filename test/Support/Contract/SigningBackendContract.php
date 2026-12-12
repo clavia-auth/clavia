@@ -177,6 +177,88 @@ trait SigningBackendContract
         $_ = $this->signer()->sign($reference, 'header.payload');
     }
 
+    #[Test]
+    public function aNextKeyIsPublishedAfterTheActiveKeyAndSignsOnlyItsOwnCertificate(): void
+    {
+        $active = $this->created();
+        $next = $this->prepared();
+
+        self::assertSame($active->kid(), $this->signer()->activeKey()->kid, 'The active key still signs.');
+        $reference = $this->signer()->nextKey();
+        self::assertNotNull($reference);
+        self::assertSame($next->kid(), $reference->kid);
+        self::assertSame(
+            [$active->kid(), $next->kid()],
+            array_map(static fn (PublicJwk $jwk): string => $jwk->kid, $this->signer()->publicKeys()),
+            'Published from the start, after the active key.',
+        );
+        self::assertSame($next->kid(), ($this->store()->all()[0] ?? null)?->kid(), 'Listed first.');
+        self::assertSame(
+            $next->kid(),
+            $this->transactional(fn (): ?SigningKey => $this->store()->lockNext())?->kid(),
+        );
+
+        // Its own certificate, a DER SEQUENCE: what a relying party pins before the next rotation.
+        $tbs = "\x30\x03\x02\x01\x01";
+        $published = $this->signer()->publicKeys()[1] ?? null;
+        self::assertNotNull($published);
+        self::assertTrue(self::verifies($published, $tbs, $this->signer()->signCertificate($reference, $tbs)));
+
+        $refused = [];
+        foreach (
+            [
+                'a token' => fn (): string => $this->signer()->sign($reference, 'header.payload'),
+                'a JWS signing input passed as a certificate' => fn (): string
+                    => $this->signer()->signCertificate($reference, 'header.payload'),
+            ] as $what => $attempt
+        ) {
+            try {
+                $attempt();
+            } catch (SigningFailed) {
+                $refused[] = $what;
+            }
+        }
+        self::assertSame(['a token', 'a JWS signing input passed as a certificate'], $refused);
+    }
+
+    #[Test]
+    public function aPromotedNextKeyIsTheOneThatSigns(): void
+    {
+        $old = $this->created();
+        $next = $this->prepared();
+
+        $this->transactional(function (): void {
+            $active = $this->store()->lockActive();
+            $promoted = $this->store()->lockNext();
+            self::assertNotNull($active);
+            self::assertNotNull($promoted);
+            $active->retire($this->clock()->now(), 3600);
+            $this->store()->save($active);
+            $promoted->promote($this->clock()->now());
+            $this->store()->save($promoted);
+        });
+
+        $reference = $this->signer()->activeKey();
+        self::assertSame($next->kid(), $reference->kid);
+        self::assertNull($this->signer()->nextKey());
+        $published = $this->signer()->publicKeys();
+        self::assertSame(
+            [$next->kid(), $old->kid()],
+            array_map(static fn (PublicJwk $jwk): string => $jwk->kid, $published),
+        );
+        $signature = $this->signer()->sign($reference, 'header.payload');
+        self::assertTrue(self::verifies($published[0], 'header.payload', $signature));
+        self::assertEquals($this->clock()->now(), ($this->store()->all()[0] ?? null)?->activatedAt());
+    }
+
+    private function prepared(): SigningKey
+    {
+        return $this->transactional(fn (): SigningKey => $this->store()->prepare(
+            SigningAlgorithm::RS256,
+            $this->clock()->now(),
+        ));
+    }
+
     private function created(): SigningKey
     {
         return $this->transactional(fn (): SigningKey => $this->store()->create(

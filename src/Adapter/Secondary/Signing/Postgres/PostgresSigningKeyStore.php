@@ -46,6 +46,22 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
     #[\Override]
     public function create(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey
     {
+        return $this->generate($algorithm, static fn (PublicJwk $jwk): SigningKey => SigningKey::activate($jwk, $now));
+    }
+
+    #[\Override]
+    public function prepare(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey
+    {
+        return $this->generate($algorithm, static fn (PublicJwk $jwk): SigningKey => SigningKey::prepare($jwk, $now));
+    }
+
+    /**
+     * Generate a pair, describe it with `$describe`, seal the private half and record the key.
+     *
+     * @param \Closure(PublicJwk): SigningKey $describe
+     */
+    private function generate(SigningAlgorithm $algorithm, \Closure $describe): SigningKey
+    {
         $pair = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => self::RSA_BITS]);
         if ($pair === false || ! openssl_pkey_export($pair, $privatePem)) {
             throw new RuntimeException('OpenSSL could not generate a key pair: ' . (string) openssl_error_string());
@@ -58,7 +74,7 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
             throw new RuntimeException('OpenSSL did not describe the RSA key it generated.');
         }
 
-        $key = SigningKey::activate(PublicJwk::rsa($rsa['n'], $rsa['e'], $algorithm), $now);
+        $key = $describe(PublicJwk::rsa($rsa['n'], $rsa['e'], $algorithm));
 
         // Sealed before anything is written: if the cipher is unavailable, nothing is.
         $sealed = $this->cipher->encrypt($privatePem, $key->kid());
@@ -66,10 +82,11 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
         $this->database->execute(
             <<<'SQL'
                 INSERT INTO oidc_signing_keys (
-                    kid, algorithm, private_key_encrypted, public_jwk, status, created_at, retired_at, published_until
+                    kid, algorithm, private_key_encrypted, public_jwk, status, created_at, activated_at, retired_at,
+                    published_until
                 ) VALUES (
                     :kid, :algorithm, :private_key_encrypted, CAST(:public_jwk AS jsonb), :status, :created_at,
-                    NULL, NULL
+                    :activated_at, NULL, NULL
                 )
                 SQL,
             [
@@ -79,6 +96,7 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
                 'public_jwk' => Jsonb::encode($key->publicJwk->toArray()),
                 'status' => $key->status()->value,
                 'created_at' => Timestamp::toDatabase($key->createdAt),
+                'activated_at' => Timestamp::toDatabaseOrNull($key->activatedAt()),
             ],
         );
 
@@ -100,17 +118,33 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
     }
 
     #[\Override]
+    public function lockNext(): ?SigningKey
+    {
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('The next signing key can only be locked inside a transaction.');
+        }
+
+        $row = $this->database->fetchOne(
+            'SELECT ' . SigningKeyRow::COLUMNS . " FROM oidc_signing_keys WHERE status = 'next' FOR UPDATE",
+        );
+
+        return $row === null ? null : SigningKeyRow::hydrate($row);
+    }
+
+    #[\Override]
     public function save(SigningKey $key): void
     {
         $this->database->execute(
             <<<'SQL'
                 UPDATE oidc_signing_keys
-                SET status = :status, retired_at = :retired_at, published_until = :published_until
+                SET status = :status, activated_at = :activated_at, retired_at = :retired_at,
+                    published_until = :published_until
                 WHERE kid = :kid
                 SQL,
             [
                 'kid' => $key->kid(),
                 'status' => $key->status()->value,
+                'activated_at' => Timestamp::toDatabaseOrNull($key->activatedAt()),
                 'retired_at' => Timestamp::toDatabaseOrNull($key->retiredAt()),
                 'published_until' => Timestamp::toDatabaseOrNull($key->publishedUntil()),
             ],

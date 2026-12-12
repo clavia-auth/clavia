@@ -20,20 +20,20 @@ use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\Clock;
 
 /**
- * Replace the active signing key: `clavia keys:rotate`.
+ * Replace the active signing key: `clavia keys:rotate`, `POST /api/v1/signing-keys/rotate`
+ * (docs/design/signing-key-rotation.md §5.1).
  *
- * The new key signs from the moment the transaction commits; the outgoing one stops
- * signing at the same moment and stays in the JWKS for the grace period, so every token
- * it signed keeps verifying until it expires. Both keys are published together, so a
- * relying party that refetches the JWKS on an unknown `kid` (OIDC Core §10.1.1) finds
- * the new one straight away.
+ * The next key takes over from the moment the transaction commits, so a relying party that pinned it
+ * ahead of time already has it; the outgoing key stops signing at the same moment and stays in the
+ * JWKS for the grace period, so every token it signed keeps verifying until it expires; and a new next
+ * key is made, published at once. On a server with no next key yet, a fresh key takes over instead, as
+ * a relying party that refetches the JWKS on an unknown `kid` (OIDC Core §10.1.1) expects.
  *
- * The active key is locked first: two rotations at once cannot both retire it, and the
- * database refuses a second active key besides.
+ * The active key, then the next key, are locked first: two rotations at once cannot both retire one
+ * or promote the other, and the database refuses a second active or next key besides.
  *
- * The new key is certified as soon as it signs, once the transaction has committed: a key signs only
- * while it is active, so one rotated away again before anything asked for its certificate would never
- * get one.
+ * The keys' certificates are asked for once the transaction has committed: the new next key's is
+ * built then, and the new active key's already was if anything asked while it was next.
  */
 final readonly class RotateSigningKey
 {
@@ -73,22 +73,33 @@ final readonly class RotateSigningKey
             $now = $this->clock->now();
 
             $outgoing = $this->keys->lockActive();
+            $incoming = $this->keys->lockNext();
             if ($outgoing !== null) {
                 $outgoing->retire($now, $this->graceSeconds);
                 $this->keys->save($outgoing);
             }
 
-            $incoming = $this->keys->create($this->algorithm, $now);
-            $this->events->dispatch(new SigningKeyRotated($incoming, $outgoing));
+            // The key relying parties have seen published takes over; with none (a server upgraded
+            // before next keys existed), a fresh key does, at once, as rotations always did.
+            if ($incoming !== null) {
+                $incoming->promote($now);
+                $this->keys->save($incoming);
+            } else {
+                $incoming = $this->keys->create($this->algorithm, $now);
+            }
+            $next = $this->keys->prepare($this->algorithm, $now);
+            $this->events->dispatch(new SigningKeyRotated($incoming, $outgoing, $next));
 
-            return new Rotation($incoming, $outgoing);
+            return new Rotation($incoming, $outgoing, $next);
         });
 
         return new Rotation(
             $rotation->active,
             $rotation->retired,
+            $rotation->next,
             $this->certificates->of($rotation->active->publicJwk),
             $rotation->retired === null ? null : $this->certificates->of($rotation->retired->publicJwk),
+            $this->certificates->of($rotation->next->publicJwk),
         );
     }
 }

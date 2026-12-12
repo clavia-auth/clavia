@@ -23,10 +23,16 @@ use Clavia\Domain\Oidc\SigningKeyStatus;
  */
 final class SigningKeyRow
 {
-    public const string COLUMNS = 'public_jwk, status, created_at, retired_at, published_until';
+    public const string COLUMNS = 'public_jwk, status, created_at, activated_at, retired_at, published_until';
 
-    /** The active key first, then the others newest first. */
-    public const string ORDER = "ORDER BY status = 'active' DESC, created_at DESC, kid";
+    /** The order the rotation moves keys in: the next key, the active key, then the others newest first. */
+    public const string ORDER = "ORDER BY status = 'next' DESC, status = 'active' DESC, created_at DESC, kid";
+
+    /**
+     * The JWKS's order: the active key first (a library given a token without `kid` may take the first
+     * key), then the next key, then the others newest first.
+     */
+    public const string PUBLISHED_ORDER = "ORDER BY status = 'active' DESC, status = 'next' DESC, created_at DESC, kid";
 
     private function __construct()
     {
@@ -38,13 +44,14 @@ final class SigningKeyRow
     public static function hydrate(array $row): SigningKey
     {
         /**
-         * @var array{public_jwk: string, status: string, created_at: string, retired_at: string|null,
-         *            published_until: string|null} $row
+         * @var array{public_jwk: string, status: string, created_at: string, activated_at: string|null,
+         *            retired_at: string|null, published_until: string|null} $row
          */
         return SigningKey::reconstitute(
             PublicJwk::fromArray(Jsonb::decodeObject($row['public_jwk'])),
             SigningKeyStatus::from($row['status']),
             Timestamp::fromDatabase($row['created_at']),
+            Timestamp::fromDatabaseOrNull($row['activated_at']),
             Timestamp::fromDatabaseOrNull($row['retired_at']),
             Timestamp::fromDatabaseOrNull($row['published_until']),
         );

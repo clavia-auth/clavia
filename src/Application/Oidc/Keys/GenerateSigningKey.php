@@ -27,7 +27,8 @@ use Clavia\Domain\Shared\Clock;
  * rotation keeps the outgoing key published; "generate" doing it silently would
  * withdraw a key that live tokens still name.
  *
- * The key is certified as soon as it signs, as a rotation's is ({@see RotateSigningKey}).
+ * A next key is made beside it, published to be promoted by the first rotation
+ * (docs/design/signing-key-rotation.md). Both are certified once the transaction has committed.
  */
 final readonly class GenerateSigningKey
 {
@@ -46,20 +47,30 @@ final readonly class GenerateSigningKey
      */
     public function __invoke(): SigningKey
     {
-        /** @var SigningKey $key */
-        $key = $this->transactions->transactional(function (): SigningKey {
+        /** @var array{SigningKey, SigningKey|null} $made */
+        $made = $this->transactions->transactional(function (): array {
             $active = $this->keys->lockActive();
             if ($active !== null) {
                 throw SigningKeyAlreadyActive::for($active);
             }
 
-            $key = $this->keys->create($this->algorithm, $this->clock->now());
+            $now = $this->clock->now();
+            $key = $this->keys->create($this->algorithm, $now);
             $this->events->dispatch(new SigningKeyCreated($key));
+            $next = null;
+            if ($this->keys->lockNext() === null) {
+                $next = $this->keys->prepare($this->algorithm, $now);
+                $this->events->dispatch(new SigningKeyCreated($next));
+            }
 
-            return $key;
+            return [$key, $next];
         });
-        // Its certificate is kept, for the JWKS and the Management API to read.
+        [$key, $next] = $made;
+        // The certificates are kept, for the JWKS and the Management API to read.
         $this->certificates->of($key->publicJwk);
+        if ($next !== null) {
+            $this->certificates->of($next->publicJwk);
+        }
 
         return $key;
     }
