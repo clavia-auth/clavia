@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support;
 
+use Clavia\Domain\Shared\Base64Url;
 use Fig\Http\Message\StatusCodeInterface;
 use Jose\Component\Core\AlgorithmManager;
 use Jose\Component\Core\JWKSet;
@@ -88,5 +89,37 @@ trait OidcFixtures
         $claims = json_decode((string) $jws->getPayload(), true, flags: JSON_THROW_ON_ERROR);
 
         return ['header' => $jws->getSignature(0)->getProtectedHeader(), 'claims' => $claims];
+    }
+
+    /**
+     * A JWK's `x5c` read as RFC 7517 §4.7 asks: one certificate, holding the JWK's own key, and self-signed
+     * by it; its `x5t#S256` the SHA-256 of its DER (§4.9).
+     *
+     * @param array<array-key, mixed> $jwk
+     *
+     * @return string The certificate's DER.
+     */
+    protected static function assertCertifiesItsKey(array $jwk): string
+    {
+        $chain = $jwk['x5c'] ?? null;
+        self::assertIsArray($chain, 'The key carries no certificate.');
+        self::assertCount(1, $chain);
+        $encoded = $chain[0] ?? null;
+        self::assertIsString($encoded);
+        $der = base64_decode($encoded, true);
+        self::assertIsString($der);
+        $pem = "-----BEGIN CERTIFICATE-----\n" . chunk_split(base64_encode($der), 64, "\n")
+            . "-----END CERTIFICATE-----\n";
+        $held = openssl_pkey_get_public($pem);
+        self::assertNotFalse($held);
+        /** @var array{key: string, rsa: array{n: string, e: string}}|false $details */
+        $details = openssl_pkey_get_details($held);
+        self::assertIsArray($details);
+        self::assertSame($jwk['n'] ?? null, Base64Url::encode(ltrim($details['rsa']['n'], "\0")));
+        self::assertSame($jwk['e'] ?? null, Base64Url::encode(ltrim($details['rsa']['e'], "\0")));
+        self::assertSame(1, openssl_x509_verify($pem, $details['key']), 'Signed by the key it holds.');
+        self::assertSame(Base64Url::encode(hash('sha256', $der, true)), $jwk['x5t#S256'] ?? null);
+
+        return $der;
     }
 }

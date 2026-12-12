@@ -20,6 +20,7 @@ use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemorySigningKeyCertificates;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use PHPUnit\Framework\TestCase;
@@ -88,7 +89,7 @@ final class SigningKeyCommandsTest extends TestCase
         $this->rotate()->execute([]);
         $this->clock->advance(3600);
 
-        $tester = new CommandTester(new ListSigningKeysCommand(new ListSigningKeys($this->keys, $this->clock)));
+        $tester = $this->list();
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         $display = $tester->getDisplay(true);
@@ -102,10 +103,17 @@ final class SigningKeyCommandsTest extends TestCase
 
     public function testListWithNoKeySaysHowToCreateOne(): void
     {
-        $tester = new CommandTester(new ListSigningKeysCommand(new ListSigningKeys($this->keys, $this->clock)));
+        $tester = $this->list();
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertStringContainsString('Run `clavia keys:generate`', $tester->getDisplay(true));
+    }
+
+    private function list(): CommandTester
+    {
+        return new CommandTester(new ListSigningKeysCommand(
+            new ListSigningKeys($this->keys, $this->clock, new InMemorySigningKeyCertificates($this->keys)),
+        ));
     }
 
     private function generate(): CommandTester
@@ -117,6 +125,7 @@ final class SigningKeyCommandsTest extends TestCase
                 $this->clock,
                 SigningAlgorithm::RS256,
                 new InMemoryDomainEvents(),
+                new InMemorySigningKeyCertificates($this->keys),
             ),
         ));
     }
@@ -130,6 +139,7 @@ final class SigningKeyCommandsTest extends TestCase
             SigningAlgorithm::RS256,
             3600,
             new InMemoryDomainEvents(),
+            new InMemorySigningKeyCertificates($this->keys),
         )));
     }
 }

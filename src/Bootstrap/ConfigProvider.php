@@ -171,6 +171,7 @@ use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 use Clavia\Adapter\Secondary\Signing\Jose\JoseSignatureVerifier;
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
+use Clavia\Adapter\Secondary\Signing\X509\SigningKeyCertificateStore;
 use Clavia\Adapter\Secondary\System\AfterResponseTasks;
 use Clavia\Adapter\Secondary\System\SystemClock;
 use Clavia\Adapter\Secondary\System\SystemRandomSource;
@@ -434,6 +435,7 @@ use Clavia\Application\Port\SchemaMigrator;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\SignatureVerifier;
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Port\TransactionManager;
@@ -942,6 +944,8 @@ final class ConfigProvider
                     AttemptCounter::class => Container\AttemptCounterFactory::class,
                     NonceRegistry::class => Container\NonceRegistryFactory::class,
                     TokenSigner::class => Container\TokenSignerFactory::class,
+                    SigningKeyCertificates::class => Container\SigningKeyCertificatesFactory::class,
+                    SigningKeyCertificateStore::class => Container\SigningKeyCertificateStoreFactory::class,
                     AuditLog::class => Container\AuditLogFactory::class,
                     Audit::class => Container\AuditFactory::class,
                     AuthenticationTrail::class => Container\AuthenticationTrailFactory::class,

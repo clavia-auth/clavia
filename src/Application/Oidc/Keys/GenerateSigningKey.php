@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Oidc\Keys;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Oidc\Event\SigningKeyCreated;
@@ -25,6 +26,8 @@ use Clavia\Domain\Shared\Clock;
  * Refuses when a key is already active. Replacing an active key is a rotation, and a
  * rotation keeps the outgoing key published; "generate" doing it silently would
  * withdraw a key that live tokens still name.
+ *
+ * The key is certified as soon as it signs, as a rotation's is ({@see RotateSigningKey}).
  */
 final readonly class GenerateSigningKey
 {
@@ -34,6 +37,7 @@ final readonly class GenerateSigningKey
         private Clock $clock,
         private SigningAlgorithm $algorithm,
         private DomainEvents $events,
+        private SigningKeyCertificates $certificates,
     ) {
     }
 
@@ -42,8 +46,8 @@ final readonly class GenerateSigningKey
      */
     public function __invoke(): SigningKey
     {
-        /** @var SigningKey */
-        return $this->transactions->transactional(function (): SigningKey {
+        /** @var SigningKey $key */
+        $key = $this->transactions->transactional(function (): SigningKey {
             $active = $this->keys->lockActive();
             if ($active !== null) {
                 throw SigningKeyAlreadyActive::for($active);
@@ -54,5 +58,9 @@ final readonly class GenerateSigningKey
 
             return $key;
         });
+        // Its certificate is kept, for the JWKS and the Management API to read.
+        $this->certificates->of($key->publicJwk);
+
+        return $key;
     }
 }

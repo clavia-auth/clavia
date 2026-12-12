@@ -13,15 +13,16 @@ namespace ClaviaTest\Unit\Application\Oidc;
 
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
+use Clavia\Application\Oidc\Keys\PublishedSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Oidc\Keys\SigningKeyAlreadyActive;
 use Clavia\Domain\Oidc\Event\SigningKeyCreated;
 use Clavia\Domain\Oidc\Event\SigningKeyRotated;
-use Clavia\Domain\Oidc\PublicJwk;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemorySigningKeyCertificates;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use PHPUnit\Framework\TestCase;
@@ -33,6 +34,7 @@ final class SigningKeyLifecycleTest extends TestCase
     private FrozenClock $clock;
     private InMemorySigningKeys $keys;
     private InMemoryDomainEvents $events;
+    private InMemorySigningKeyCertificates $certificates;
 
     #[\Override]
     protected function setUp(): void
@@ -40,6 +42,7 @@ final class SigningKeyLifecycleTest extends TestCase
         $this->clock = new FrozenClock('2026-01-15T10:00:00Z');
         $this->keys = new InMemorySigningKeys($this->clock);
         $this->events = new InMemoryDomainEvents();
+        $this->certificates = new InMemorySigningKeyCertificates($this->keys);
     }
 
     public function testTheFirstKeyIsGeneratedActive(): void
@@ -77,7 +80,7 @@ final class SigningKeyLifecycleTest extends TestCase
         self::assertEquals($this->clock->now()->modify('+7200 seconds'), $rotation->retired?->publishedUntil());
         self::assertSame(
             [$rotation->active->kid(), $old->kid()],
-            array_map(static fn (PublicJwk $jwk): string => $jwk->kid, new PublishSigningKeys($this->keys)()),
+            array_map(static fn (PublishedSigningKey $key): string => $key->jwk->kid, $this->publish()()),
         );
     }
 
@@ -108,11 +111,46 @@ final class SigningKeyLifecycleTest extends TestCase
         $this->clock->advance(self::GRACE);
         $this->rotate()();
 
-        $listed = new ListSigningKeys($this->keys, $this->clock)();
+        $listed = new ListSigningKeys($this->keys, $this->clock, $this->certificates)();
 
         self::assertCount(3, $listed);
         self::assertSame([true, true, false], array_map(static fn ($entry): bool => $entry->published, $listed));
         self::assertSame($first->kid(), $listed[2]->key->kid());
+    }
+
+    public function testEveryKeyIsCertifiedAsSoonAsItSignsAndKeepsItsCertificate(): void
+    {
+        // A key signs only while it is active, so it is certified then, or never.
+        $first = $this->generate()();
+        $given = $this->certificates->of($first->publicJwk);
+        self::assertNotNull($given);
+
+        $rotation = $this->rotate()();
+
+        self::assertNotNull($rotation->activeCertificate);
+        self::assertSame($given, $rotation->retiredCertificate, 'The replaced key keeps the certificate it was given.');
+        $published = $this->publish()();
+        self::assertSame(
+            [$rotation->activeCertificate, $given],
+            array_map(static fn (PublishedSigningKey $key) => $key->certificate, $published),
+        );
+        $listed = new ListSigningKeys($this->keys, $this->clock, $this->certificates)();
+        self::assertSame(
+            [$rotation->activeCertificate, $given],
+            array_map(static fn ($entry) => $entry->certificate, $listed),
+        );
+    }
+
+    public function testAKeyRetiredBeforeItWasCertifiedIsPublishedWithoutOne(): void
+    {
+        // As a key retired before this server certified keys: it cannot sign one any more.
+        $this->keys->create(SigningAlgorithm::RS256, $this->clock->now());
+        $this->rotate()();
+
+        $published = $this->publish()();
+
+        self::assertNotNull($published[0]->certificate);
+        self::assertNull($published[1]->certificate);
     }
 
     public function testTheGraceOutlastsEveryTokenTwiceOverPlusADay(): void
@@ -128,6 +166,7 @@ final class SigningKeyLifecycleTest extends TestCase
             $this->clock,
             SigningAlgorithm::RS256,
             $this->events,
+            $this->certificates,
         );
     }
 
@@ -140,6 +179,12 @@ final class SigningKeyLifecycleTest extends TestCase
             SigningAlgorithm::RS256,
             self::GRACE,
             $this->events,
+            $this->certificates,
         );
+    }
+
+    private function publish(): PublishSigningKeys
+    {
+        return new PublishSigningKeys($this->keys, $this->certificates);
     }
 }

@@ -112,6 +112,11 @@ Every token is signed through the backend `CLAVIA_SIGNING_BACKEND` names.
 - With postgres: run `bin/clavia keys:rotate`. It keeps the old key published for that long by
   itself.
 
+**Certificates.** Each key gets a self-signed X.509 certificate, published in the JWKS (`x5c`) and
+listed by the Management API with its fingerprints, for relying parties that are configured with a
+certificate. It is signed by the key itself, once, while the key is active: with a KMS, that is one
+`kms:Sign` call more per key, the first time the JWKS is served after it becomes the reference.
+
 **SAML connections** have keys of their own, a signing key and an encryption key, behind
 `CLAVIA_SAML_KEY_BACKEND`.
 - `postgres`: create them once with `bin/clavia saml-keys:generate`, and roll them over with
