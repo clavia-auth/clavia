@@ -372,6 +372,36 @@ final class SettingsTest extends TestCase
         Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_SIGNING_BACKEND' => 'aws-kms']);
     }
 
+    public function testANextKeyIsNamedForARemoteBackendOnlyAndIsNeitherTheActiveNorARetiredOne(): void
+    {
+        $remote = [
+            'CLAVIA_SIGNING_BACKEND' => 'aws-kms',
+            'CLAVIA_SIGNING_KEY_REF' => 'key-3',
+            'CLAVIA_SIGNING_RETIRED_KEY_REFS' => 'key-2',
+        ];
+
+        self::assertSame(
+            'key-4',
+            Settings::fromEnvironment(self::MINIMAL + $remote + ['CLAVIA_SIGNING_NEXT_KEY_REF' => 'key-4'])
+                ->signingNextKeyRef,
+        );
+        self::assertNull(Settings::fromEnvironment(self::MINIMAL)->signingNextKeyRef);
+
+        $refusals = [
+            'the postgres backend keeps its own next key' => ['CLAVIA_SIGNING_NEXT_KEY_REF' => 'key-4'],
+            'neither the active one nor a retired one' => $remote + ['CLAVIA_SIGNING_NEXT_KEY_REF' => 'key-3'],
+            'nor a retired one' => $remote + ['CLAVIA_SIGNING_NEXT_KEY_REF' => 'key-2'],
+        ];
+        foreach ($refusals as $message => $variables) {
+            try {
+                Settings::fromEnvironment($variables + self::MINIMAL);
+                self::fail($message);
+            } catch (InvalidSettings $refused) {
+                self::assertStringContainsString($message, $refused->getMessage());
+            }
+        }
+    }
+
     public function testRetiredKeysAreListedForARemoteBackendOnly(): void
     {
         $remote = ['CLAVIA_SIGNING_BACKEND' => 'aws-kms', 'CLAVIA_SIGNING_KEY_REF' => 'key-3'];

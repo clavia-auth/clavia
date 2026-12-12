@@ -26,7 +26,8 @@ use Psr\Container\ContainerInterface;
 
 /**
  * The configured signing backend: `postgres`, or the remote key `CLAVIA_SIGNING_KEY_REF`
- * names with the retired keys still published beside it.
+ * names with the next key (`CLAVIA_SIGNING_NEXT_KEY_REF`) and the retired keys still
+ * published beside it.
  */
 final class TokenSignerFactory
 {
@@ -59,6 +60,7 @@ final class TokenSignerFactory
             array_map($keys->key(...), $settings->signingRetiredKeyRefs),
             $algorithm,
             $cache,
+            $settings->signingNextKeyRef === null ? null : $keys->key($settings->signingNextKeyRef),
         );
     }
 }

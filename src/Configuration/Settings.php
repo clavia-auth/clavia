@@ -99,6 +99,13 @@ final readonly class Settings
          * retires its own keys.
          */
         public array $signingRetiredKeyRefs = [],
+        /**
+         * The next key of the same remote backend (docs/design/signing-key-rotation.md): published, with
+         * its certificate, and never signing a token, so relying parties that pin keys can add it before
+         * the operator promotes it by making it `CLAVIA_SIGNING_KEY_REF`. A key version, never an alias,
+         * as the active key. Refused with `postgres`, which keeps its next key in its table.
+         */
+        public ?string $signingNextKeyRef = null,
         /** JWS algorithm for issued tokens. RS256 is mandatory-to-implement for OIDC. */
         public string $signingAlgorithm = 'RS256',
         /** Region for the AWS KMS backend. Falls through to the AWS resolution chain when unset. */

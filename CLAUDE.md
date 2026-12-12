@@ -1383,7 +1383,10 @@ those are the ones worth having in production.
   AES-256-GCM under `CLAVIA_SECRET_ENCRYPTION_KEY`, `kid` as associated data; extractable, so a
   warning in production), `aws-kms`, `gcp-kms`, `azure-key-vault`, or the class name of a
   `RemoteSigningKey` implementation. `CLAVIA_SIGNING_KEY_REF` names the key version,
-  `CLAVIA_SIGNING_RETIRED_KEY_REFS` the retired ones still published. The SDKs (`aws/aws-sdk-php`,
+  `CLAVIA_SIGNING_NEXT_KEY_REF` the next one (published, certified through `signCertificate()`,
+  never signing a token; refused with `postgres` and when it names the active or a retired key),
+  `CLAVIA_SIGNING_RETIRED_KEY_REFS` the retired ones still published; each checked for its form at
+  boot, an alias refused. The SDKs (`aws/aws-sdk-php`,
   `google/auth`) are Composer suggestions; Azure is REST. Nothing calls a provider at boot.
 - **Lifecycle** (docs/design/signing-key-rotation.md): **next → active → retired**, at most one
   next and one active key (the database enforces both). The **next key** is published, with its
@@ -1400,8 +1403,9 @@ those are the ones worth having in production.
   `create:signing_keys`), naming keys by `kid`, algorithm, place in the rotation and
   certificate, never by private material; with a remote backend all three answer `409`, and the
   key store is never built. Nothing creates a key on first use: issuing without one is
-  `NoActiveSigningKey`, a loud error. With a remote backend, rotation is a new key made the
-  reference and the old one listed as retired until its tokens expire. The JWKS and discovery
+  `NoActiveSigningKey`, a loud error. With a remote backend, rotation is the operator's: the next
+  key becomes the reference, the old one is listed as retired until its tokens expire, and a new
+  next key is named. The JWKS and discovery
   cache lifetimes (`PublishSigningKeys::CACHE_MAX_AGE`, `DiscoveryHandler::CACHE_MAX_AGE`) are
   part of that reasoning.
 - **Certificates** (#364): every token signing key has a self-signed X.509 certificate, for relying

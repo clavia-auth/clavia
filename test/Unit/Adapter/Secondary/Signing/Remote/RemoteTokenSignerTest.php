@@ -66,7 +66,7 @@ final class RemoteTokenSignerTest extends TestCase
         $signature = $signer->signCertificate($signer->activeKey(), $tbs);
 
         self::assertTrue(new RS256()->verify(new JWK(TestSigningKeys::publicJwk(1)->toArray()), $tbs, $signature));
-        self::assertNull($signer->nextKey(), 'A remote backend names no next key yet (#370).');
+        self::assertNull($signer->nextKey(), 'No next key is named.');
         $refused = 0;
         foreach (
             [
@@ -81,6 +81,44 @@ final class RemoteTokenSignerTest extends TestCase
             }
         }
         self::assertSame(2, $refused, 'Neither a JWS signing input, nor a retired key.');
+    }
+
+    public function testTheNextKeyIsPublishedAfterTheActiveOneAndSignsOnlyItsOwnCertificate(): void
+    {
+        $signer = new RemoteTokenSigner(
+            new LocalSigningKey('local:1'),
+            [new LocalSigningKey('local:3')],
+            SigningAlgorithm::RS256,
+            $this->cache,
+            new LocalSigningKey('local:2'),
+        );
+        $tbs = "\x30\x03\x02\x01\x01";
+
+        $next = $signer->nextKey();
+
+        self::assertNotNull($next);
+        self::assertSame(new LocalHsm(2)->kid(), $next->kid);
+        self::assertSame(new LocalHsm(1)->kid(), $signer->activeKey()->kid, 'The active key still signs.');
+        self::assertSame(
+            [new LocalHsm(1)->kid(), new LocalHsm(2)->kid(), new LocalHsm(3)->kid()],
+            array_map(static fn (PublicJwk $jwk): string => $jwk->kid, $signer->publicKeys()),
+            'Active, next, then retired.',
+        );
+        $signature = $signer->signCertificate($next, $tbs);
+        self::assertTrue(new RS256()->verify(new JWK(TestSigningKeys::publicJwk(2)->toArray()), $tbs, $signature));
+        $refused = 0;
+        $attempts = [
+            fn (): string => $signer->sign($next, 'header.payload'),
+            fn (): string => $signer->signCertificate($next, 'header.payload'),
+        ];
+        foreach ($attempts as $attempt) {
+            try {
+                $attempt();
+            } catch (SigningFailed) {
+                ++$refused;
+            }
+        }
+        self::assertSame(2, $refused, 'Neither a token, nor a JWS input passed off as a certificate.');
     }
 
     public function testTheActiveKeyIsPublishedFirstThenEachRetiredOne(): void

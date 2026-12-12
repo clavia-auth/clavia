@@ -171,7 +171,7 @@ the server sees. The essentials:
 | `CLAVIA_ENV` | `development`, `staging` or `production` |
 | `CLAVIA_SECRET_ENCRYPTION_KEY` | Encrypts stored secrets; generate one with `bin/clavia secrets:generate-key` |
 | `CLAVIA_SIGNING_BACKEND` | `postgres` (default), `aws-kms`, `gcp-kms`, `azure-key-vault`, or your own class |
-| `CLAVIA_SIGNING_KEY_REF`, `CLAVIA_SIGNING_RETIRED_KEY_REFS` | The provider key version that signs, and the retired ones still published |
+| `CLAVIA_SIGNING_KEY_REF`, `CLAVIA_SIGNING_NEXT_KEY_REF`, `CLAVIA_SIGNING_RETIRED_KEY_REFS` | The provider key version that signs, the next one (published before it signs), and the retired ones still published |
 | `CLAVIA_DATABASE_URL`, `CLAVIA_REDIS_URL` | PostgreSQL and Redis (or the individual `_HOST`, `_PORT`… settings) |
 | `CLAVIA_EMAIL_BACKEND`, `CLAVIA_SMTP_*`, `CLAVIA_EMAIL_FROM` | Mail for passwordless sign-in: `smtp`, `none`, or `console` in development |
 | `CLAVIA_GOOGLE_CLIENT_ID`/`_SECRET`, `CLAVIA_GITHUB_CLIENT_ID`/`_SECRET` | Social sign-in; register `https://auth.{domain}/auth/social/{provider}/callback` at the provider |
@@ -188,7 +188,8 @@ Compose file or the Helm chart in [`deploy/`](deploy): hosts and TLS, secrets, s
 first start, backups and upgrades. In short:
 
 - **Keep signing keys out of the server**: use a KMS backend. With `aws-kms`, the task role needs
-  only `kms:Sign` and `kms:GetPublicKey`. To rotate, create a new key version, make it
+  only `kms:Sign` and `kms:GetPublicKey`. To rotate, name a new key version as
+  `CLAVIA_SIGNING_NEXT_KEY_REF` first (published before it signs), then make it
   `CLAVIA_SIGNING_KEY_REF`, and list the old one in `CLAVIA_SIGNING_RETIRED_KEY_REFS` until its
   tokens have expired.
 - **Bootstrap an administrator** from the shell:
