@@ -138,6 +138,39 @@ server, refreshed once at a time, and the core's Management API client then call
 When the Management API's MFA policy is `required`, a token from a one-factor sign-in is refused
 with `insufficient_user_authentication`. [Errors](errors.md#stepping-up) explains how to step up.
 
+## Which applications may act for people
+
+By default any application that may name an API can ask for a token for it on a person's behalf, and the
+token carries what the person's roles hold there. To choose which applications may, and cap what each
+carries, give each one a **user grant**, then switch the API's `user_access` to `granted`:
+
+```bash
+# What the reporting front end may carry for the people it acts for
+curl -s -X PUT https://management.example.com/api/v1/clients/<client_id>/user-grants/rs_A7d2Kq9Lm4Xp1Zt8 \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"scopes": ["reports:read"]}'
+
+# Then admit only granted applications
+curl -s -X PATCH https://management.example.com/api/v1/resource-servers/rs_A7d2Kq9Lm4Xp1Zt8 \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"user_access": "granted"}'
+```
+
+- **Grant first, then switch.** On an `all` API, user grants are kept but not read, so you can prepare them.
+  The switch revokes the tokens held for people by every application without one, and those wider than
+  the grant of the application holding them.
+- **On a `granted` API**, an application without a user grant is refused at the authorization endpoint
+  (`access_denied`, before anyone signs in), and one asking beyond its grant gets `invalid_scope`. A grant
+  removed or narrowed later takes effect at the next token, a refresh included, and revokes the tokens
+  already issued for people there.
+- **A user grant only takes away.** The token still carries no more than the person's roles hold and what
+  they consented to.
+- **The same rules as client grants**: written by a person holding `update:client_grants`, read with
+  `read:client_grants` (`GET /api/v1/clients/{client_id}/user-grants`, or
+  `GET /api/v1/resource-servers/{resource_server_id}/user-grants`). A system API's are written from the
+  shell: `$CLAVIA clients:grant <client_id> --audience <identifier> --for-people --scope "…"`, and
+  `$CLAVIA apis:user-access <identifier> granted`.
+
 ## Using the token
 
 Send it in the `Authorization` header, and only there. A token in the query string or the body is
