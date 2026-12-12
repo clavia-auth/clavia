@@ -22,15 +22,17 @@ use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
+use ClaviaTest\Support\TestEnvironment;
 use ClaviaTest\Support\TestStorage;
 use DateTimeImmutable;
 use Fig\Http\Message\StatusCodeInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * User grants when a person's token is minted (docs/design/user-grants.md §5.2): on an API that admits only
- * granted applications, a code or a refresh token yields nothing to an application without a user grant, and
- * no more than its grant to one with.
+ * User grants (docs/design/user-grants.md §5): on an API that admits only granted applications, one without a
+ * user grant is refused when it asks, before anyone signs in, and one asking beyond its grant is refused too.
+ * A grant taken away or narrowed after the request is read again whenever a token is minted, from a code or a
+ * refresh token.
  */
 final class UserGrantsTest extends AcceptanceTestCase
 {
@@ -38,6 +40,7 @@ final class UserGrantsTest extends AcceptanceTestCase
     use MachineFixtures;
 
     private const string REPORTS_API = 'https://reports.test/api/';
+    private const string ISSUER = 'https://auth.' . TestEnvironment::ROOT_DOMAIN;
 
     public function testOnAnApiThatAdmitsEveryApplicationAUserGrantChangesNothing(): void
     {
@@ -51,17 +54,25 @@ final class UserGrantsTest extends AcceptanceTestCase
         self::assertSame(['openid', 'reports:read', 'reports:write'], self::scopes($response));
     }
 
-    public function testAnApplicationWithoutAUserGrantGetsNothingOnAGrantedApi(): void
+    // ── The request ────────────────────────────────────────────────────────────
+
+    public function testAnApplicationWithoutAUserGrantIsRefusedBeforeAnyoneSignsIn(): void
     {
-        $this->loggedIn();
+        // Nobody is signed in: the refusal comes instead of the sign-in page, not after it.
         $this->publicClient();
         $this->reportsApi(UserAccess::Granted);
 
-        $response = $this->redeem('openid reports:read');
+        $response = $this->get('/oauth2/authorize', $this->authorizeParams(
+            $this->makePkcePair()[1],
+            ['scope' => 'openid reports:read', 'audience' => self::REPORTS_API],
+        ));
 
-        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
-        self::assertSame('invalid_grant', self::json($response)['error']);
-        self::assertSame(0, TestStorage::database()->fetchValue('SELECT count(*) FROM oauth2_access_tokens'));
+        self::assertSame(StatusCodeInterface::STATUS_FOUND, $response->getStatusCode());
+        self::assertStringStartsWith(self::TEST_REDIRECT_URI, $response->getHeaderLine('Location'));
+        $query = self::locationQuery($response);
+        self::assertSame('access_denied', $query['error']);
+        self::assertSame('test-state-value', $query['state']);
+        self::assertSame(self::ISSUER, $query['iss'] ?? null);
     }
 
     public function testAMachinesOwnGrantDoesNotLetItActForPeople(): void
@@ -70,18 +81,91 @@ final class UserGrantsTest extends AcceptanceTestCase
         $client = $this->publicClient();
         $this->grantClient($client, $this->reportsApi(UserAccess::Granted), 'reports:read');
 
-        $response = $this->redeem('openid reports:read');
-
-        self::assertSame('invalid_grant', self::json($response)['error']);
+        self::assertSame('access_denied', $this->refusal('openid reports:read'));
     }
 
-    public function testTheTokenCarriesNoMoreThanTheUserGrant(): void
+    public function testAskingBeyondTheUserGrantIsRefusedNamingWhat(): void
     {
         $this->loggedIn();
         $client = $this->publicClient();
         $this->grantForPeople($client, $this->reportsApi(UserAccess::Granted), 'reports:read');
 
-        $response = $this->redeem('openid reports:read reports:write');
+        $response = $this->get('/oauth2/authorize', $this->authorizeParams(
+            $this->makePkcePair()[1],
+            ['scope' => 'openid reports:read reports:write', 'audience' => self::REPORTS_API],
+        ));
+
+        $query = self::locationQuery($response);
+        self::assertSame('invalid_scope', $query['error']);
+        self::assertStringContainsString('reports:write', $query['error_description'] ?? '');
+        self::assertStringNotContainsString('openid', $query['error_description'] ?? '', 'OIDC scopes are not capped.');
+    }
+
+    public function testARequestNamingNoApiIsUntouched(): void
+    {
+        $this->loggedIn();
+        $this->publicClient();
+        $this->reportsApi(UserAccess::Granted);
+        [$verifier, $challenge] = $this->makePkcePair();
+
+        $code = $this->authorizeAndGetCode($challenge);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->post('/oauth2/token', $this->tokenRequest($code, $verifier))->getStatusCode(),
+        );
+    }
+
+    public function testAPushedRequestIsRefusedAsTheAuthorizationEndpointWould(): void
+    {
+        $this->publicClient();
+        $this->reportsApi(UserAccess::Granted);
+
+        $response = $this->post('/oauth2/par', $this->authorizeParams(
+            $this->makePkcePair()[1],
+            ['scope' => 'openid reports:read', 'audience' => self::REPORTS_API],
+        ));
+
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame('access_denied', self::json($response)['error']);
+    }
+
+    // ── Minting ────────────────────────────────────────────────────────────────
+
+    public function testAGrantRemovedAfterTheRequestYieldsNoToken(): void
+    {
+        $this->loggedIn();
+        $client = $this->publicClient();
+        $api = $this->reportsApi(UserAccess::Granted);
+        $this->grantForPeople($client, $api, 'reports:read');
+        [$verifier, $challenge] = $this->makePkcePair();
+        $code = $this->authorizeAndGetCode(
+            $challenge,
+            ['scope' => 'openid reports:read', 'audience' => self::REPORTS_API],
+        );
+
+        $this->container()->get(ClientGrantRepository::class)->remove($client->id, $api->id, SubjectType::User);
+        $response = $this->post('/oauth2/token', $this->tokenRequest($code, $verifier));
+
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame('invalid_grant', self::json($response)['error']);
+        self::assertSame(0, TestStorage::database()->fetchValue('SELECT count(*) FROM oauth2_access_tokens'));
+    }
+
+    public function testAGrantNarrowedAfterTheRequestNarrowsTheToken(): void
+    {
+        $this->loggedIn();
+        $client = $this->publicClient();
+        $api = $this->reportsApi(UserAccess::Granted);
+        $this->grantForPeople($client, $api, 'reports:read reports:write');
+        [$verifier, $challenge] = $this->makePkcePair();
+        $code = $this->authorizeAndGetCode(
+            $challenge,
+            ['scope' => 'openid reports:read reports:write', 'audience' => self::REPORTS_API],
+        );
+
+        $this->grantForPeople($client, $api, 'reports:read');
+        $response = $this->post('/oauth2/token', $this->tokenRequest($code, $verifier));
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame(['openid', 'reports:read'], self::scopes($response), 'OpenID Connect scopes are not capped.');
@@ -144,6 +228,17 @@ final class UserGrantsTest extends AcceptanceTestCase
         $code = $this->authorizeAndGetCode($challenge, ['scope' => $scope, 'audience' => self::REPORTS_API]);
 
         return $this->post('/oauth2/token', $this->tokenRequest($code, $verifier));
+    }
+
+    /** The error the authorization endpoint sends back for `$scope` on the reports API. */
+    private function refusal(string $scope): ?string
+    {
+        $response = $this->get('/oauth2/authorize', $this->authorizeParams(
+            $this->makePkcePair()[1],
+            ['scope' => $scope, 'audience' => self::REPORTS_API],
+        ));
+
+        return self::locationQuery($response)['error'] ?? null;
     }
 
     private function refresh(string $refreshToken): ResponseInterface
