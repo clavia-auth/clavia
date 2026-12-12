@@ -82,7 +82,8 @@ The console is `bin/clavia`:
 | `keys:generate`, `keys:rotate`, `keys:list` | Signing keys (the `postgres` backend only) |
 | `saml-keys:generate`, `saml-keys:rotate`, `saml-keys:list` | The SAML service provider's signing and encryption keys (`postgres`): rotation is next → current → retired |
 | `management-api:register`, `management-api:scopes` | Register the Management API; list its scopes |
-| `clients:create-m2m [--third-party]`, `clients:grant` | Machine clients and their grants on an API |
+| `clients:create-m2m [--third-party]`, `clients:grant [--for-people]` | Machine clients and their grants on an API; with `--for-people`, an application's user grant |
+| `apis:user-access <identifier> all\|granted` | Which applications may act for people on an API, system ones included |
 | `clients:registration-token` | An initial access token for client registration, printed once |
 | `jobs:run` | Run the queued bulk jobs on the users (imports, exports), then exit; run every minute |
 | `webhooks:deliver` | Send the webhook deliveries due, then exit; run every minute |
@@ -321,7 +322,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Identity` | `User`, `Profile`, `AppMetadata`, `PasswordPolicy`, `ExternalIdentity`, `AssertedIdentity`, `AccountLink` | Every account belongs to one connection; an address is unique within it; a changed address is unverified; an emailed link dies with the address or password it was issued against; application metadata is a JSON object only operators write (16 KiB, five levels, keys sorted), replaced whole |
 | `Client` | `Client`, `ClientId`, `ClientType`, `ClientAuthMethod`, `GrantType`, `ResponseType`, `Ownership`, `BackChannelLogout`, `AccentColor`, `ClientLogo`, `InitiateLoginUri`, `Registration\InitialAccessToken` | Type, auth method and secret agree; the code flow needs a redirect URI; `client_credentials` needs a confidential client; `tpc_…` ids are third-party; an accent colour is `#` and six hex digits, its text colour worked out by WCAG contrast; a logo is PNG, JPEG or WebP by its content (never SVG), 16–1024 px a side, 256 KiB |
 | `Connection` | `Connection`, `ConnectionName`, `ConnectionStrategy` (database, social, OIDC, passwordless, SAML), `OidcSettings`, `BuiltInConnection`, `Saml\*` (`SamlSettings`, `SamlCertificate`, `SamlOptions`, `SamlRequestId`, `ServiceProviderKey[Set]`) | The default pool, social providers and `email` are switched, never created or deleted; only a pool takes sign-ups or requires a verified address; only an OIDC or SAML connection requires provisioning; a SAML connection, and only one, has SAML settings: 1 to 3 pinned RSA certificates, https endpoints |
-| `ResourceServer` | `ResourceServer` (an API: `rs_…` id, audience, permissions, `AccessTokenFormat`, its `AuthorizationSettings`), `Permission`, `ClientGrant` | A system API (the Management API, the Authorization API) can be renamed, never deleted, always enforces roles, and takes no fine-grained authorization; tokens are opaque unless the API takes JWTs |
+| `ResourceServer` | `ResourceServer` (an API: `rs_…` id, audience, permissions, `AccessTokenFormat`, `UserAccess`, its `AuthorizationSettings`), `Permission`, `ClientGrant` (with its `SubjectType`) | A system API (the Management API, the Authorization API) can be renamed, never deleted, always enforces roles, and takes no fine-grained authorization; tokens are opaque unless the API takes JWTs |
 | `Rbac` | `Role`, `GrantedPermission`, `RoleRepository` (also the assignments) | A person holds a permission only through a role; `permissionsHeld(user, API)` is the question issuance asks; a **provisionable** role (one a SCIM group may grant) never holds a system API's permission, refused by the role and by a database trigger; an assignment is `by_hand` or a group's, and a group takes back only its own |
 | `Consent` | `UserConsent`, `ConsentPolicy`, `PendingConsent` | `ConsentPolicy` alone decides who is asked |
 | `OAuth2` | `AuthorizationCode`, `AccessToken`, `AccessTokenClaims` (RFC 9068), `RefreshToken` (families), `DeviceAuthorization`, `UserCode`, `CodeChallenge`/`CodeVerifier` (S256), `Prompt`, `MaxAge`, `OAuth2Error`/`ErrorCode`, `BearerTokenError` | Single use, exact matching, rotation with replay revocation |
@@ -544,7 +545,8 @@ dispatches to a `Token\Grant`. `AuthorizationCodeGrant`, inside one transaction:
    redirect URI and the verifier**, so a wrong guess burns it;
 2. on replay, revokes everything the code minted, including its refresh family;
 3. re-checks the audience, and narrows the scope with `UserScope`: the API's current
-   permissions, cut to the person's roles when the API enforces them;
+   permissions, cut to the application's user grant when the API is `granted` (read `FOR SHARE`
+   through `DelegatedAccess`), then to the person's roles when the API enforces them;
 4. issues the access token, the refresh token (when the client holds the grant) and, for an
    OpenID Connect request, the ID token, signed inside the same transaction, so a signing
    failure leaves the code unspent.
@@ -861,6 +863,26 @@ shell's included; a JWT stays good where a resource server checks it alone. Issu
 grant `FOR SHARE` (`lockForIssuance()`) until its token is stored, so no token slips past a
 narrowing. A third-party client never gets a token for a system
 API.
+
+### User grants
+
+Design in `docs/design/user-grants.md`. A `ClientGrant` has a `SubjectType`: `Client` (the above) or
+`User`, the most an application's tokens may carry when it acts for a person. Every
+`ClientGrantRepository` method names the subject type, and nothing reads both: a user grant never
+lets a machine in, nor a client grant an application act for anyone. An API's `UserAccess` is `all`
+(default; user grants kept, never read) or `granted`: `ResourceServer::delegationCeiling()` gives
+no cap, the grant's `grantableOn()`, or a refusal without one. `DelegatedAccess` asks it, from
+`ReadRequestedAccess` (authorize, PAR, device code: `access_denied` before sign-in, `invalid_scope`
+beyond the grant, OIDC scopes never capped) and from `UserScope` (code, device code, refresh:
+`invalid_grant`, or narrowed; the grant read `FOR SHARE` inside the minting transaction, which the
+device grant now has too). Written as client grants are (a person only, never a system API over
+HTTP; `/user-grants` paths, `GrantSubject` picks the kind from the operation), for a client with the
+code or device grant, and for an unvetted one only on an API that accepts it. Narrowing or removing
+one on a `granted` API revokes the client's live tokens held for people there
+(`revokeHeldForPeople`); switching an API to `granted` (`UpdateResourceServer`, `409` on a system
+API; `apis:user-access` from the shell) revokes, in its transaction, those of every client without a
+user grant and those wider than a granted client's grant (`WithdrawUngrantedTokens`). Refresh tokens
+are kept: the next refresh narrows or refuses.
 
 ### Dynamic client registration
 
@@ -1423,8 +1445,10 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   has proved itself with a secret: nobody locks a client out by sending its id.
 - A scope means nothing without an audience: check `aud` before any scope.
 - A permission belongs to an API, and a client holds none of its own. Scope is narrowed at
-  issuance (the API's permissions, then the person's roles or the machine's grant) and
-  re-checked at redemption.
+  issuance (the API's permissions, then the application's user grant on a `granted` API and the
+  person's roles, or the machine's grant) and re-checked at redemption.
+- A client grant and a user grant are never read for each other: every grant read names its
+  subject type.
 - A TOTP code is spent with its time step.
 - Tokens are signed and verified through the JWKS; retired keys stay published until every token
   they signed has expired.
