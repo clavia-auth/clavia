@@ -6,6 +6,27 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
+**User grants: which applications may act for people on an API, and how far**
+([design](docs/design/user-grants.md)). Roles say what a person may do at an API; a user grant now says which
+applications may ask for that person's token there, and caps what each carries. An API opts in by switching its
+`user_access` to `granted`; until then nothing changes. Grants and the policy are written on the Management API by a
+person, or from the shell, the server's own APIs from the shell only, and taking access away takes effect at once
+for the tokens the server can recall.
+
+**Upgrading from 0.8**:
+- **Migration `0059`** runs on start. Every existing grant becomes a client grant, and every API, the system
+  ones included, admits every application (`all`): **no token changes** until you switch an API.
+- **No new Management API scope**: user grants use `read:client_grants` and `update:client_grants`.
+- **To opt an API in, grant first, then switch.** Give each application that should act for people on the API
+  a user grant (`PUT …/user-grants/{resource_server_id}`, or `clients:grant --for-people`), then set
+  `user_access` to `granted`. The switch revokes the tokens of every application without one.
+- **The dashboard defaults to 0.9.0** (`CLAVIA_DASHBOARD_VERSION`), released beside this one. Showing user grants
+  and the policy there needs `@clavia-auth/core` built from this contract, and follows.
+- **The server's own APIs stay `all`.** To let only the dashboard act for operators on the Management API, see
+  `docs/PRODUCTION.md` (*Before you go live*).
+
 ### Added
 
 - **User grants: which applications may act for people on an API, and how far**
@@ -29,17 +50,6 @@ All notable changes to Clavia are written here, for the people who run it. The f
   - **Taking access away takes effect now**: narrowing or removing a user grant on a `granted` API, or
     switching an API to `granted`, revokes the tokens held there for people that no longer stand. Refresh
     tokens are kept, and narrowed or refused at their next use.
-
-### Upgrading
-
-- **Migration `0059`** runs on start. Every existing grant becomes a client grant, and every API, the system
-  ones included, admits every application (`all`): **no token changes** until you switch an API.
-- **No new Management API scope**: user grants use `read:client_grants` and `update:client_grants`.
-- **To opt an API in, grant first, then switch.** Give each application that should act for people on the API
-  a user grant (the dashboard, `PUT …/user-grants/{resource_server_id}`, or `clients:grant --for-people`),
-  then set `user_access` to `granted`. The switch revokes the tokens of every application without one.
-- **The server's own APIs stay `all`.** To let only the dashboard act for operators on the Management API, see
-  `docs/PRODUCTION.md` (*Before you go live*).
 
 ## [0.8.0] - 2026-12-12
 
@@ -988,7 +998,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/clavia-auth/clavia/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/clavia-auth/clavia/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/clavia-auth/clavia/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/clavia-auth/clavia/releases/tag/v0.6.1
