@@ -6,19 +6,27 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+**A certificate for each token signing key.** Relying parties and gateways that verify tokens with an X.509
+certificate rather than a JWK can now be given one: every signing key has a self-signed certificate, in the
+JWKS and on the Management API, built through the signing backend, KMS keys included.
+
+**Upgrading from 0.9**:
+- **Migration `0060`** runs on start: a table for the certificates. Nothing else changes: no setting, no
+  Management API scope, no token.
+- **The active key is certified the first time the JWKS is served.** With a KMS that is one `kms:Sign` call
+  more per key, once. A key already retired gets no certificate (it can no longer sign one) and is published
+  without `x5c` until its tokens expire.
+- **The dashboard defaults to 0.10.0** (`CLAVIA_DASHBOARD_VERSION`), released beside this one.
+
 ### Added
 
-- **A certificate for each token signing key** (#364). Every signing key now has a self-signed X.509
-  certificate, for relying parties and gateways that verify with a certificate rather than a JWK. The
-  JWKS carries it as `x5c`, with `x5t#S256`; `GET /api/v1/signing-keys` lists it as `certificate` (DER,
-  base64) with `certificate_sha1`, `certificate_sha256` and `certificate_valid_until`, and so does the
-  rotation's answer. It is built the first time it is needed while the key signs, through the signing
-  backend, KMS keys included, and never changes afterwards.
-
-**Upgrading**:
-- **Migration `0060`** runs on start: a table for the certificates. The active key is certified the first
-  time the JWKS is served. A key already retired keeps no certificate: it can no longer sign one, and
-  leaves the JWKS when its tokens expire.
+- **A certificate for each token signing key** (#364). The JWKS carries it as `x5c`, with `x5t#S256`
+  (RFC 7517 §4.7, §4.9); `GET /api/v1/signing-keys` lists it as `certificate` (DER, base64) with
+  `certificate_sha1`, `certificate_sha256` and `certificate_valid_until`, and so does the rotation's answer.
+  It is built the first time it is needed while the key signs, and never changes afterwards, so a relying
+  party that pinned it keeps finding it. `CN=<issuer host>`, ten years of validity.
 
 ## [0.9.0] - 2026-12-12
 
@@ -1012,7 +1020,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/clavia-auth/clavia/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/clavia-auth/clavia/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/clavia-auth/clavia/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/clavia-auth/clavia/compare/v0.6.1...v0.7.0
