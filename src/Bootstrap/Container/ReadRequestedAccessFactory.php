@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Clients\VettedClients;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -28,11 +29,14 @@ final class ReadRequestedAccessFactory
         $vetted = $container->get(VettedClients::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var DelegatedAccess $delegated */
+        $delegated = $container->get(DelegatedAccess::class);
 
         return new ReadRequestedAccess(
             $resourceServers,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
             $vetted,
+            $delegated,
         );
     }
 }

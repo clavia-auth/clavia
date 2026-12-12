@@ -23,6 +23,7 @@ use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
+use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\ResourceServer\UserAccess;
@@ -122,6 +123,25 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_OK,
             $this->requestCode('openid api:read', self::TEST_M2M_AUDIENCE)->getStatusCode(),
+        );
+    }
+
+    public function testOnAGrantedApiADeviceWithoutAUserGrantIsRefusedAtOnce(): void
+    {
+        $this->invoicesApi();
+        $client = $this->deviceClient();
+        $api = $this->grantedInvoicesApi();
+
+        $refused = $this->requestCode('openid invoices:read', self::INVOICES);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
+        self::assertSame('access_denied', self::json($refused)['error']);
+
+        $this->grantForPeople($client, $api, 'invoices:read');
+        $beyond = $this->requestCode('openid invoices:read invoices:write', self::INVOICES);
+        self::assertSame('invalid_scope', self::json($beyond)['error']);
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->requestCode('openid invoices:read', self::INVOICES)->getStatusCode(),
         );
     }
 
@@ -448,20 +468,13 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
         );
         $this->container()->get(RoleRepository::class)->assign($editor->id, $user->id, new DateTimeImmutable());
         $client = $this->deviceClient();
-        $apis = $this->container()->get(ResourceServerRepository::class);
-        $api = $apis->findByIdentifier(Audience::fromString(self::INVOICES));
-        self::assertNotNull($api);
-        $apis->save($api->withUserAccess(UserAccess::Granted));
-        $this->container()->get(ClientGrantRepository::class)->save(ClientGrant::grant(
-            $client->id,
-            $api,
-            ScopeSet::fromString('invoices:read'),
-            new DateTimeImmutable(),
-            SubjectType::User,
-        ));
+        $api = $this->grantedInvoicesApi();
+        $this->grantForPeople($client, $api, 'invoices:read invoices:write');
         $codes = $this->codes('openid invoices:read invoices:write', self::INVOICES);
-
         $this->approve($codes['user_code']);
+
+        // Narrowed between the approval and the poll: the token is minted under the grant as it is then.
+        $this->grantForPeople($client, $api, 'invoices:read');
         $token = self::json($this->poll($codes['device_code']));
 
         self::assertEqualsCanonicalizing(['openid', 'invoices:read'], explode(' ', (string) $token['scope']));
@@ -548,6 +561,27 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
     {
         $api = $this->anApi(self::INVOICES, ['invoices:read', 'invoices:write'])->enforcingPolicies(true);
         $this->container()->get(ResourceServerRepository::class)->save($api);
+    }
+
+    private function grantedInvoicesApi(): ResourceServer
+    {
+        $apis = $this->container()->get(ResourceServerRepository::class);
+        $api = $apis->findByIdentifier(Audience::fromString(self::INVOICES))?->withUserAccess(UserAccess::Granted);
+        self::assertNotNull($api);
+        $apis->save($api);
+
+        return $api;
+    }
+
+    private function grantForPeople(Client $client, ResourceServer $api, string $scopes): void
+    {
+        $this->container()->get(ClientGrantRepository::class)->save(ClientGrant::grant(
+            $client->id,
+            $api,
+            ScopeSet::fromString($scopes),
+            new DateTimeImmutable(),
+            SubjectType::User,
+        ));
     }
 
     private function requestCode(string $scope = 'openid profile', ?string $audience = null): ResponseInterface

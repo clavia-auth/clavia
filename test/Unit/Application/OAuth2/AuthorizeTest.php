@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use Clavia\Application\Clients\VettedClients;
 use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
@@ -36,6 +37,7 @@ use Clavia\Application\OAuth2\Authorize\CodeIssued;
 use Clavia\Application\OAuth2\Authorize\ConsentRequired;
 use Clavia\Application\OAuth2\Authorize\LoginRequired;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\NonceRegistry;
@@ -126,6 +128,7 @@ final class AuthorizeTest extends TestCase
                     $this->resourceServers,
                     ScopeSet::fromString('openid profile email'),
                     new VettedClients(new InMemoryClientRegistrationRepository()),
+                    new DelegatedAccess(new InMemoryClientGrantRepository()),
                 ),
             ),
             $this->codes,
@@ -439,6 +442,7 @@ final class AuthorizeTest extends TestCase
                     $this->resourceServers,
                     ScopeSet::fromString('openid'),
                     new VettedClients(new InMemoryClientRegistrationRepository()),
+                    new DelegatedAccess(new InMemoryClientGrantRepository()),
                 ),
             ),
             $this->codes,

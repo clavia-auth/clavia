@@ -34,14 +34,16 @@ final readonly class ReadRequestedAccess
         private ResourceServerRepository $resourceServers,
         private ScopeSet $supportedScopes,
         private VettedClients $vetted,
+        private DelegatedAccess $delegated,
     ) {
     }
 
     /**
      * @throws OAuth2Error `invalid_request` for a malformed audience, `invalid_target` for an unknown
      *                     one, `access_denied` for a third-party application naming a system API or an
-     *                     unvetted one naming an API that does not accept it,
-     *                     `invalid_scope` for a malformed scope or one nothing defines.
+     *                     unvetted one naming an API that does not accept it, or one without a user
+     *                     grant naming an API that admits only granted applications; `invalid_scope`
+     *                     for a malformed scope, one nothing defines, or one beyond the user grant.
      */
     public function __invoke(RequestParameters $parameters, Client $client): RequestedAccess
     {
@@ -56,6 +58,12 @@ final readonly class ReadRequestedAccess
         // (docs/design/open-client-registration.md §5.2): refused before anyone signs in.
         if (! $this->vetted->mayReach($client->id, $target)) {
             throw OAuth2Error::accessDenied('This API does not accept applications that registered themselves.');
+        }
+        // On an API that admits only granted applications, one without a user grant is refused here too,
+        // before anyone signs in (docs/design/user-grants.md §5.1).
+        $ceiling = $target === null ? null : $this->delegated->ceiling($client->id, $target, forIssuance: false);
+        if ($ceiling === false) {
+            throw OAuth2Error::accessDenied('This API does not let this application act for people.');
         }
 
         try {
@@ -78,6 +86,20 @@ final readonly class ReadRequestedAccess
                 $target === null ? 'This server' : sprintf("The API '%s'", $target->identifier->value),
                 $unknown->toString(),
             ));
+        }
+
+        // What the API defines but the application's user grant does not name is its operator's
+        // decision, refused where it is asked for, as an undefined scope is. The OIDC scopes are never
+        // capped: they describe the person, who consents to them.
+        if ($target !== null && $ceiling !== null) {
+            $beyond = $scope->intersect($target->permissionScopes())->without($ceiling);
+            if (! $beyond->isEmpty()) {
+                throw OAuth2Error::invalidScope(sprintf(
+                    "The application is not granted on the API '%s': %s.",
+                    $target->identifier->value,
+                    $beyond->toString(),
+                ));
+            }
         }
 
         return new RequestedAccess($scope, $target);

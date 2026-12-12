@@ -14,6 +14,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
   mints a person's token, from a code, a device code or a refresh token, only for an application holding a
   user grant there, and no wider than it. Every API is `all` after the migration, which reads no user grant,
   so no token changes; nothing sets either yet.
+- **User grants are checked when a person's token is asked for** (#353): at the authorization endpoint,
+  `/oauth2/par` and `/oauth2/device/code`, an application without a user grant on a `granted` API is refused
+  with `access_denied` before anyone is asked to sign in, and one asking for the API's scopes beyond its grant
+  with `invalid_scope`, naming them.
 
 ### Upgrading
 
