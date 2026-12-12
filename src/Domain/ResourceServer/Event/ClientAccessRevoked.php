@@ -13,12 +13,14 @@ namespace Clavia\Domain\ResourceServer\Event;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\DomainEvent;
 use Clavia\Domain\Shared\ScopeSet;
 
 /**
- * A machine client's grant on an API was removed: it may no longer ask that API for anything, as itself.
+ * A client's grant on an API was removed: it may no longer ask that API for anything as itself, or, for a
+ * user grant on an API that admits only granted applications, for people.
  */
 final readonly class ClientAccessRevoked implements DomainEvent
 {
@@ -31,6 +33,7 @@ final readonly class ClientAccessRevoked implements DomainEvent
         public ResourceServerId $resourceServerId,
         public Audience $audience,
         public ScopeSet $previous,
+        public SubjectType $subject = SubjectType::Client,
     ) {
     }
 }

@@ -21,7 +21,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * A client's grants, `GET /api/v1/clients/{client_id}/grants` (`listClientGrants`), and the grants on an
  * API, `GET /api/v1/resource-servers/{resource_server_id}/grants` (`listResourceServerGrants`): which the
- * route is, its path parameter says.
+ * route is, its path parameter says. The same under `user-grants` (`listClientUserGrants`,
+ * `listResourceServerUserGrants`) for user grants (docs/design/user-grants.md §6).
  */
 final readonly class ClientGrantsHandler implements RequestHandlerInterface
 {
@@ -36,13 +37,15 @@ final readonly class ClientGrantsHandler implements RequestHandlerInterface
     {
         $management = ManagementRequest::of($request);
         $paging = Paging::fromRequest($management);
+        $subject = GrantSubject::of($management);
 
         return $this->responder->json(ManagementViews::page(
             $management->hasPath('client_id')
-                ? $this->grants->ofClient(ClientId::fromString($management->path('client_id')), $paging)
+                ? $this->grants->ofClient(ClientId::fromString($management->path('client_id')), $paging, $subject)
                 : $this->grants->onResourceServer(
                     ResourceServerId::fromString($management->path('resource_server_id')),
                     $paging,
+                    $subject,
                 ),
             ManagementViews::clientGrant(...),
         ));

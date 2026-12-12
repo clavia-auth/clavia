@@ -60,4 +60,23 @@ interface AccessTokenRepository
      * @return int How many tokens were revoked.
      */
     public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int;
+
+    /**
+     * Revoke every live token a client holds on an API for people (with a subject), when its user grant there
+     * is narrowed or removed on an API that admits only granted applications (docs/design/user-grants.md §2).
+     * Their refresh tokens are kept: the next refresh reads the grant again, and narrows or refuses.
+     *
+     * @return int How many tokens were revoked.
+     */
+    public function revokeHeldForPeople(ClientId $client, Audience $audience, DateTimeImmutable $now): int;
+
+    /**
+     * Revoke every live token held for people on an API by any client but `$kept`: the API now admits only
+     * the applications granted there (docs/design/user-grants.md §5.4).
+     *
+     * @param list<ClientId> $kept The clients holding a user grant on the API.
+     *
+     * @return int How many tokens were revoked.
+     */
+    public function revokeHeldForPeopleExcept(Audience $audience, array $kept, DateTimeImmutable $now): int;
 }

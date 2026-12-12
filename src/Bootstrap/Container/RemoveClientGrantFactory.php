@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\ClientGrants\RemoveClientGrant;
+use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
-use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
@@ -31,8 +31,8 @@ final class RemoveClientGrantFactory
         $resourceServers = $container->get(ResourceServerRepository::class);
         /** @var ClientGrantRepository $grants */
         $grants = $container->get(ClientGrantRepository::class);
-        /** @var AccessTokenRepository $tokens */
-        $tokens = $container->get(AccessTokenRepository::class);
+        /** @var GrantClientAccess $access */
+        $access = $container->get(GrantClientAccess::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
@@ -40,6 +40,6 @@ final class RemoveClientGrantFactory
         /** @var TransactionManager $transactions */
         $transactions = $container->get(TransactionManager::class);
 
-        return new RemoveClientGrant($clients, $resourceServers, $grants, $tokens, $clock, $events, $transactions);
+        return new RemoveClientGrant($clients, $access, $resourceServers, $grants, $clock, $events, $transactions);
     }
 }

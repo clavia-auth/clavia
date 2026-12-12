@@ -336,6 +336,17 @@ return static function (Application $app, ContainerInterface $container): void {
         [RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
         'api.client.grant',
     );
+    $app->get(
+        '/api/v1/clients/{client_id}/user-grants',
+        $management(ClientGrantsHandler::class),
+        'api.client.user-grants',
+    );
+    $app->route(
+        '/api/v1/clients/{client_id}/user-grants/{resource_server_id}',
+        $management(ClientGrantHandler::class),
+        [RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
+        'api.client.user-grant',
+    );
     $app->post(
         '/api/v1/connections/{name}/refresh-metadata',
         $management(ConnectionMetadataRefreshHandler::class),
@@ -382,6 +393,11 @@ return static function (Application $app, ContainerInterface $container): void {
         '/api/v1/resource-servers/{resource_server_id}/grants',
         $management(ClientGrantsHandler::class),
         'api.resource-server.grants',
+    );
+    $app->get(
+        '/api/v1/resource-servers/{resource_server_id}/user-grants',
+        $management(ClientGrantsHandler::class),
+        'api.resource-server.user-grants',
     );
     $app->get(
         '/api/v1/resource-servers/{resource_server_id}/authorization/models',

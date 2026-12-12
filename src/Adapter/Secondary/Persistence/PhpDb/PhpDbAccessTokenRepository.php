@@ -162,4 +162,37 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             ['now' => Timestamp::toDatabase($now), 'client_id' => $client->value, 'audience' => $audience->value],
         );
     }
+
+    #[\Override]
+    public function revokeHeldForPeople(ClientId $client, Audience $audience, DateTimeImmutable $now): int
+    {
+        return $this->database->execute(
+            <<<'SQL'
+                UPDATE oauth2_access_tokens
+                SET revoked_at = :now
+                WHERE client_id = :client_id AND user_id IS NOT NULL AND audience = :audience
+                    AND revoked_at IS NULL AND expires_at > :now
+                SQL,
+            ['now' => Timestamp::toDatabase($now), 'client_id' => $client->value, 'audience' => $audience->value],
+        );
+    }
+
+    #[\Override]
+    public function revokeHeldForPeopleExcept(Audience $audience, array $kept, DateTimeImmutable $now): int
+    {
+        return $this->database->execute(
+            <<<'SQL'
+                UPDATE oauth2_access_tokens
+                SET revoked_at = :now
+                WHERE user_id IS NOT NULL AND audience = :audience
+                    AND client_id NOT IN (SELECT jsonb_array_elements_text(CAST(:kept AS jsonb)))
+                    AND revoked_at IS NULL AND expires_at > :now
+                SQL,
+            [
+                'now' => Timestamp::toDatabase($now),
+                'audience' => $audience->value,
+                'kept' => Jsonb::encode(array_map(static fn (ClientId $client): string => $client->value, $kept)),
+            ],
+        );
+    }
 }
