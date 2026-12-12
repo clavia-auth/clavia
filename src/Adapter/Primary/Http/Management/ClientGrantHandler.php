@@ -26,7 +26,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * One client grant, written by a person (docs/design/client-grants.md §5.1, §5.2):
  * `PUT /api/v1/clients/{client_id}/grants/{resource_server_id}` (`setClientGrant`) replaces it and answers
- * it, `DELETE` (`removeClientGrant`) removes it.
+ * it, `DELETE` (`removeClientGrant`) removes it. The same under `user-grants` (`setClientUserGrant`,
+ * `removeClientUserGrant`) for a user grant (docs/design/user-grants.md §5.3).
  */
 final readonly class ClientGrantHandler implements RequestHandlerInterface
 {
@@ -43,6 +44,7 @@ final readonly class ClientGrantHandler implements RequestHandlerInterface
         $management = ManagementRequest::of($request);
         $client = ClientId::fromString($management->path('client_id'));
         $api = ResourceServerId::fromString($management->path('resource_server_id'));
+        $subject = GrantSubject::of($management);
 
         switch ($request->getMethod()) {
             case RequestMethodInterface::METHOD_PUT:
@@ -55,9 +57,10 @@ final readonly class ClientGrantHandler implements RequestHandlerInterface
                     $client,
                     $api,
                     ScopeSet::of(...array_map(Scope::fromString(...), $scopes)),
+                    $subject,
                 )));
             case RequestMethodInterface::METHOD_DELETE:
-                ($this->remove)($management->caller, $client, $api);
+                ($this->remove)($management->caller, $client, $api, $subject);
 
                 return $this->responder->noContent();
             default:

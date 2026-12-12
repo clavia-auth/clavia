@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Cli;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
@@ -29,10 +30,14 @@ use Symfony\Component\Console\Output\OutputInterface;
  * never on a system API (docs/design/client-grants.md), since a grant there administers this
  * deployment. Replaces the client's grant on that API — it states what the client should hold,
  * so fewer scopes take the others away, and the client's tokens there are revoked.
+ *
+ * With `--for-people`, the user grant instead (docs/design/user-grants.md §5.5): what an application may
+ * carry for the people it acts for, read once the API admits only granted applications
+ * (`apis:user-access`).
  */
 #[AsCommand(
     name: 'clients:grant',
-    description: 'Set the scopes a machine client may request from an API, as itself.',
+    description: 'Set the scopes a client may request from an API, as itself or, with --for-people, for people.',
 )]
 final class GrantClientAccessCommand extends Command
 {
@@ -64,6 +69,12 @@ final class GrantClientAccessCommand extends Command
                 null,
                 InputOption::VALUE_REQUIRED,
                 'Space-separated scopes. Defaults to every permission the API defines; "" grants none.',
+            )
+            ->addOption(
+                'for-people',
+                null,
+                InputOption::VALUE_NONE,
+                'Set the user grant: what the application may carry when it acts for a person.',
             );
     }
 
@@ -77,12 +88,14 @@ final class GrantClientAccessCommand extends Command
         $identifier = is_string($audience) && $audience !== '' ? $audience : $this->managementApi;
         /** @var mixed $scope */
         $scope = $input->getOption('scope');
+        $forPeople = $input->getOption('for-people') === true;
 
         try {
             $grant = ($this->grant)(
                 ClientId::fromString($clientId),
                 Audience::fromString($identifier),
                 is_string($scope) ? ScopeSet::fromString($scope) : null,
+                $forPeople ? SubjectType::User : SubjectType::Client,
             );
         } catch (NotFound | InvalidValue $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
@@ -93,9 +106,20 @@ final class GrantClientAccessCommand extends Command
             return Command::FAILURE;
         }
 
-        $output->writeln(sprintf('Granted %s on %s:', $clientId, $identifier), OutputInterface::OUTPUT_RAW);
+        $output->writeln(
+            sprintf($forPeople ? 'Granted %s on %s, for people:' : 'Granted %s on %s:', $clientId, $identifier),
+            OutputInterface::OUTPUT_RAW,
+        );
         $output->writeln('  ' . ($grant->scopes->isEmpty() ? '(no scopes)' : $grant->scopes->toString()));
         $output->writeln('');
+        if ($forPeople) {
+            $output->writeln(sprintf(
+                'Read once the API admits only granted applications: `clavia apis:user-access %s granted`.',
+                $identifier,
+            ), OutputInterface::OUTPUT_RAW);
+
+            return Command::SUCCESS;
+        }
         $output->writeln('Request a token for it with:');
         $output->writeln('');
         $output->writeln("  curl -s {$this->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);

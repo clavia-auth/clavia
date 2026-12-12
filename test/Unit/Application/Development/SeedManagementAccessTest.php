@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Development;
 
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\NotFound;
@@ -238,6 +240,7 @@ final class SeedManagementAccessTest extends TestCase
                 $clock,
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
+                new VettedClients(new InMemoryClientRegistrationRepository()),
             ),
             new EnsureRole($this->roles, $this->apis, $transactions, $secrets, $clock, new InMemoryDomainEvents()),
             new AssignRole($this->roles, $this->users, $clock, new InMemoryDomainEvents()),

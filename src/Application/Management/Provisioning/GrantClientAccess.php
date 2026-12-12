@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Provisioning;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\ClientId;
@@ -20,15 +21,19 @@ use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\Event\ClientAccessGranted;
+use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\ResourceServer\SubjectType;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
+use DateTimeImmutable;
 
 /**
- * Grant a client the scopes it may request from an API, as itself: `clavia clients:grant`.
+ * Grant a client the scopes it may request from an API, as itself, or with a user grant, for the people it
+ * acts for (docs/design/user-grants.md): `clavia clients:grant [--for-people]`.
  *
  * The shell's, and the Management API's through {@see \Clavia\Application\Management\ClientGrants\SetClientGrant},
  * which lets a person only, never on a system API: an endpoint a machine could write grants through
@@ -48,6 +53,7 @@ final readonly class GrantClientAccess
         private Clock $clock,
         private DomainEvents $events,
         private AccessTokenRepository $tokens,
+        private VettedClients $vetted,
     ) {
     }
 
@@ -56,19 +62,41 @@ final readonly class GrantClientAccess
      *
      * @throws NotFound     When the client or the API does not exist.
      * @throws InvalidValue When the API does not define one of the scopes, the client is not
-     *                      registered for the client credentials grant, or a third-party client
-     *                      would be granted a system API.
+     *                      registered for a grant that could use it, a third-party client would be
+     *                      granted a system API, or an unvetted one an API that does not accept it.
      */
-    public function __invoke(ClientId $clientId, Audience $audience, ?ScopeSet $scopes = null): ClientGrant
-    {
+    public function __invoke(
+        ClientId $clientId,
+        Audience $audience,
+        ?ScopeSet $scopes = null,
+        SubjectType $subject = SubjectType::Client,
+    ): ClientGrant {
         $client = $this->clients->find($clientId) ?? throw NotFound::of('client');
         $resourceServer = $this->resourceServers->findByIdentifier($audience) ?? throw NotFound::of('API');
 
-        if (! $client->mayUseGrant(GrantType::ClientCredentials)) {
-            // A grant it could never redeem: refused where the mistake is made.
+        // A grant it could never redeem: refused where the mistake is made.
+        if ($subject === SubjectType::Client && ! $client->mayUseGrant(GrantType::ClientCredentials)) {
             throw new InvalidValue(sprintf(
                 "The client '%s' is not registered for the client credentials grant.",
                 $client->id->value,
+            ));
+        }
+        if (
+            $subject === SubjectType::User
+            && ! $client->mayUseGrant(GrantType::AuthorizationCode)
+            && ! $client->mayUseGrant(GrantType::DeviceCode)
+        ) {
+            throw new InvalidValue(sprintf(
+                "The client '%s' acts for nobody: it is registered for neither the authorization code nor the "
+                . 'device grant.',
+                $client->id->value,
+            ));
+        }
+        if ($subject === SubjectType::User && ! $this->vetted->mayReach($client->id, $resourceServer)) {
+            throw new InvalidValue(sprintf(
+                "The client '%s' registered itself, and the API '%s' does not accept such applications.",
+                $client->id->value,
+                $resourceServer->identifier->value,
             ));
         }
 
@@ -83,21 +111,39 @@ final readonly class GrantClientAccess
         }
 
         $now = $this->clock->now();
-        $previous = $this->clientGrants->find($client->id, $resourceServer->id, SubjectType::Client)?->scopes;
+        $previous = $this->clientGrants->find($client->id, $resourceServer->id, $subject)?->scopes;
         $grant = ClientGrant::grant(
             $client->id,
             $resourceServer,
             $scopes ?? $resourceServer->permissionScopes(),
             $now,
+            $subject,
         );
         $this->clientGrants->save($grant);
         if ($previous !== null && ! $previous->without($grant->scopes)->isEmpty()) {
             // Narrowed: the tokens it holds there may carry what it no longer holds, and taking access
             // away takes effect now for every token this server can recall (docs/design/client-grants.md §2).
-            $this->tokens->revokeIssuedToClient($client->id, $resourceServer->identifier, $now);
+            $this->withdrawTokens($client->id, $resourceServer, $subject, $now);
         }
         $this->events->dispatch(new ClientAccessGranted($grant, $audience, $previous));
 
         return $grant;
+    }
+
+    /**
+     * Revoke the live tokens a grant being narrowed or removed stood behind: the client's own on that API, or
+     * those it holds there for people, when the API reads user grants at all (docs/design/user-grants.md §2).
+     */
+    public function withdrawTokens(
+        ClientId $client,
+        ResourceServer $api,
+        SubjectType $subject,
+        DateTimeImmutable $now,
+    ): void {
+        if ($subject === SubjectType::Client) {
+            $this->tokens->revokeIssuedToClient($client, $api->identifier, $now);
+        } elseif ($api->userAccess === UserAccess::Granted) {
+            $this->tokens->revokeHeldForPeople($client, $api->identifier, $now);
+        }
     }
 }

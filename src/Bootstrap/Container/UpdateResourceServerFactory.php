@@ -13,7 +13,9 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
+use Clavia\Application\Management\ResourceServers\WithdrawUngrantedTokens;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +29,11 @@ final class UpdateResourceServerFactory
         $events = $container->get(DomainEvents::class);
         /** @var MfaPolicies $policies */
         $policies = $container->get(MfaPolicies::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
+        /** @var WithdrawUngrantedTokens $withdraw */
+        $withdraw = $container->get(WithdrawUngrantedTokens::class);
 
-        return new UpdateResourceServer($resourceServers, $events, $policies);
+        return new UpdateResourceServer($resourceServers, $events, $policies, $transactions, $withdraw);
     }
 }

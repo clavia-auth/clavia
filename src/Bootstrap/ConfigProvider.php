@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap;
 
 use Clavia\Adapter\Primary\Cli\AssignRoleCommand;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
+use Clavia\Adapter\Primary\Cli\ChooseUserAccessCommand;
 use Clavia\Adapter\Primary\Cli\CreateMachineClientCommand;
 use Clavia\Adapter\Primary\Cli\CreateRoleCommand;
 use Clavia\Adapter\Primary\Cli\DatabaseStatusCommand;
@@ -305,6 +306,7 @@ use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
 use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
 use Clavia\Application\Management\Provisioning\AssignRole;
+use Clavia\Application\Management\Provisioning\ChooseUserAccess;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
@@ -320,6 +322,7 @@ use Clavia\Application\Management\ResourceServers\DisableAuthorization;
 use Clavia\Application\Management\ResourceServers\ReadResourceServers;
 use Clavia\Application\Management\ResourceServers\RegisterResourceServer;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
+use Clavia\Application\Management\ResourceServers\WithdrawUngrantedTokens;
 use Clavia\Application\Management\Roles\CreateRole;
 use Clavia\Application\Management\Roles\DeleteRole;
 use Clavia\Application\Management\Roles\ReadEffectivePermissions;
@@ -525,6 +528,7 @@ final class ConfigProvider
         'keys:list' => ListSigningKeysCommand::class,
         'clients:create-m2m' => CreateMachineClientCommand::class,
         'clients:grant' => GrantClientAccessCommand::class,
+        'apis:user-access' => ChooseUserAccessCommand::class,
         'clients:registration-token' => IssueRegistrationTokenCommand::class,
         'management-api:register' => RegisterManagementApiCommand::class,
         'management-api:scopes' => ListManagementScopesCommand::class,
@@ -826,6 +830,7 @@ final class ConfigProvider
                     ReadResourceServers::class => Container\ReadResourceServersFactory::class,
                     RegisterResourceServer::class => Container\RegisterResourceServerFactory::class,
                     UpdateResourceServer::class => Container\UpdateResourceServerFactory::class,
+                    WithdrawUngrantedTokens::class => Container\WithdrawUngrantedTokensFactory::class,
                     DeleteResourceServer::class => Container\DeleteResourceServerFactory::class,
                     ConfigureAuthorization::class => Container\ConfigureAuthorizationFactory::class,
                     AuthorizedApi::class => Container\AuthorizedApiFactory::class,
@@ -838,6 +843,7 @@ final class ConfigProvider
                     IdentityFeed::class => Container\IdentityFeedFactory::class,
                     DisableAuthorization::class => Container\DisableAuthorizationFactory::class,
                     GrantClientAccess::class => Container\GrantClientAccessFactory::class,
+                    ChooseUserAccess::class => Container\ChooseUserAccessFactory::class,
                     RegisterManagementApi::class => Container\RegisterManagementApiFactory::class,
                     SystemApiRegistration::class => Container\SystemApiRegistrationFactory::class,
                     RegisterAuthorizationApi::class => Container\RegisterAuthorizationApiFactory::class,
@@ -1061,6 +1067,7 @@ final class ConfigProvider
                     ImportUsersFromSqsCommand::class => Container\ImportUsersFromSqsCommandFactory::class,
                     QueueMessagesFactory::class => Container\SqsQueueMessagesFactoryFactory::class,
                     GrantClientAccessCommand::class => Container\GrantClientAccessCommandFactory::class,
+                    ChooseUserAccessCommand::class => Container\ChooseUserAccessCommandFactory::class,
                     RegisterManagementApiCommand::class => Container\RegisterManagementApiCommandFactory::class,
                     CreateRoleCommand::class => Container\CreateRoleCommandFactory::class,
                     AssignRoleCommand::class => Container\AssignRoleCommandFactory::class,

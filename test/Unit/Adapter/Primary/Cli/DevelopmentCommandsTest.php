@@ -11,8 +11,10 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Development\BuildAuthorizationUrl;
 use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
@@ -342,6 +344,7 @@ final class DevelopmentCommandsTest extends TestCase
                 $clock,
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
+                new VettedClients(new InMemoryClientRegistrationRepository()),
             ),
             new EnsureRole(
                 $roles,

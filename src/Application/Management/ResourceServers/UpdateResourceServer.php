@@ -15,12 +15,14 @@ use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Claims\ClaimMappings;
 use Clavia\Domain\ResourceServer\Event\ResourceServerChanged;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\ResourceServer\SystemApiProtected;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
@@ -33,6 +35,10 @@ use Clavia\Domain\Shared\InvalidValue;
  * A permission dropped from an API stops being issued on the next token, client grants
  * included: they are narrowed to what the API defines at issuance. Every role that
  * granted it stops granting it.
+ *
+ * Switching which applications may act for people to `granted` revokes, with the change, the
+ * tokens held there for people by applications without a user grant (docs/design/user-grants.md
+ * §5.4). A system API's is chosen from the shell only.
  */
 final readonly class UpdateResourceServer
 {
@@ -40,6 +46,8 @@ final readonly class UpdateResourceServer
         private ResourceServerRepository $resourceServers,
         private DomainEvents $events,
         private MfaPolicies $policies,
+        private TransactionManager $transactions,
+        private WithdrawUngrantedTokens $withdraw,
     ) {
     }
 
@@ -55,11 +63,12 @@ final readonly class UpdateResourceServer
      *                                                              leaves them alone.
      * @param bool|null                       $allowOpenlyRegisteredClients Whether applications nobody vetted
      *                                                              may hold its tokens; null leaves it alone.
+     * @param string|null                     $userAccess           `all` or `granted`; null leaves it alone.
      *
      * @throws NotFound
      * @throws InvalidValue
      * @throws SystemApiProtected When the permissions of a system API would change, its roles be
-     *                            turned off, or it would ask for consent.
+     *                            turned off, it would ask for consent, or its user access be chosen.
      * @throws PolicyCannotBeMet  When the MFA policy asks for what this server has turned off.
      */
     public function __invoke(
@@ -72,8 +81,10 @@ final readonly class UpdateResourceServer
         ?string $mfaPolicy = null,
         ?ClaimMappings $claims = null,
         ?bool $allowOpenlyRegisteredClients = null,
+        ?string $userAccess = null,
     ): ResourceServer {
         $resourceServer = $this->resourceServers->find($id) ?? throw NotFound::of('API');
+        $admitting = $resourceServer->userAccess;
 
         if ($permissions !== null) {
             $resourceServer = $resourceServer->withPermissions(NewResourceServer::permissions($permissions));
@@ -98,11 +109,16 @@ final readonly class UpdateResourceServer
         if ($allowOpenlyRegisteredClients !== null) {
             $resourceServer = $resourceServer->acceptingOpenlyRegisteredClients($allowOpenlyRegisteredClients);
         }
+        if ($userAccess !== null) {
+            if ($resourceServer->isSystem) {
+                throw SystemApiProtected::userAccess($resourceServer);
+            }
+            $resourceServer = $resourceServer->withUserAccess(NewResourceServer::userAccess($userAccess));
+        }
         if ($name !== null) {
             $resourceServer = $resourceServer->renamed($name);
         }
-        $this->resourceServers->save($resourceServer);
-        $this->events->dispatch(new ResourceServerChanged($resourceServer->id, array_keys(array_filter([
+        $changed = array_keys(array_filter([
             'name' => $name !== null,
             'permissions' => $permissions !== null,
             'enforce_policies' => $enforcePolicies !== null,
@@ -111,7 +127,17 @@ final readonly class UpdateResourceServer
             'mfa_policy' => $mfaPolicy !== null,
             'claims' => $claims !== null,
             'allow_openly_registered_clients' => $allowOpenlyRegisteredClients !== null,
-        ]))));
+            'user_access' => $userAccess !== null,
+        ]));
+
+        $updated = $resourceServer;
+        $this->transactions->transactional(function () use ($updated, $admitting, $changed): void {
+            $this->resourceServers->save($updated);
+            if ($admitting === UserAccess::All && $updated->userAccess === UserAccess::Granted) {
+                ($this->withdraw)($updated);
+            }
+            $this->events->dispatch(new ResourceServerChanged($updated->id, $changed));
+        });
 
         return $resourceServer;
     }

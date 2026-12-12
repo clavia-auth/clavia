@@ -59,6 +59,7 @@ final readonly class ResourceServersHandler implements RequestHandlerInterface
             $body->string('access_token_format') ?? 'opaque',
             $body->string('mfa_policy') ?? 'optional',
             $body->bool('allow_openly_registered_clients') ?? false,
+            $body->string('user_access') ?? 'all',
         ));
 
         return $this->responder->created(

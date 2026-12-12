@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\ClientRepository;
@@ -37,7 +38,9 @@ final class GrantClientAccessFactory
 
         /** @var AccessTokenRepository $tokens */
         $tokens = $container->get(AccessTokenRepository::class);
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
 
-        return new GrantClientAccess($clients, $resourceServers, $clientGrants, $clock, $events, $tokens);
+        return new GrantClientAccess($clients, $resourceServers, $clientGrants, $clock, $events, $tokens, $vetted);
     }
 }

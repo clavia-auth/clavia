@@ -27,7 +27,7 @@ use Clavia\Domain\Shared\PageRequest;
  * `GET /api/v1/clients/{client_id}/grants` and `GET /api/v1/resource-servers/{resource_server_id}/grants`:
  * what machine clients may ask APIs for, as themselves, seen from either side (docs/design/client-grants.md
  * §5.3). Grants on system APIs are listed too: a client that holds the Management API should not look
- * powerless.
+ * powerless. The `user-grants` routes read the user grants the same way (docs/design/user-grants.md §6).
  */
 final readonly class ReadClientGrants
 {
@@ -46,8 +46,11 @@ final readonly class ReadClientGrants
      *
      * @throws NotFound When the client does not exist.
      */
-    public function ofClient(ClientId $client, PageRequest $request): Page
-    {
+    public function ofClient(
+        ClientId $client,
+        PageRequest $request,
+        SubjectType $subject = SubjectType::Client,
+    ): Page {
         if ($this->clients->find($client) === null) {
             throw NotFound::of('client');
         }
@@ -56,7 +59,7 @@ final readonly class ReadClientGrants
         $apis = [];
 
         return $this->describe(
-            $this->grants->forClient($client, SubjectType::Client, $request),
+            $this->grants->forClient($client, $subject, $request),
             function (ResourceServerId $id) use (&$apis): ?ResourceServer {
                 return $apis[$id->value] ??= $this->resourceServers->find($id);
             },
@@ -70,12 +73,15 @@ final readonly class ReadClientGrants
      *
      * @throws NotFound When the API does not exist.
      */
-    public function onResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page
-    {
+    public function onResourceServer(
+        ResourceServerId $resourceServer,
+        PageRequest $request,
+        SubjectType $subject = SubjectType::Client,
+    ): Page {
         $api = $this->resourceServers->find($resourceServer) ?? throw NotFound::of('API');
 
         return $this->describe(
-            $this->grants->forResourceServer($resourceServer, SubjectType::Client, $request),
+            $this->grants->forResourceServer($resourceServer, $subject, $request),
             static fn (): ResourceServer => $api,
         );
     }
