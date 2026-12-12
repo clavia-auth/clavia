@@ -6,12 +6,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+**Client grants on the Management API** ([design](docs/design/client-grants.md)): which machine applications may
+call which APIs can now be read, from either side, and changed by a person, without a shell. No machine's own token
+can widen its own access, and the server's own APIs are still granted from the shell only. Narrowing or removing a
+grant takes effect at once for the tokens the server can recall. The dashboard 0.8.0 ships beside it, with 0.7's
+passkey policies and open registration in its settings. Five dependencies with security advisories are updated,
+two of them on the passkey and SAML paths.
+
 **Upgrading from 0.7**:
 - **Migration `0058`** runs on start, as always. It adds a column to `client_grants`; no grant changes.
 - **Run `bin/clavia management-api:register`** for the two new Management API scopes, `read:client_grants` and
   `update:client_grants`, then give them to your administrators' role (`bin/clavia roles:create Administrator`
-  adds what the role lacks), **before upgrading the dashboard** to a version that asks for them: a Clavia without
-  them refuses its sign-in (`invalid_scope`).
+  adds what the role lacks). The dashboard 0.8.0 doesn't ask for them yet; the dashboard that shows client grants
+  will, and a Clavia without them refuses its sign-in (`invalid_scope`), so register them first.
 - **`clients:grant` now revokes** the client's tokens on that API when it narrows a grant. A script that narrows a
   grant and keeps using a token it took before will be refused, and should ask for a new one.
 
@@ -27,8 +36,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   only: a machine client's own token is refused (`403`) whatever its scopes, so no token can widen its own access. A
   system API is still granted from the shell only (`409`). Narrowing or removing a grant revokes the tokens the
   client holds on that API, from the shell too, a token being issued at that moment included (#343); a JWT stays
-  good where a resource server checks it alone. Audited as
-  `client.granted` (with `previous_scope`) and a new event type, `client.grant_revoked`.
+  good where a resource server checks it alone. Audited as `client.granted` (with `previous_scope`) and a new event
+  type, `client.grant_revoked`.
 
 ### Security
 
@@ -944,7 +953,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/clavia-auth/clavia/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/clavia-auth/clavia/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/clavia-auth/clavia/releases/tag/v0.6.1
 [0.6.0]: https://github.com/clavia-auth/clavia/releases/tag/v0.6.0
