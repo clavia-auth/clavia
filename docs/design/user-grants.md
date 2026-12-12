@@ -1,6 +1,6 @@
 # Design: granting applications access to an API on a person's behalf
 
-**Status:** agreed · **Date:** 2026-12-12 · **Issue:** clavia-auth/clavia#350 ·
+**Status:** built · **Date:** 2026-12-12 · **Issue:** clavia-auth/clavia#350 ·
 **Specifications:** RFC 6749 (§3.3 scope, §4.1.2.1 error response, §5.2 `invalid_grant`), RFC 8628
 (§3.5 device grant errors), RFC 9126 (§2.3 pushed request errors), RFC 9207 (`iss` in the
 authorization response), RFC 9068 (§2.2.3 `scope` of a JWT access token)
@@ -306,6 +306,27 @@ Then the dashboard issue (§6), against the core built from the release.
 3. **Paths**: separate `/user-grants` collections (as proposed) or a `subject_type` on the existing
    `/grants` ones? Recommended: separate. The shipped `/grants` paths and the dashboard's machine
    tabs keep their meaning, and no write needs a key half in the path and half in the query.
+
+## As built
+
+Built in #352, #353, #354 and #355.
+
+- **`withUserAccess()` refuses nothing in the domain.** The shell must set a system API's policy, so
+  the refusal (`409`) is `UpdateResourceServer`'s, as `SetClientGrant`'s is for grants.
+- **The grant handlers serve both kinds**: `GrantSubject` reads the kind from the operation id.
+- **Revocation is decided in one place**, `GrantClientAccess::withdrawTokens()`, for both subject
+  types and the shell alike: a client grant revokes the client's own tokens, a user grant those held
+  for people, and only on a `granted` API.
+- **The switch to `granted` revokes more than §5.4 said**: besides the tokens of applications
+  without a user grant, a granted application's tokens that carry a permission its grant doesn't
+  name. Tokens minted while the API was `all` were capped by no grant. Found by an automated security
+  review of #354.
+- **A token being minted while the switch commits can escape it.** Minting doesn't lock the API's
+  row, so a token for an ungranted application read under `all` and stored after the revocation
+  lives out its lifetime; its refresh is still refused. Locking the API at every minting was judged
+  out of proportion for a rare switch.
+- **Requests are checked before scopes are capped**: an undefined scope is still reported as such,
+  and only then a scope beyond the grant.
 
 ## Answers
 

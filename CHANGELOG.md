@@ -8,30 +8,38 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Added
 
-- **User grants and an API's user access policy, at token issuance** (#352,
-  [design](docs/design/user-grants.md)): a client grant now has a subject type, `client` (a machine, as
-  itself, as before) or `user` (an application acting for a person). An API whose `user_access` is `granted`
-  mints a person's token, from a code, a device code or a refresh token, only for an application holding a
-  user grant there, and no wider than it. Every API is `all` after the migration, which reads no user grant,
-  so no token changes; nothing sets either yet.
-- **User grants are checked when a person's token is asked for** (#353): at the authorization endpoint,
-  `/oauth2/par` and `/oauth2/device/code`, an application without a user grant on a `granted` API is refused
-  with `access_denied` before anyone is asked to sign in, and one asking for the API's scopes beyond its grant
-  with `invalid_scope`, naming them.
-- **User grants and the user access policy on the Management API and the shell** (#354): `GET` on
-  `/clients/{client_id}/user-grants` and `/resource-servers/{resource_server_id}/user-grants`, `PUT` and
-  `DELETE` on `/clients/{client_id}/user-grants/{resource_server_id}`, with the client grants' scopes and
-  rules (a person only, never a system API); `subject_type` on every grant; `user_access` on an API, which
-  creating and updating one accept. Narrowing or removing a user grant on a `granted` API, and switching an
-  API to `granted`, revoke the tokens held there for people that no longer stand, a granted application's
-  tokens wider than its grant included. From the shell,
-  `clients:grant --for-people` and `apis:user-access <identifier> all|granted`, system APIs included.
-  `client.granted` and `client.grant_revoked` audit events carry `subject_type`.
+- **User grants: which applications may act for people on an API, and how far**
+  ([design](docs/design/user-grants.md), #350). A client grant now has a subject type: `client`, a machine
+  as itself, as before, or `user`, what an application may carry when it acts for a person. An API's new
+  `user_access` policy says whether every application may act for people there (`all`, the default and how
+  every API behaved until now) or only the ones holding a user grant (`granted`), each up to its grant, on top
+  of the person's roles and consent.
+  - **Checked when a person's token is asked for** (#353): at the authorization endpoint, `/oauth2/par` and
+    `/oauth2/device/code`, an application without a user grant on a `granted` API is refused with
+    `access_denied` before anyone is asked to sign in, and one asking beyond its grant with `invalid_scope`.
+  - **Checked whenever one is minted** (#352): from a code, a device code or a refresh token, a grant removed
+    since is `invalid_grant`, and a narrowed one narrows the token.
+  - **On the Management API** (#354): `GET` on `/clients/{client_id}/user-grants` and
+    `/resource-servers/{resource_server_id}/user-grants`, `PUT` and `DELETE` on
+    `/clients/{client_id}/user-grants/{resource_server_id}`, with the client grants' scopes and rules (a
+    person only, never a system API); `subject_type` on every grant; `user_access` on an API, which creating
+    and updating one accept. `client.granted` and `client.grant_revoked` carry `subject_type`.
+  - **From the shell** (#354): `clients:grant --for-people` and `apis:user-access <identifier> all|granted`,
+    system APIs included.
+  - **Taking access away takes effect now**: narrowing or removing a user grant on a `granted` API, or
+    switching an API to `granted`, revokes the tokens held there for people that no longer stand. Refresh
+    tokens are kept, and narrowed or refused at their next use.
 
 ### Upgrading
 
-- **Migration `0059`** adds `subject_type` to `client_grants`, where every existing grant becomes `client`,
-  and `user_access` to `resource_servers`, where every API becomes `all`.
+- **Migration `0059`** runs on start. Every existing grant becomes a client grant, and every API, the system
+  ones included, admits every application (`all`): **no token changes** until you switch an API.
+- **No new Management API scope**: user grants use `read:client_grants` and `update:client_grants`.
+- **To opt an API in, grant first, then switch.** Give each application that should act for people on the API
+  a user grant (the dashboard, `PUT …/user-grants/{resource_server_id}`, or `clients:grant --for-people`),
+  then set `user_access` to `granted`. The switch revokes the tokens of every application without one.
+- **The server's own APIs stay `all`.** To let only the dashboard act for operators on the Management API, see
+  `docs/PRODUCTION.md` (*Before you go live*).
 
 ## [0.8.0] - 2026-12-12
 

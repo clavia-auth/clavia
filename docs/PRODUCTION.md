@@ -242,8 +242,8 @@ Once, on a new installation. `$CLAVIA` stands for how you run a command:
    - Then give it the role: `$CLAVIA roles:create Administrator` (every Management API
      permission), and `$CLAVIA roles:assign Administrator you@example.com`. Among them,
      `read:client_grants` and `update:client_grants` let an administrator see and change which
-     machine applications may call your APIs, from the dashboard. The Management API's own grants
-     stay with `clients:grant`.
+     machine applications may call your APIs, and which applications may act for people on them, from the
+     dashboard. The Management API's own grants stay with `clients:grant`.
 6. **Sign in** at `https://management.example.com/dashboard`. The Management API requires a second
    factor when its MFA policy says so; enrol one when asked. Then **delete the Bootstrap client**
    from the dashboard's Applications: a client cannot delete itself.
@@ -393,3 +393,11 @@ backup.
       its database is backed up with Clavia's.
 - [ ] On Kubernetes, `caddy.trustedProxies` names only the Ingress controller, or `networkPolicy`
       is on.
+- [ ] Optionally, only the dashboard acts for operators on the Management API, so that no other
+      first-party application can ask for an operator's token there. Give the dashboard's client a user
+      grant, then switch the API (in this order: the switch revokes the tokens of every application
+      without one):
+      `$CLAVIA clients:grant <dashboard_client_id> --for-people` (every Management API scope), then
+      `$CLAVIA apis:user-access https://management.example.com/api/v1/ granted`. Any other application
+      that signs operators in to it needs its own user grant first
+      ([Getting a token](guides/getting-a-token.md#which-applications-may-act-for-people)).

@@ -50,6 +50,11 @@ A permission belongs to an API. Neither a client nor a person holds one directly
 - **A person** holds what **their roles** grant. A role is a named set of permissions, across APIs.
   The Management API always enforces roles, so a person's token carries only the scopes asked
   for that one of their roles holds there.
+- **An application acting for a person** carries what the person holds and agreed to. On an API whose
+  `user_access` is `granted`, it also needs a **user grant** there, and carries no more than it: roles
+  bound the person, the user grant bounds the application. An application without one is refused
+  before anyone signs in. User grants are written as client grants are
+  ([Getting a token](getting-a-token.md#which-applications-may-act-for-people)).
 
 An application that **registered itself with no initial access token**, which nobody has checked, holds
 nothing on an API unless the API sets `allow_openly_registered_clients` (false by default, never on a
