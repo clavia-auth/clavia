@@ -71,7 +71,7 @@ final class ServiceProviderKeysFactory
             $cache,
             $clock,
             $random,
-            SamlServiceProviderHost::of($settings),
+            IssuerHost::of($settings),
         );
     }
 }

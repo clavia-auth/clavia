@@ -41,6 +41,6 @@ final class ServiceProviderKeyStoreFactory
         /** @var RandomSource $random */
         $random = $container->get(RandomSource::class);
 
-        return new PostgresServiceProviderKeyStore($database, $cipher, $random, SamlServiceProviderHost::of($settings));
+        return new PostgresServiceProviderKeyStore($database, $cipher, $random, IssuerHost::of($settings));
     }
 }

@@ -11,23 +11,21 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\Signing\X509;
 
-use Clavia\Domain\Connection\Saml\ServiceProviderKeyUsage;
 use Closure;
 use DateTimeImmutable;
 use LogicException;
 
 /**
- * A minimal X.509 v3 certificate (RFC 5280 §4.1) for a service provider key, built here because
- * building one needs a signature from the key, and a KMS key gives one only through its API: the
- * `TBSCertificate` is encoded by hand and handed to a signer, as the compact JWS is
- * (docs/design/saml-connections.md §2, "Certificates"). SAML pins keys, so identity providers ignore
- * the issuer and the dates; the certificate still says the truth.
+ * A minimal X.509 v3 certificate (RFC 5280 §4.1) for a SAML service provider key or a token signing
+ * key, built here because building one needs a signature from the key, and a KMS key gives one only
+ * through its API: the `TBSCertificate` is encoded by hand and handed to a signer, as the compact JWS
+ * is (docs/design/saml-connections.md §2, "Certificates"). Those who read these certificates pin the
+ * key in them, and ignore the issuer and the dates; the certificate still says the truth.
  *
  * - `sha256WithRSAEncryption` (RFC 4055 §5), the signer RSASSA-PKCS1-v1_5 over SHA-256;
  * - issuer and subject one `CN` each, UTF-8;
  * - a random positive serial (RFC 5280 §4.1.2.2: at most 20 bytes);
- * - one extension, `keyUsage` (§4.2.1.3): `digitalSignature` and `keyCertSign` for the signing
- *   key (it signs its pair's certificates), `keyEncipherment` for the encryption key.
+ * - one extension, `keyUsage` (§4.2.1.3), from {@see KeyUsage}.
  *
  * It is checked with OpenSSL before it is returned: parsed, and its signature verified with the
  * issuer's public key.
@@ -59,7 +57,7 @@ final readonly class SelfSignedCertificate
         string $issuer,
         string $publicKeyPem,
         string $issuerPublicKeyPem,
-        ServiceProviderKeyUsage $usage,
+        KeyUsage $usage,
         string $serial,
         DateTimeImmutable $notBefore,
         DateTimeImmutable $notAfter,
@@ -72,12 +70,7 @@ final readonly class SelfSignedCertificate
             throw new LogicException('A certificate names its subject and its issuer.');
         }
         $algorithm = Der::sequence(Der::oid(self::SHA256_WITH_RSA), Der::null());
-        [$bits, $unused] = match ($usage) {
-            // digitalSignature (bit 0) and keyCertSign (bit 5): 1000 0100, two bits of padding.
-            ServiceProviderKeyUsage::Signing => ["\x84", 2],
-            // keyEncipherment (bit 2): 0010 0000, five bits of padding.
-            ServiceProviderKeyUsage::Encryption => ["\x20", 5],
-        };
+        [$bits, $unused] = $usage->bits();
         $extensions = Der::explicit(3, Der::sequence(Der::sequence(
             Der::oid(self::KEY_USAGE),
             Der::boolean(true),

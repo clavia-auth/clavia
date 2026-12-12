@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Secondary\Saml\Remote;
 
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
+use Clavia\Adapter\Secondary\Signing\X509\RsaPublicKey;
+use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
 use Clavia\Application\Port\DecryptionFailed;
 use Clavia\Application\Port\Saml\OaepDigest;
@@ -157,7 +159,7 @@ final readonly class RemoteServiceProviderKeys implements ServiceProviderKeys
             $name,
             $publicPem,
             $issuerPem,
-            $usage,
+            KeyUsage::ofServiceProviderKey($usage),
             $this->serial(),
             $now,
             $until,

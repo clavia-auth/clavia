@@ -9,9 +9,8 @@
 
 declare(strict_types=1);
 
-namespace Clavia\Adapter\Secondary\Saml\Remote;
+namespace Clavia\Adapter\Secondary\Signing\X509;
 
-use Clavia\Adapter\Secondary\Signing\X509\Der;
 use Clavia\Domain\Oidc\PublicJwk;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\Base64Url;
@@ -20,7 +19,8 @@ use Clavia\Domain\Shared\InvalidValue;
 /**
  * An RSA public key as the certificates need it (`BEGIN PUBLIC KEY`, a `SubjectPublicKeyInfo`,
  * RFC 5280 §4.1.2.7 with RFC 3279 §2.3.1's `rsaEncryption`), from what each provider hands back, and
- * its RFC 7638 thumbprint, the kid every service provider key is named by.
+ * its RFC 7638 thumbprint, the kid every service provider key is named by. Token signing keys' certificates
+ * are built from it too.
  */
 final readonly class RsaPublicKey
 {

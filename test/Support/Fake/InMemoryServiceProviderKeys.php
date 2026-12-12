@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support\Fake;
 
+use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
 use Clavia\Application\Port\DecryptionFailed;
 use Clavia\Application\Port\Saml\OaepDigest;
@@ -56,7 +57,7 @@ final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceP
                 'test SAML SP',
                 $public !== '' ? $public : throw new LogicException('No key.'),
                 $signingPublic,
-                $usage,
+                KeyUsage::ofServiceProviderKey($usage),
                 random_bytes(8) | "\x01",
                 $now,
                 $until,
