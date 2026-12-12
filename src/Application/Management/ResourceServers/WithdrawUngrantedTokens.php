@@ -19,9 +19,11 @@ use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\PageRequest;
 
 /**
- * An API switched to admit only granted applications: every live token held there for people by an
- * application without a user grant is revoked (docs/design/user-grants.md §5.4), since the switch is a
- * removal for each of them. Their refresh tokens are refused at their next use.
+ * An API switched to admit only granted applications (docs/design/user-grants.md §5.4): every live token held
+ * there for people by an application without a user grant is revoked, since the switch is a removal for each
+ * of them; and so is every one a granted application holds there carrying a permission its grant does not
+ * name, since nothing capped the tokens minted while the API admitted every application. Their refresh tokens
+ * are refused or narrowed at their next use.
  */
 final readonly class WithdrawUngrantedTokens
 {
@@ -38,6 +40,8 @@ final readonly class WithdrawUngrantedTokens
     public function __invoke(ResourceServer $api): int
     {
         $kept = [];
+        $revoked = 0;
+        $now = $this->clock->now();
         $page = 1;
         do {
             $grants = $this->grants->forResourceServer(
@@ -47,9 +51,12 @@ final readonly class WithdrawUngrantedTokens
             );
             foreach ($grants->items as $grant) {
                 $kept[] = $grant->clientId;
+                $beyond = $api->permissionScopes()->without($grant->grantableOn($api));
+                $revoked += $this->tokens
+                    ->revokeHeldForPeopleCarrying($grant->clientId, $api->identifier, $beyond, $now);
             }
         } while (count($kept) < $grants->total && $grants->items !== []);
 
-        return $this->tokens->revokeHeldForPeopleExcept($api->identifier, $kept, $this->clock->now());
+        return $revoked + $this->tokens->revokeHeldForPeopleExcept($api->identifier, $kept, $now);
     }
 }

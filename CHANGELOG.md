@@ -23,7 +23,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `DELETE` on `/clients/{client_id}/user-grants/{resource_server_id}`, with the client grants' scopes and
   rules (a person only, never a system API); `subject_type` on every grant; `user_access` on an API, which
   creating and updating one accept. Narrowing or removing a user grant on a `granted` API, and switching an
-  API to `granted`, revoke the tokens held there for people that no longer stand. From the shell,
+  API to `granted`, revoke the tokens held there for people that no longer stand, a granted application's
+  tokens wider than its grant included. From the shell,
   `clients:grant --for-people` and `apis:user-access <identifier> all|granted`, system APIs included.
   `client.granted` and `client.grant_revoked` audit events carry `subject_type`.
 

@@ -6677,7 +6677,8 @@ components:
         An application without one is refused at the authorization endpoint (`access_denied`,
         before anybody signs in), and when a code is redeemed or a token refreshed
         (`invalid_grant`). Switching to `granted` revokes the tokens held there for people by
-        applications without a user grant. Grant first, then switch. Chosen from the shell for
+        applications without a user grant, and those wider than the grant of the application
+        holding them. Grant first, then switch. Chosen from the shell for
         a system API (409 here).
 
     AllowOpenlyRegisteredClients:

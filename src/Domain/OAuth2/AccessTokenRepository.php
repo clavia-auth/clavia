@@ -14,6 +14,7 @@ namespace Clavia\Domain\OAuth2;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Shared\Digest;
+use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
 
 /**
@@ -79,4 +80,17 @@ interface AccessTokenRepository
      * @return int How many tokens were revoked.
      */
     public function revokeHeldForPeopleExcept(Audience $audience, array $kept, DateTimeImmutable $now): int;
+
+    /**
+     * Revoke every live token a client holds on an API for people that carries any of `$scopes`: what its user
+     * grant does not name, once the API reads the grant (docs/design/user-grants.md §5.4).
+     *
+     * @return int How many tokens were revoked.
+     */
+    public function revokeHeldForPeopleCarrying(
+        ClientId $client,
+        Audience $audience,
+        ScopeSet $scopes,
+        DateTimeImmutable $now,
+    ): int;
 }

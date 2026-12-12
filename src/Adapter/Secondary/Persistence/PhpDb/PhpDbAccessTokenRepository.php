@@ -195,4 +195,32 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             ],
         );
     }
+
+    #[\Override]
+    public function revokeHeldForPeopleCarrying(
+        ClientId $client,
+        Audience $audience,
+        ScopeSet $scopes,
+        DateTimeImmutable $now,
+    ): int {
+        if ($scopes->isEmpty()) {
+            return 0;
+        }
+
+        return $this->database->execute(
+            <<<'SQL'
+                UPDATE oauth2_access_tokens
+                SET revoked_at = :now
+                WHERE client_id = :client_id AND user_id IS NOT NULL AND audience = :audience
+                    AND string_to_array(scope, ' ') && ARRAY(SELECT jsonb_array_elements_text(CAST(:scopes AS jsonb)))
+                    AND revoked_at IS NULL AND expires_at > :now
+                SQL,
+            [
+                'now' => Timestamp::toDatabase($now),
+                'client_id' => $client->value,
+                'audience' => $audience->value,
+                'scopes' => Jsonb::encode($scopes->toList()),
+            ],
+        );
+    }
 }

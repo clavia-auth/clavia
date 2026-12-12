@@ -159,6 +159,8 @@ final class ManagementUserGrantsTest extends AcceptanceTestCase
         $reports = $this->reports();
         $this->put($reports, ['read:reports']);
         $granted = $this->userTokenOn(self::REPORTS, 'granted');
+        // Minted while the API read no grant, so wider than it.
+        $wider = $this->userTokenOn(self::REPORTS, 'wider', scope: 'openid read:reports write:reports');
         $ungranted = $this->userTokenOn(self::REPORTS, 'ungranted', self::TEST_CONFIDENTIAL_CLIENT_ID);
         $machine = $this->machineTokenOn($reports);
 
@@ -167,6 +169,7 @@ final class ManagementUserGrantsTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_OK, $switched->getStatusCode(), (string) $switched->getBody());
         self::assertSame('granted', self::document($switched)['user_access']);
         self::assertFalse($this->isRevoked($granted));
+        self::assertTrue($this->isRevoked($wider), 'A granted application keeps no token wider than its grant.');
         self::assertTrue($this->isRevoked($ungranted));
         self::assertFalse($this->isRevoked($machine), "A machine's own token is its client grant's business.");
         $fields = $this->auditDetails(AuditEventType::ResourceServerUpdated, 'fields', any: true);
