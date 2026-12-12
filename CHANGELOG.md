@@ -6,6 +6,26 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
+**Signing key rotation: a next key, and revocation**
+([design](docs/design/signing-key-rotation.md)). A rotation no longer surprises relying parties that pin keys or
+certificates: the key it promotes has been in the JWKS, with its certificate, since it was made. And a key that may be
+compromised can now be withdrawn at once, with everything Clavia recorded that it signed.
+
+**Upgrading from 0.10**:
+- **Migrations `0061` and `0062`** run on start: the `next` and `revoked` places and their dates on the signing keys,
+  and the signing key's `kid` on JWT access tokens (those issued before are found by the key's active window). No
+  token changes.
+- **A new Management API scope, `delete:signing_keys`.** Run `bin/clavia management-api:register`, then give it to
+  the administrators' role, before anyone revokes a key. The dashboard asks for every scope, so register it before
+  deploying a dashboard built on this contract.
+- **Publish a next key.** A server upgraded with an active key has none, and nothing makes one on its own: run
+  `bin/clavia keys:generate --next` (or `POST /api/v1/signing-keys/next`) ahead of your next rotation, or that rotation
+  switches to a fresh key at once, as rotations did before, and makes one. With a KMS, name it in
+  `CLAVIA_SIGNING_NEXT_KEY_REF` (`docs/PRODUCTION.md` §4).
+- **The dashboard defaults to 0.11.0** (`CLAVIA_DASHBOARD_VERSION`), released beside this one.
+
 ### Added
 
 - **A next signing key, published before it signs** (#369, `docs/design/signing-key-rotation.md`). The `postgres`
@@ -29,17 +49,6 @@ All notable changes to Clavia are written here, for the people who run it. The f
   scope `delete:signing_keys`. Keys show `status: revoked` and `revoked_at`, and `signing_key.revoked` is recorded.
   Relying parties that cached the JWKS keep a revoked key until their copy expires (an hour); sessions and refresh
   tokens carry on, their next tokens signed by the new key.
-
-**Upgrading**:
-- **Migration `0061`** runs on start: the `next` status and `activated_at` on the signing keys.
-- **Migration `0062`** runs on start: the `revoked` status and `revoked_at` on the signing keys, and the signing key's
-  `kid` on JWT access tokens. JWTs issued before it are found by the key's active window instead.
-- **A new Management API scope, `delete:signing_keys`.** Run `bin/clavia management-api:register`, then give it to the
-  administrators' role, before anyone revokes a key; the dashboard asks for every scope, so register it before
-  deploying a dashboard that does.
-- **A server upgraded with an active key has no next key**, and nothing makes one on its own. Run
-  `bin/clavia keys:generate --next` (or `POST /api/v1/signing-keys/next`) to publish one ahead of your next rotation;
-  otherwise that rotation switches to a fresh key at once, as rotations did before, and makes one.
 
 ## [0.10.0] - 2026-12-12
 
@@ -1055,7 +1064,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/clavia-auth/clavia/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/clavia-auth/clavia/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/clavia-auth/clavia/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/clavia-auth/clavia/compare/v0.7.0...v0.8.0
