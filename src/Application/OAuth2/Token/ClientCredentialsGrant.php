@@ -25,6 +25,7 @@ use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\Oidc\OidcScope;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
@@ -117,7 +118,7 @@ final readonly class ClientCredentialsGrant implements Grant
         }
 
         // Held until the token is stored, so a grant being narrowed or removed cannot miss it.
-        $grant = $this->clientGrants->lockForIssuance($client->id, $resourceServer->id)
+        $grant = $this->clientGrants->lockForIssuance($client->id, $resourceServer->id, SubjectType::Client)
             ?? throw OAuth2Error::accessDenied('The client has not been granted access to this API.');
         $grantable = $grant->grantableOn($resourceServer);
 

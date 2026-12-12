@@ -58,6 +58,7 @@ final readonly class ResourceServer
         public ClaimMappings $claims,
         public ?AuthorizationSettings $authorization,
         public bool $allowOpenlyRegisteredClients = false,
+        public UserAccess $userAccess = UserAccess::All,
     ) {
     }
 
@@ -109,6 +110,7 @@ final readonly class ResourceServer
         ?ClaimMappings $claims = null,
         ?AuthorizationSettings $authorization = null,
         bool $allowOpenlyRegisteredClients = false,
+        UserAccess $userAccess = UserAccess::All,
     ): self {
         if (strlen($identifier->value) > self::MAX_IDENTIFIER_LENGTH) {
             throw new InvalidValue('An API identifier is at most 255 bytes.');
@@ -155,6 +157,7 @@ final readonly class ResourceServer
             $claims ?? ClaimMappings::none(),
             $authorization,
             $allowOpenlyRegisteredClients,
+            $userAccess,
         );
     }
 
@@ -179,6 +182,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -210,6 +214,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -242,6 +247,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -277,6 +283,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -305,6 +312,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             false,
+            $this->userAccess,
         );
     }
 
@@ -329,6 +337,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -352,6 +361,7 @@ final readonly class ResourceServer
             $this->claims,
             $this->authorization,
             $this->allowOpenlyRegisteredClients,
+            $this->userAccess,
         );
     }
 
@@ -375,6 +385,35 @@ final readonly class ResourceServer
      * Whether a client registered so may hold this API's tokens: always one with no registration (an
      * operator's) or a vetted one, an unvetted one only where this API says so.
      */
+    /**
+     * Which applications may act for people here. A system API's is chosen from the shell only: the
+     * Management API refuses it (docs/design/user-grants.md §2), as it refuses the grants themselves.
+     */
+    public function withUserAccess(UserAccess $access): self
+    {
+        return clone($this, ['userAccess' => $access]);
+    }
+
+    /**
+     * The most a client's tokens may carry here for a person, given its user grant on this API, if any
+     * (docs/design/user-grants.md §5): no cap (null) when every application may act for people here; the
+     * grant's scopes this API still defines when only granted ones may; and false, refused, when it holds
+     * none.
+     *
+     * @throws InvalidValue When the grant is a machine's, or on another API.
+     */
+    public function delegationCeiling(?ClientGrant $userGrant): ScopeSet|false|null
+    {
+        if ($userGrant !== null && $userGrant->subject !== SubjectType::User) {
+            throw new InvalidValue("A machine's own grant says nothing of what it may do for people.");
+        }
+        if ($this->userAccess === UserAccess::All) {
+            return null;
+        }
+
+        return $userGrant?->grantableOn($this) ?? false;
+    }
+
     public function accepts(?ClientRegistration $registration): bool
     {
         return $registration === null || $registration->access->isVetted() || $this->allowOpenlyRegisteredClients;

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\Token;
 
 use Clavia\Application\Clients\VettedClients;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\OAuth2Error;
@@ -26,8 +27,9 @@ use Clavia\Domain\Shared\ScopeSet;
  *
  * Two vocabularies travel in one scope. The OIDC scopes describe the person, who
  * consented to them, and pass untouched. An API's permissions decide what the token can
- * do: only those the API still defines, and on an API that enforces roles only those the
- * person's roles grant there now.
+ * do: only those the API still defines; on an API that admits only granted applications, only
+ * those the application's user grant names there now (docs/design/user-grants.md §5.2); and on
+ * an API that enforces roles, only those the person's roles grant there now.
  */
 final readonly class UserScope
 {
@@ -39,6 +41,7 @@ final readonly class UserScope
         private RoleRepository $roles,
         private ScopeSet $supportedScopes,
         private VettedClients $vetted,
+        private DelegatedAccess $delegated,
     ) {
     }
 
@@ -66,7 +69,16 @@ final readonly class UserScope
             return OAuth2Error::invalidGrant('The API this grant was issued for no longer accepts this application.');
         }
 
-        $apiScopes = $resourceServer->permissionScopes();
+        // What the application may carry for people here, when the API admits only granted ones: read
+        // under the grant's lock, so a narrowing cannot miss the token about to be minted.
+        $ceiling = $this->delegated->ceiling($client, $resourceServer, forIssuance: true);
+        if ($ceiling === false) {
+            return OAuth2Error::invalidGrant(
+                'The API this grant was issued for no longer lets this application act for people.',
+            );
+        }
+
+        $apiScopes = $ceiling ?? $resourceServer->permissionScopes();
         if ($resourceServer->enforcePolicies) {
             $held = $this->roles->permissionsHeld($user, $resourceServer->id);
             if ($held->isEmpty()) {

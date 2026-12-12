@@ -371,6 +371,7 @@ use Clavia\Application\OAuth2\Device\UserCodeThrottle;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\ApiClaims;
@@ -662,6 +663,7 @@ final class ConfigProvider
                     IssueToken::class => Container\IssueTokenFactory::class,
                     DeviceCodeGrant::class => Container\DeviceCodeGrantFactory::class,
                     ReadRequestedAccess::class => Container\ReadRequestedAccessFactory::class,
+                    DelegatedAccess::class => Container\DelegatedAccessFactory::class,
                     VettedClients::class => Container\VettedClientsFactory::class,
                     RequestDeviceAuthorization::class => Container\RequestDeviceAuthorizationFactory::class,
                     PendingDeviceRequests::class => Container\PendingDeviceRequestsFactory::class,

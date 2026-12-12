@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -68,6 +69,7 @@ final readonly class DeviceCodeGrant implements Grant
         private int $refreshTokenLifetimeSeconds,
         private int $refreshTokenAbsoluteLifetimeSeconds,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -110,7 +112,11 @@ final readonly class DeviceCodeGrant implements Grant
             )),
             DevicePoll::Expired => throw OAuth2Error::expiredToken('The device code has expired: start again.'),
             DevicePoll::Denied => throw OAuth2Error::accessDenied('The user did not allow the device.'),
-            DevicePoll::Approved => $this->redeem($request, $client, $dpopKey),
+            // In one transaction, as every issuance for a person: the user grant read on the way stays
+            // locked until the token is stored (docs/design/user-grants.md §2).
+            DevicePoll::Approved => $this->transactions->transactional(
+                fn (): IssuedToken => $this->redeem($request, $client, $dpopKey),
+            ),
         };
     }
 

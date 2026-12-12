@@ -21,6 +21,7 @@ use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\Event\ClientAccessGranted;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\InvalidValue;
@@ -82,7 +83,7 @@ final readonly class GrantClientAccess
         }
 
         $now = $this->clock->now();
-        $previous = $this->clientGrants->find($client->id, $resourceServer->id)?->scopes;
+        $previous = $this->clientGrants->find($client->id, $resourceServer->id, SubjectType::Client)?->scopes;
         $grant = ClientGrant::grant(
             $client->id,
             $resourceServer,

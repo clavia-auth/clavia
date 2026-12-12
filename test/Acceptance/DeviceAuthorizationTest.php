@@ -21,7 +21,11 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\ResourceServer\ClientGrant;
+use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
+use Clavia\Domain\ResourceServer\UserAccess;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\AcceptanceTestCase;
@@ -422,6 +426,39 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
         );
         $this->container()->get(RoleRepository::class)->assign($reader->id, $user->id, new DateTimeImmutable());
         $this->deviceClient();
+        $codes = $this->codes('openid invoices:read invoices:write', self::INVOICES);
+
+        $this->approve($codes['user_code']);
+        $token = self::json($this->poll($codes['device_code']));
+
+        self::assertEqualsCanonicalizing(['openid', 'invoices:read'], explode(' ', (string) $token['scope']));
+    }
+
+    public function testOnAGrantedApiTheTokenCarriesNoMoreThanTheDevicesUserGrant(): void
+    {
+        // Read under the grant's lock, in the transaction the token is stored in
+        // (docs/design/user-grants.md §5.2).
+        $user = $this->loggedIn();
+        $this->invoicesApi();
+        $editor = $this->container()->get(EnsureRole::class)(
+            'Editor',
+            '',
+            Audience::fromString(self::INVOICES),
+            ScopeSet::fromString('invoices:read invoices:write'),
+        );
+        $this->container()->get(RoleRepository::class)->assign($editor->id, $user->id, new DateTimeImmutable());
+        $client = $this->deviceClient();
+        $apis = $this->container()->get(ResourceServerRepository::class);
+        $api = $apis->findByIdentifier(Audience::fromString(self::INVOICES));
+        self::assertNotNull($api);
+        $apis->save($api->withUserAccess(UserAccess::Granted));
+        $this->container()->get(ClientGrantRepository::class)->save(ClientGrant::grant(
+            $client->id,
+            $api,
+            ScopeSet::fromString('invoices:read'),
+            new DateTimeImmutable(),
+            SubjectType::User,
+        ));
         $codes = $this->codes('openid invoices:read invoices:write', self::INVOICES);
 
         $this->approve($codes['user_code']);

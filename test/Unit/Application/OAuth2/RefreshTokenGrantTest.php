@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use Clavia\Application\Clients\VettedClients;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\OAuth2\Token\ApiClaims;
 use Clavia\Application\OAuth2\Token\IssuedToken;
@@ -95,6 +97,7 @@ final class RefreshTokenGrantTest extends TestCase
                 new InMemoryRoleRepository($apis, $this->users),
                 ScopeSet::fromString('openid profile email'),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
+                new DelegatedAccess(new InMemoryClientGrantRepository()),
             ),
             3600,
             86_400,

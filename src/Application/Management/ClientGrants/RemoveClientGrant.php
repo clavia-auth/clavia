@@ -23,6 +23,7 @@ use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\Event\ClientAccessRevoked;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\ResourceServer\SystemApiProtected;
 use Clavia\Domain\Shared\Clock;
 
@@ -63,10 +64,10 @@ final readonly class RemoveClientGrant
         if ($api->isSystem) {
             throw SystemApiProtected::grants($api);
         }
-        $grant = $this->grants->find($client, $api->id) ?? throw NotFound::of('client grant');
+        $grant = $this->grants->find($client, $api->id, SubjectType::Client) ?? throw NotFound::of('client grant');
 
         $this->transactions->transactional(function () use ($client, $api, $grant): void {
-            $this->grants->remove($client, $api->id);
+            $this->grants->remove($client, $api->id, SubjectType::Client);
             $this->tokens->revokeIssuedToClient($client, $api->identifier, $this->clock->now());
             $this->events->dispatch(new ClientAccessRevoked($client, $api->id, $api->identifier, $grant->scopes));
         });

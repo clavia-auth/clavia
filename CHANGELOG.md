@@ -6,6 +6,20 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **User grants and an API's user access policy, at token issuance** (#352,
+  [design](docs/design/user-grants.md)): a client grant now has a subject type, `client` (a machine, as
+  itself, as before) or `user` (an application acting for a person). An API whose `user_access` is `granted`
+  mints a person's token, from a code, a device code or a refresh token, only for an application holding a
+  user grant there, and no wider than it. Every API is `all` after the migration, which reads no user grant,
+  so no token changes; nothing sets either yet.
+
+### Upgrading
+
+- **Migration `0059`** adds `subject_type` to `client_grants`, where every existing grant becomes `client`,
+  and `user_access` to `resource_servers`, where every API becomes `all`.
+
 ## [0.8.0] - 2026-12-12
 
 **Client grants on the Management API** ([design](docs/design/client-grants.md)): which machine applications may

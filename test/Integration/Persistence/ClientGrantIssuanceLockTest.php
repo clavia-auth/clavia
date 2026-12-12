@@ -29,6 +29,7 @@ use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -103,7 +104,7 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
     {
         $this->expectException(LogicException::class);
 
-        self::grants(TestStorage::database())->lockForIssuance($this->client, $this->api->id);
+        self::grants(TestStorage::database())->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
     }
 
     public function testATokenBeingIssuedHoldsOffANarrowingWhichThenRevokesIt(): void
@@ -111,7 +112,7 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
         // The token endpoint locks the grant and stores its token, not yet committed…
         $issuing = TestStorage::database();
         $issuing->beginTransaction();
-        $held = self::grants($issuing)->lockForIssuance($this->client, $this->api->id);
+        $held = self::grants($issuing)->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
         self::assertSame('reports:read reports:write', $held?->scopes->toString());
         new PhpDbAccessTokenRepository($issuing)->add($this->token('in-flight'));
 
@@ -119,7 +120,8 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
         foreach (
             [
                 fn (): mixed => self::grants($this->other)->save($this->grant('reports:write')),
-                fn (): mixed => self::grants($this->other)->remove($this->client, $this->api->id),
+                fn (): mixed => self::grants($this->other)
+                    ->remove($this->client, $this->api->id, SubjectType::Client),
             ] as $write
         ) {
             $this->other->beginTransaction();
@@ -162,7 +164,7 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
         $issuing->beginTransaction();
         $issuing->execute("SET LOCAL lock_timeout = '200ms'");
         try {
-            self::grants($issuing)->lockForIssuance($this->client, $this->api->id);
+            self::grants($issuing)->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
             self::fail('A token was issued under a grant being written.');
         } catch (Throwable $waiting) {
             self::assertSame('55P03', self::sqlState($waiting), 'expected lock_not_available');
@@ -172,7 +174,7 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
         $this->other->commit();
 
         $issuing->beginTransaction();
-        $held = self::grants($issuing)->lockForIssuance($this->client, $this->api->id);
+        $held = self::grants($issuing)->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
         $issuing->rollBack();
         self::assertSame('reports:write', $held?->scopes->toString());
     }
@@ -181,11 +183,11 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
     {
         $first = TestStorage::database();
         $first->beginTransaction();
-        self::grants($first)->lockForIssuance($this->client, $this->api->id);
+        self::grants($first)->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
 
         $this->other->beginTransaction();
         $this->other->execute("SET LOCAL lock_timeout = '200ms'");
-        $second = self::grants($this->other)->lockForIssuance($this->client, $this->api->id);
+        $second = self::grants($this->other)->lockForIssuance($this->client, $this->api->id, SubjectType::Client);
         $this->other->rollBack();
         $first->rollBack();
 

@@ -33,6 +33,7 @@ use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\ResourceServer\SystemApiProtected;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Audience;
@@ -178,7 +179,7 @@ final class ResourceServersTest extends TestCase
         new DeleteResourceServer($this->apis, new InMemoryDomainEvents(), new FakeDecisionEngine())($api->id);
 
         self::assertNull($this->apis->find($api->id));
-        self::assertNull($this->grants->find($client->id, $api->id));
+        self::assertNull($this->grants->find($client->id, $api->id, SubjectType::Client));
     }
 
     public function testAnUnknownApiIsNotFound(): void
@@ -253,7 +254,10 @@ final class ResourceServersTest extends TestCase
         self::assertCount(count(ManagementPermission::cases()), $grant->scopes->toList());
 
         $this->grant()($client->id, $api->identifier, ScopeSet::fromString('read:users'));
-        self::assertSame('read:users', $this->grants->find($client->id, $api->id)?->scopes->toString());
+        self::assertSame(
+            'read:users',
+            $this->grants->find($client->id, $api->id, SubjectType::Client)?->scopes->toString(),
+        );
     }
 
     public function testAGrantNamingAnUndefinedScopeIsRefused(): void

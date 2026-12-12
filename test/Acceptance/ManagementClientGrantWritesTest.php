@@ -24,6 +24,7 @@ use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -147,6 +148,7 @@ final class ManagementClientGrantWritesTest extends AcceptanceTestCase
         self::assertNull($this->container()->get(ClientGrantRepository::class)->find(
             ClientId::fromString(self::TEST_M2M_CLIENT_ID),
             $reports->id,
+            SubjectType::Client,
         ));
     }
 
@@ -170,6 +172,7 @@ final class ManagementClientGrantWritesTest extends AcceptanceTestCase
             $this->container()->get(ClientGrantRepository::class)->find(
                 ClientId::fromString(self::TEST_M2M_CLIENT_ID),
                 $management->id,
+                SubjectType::Client,
             ),
             'The grant the shell wrote stays.',
         );

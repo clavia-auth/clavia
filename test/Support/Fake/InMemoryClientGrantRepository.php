@@ -15,6 +15,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\ClientGrant;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -24,22 +25,25 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     private array $grants = [];
 
     #[\Override]
-    public function find(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
+    public function find(ClientId $client, ResourceServerId $resourceServer, SubjectType $subject): ?ClientGrant
     {
-        return $this->grants[$client->value . '|' . $resourceServer->value] ?? null;
+        return $this->grants[self::key($client, $resourceServer, $subject)] ?? null;
     }
 
     /** Nothing runs alongside in memory: the lock is the database's. */
     #[\Override]
-    public function lockForIssuance(ClientId $client, ResourceServerId $resourceServer): ?ClientGrant
-    {
-        return $this->find($client, $resourceServer);
+    public function lockForIssuance(
+        ClientId $client,
+        ResourceServerId $resourceServer,
+        SubjectType $subject,
+    ): ?ClientGrant {
+        return $this->find($client, $resourceServer, $subject);
     }
 
     #[\Override]
     public function save(ClientGrant $grant): void
     {
-        $key = $grant->clientId->value . '|' . $grant->resourceServerId->value;
+        $key = self::key($grant->clientId, $grant->resourceServerId, $grant->subject);
         $existing = $this->grants[$key] ?? null;
 
         // The first grant's creation date is kept, as the table's upsert keeps it.
@@ -49,13 +53,14 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
             $grant->scopes,
             $existing->createdAt,
             $grant->updatedAt,
+            $grant->subject,
         );
     }
 
     #[\Override]
-    public function remove(ClientId $client, ResourceServerId $resourceServer): bool
+    public function remove(ClientId $client, ResourceServerId $resourceServer, SubjectType $subject): bool
     {
-        $key = $client->value . '|' . $resourceServer->value;
+        $key = self::key($client, $resourceServer, $subject);
         $held = isset($this->grants[$key]);
         unset($this->grants[$key]);
 
@@ -63,23 +68,32 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     }
 
     #[\Override]
-    public function forClient(ClientId $client, PageRequest $request): Page
+    public function forClient(ClientId $client, SubjectType $subject, PageRequest $request): Page
     {
         return $this->page(
-            static fn (ClientGrant $grant): bool => $grant->clientId->equals($client),
+            static fn (ClientGrant $grant): bool => $grant->clientId->equals($client) && $grant->subject === $subject,
             static fn (ClientGrant $grant): string => $grant->resourceServerId->value,
             $request,
         );
     }
 
     #[\Override]
-    public function forResourceServer(ResourceServerId $resourceServer, PageRequest $request): Page
-    {
+    public function forResourceServer(
+        ResourceServerId $resourceServer,
+        SubjectType $subject,
+        PageRequest $request,
+    ): Page {
         return $this->page(
-            static fn (ClientGrant $grant): bool => $grant->resourceServerId->equals($resourceServer),
+            static fn (ClientGrant $grant): bool => $grant->resourceServerId->equals($resourceServer)
+                && $grant->subject === $subject,
             static fn (ClientGrant $grant): string => $grant->clientId->value,
             $request,
         );
+    }
+
+    private static function key(ClientId $client, ResourceServerId $resourceServer, SubjectType $subject): string
+    {
+        return $client->value . '|' . $resourceServer->value . '|' . $subject->value;
     }
 
     /** Drop every grant on an API that was deleted. */
