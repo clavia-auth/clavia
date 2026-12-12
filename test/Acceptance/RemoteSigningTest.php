@@ -189,6 +189,38 @@ final class RemoteSigningTest extends AcceptanceTestCase
         ), 'Kept, so serving the JWKS calls the provider once.');
     }
 
+    public function testANamedNextKeyIsPublishedAfterTheActiveOneCertifiedAndSignsNoToken(): void
+    {
+        $this->bootCustom(['CLAVIA_SIGNING_NEXT_KEY_REF' => 'local:7']);
+        $this->user();
+        $this->publicClient();
+
+        $published = self::json($this->get('/oidc/jwks.json'))['keys'];
+        $tokens = $this->completeFlow('openid');
+        $idToken = $this->verifiedIdToken($tokens['id_token'] ?? null);
+
+        self::assertIsArray($published);
+        self::assertSame(
+            [new LocalHsm(5)->kid(), new LocalHsm(7)->kid(), new LocalHsm(6)->kid()],
+            array_column($published, 'kid'),
+            'The active key, the next one, then the retired one.',
+        );
+        self::assertIsArray($published[1]);
+        self::assertCertifiesItsKey($published[1]);
+        self::assertSame(new LocalHsm(5)->kid(), $idToken['header']['kid'] ?? null, 'The next key signs no token.');
+    }
+
+    public function testANextKeyIsCheckedLikeTheActiveOne(): void
+    {
+        $this->boot([
+            'CLAVIA_SIGNING_BACKEND' => 'aws-kms',
+            'CLAVIA_SIGNING_KEY_REF' => 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab',
+            'CLAVIA_SIGNING_NEXT_KEY_REF' => 'alias/next',
+        ]);
+
+        self::assertStringContainsString('an alias can be repointed', $this->refusalOf(TokenSigner::class));
+    }
+
     public function testKeysTheProviderHoldsAreNotManagedHere(): void
     {
         $this->bootCustom();
@@ -211,13 +243,15 @@ final class RemoteSigningTest extends AcceptanceTestCase
         self::assertFalse($seeded->signingKeyCreated);
     }
 
-    private function bootCustom(): void
+    /** @param array<string, string> $more */
+    private function bootCustom(array $more = []): void
     {
         $this->boot([
             'CLAVIA_SIGNING_BACKEND' => self::CUSTOM,
             'CLAVIA_SIGNING_KEY_REF' => 'local:5',
             'CLAVIA_SIGNING_RETIRED_KEY_REFS' => 'local:6',
             'CLAVIA_DEV_AUTOLOGIN_EMAIL' => self::TEST_USER_EMAIL,
+            ...$more,
         ]);
     }
 

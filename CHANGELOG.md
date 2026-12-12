@@ -15,6 +15,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `GET /api/v1/signing-keys` lists the next key first, with `status: next` and a new `activated_at`, and the
   rotation's answer names the new `next` key. `POST /api/v1/signing-keys/next` (`create:signing_keys`) and
   `bin/clavia keys:generate --next` make one for a server that has none.
+- **A next signing key for the remote backends** (#370): `CLAVIA_SIGNING_NEXT_KEY_REF` names the next key version
+  at AWS KMS, Google Cloud KMS, Azure Key Vault or a custom backend. It is published after the active key, with its
+  certificate (the server's role needs `kms:Sign` on it for that), and signs no token until you promote it by making
+  it `CLAVIA_SIGNING_KEY_REF` (`docs/PRODUCTION.md` §4). It is checked at boot like the active key, an alias refused,
+  and refused with the `postgres` backend.
 
 **Upgrading**:
 - **Migration `0061`** runs on start: the `next` status and `activated_at` on the signing keys.

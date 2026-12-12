@@ -106,9 +106,18 @@ Every token is signed through the backend `CLAVIA_SIGNING_BACKEND` names.
   warning. Create the first key with `bin/clavia keys:generate`.
 
 **Rotating.**
-- With a KMS: create a new key version and make it `CLAVIA_SIGNING_KEY_REF`. List the old one in
-  `CLAVIA_SIGNING_RETIRED_KEY_REFS` until every token it signed has expired, at least the longest
-  token lifetime plus the JWKS cache's hour.
+- With a KMS, in two steps, so relying parties that pin keys or certificates get the new key
+  before it signs:
+  1. **Name a next key.** Create a new key version and set it as `CLAVIA_SIGNING_NEXT_KEY_REF`.
+     It is published in the JWKS, with its certificate, and signs no token. The server's role
+     needs `kms:Sign` on it too: the key signs its own certificate.
+  2. **Promote it**, when relying parties have had time to add it: move it to
+     `CLAVIA_SIGNING_KEY_REF`, list the old reference in `CLAVIA_SIGNING_RETIRED_KEY_REFS` until
+     every token it signed has expired (at least the longest token lifetime plus the JWKS cache's
+     hour), and name a new next key in `CLAVIA_SIGNING_NEXT_KEY_REF`, or leave it unset.
+
+  Skipping step 1 works as rotations always did: the new key signs at once, and relying parties
+  that refetch the JWKS on an unknown `kid` find it.
 - With postgres: run `bin/clavia keys:rotate`. It promotes the **next key**, which has been in the
   JWKS since it was made, keeps the old key published for that long by itself, and makes a new next
   key. Give relying parties that pin keys or certificates the next key ahead of time

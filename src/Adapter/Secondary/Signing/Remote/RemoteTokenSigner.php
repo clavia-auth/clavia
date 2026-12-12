@@ -30,6 +30,9 @@ use Jose\Component\Signature\Algorithm\SignatureAlgorithm;
  * - **Retired keys** (`CLAVIA_SIGNING_RETIRED_KEY_REFS`) are published and never sign.
  *   No provider rotates an asymmetric key in place, so a rotation is a new key, with the
  *   old one kept here until every token it signed has expired.
+ * - **The next key** (`CLAVIA_SIGNING_NEXT_KEY_REF`) is published after the active key and
+ *   signs no token, only its own certificate ({@see signCertificate()}): relying parties that
+ *   pin keys add it before the operator promotes it (docs/design/signing-key-rotation.md).
  * - **Every signature is verified before it leaves**, against the published key. A
  *   provider that signed the wrong bytes — a digest taken for a message, a mismatched
  *   algorithm — would otherwise issue tokens that fail at every relying party and nowhere
@@ -42,12 +45,14 @@ final class RemoteTokenSigner implements TokenSigner
 
     /**
      * @param list<RemoteSigningKey> $retired Oldest last.
+     * @param RemoteSigningKey|null  $next    The key the operator promotes next, if one is named.
      */
     public function __construct(
         private readonly RemoteSigningKey $active,
         private readonly array $retired,
         private readonly SigningAlgorithm $algorithm,
         private readonly PublicKeyCache $cache,
+        private readonly ?RemoteSigningKey $next = null,
     ) {
     }
 
@@ -57,17 +62,18 @@ final class RemoteTokenSigner implements TokenSigner
         return new SigningKeyReference($this->publicKeyOf($this->active)->kid, $this->algorithm);
     }
 
-    /** A remote backend has no next key yet (#370). */
     #[\Override]
     public function nextKey(): ?SigningKeyReference
     {
-        return null;
+        return $this->next === null
+            ? null
+            : new SigningKeyReference($this->publicKeyOf($this->next)->kid, $this->algorithm);
     }
 
     #[\Override]
     public function sign(SigningKeyReference $key, string $signingInput): string
     {
-        return $this->signWithActive($key, $signingInput);
+        return $this->signWith($this->active, $key, $signingInput);
     }
 
     #[\Override]
@@ -77,21 +83,30 @@ final class RemoteTokenSigner implements TokenSigner
             throw new SigningFailed('Only a DER SEQUENCE, a TBSCertificate, is signed this way.');
         }
 
-        return $this->signWithActive($key, $tbsCertificate);
+        $next = $this->next;
+        if ($next !== null && $key->kid === $this->publicKeyOf($next)->kid) {
+            return $this->signWith($next, $key, $tbsCertificate);
+        }
+
+        return $this->signWith($this->active, $key, $tbsCertificate);
     }
 
-    /** @return non-empty-string */
-    private function signWithActive(SigningKeyReference $key, string $input): string
+    /**
+     * Sign `$input` with `$signer`, which `$key` must name, and verify the signature against its published key.
+     *
+     * @return non-empty-string
+     */
+    private function signWith(RemoteSigningKey $signer, SigningKeyReference $key, string $input): string
     {
-        $active = $this->publicKeyOf($this->active);
-        if ($key->kid !== $active->kid || $key->algorithm !== $this->algorithm) {
+        $published = $this->publicKeyOf($signer);
+        if ($key->kid !== $published->kid || $key->algorithm !== $this->algorithm) {
             throw new SigningFailed(sprintf('Signing key %s is not the active key.', $key->kid));
         }
 
         $digest = hash($this->algorithm->hashAlgorithm(), $input, true);
-        $signature = $this->active->sign($digest, $this->algorithm);
+        $signature = $signer->sign($digest, $this->algorithm);
 
-        if (! self::verifier($this->algorithm)->verify(new JWK($active->toArray()), $input, $signature)) {
+        if (! self::verifier($this->algorithm)->verify(new JWK($published->toArray()), $input, $signature)) {
             throw new SigningFailed(
                 'The signature the signing service returned does not verify against its public key: the key, '
                 . 'its algorithm or the service is not what this server expects.',
@@ -104,7 +119,9 @@ final class RemoteTokenSigner implements TokenSigner
     #[\Override]
     public function publicKeys(): array
     {
-        return array_map($this->publicKeyOf(...), [$this->active, ...$this->retired]);
+        $next = $this->next === null ? [] : [$this->next];
+
+        return array_map($this->publicKeyOf(...), [$this->active, ...$next, ...$this->retired]);
     }
 
     private function publicKeyOf(RemoteSigningKey $key): PublicJwk

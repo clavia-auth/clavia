@@ -394,6 +394,23 @@ final class SettingsBuilder
             }
         }
 
+        if ($settings->signingNextKeyRef !== null) {
+            if ($settings->signingBackend === 'postgres') {
+                throw new InvalidSettings(
+                    'CLAVIA_SIGNING_NEXT_KEY_REF is for a remote signing backend; the postgres backend '
+                    . 'keeps its own next key (`clavia keys:generate --next`).',
+                );
+            }
+            if (
+                $settings->signingNextKeyRef === $settings->signingKeyRef
+                || in_array($settings->signingNextKeyRef, $settings->signingRetiredKeyRefs, true)
+            ) {
+                throw new InvalidSettings(
+                    'CLAVIA_SIGNING_NEXT_KEY_REF names a key that is neither the active one nor a retired one.',
+                );
+            }
+        }
+
         if ($settings->azureClientSecret !== null || $settings->azureFederatedTokenFile !== null) {
             if ($settings->azureClientSecret !== null && $settings->azureFederatedTokenFile !== null) {
                 throw new InvalidSettings(
