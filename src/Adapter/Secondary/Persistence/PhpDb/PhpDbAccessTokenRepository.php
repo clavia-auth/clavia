@@ -42,11 +42,11 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 INSERT INTO oauth2_access_tokens (
                     id, token_hash, client_id, user_id, authorization_code_id, audience, token_type, scope,
-                    issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt
+                    issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt, signing_kid
                 ) VALUES (
                     :id, :token_hash, :client_id, :user_id, :authorization_code_id, :audience, :token_type, :scope,
                     :issued_at, :expires_at, :revoked_at, :refresh_family_id, :auth_time, CAST(:amr AS jsonb),
-                    :dpop_jkt
+                    :dpop_jkt, :signing_kid
                 )
                 SQL,
             [
@@ -65,6 +65,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 'auth_time' => Timestamp::toDatabaseOrNull($token->authentication->authenticatedAt),
                 'amr' => Jsonb::encode($token->authentication->methodValues()),
                 'dpop_jkt' => $token->dpopJkt?->value,
+                'signing_kid' => $token->signingKid,
             ],
         );
     }
@@ -76,12 +77,12 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
          * @var array{id: string, token_hash: string, client_id: string, user_id: string|null,
          *            authorization_code_id: string|null, audience: string|null, scope: string, issued_at: string,
          *            expires_at: string, revoked_at: string|null, refresh_family_id: string|null,
-         *            auth_time: string|null, amr: string, dpop_jkt: string|null}|null $row
+         *            auth_time: string|null, amr: string, dpop_jkt: string|null, signing_kid: string|null}|null $row
          */
         $row = $this->database->fetchOne(
             <<<'SQL'
                 SELECT id, token_hash, client_id, user_id, authorization_code_id, audience, scope,
-                       issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt
+                       issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt, signing_kid
                 FROM oauth2_access_tokens
                 WHERE token_hash = :token_hash
                 SQL,
@@ -111,6 +112,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 array_map(AuthenticationMethod::from(...), Jsonb::decodeStrings($row['amr'])),
             ),
             $row['dpop_jkt'] === null ? null : JwkThumbprint::fromString($row['dpop_jkt']),
+            $row['signing_kid'],
         );
     }
 
@@ -146,6 +148,35 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 WHERE authorization_code_id = :code_id AND revoked_at IS NULL
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'code_id' => $code->value],
+        );
+    }
+
+    #[\Override]
+    public function revokeSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): int {
+        return $this->database->execute(
+            <<<'SQL'
+                UPDATE oauth2_access_tokens
+                SET revoked_at = :now
+                WHERE revoked_at IS NULL AND expires_at > :now
+                    AND (
+                        signing_kid = :kid
+                        OR (
+                            signing_kid IS NULL AND issued_at >= :active_from AND issued_at <= :active_until
+                            AND audience IN (SELECT identifier FROM resource_servers WHERE access_token_format = 'jwt')
+                        )
+                    )
+                SQL,
+            [
+                'now' => Timestamp::toDatabase($now),
+                'kid' => $kid,
+                'active_from' => Timestamp::toDatabase($activeFrom),
+                'active_until' => Timestamp::toDatabase($activeUntil),
+            ],
         );
     }
 

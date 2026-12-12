@@ -20,9 +20,23 @@ All notable changes to Clavia are written here, for the people who run it. The f
   certificate (the server's role needs `kms:Sign` on it for that), and signs no token until you promote it by making
   it `CLAVIA_SIGNING_KEY_REF` (`docs/PRODUCTION.md` §4). It is checked at boot like the active key, an alias refused,
   and refused with the `postgres` backend.
+- **Revoking a signing key** (#371). A key that may be compromised can be withdrawn at once rather than at the end of
+  its grace: it leaves the JWKS straight away, is never published again, and every JWT access token it signed is
+  refused by introspection, userinfo and the Management API, as is an `id_token_hint` it signed. **Rotate and revoke**
+  (`POST /api/v1/signing-keys/rotate` with `{"revoke": true}`, `bin/clavia keys:rotate --revoke`) puts a fresh key in
+  place, never the next key, which the same compromise would have exposed, and revokes the active and next keys;
+  `POST /api/v1/signing-keys/{kid}/revoke` (`bin/clavia keys:revoke <kid>`) revokes a retired key. Both need the new
+  scope `delete:signing_keys`. Keys show `status: revoked` and `revoked_at`, and `signing_key.revoked` is recorded.
+  Relying parties that cached the JWKS keep a revoked key until their copy expires (an hour); sessions and refresh
+  tokens carry on, their next tokens signed by the new key.
 
 **Upgrading**:
 - **Migration `0061`** runs on start: the `next` status and `activated_at` on the signing keys.
+- **Migration `0062`** runs on start: the `revoked` status and `revoked_at` on the signing keys, and the signing key's
+  `kid` on JWT access tokens. JWTs issued before it are found by the key's active window instead.
+- **A new Management API scope, `delete:signing_keys`.** Run `bin/clavia management-api:register`, then give it to the
+  administrators' role, before anyone revokes a key; the dashboard asks for every scope, so register it before
+  deploying a dashboard that does.
 - **A server upgraded with an active key has no next key**, and nothing makes one on its own. Run
   `bin/clavia keys:generate --next` (or `POST /api/v1/signing-keys/next`) to publish one ahead of your next rotation;
   otherwise that rotation switches to a fresh key at once, as rotations did before, and makes one.

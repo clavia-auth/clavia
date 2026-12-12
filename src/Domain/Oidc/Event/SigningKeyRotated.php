@@ -16,7 +16,8 @@ use Clavia\Domain\Shared\DomainEvent;
 
 /**
  * A new signing key took over, the next key if there was one; the one it replaced, if any, stays
- * published for its grace; and a new next key was made.
+ * published for its grace; and a new next key was made. Within *rotate and revoke*, a fresh key took
+ * over, and the keys it replaced were revoked rather than retired (each with a {@see SigningKeyRevoked}).
  */
 final readonly class SigningKeyRotated implements DomainEvent
 {
@@ -24,6 +25,7 @@ final readonly class SigningKeyRotated implements DomainEvent
         public SigningKey $active,
         public ?SigningKey $retired,
         public SigningKey $next,
+        public bool $revoked = false,
     ) {
     }
 }

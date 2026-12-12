@@ -53,6 +53,7 @@ final class AccessToken
         public readonly ?RefreshTokenId $refreshFamilyId,
         public readonly AuthenticationContext $authentication,
         public readonly ?JwkThumbprint $dpopJkt = null,
+        public readonly ?string $signingKid = null,
     ) {
     }
 
@@ -203,6 +204,7 @@ final class AccessToken
         ?RefreshTokenId $refreshFamilyId = null,
         ?AuthenticationContext $authentication = null,
         ?JwkThumbprint $dpopJkt = null,
+        ?string $signingKid = null,
     ): self {
         return new self(
             $id,
@@ -218,14 +220,17 @@ final class AccessToken
             $refreshFamilyId,
             $authentication ?? AuthenticationContext::unknown(),
             $dpopJkt,
+            $signingKid === '' ? null : $signingKid,
         );
     }
 
     /**
      * The same token, known by the digest of another value: the JWT that describes it,
-     * which can only be signed once the token it describes exists.
+     * which can only be signed once the token it describes exists, and the `kid` of the key
+     * that signed it, so that revoking that key revokes it
+     * (docs/design/signing-key-rotation.md §2, "What Clavia refuses").
      */
-    public function presentedAs(Digest $digest): self
+    public function presentedAs(Digest $digest, ?string $signedBy = null): self
     {
         return self::reconstitute(
             $this->id,
@@ -241,6 +246,7 @@ final class AccessToken
             $this->refreshFamilyId,
             $this->authentication,
             $this->dpopJkt,
+            $signedBy ?? $this->signingKid,
         );
     }
 
@@ -261,6 +267,7 @@ final class AccessToken
             $this->refreshFamilyId,
             $this->authentication,
             $this->dpopJkt,
+            $this->signingKid,
         );
     }
 
@@ -284,6 +291,7 @@ final class AccessToken
             $this->refreshFamilyId,
             $this->authentication,
             $key,
+            $this->signingKid,
         );
     }
 

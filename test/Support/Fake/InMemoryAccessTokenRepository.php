@@ -57,6 +57,23 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         );
     }
 
+    /**
+     * By `kid` only: every token this double holds was minted with its key recorded; the active window is
+     * for rows a database kept from before (`PhpDbAccessTokenRepository`).
+     */
+    #[\Override]
+    public function revokeSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): int {
+        return $this->revokeWhere(
+            static fn (AccessToken $token): bool => $token->signingKid === $kid && ! $token->isExpiredAt($now),
+            $now,
+        );
+    }
+
     #[\Override]
     public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int
     {

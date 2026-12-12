@@ -97,7 +97,8 @@ final class ManagementContractTest extends TestCase
     {
         // A DELETE never does: OpenAPI 3.0 gives a body on it no meaning, so taking a role
         // from somebody names them in the path. Neither does an action with nothing to say
-        // (a rotation, a next key prepared, a mail sent, an export or a test queued, metadata read again).
+        // (a rotation, a next key prepared, a key revoked, a mail sent, an export or a test queued, metadata
+        // read again). The signing key's rotation takes one, optionally: whether it revokes.
         foreach (self::contract()->operations() as $operation) {
             self::assertSame(
                 in_array(
@@ -110,7 +111,9 @@ final class ManagementContractTest extends TestCase
                     true,
                 )
                     && ! str_ends_with($operation->path->template, 'rotate-secret')
-                    && ! str_ends_with($operation->path->template, '/rotate')
+                    && (! str_ends_with($operation->path->template, '/rotate')
+                        || $operation->path->template === '/api/v1/signing-keys/rotate')
+                    && ! str_ends_with($operation->path->template, 'signing-keys/{kid}/revoke')
                     && ! str_ends_with($operation->path->template, 'signing-keys/next')
                     && ! str_ends_with($operation->path->template, 'password-reset')
                     && ! str_ends_with($operation->path->template, 'users-exports')

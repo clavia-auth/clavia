@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use ClaviaTest\Support\MachineFixtures;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Domain\Identity\User;
@@ -136,6 +137,19 @@ final class RpLogoutTest extends AcceptanceTestCase
             );
             self::assertNotNull($this->session($sessionId), $name);
         }
+    }
+
+    public function testAHintSignedByARevokedKeyIsNoProof(): void
+    {
+        // docs/design/signing-key-rotation.md §2: an ID token presented back is verified against the published
+        // keys, so withdrawing its key withdraws its proof.
+        $idToken = $this->signInAndGetIdToken();
+        $sessionId = $this->cookie(self::SESSION_COOKIE);
+
+        $this->container()->get(RotateAndRevokeSigningKey::class)();
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $this->logout(['id_token_hint' => $idToken])->getStatusCode());
+        self::assertNotNull($this->session($sessionId), 'Asked to confirm, rather than signed out by a stale hint.');
     }
 
     public function testAJwtAccessTokenIsNoHint(): void

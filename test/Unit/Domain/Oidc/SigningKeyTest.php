@@ -91,12 +91,60 @@ final class SigningKeyTest extends TestCase
         self::assertEquals($this->at('10:00:00'), $key->activatedAt());
     }
 
+    public function testARevokedKeyLeavesTheJwksAtOnceAndForGood(): void
+    {
+        $key = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        $key->retire($this->at('11:00:00'), 86_400);
+
+        $key->revoke($this->at('12:00:00'));
+
+        self::assertTrue($key->isRevoked());
+        self::assertEquals($this->at('12:00:00'), $key->revokedAt());
+        self::assertEquals($this->at('12:00:00'), $key->publishedUntil(), 'Not at the end of its grace.');
+        self::assertEquals($this->at('11:00:00'), $key->retiredAt(), 'What it was, kept.');
+        self::assertFalse($key->isPublishedAt($this->at('11:59:59')), 'Never published again, whatever the clock.');
+        self::assertFalse($key->isPublishedAt($this->at('12:00:00')));
+
+        $key->revoke($this->at('13:00:00'));
+        self::assertEquals($this->at('12:00:00'), $key->revokedAt(), 'Revoking twice keeps the first instant.');
+        $key->retire($this->at('14:00:00'), 60);
+        self::assertTrue($key->isRevoked(), 'A revoked key is never retired.');
+    }
+
+    public function testARevokedNextKeyIsNeverPromoted(): void
+    {
+        $key = SigningKey::prepare(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        $key->revoke($this->at('11:00:00'));
+
+        self::assertNull($key->activatedAt(), 'It never signed.');
+        $this->expectException(\LogicException::class);
+
+        $key->promote($this->at('12:00:00'));
+    }
+
+    public function testARevokedKeyIsReadBackWithWhatItWas(): void
+    {
+        $key = SigningKey::reconstitute(
+            TestSigningKeys::publicJwk(),
+            SigningKeyStatus::Revoked,
+            $this->at('10:00:00'),
+            $this->at('10:00:00'),
+            null,
+            $this->at('11:00:00'),
+            $this->at('11:00:00'),
+        );
+
+        self::assertTrue($key->isRevoked());
+        self::assertNull($key->retiredAt(), 'It was active when it was revoked.');
+    }
+
     #[DataProvider('contradictions')]
     public function testStoredDatesMustAgreeWithTheStatus(
         SigningKeyStatus $status,
         ?string $activatedAt,
         ?string $retiredAt,
         ?string $publishedUntil,
+        ?string $revokedAt = null,
     ): void {
         $this->expectException(InvalidValue::class);
 
@@ -107,10 +155,13 @@ final class SigningKeyTest extends TestCase
             $activatedAt === null ? null : $this->at($activatedAt),
             $retiredAt === null ? null : $this->at($retiredAt),
             $publishedUntil === null ? null : $this->at($publishedUntil),
+            $revokedAt === null ? null : $this->at($revokedAt),
         );
     }
 
-    /** @return iterable<string, array{SigningKeyStatus, string|null, string|null, string|null}> */
+    /**
+     * @return iterable<string, array{0: SigningKeyStatus, 1: string|null, 2: string|null, 3: string|null, 4?: string}>
+     */
     public static function contradictions(): iterable
     {
         yield 'a next key that was activated' => [SigningKeyStatus::Next, '10:00:00', null, null];
@@ -121,6 +172,21 @@ final class SigningKeyTest extends TestCase
         yield 'a retired key with neither date' => [SigningKeyStatus::Retired, '10:00:00', null, null];
         yield 'a retired key with no publication end' => [SigningKeyStatus::Retired, '10:00:00', '11:00:00', null];
         yield 'a retired key never activated' => [SigningKeyStatus::Retired, null, '11:00:00', '12:00:00'];
+        yield 'a retired key with a revocation' => [
+            SigningKeyStatus::Retired,
+            '10:00:00',
+            '11:00:00',
+            '12:00:00',
+            '12:00:00',
+        ];
+        yield 'a revoked key never revoked' => [SigningKeyStatus::Revoked, '10:00:00', '11:00:00', '12:00:00'];
+        yield 'a revoked key still published after it' => [
+            SigningKeyStatus::Revoked,
+            '10:00:00',
+            '11:00:00',
+            '13:00:00',
+            '12:00:00',
+        ];
     }
 
     private function at(string $time): DateTimeImmutable

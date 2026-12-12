@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Application\Oidc\Keys\RevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\ResourceServer\AccessTokenFormat;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -155,6 +158,62 @@ final class JwtAccessTokenTest extends AcceptanceTestCase
             StatusCodeInterface::STATUS_UNAUTHORIZED,
             $this->userinfo($token['access_token'])->getStatusCode(),
         );
+    }
+
+    public function testRotateAndRevokeRefusesEveryJwtTheRevokedKeySignedAtOnce(): void
+    {
+        // docs/design/signing-key-rotation.md §5.2: what Clavia recorded under the key, refused in the same
+        // transaction that withdraws it.
+        $this->loggedIn();
+        $this->publicClient();
+        $this->jwtApi($this->machineApi());
+        $signed = self::issued($this->requestMachineToken())['access_token'];
+        // A JWT recorded before the signing kid was kept: found by the key's active window.
+        $older = self::issued($this->requestMachineToken())['access_token'];
+        TestStorage::database()->execute(
+            'UPDATE oauth2_access_tokens SET signing_kid = NULL WHERE token_hash = :hash',
+            ['hash' => Digest::of($older)->toString()],
+        );
+        $opaque = $this->userToken('openid', null)['access_token'];
+        self::assertTrue(self::json($this->introspect($signed))['active']);
+        $revokedKid = $this->verifiedJwt($signed)['header']['kid'] ?? null;
+        self::assertIsString($revokedKid);
+
+        $this->container()->get(RotateAndRevokeSigningKey::class)();
+
+        self::assertSame(['active' => false], self::json($this->introspect($signed)));
+        self::assertSame(['active' => false], self::json($this->introspect($older)));
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->userinfo($opaque)->getStatusCode(),
+            'Nothing signed an opaque token: it is left alone.',
+        );
+        $fresh = self::issued($this->requestMachineToken())['access_token'];
+        self::assertTrue(self::json($this->introspect($fresh))['active']);
+        self::assertNotSame($revokedKid, $this->verifiedJwt($fresh)['header']['kid'] ?? null);
+        // And an API checking the JWT itself no longer finds its key, once its JWKS copy is fresh.
+        $published = self::json($this->get('/oidc/jwks.json'))['keys'];
+        self::assertIsArray($published);
+        self::assertNotContains($revokedKid, array_map(
+            static fn (mixed $key): mixed => is_array($key) ? ($key['kid'] ?? null) : null,
+            $published,
+        ));
+    }
+
+    public function testRevokingARetiredKeyRefusesTheJwtsItSigned(): void
+    {
+        $this->jwtApi($this->machineApi());
+        $signed = self::issued($this->requestMachineToken())['access_token'];
+        $kid = $this->verifiedJwt($signed)['header']['kid'] ?? null;
+        if (! is_string($kid) || $kid === '') {
+            self::fail('The JWT names no key.');
+        }
+        $this->container()->get(RotateSigningKey::class)();
+        self::assertTrue(self::json($this->introspect($signed))['active'], 'Retired: it still verifies.');
+
+        $this->container()->get(RevokeSigningKey::class)($kid);
+
+        self::assertSame(['active' => false], self::json($this->introspect($signed)));
     }
 
     public function testNoActiveKeyIssuesNothing(): void

@@ -34,6 +34,7 @@ use Clavia\Adapter\Primary\Cli\PurgeAuditEventsCommand;
 use Clavia\Adapter\Primary\Cli\PurgeUnusedClientsCommand;
 use Clavia\Adapter\Primary\Cli\RegisterManagementApiCommand;
 use Clavia\Adapter\Primary\Cli\ResyncStoreCommand;
+use Clavia\Adapter\Primary\Cli\RevokeSigningKeyCommand;
 use Clavia\Adapter\Primary\Cli\RotateServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
 use Clavia\Adapter\Primary\Cli\RunJobsCommand;
@@ -99,6 +100,7 @@ use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerAuthorizationHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServersHandler;
+use Clavia\Adapter\Primary\Http\Management\RevokeSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleHandler;
 use Clavia\Adapter\Primary\Http\Management\RolesHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleUsersHandler;
@@ -397,6 +399,8 @@ use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
+use Clavia\Application\Oidc\Keys\RevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Oidc\Logout\BackChannelLogout;
 use Clavia\Application\Oidc\Logout\EndSession;
@@ -526,6 +530,7 @@ final class ConfigProvider
         'authorize-url' => AuthorizeUrlCommand::class,
         'keys:generate' => GenerateSigningKeyCommand::class,
         'keys:rotate' => RotateSigningKeyCommand::class,
+        'keys:revoke' => RevokeSigningKeyCommand::class,
         'saml-keys:generate' => GenerateServiceProviderKeysCommand::class,
         'saml-keys:rotate' => RotateServiceProviderKeysCommand::class,
         'saml-keys:list' => ListServiceProviderKeysCommand::class,
@@ -619,6 +624,7 @@ final class ConfigProvider
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,
                     PrepareNextSigningKeyHandler::class => Container\PrepareNextSigningKeyHandlerFactory::class,
+                    RevokeSigningKeyHandler::class => Container\RevokeSigningKeyHandlerFactory::class,
                     SamlKeysHandler::class => Container\SamlKeysHandlerFactory::class,
                     SamlMetadataHandler::class => Container\SamlMetadataHandlerFactory::class,
                     SamlSignInHandler::class => Container\SamlSignInHandlerFactory::class,
@@ -705,6 +711,8 @@ final class ConfigProvider
                     GenerateSigningKey::class => Container\GenerateSigningKeyFactory::class,
                     RotateSigningKey::class => Container\RotateSigningKeyFactory::class,
                     PrepareNextSigningKey::class => Container\PrepareNextSigningKeyFactory::class,
+                    RotateAndRevokeSigningKey::class => Container\RotateAndRevokeSigningKeyFactory::class,
+                    RevokeSigningKey::class => Container\RevokeSigningKeyFactory::class,
                     ListSigningKeys::class => Container\ListSigningKeysFactory::class,
                     GenerateServiceProviderKeys::class => Container\GenerateServiceProviderKeysFactory::class,
                     RotateServiceProviderKeys::class => Container\RotateServiceProviderKeysFactory::class,
@@ -1062,6 +1070,7 @@ final class ConfigProvider
                     AuthorizeUrlCommand::class => Container\AuthorizeUrlCommandFactory::class,
                     GenerateSigningKeyCommand::class => Container\GenerateSigningKeyCommandFactory::class,
                     RotateSigningKeyCommand::class => Container\RotateSigningKeyCommandFactory::class,
+                    RevokeSigningKeyCommand::class => Container\RevokeSigningKeyCommandFactory::class,
                     ListSigningKeysCommand::class => Container\ListSigningKeysCommandFactory::class,
                     CreateMachineClientCommand::class => Container\CreateMachineClientCommandFactory::class,
                     IssueRegistrationTokenCommand::class => Container\IssueRegistrationTokenCommandFactory::class,

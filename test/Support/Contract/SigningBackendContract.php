@@ -251,6 +251,44 @@ trait SigningBackendContract
         self::assertEquals($this->clock()->now(), ($this->store()->all()[0] ?? null)?->activatedAt());
     }
 
+    #[Test]
+    public function aRevokedKeyIsNeverPublishedAgainAndSignsNothing(): void
+    {
+        $old = $this->created();
+        $this->transactional(function () use ($old): void {
+            $key = $this->store()->lockByKid($old->kid());
+            self::assertNotNull($key);
+            $key->retire($this->clock()->now(), 86_400);
+            $key->revoke($this->clock()->now());
+            $this->store()->save($key);
+            $this->store()->create(SigningAlgorithm::RS256, $this->clock()->now());
+        });
+
+        $stored = $this->store()->all();
+        self::assertSame('revoked', ($stored[1] ?? null)?->status()->value, 'Listed after the active key.');
+        self::assertEquals($this->clock()->now(), ($stored[1] ?? null)?->revokedAt());
+        self::assertNotContains(
+            $old->kid(),
+            array_map(static fn (PublicJwk $jwk): string => $jwk->kid, $this->signer()->publicKeys()),
+        );
+        self::assertNull($this->transactional(fn (): ?SigningKey => $this->store()->lockByKid('no-such-kid')));
+        $reference = new SigningKeyReference($old->kid(), SigningAlgorithm::RS256);
+        $refused = 0;
+        foreach (
+            [
+                fn (): string => $this->signer()->sign($reference, 'header.payload'),
+                fn (): string => $this->signer()->signCertificate($reference, "\x30\x03\x02\x01\x01"),
+            ] as $attempt
+        ) {
+            try {
+                $attempt();
+            } catch (SigningFailed) {
+                ++$refused;
+            }
+        }
+        self::assertSame(2, $refused, 'Neither a token nor its certificate.');
+    }
+
     private function prepared(): SigningKey
     {
         return $this->transactional(fn (): SigningKey => $this->store()->prepare(

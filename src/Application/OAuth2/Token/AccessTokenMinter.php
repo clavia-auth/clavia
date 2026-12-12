@@ -81,12 +81,14 @@ final readonly class AccessTokenMinter
         $api = $this->apiOf($token);
         if ($api !== null && $api->accessTokenFormat === AccessTokenFormat::Jwt) {
             // The API's custom claims, worked out now: a refresh shows what changed since.
+            $key = $this->signer->activeKey();
             $value = $this->jws->sign(
-                $this->signer->activeKey(),
+                $key,
                 AccessTokenClaims::of($this->issuer, $token, $this->claims->for($api, $token))->toArray(),
                 AccessTokenClaims::TYPE,
             );
-            $token = $token->presentedAs(Digest::of($value));
+            // Recorded with the key that signed it: revoking the key revokes it.
+            $token = $token->presentedAs(Digest::of($value), $key->kid);
         }
 
         $this->tokens->add($token);

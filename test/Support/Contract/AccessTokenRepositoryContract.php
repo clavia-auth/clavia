@@ -234,6 +234,42 @@ trait AccessTokenRepositoryContract
     }
 
     #[Test]
+    public function revokingWhatASigningKeySignedRevokesItsLiveJwtsAndNothingElse(): void
+    {
+        $code = $this->aStoredCode('code-1');
+        $signedBy = fn (string $value, string $kid, string $issuedAt): AccessToken
+            => AccessToken::issueToClient(
+                AccessTokenId::generate(new SeededRandomSource(crc32($value))),
+                Digest::of('opaque-' . $value),
+                $code->clientId,
+                Audience::fromString('https://invoices.example/api/'),
+                ScopeSet::fromString('invoices:read'),
+                new DateTimeImmutable($issuedAt),
+                600,
+            )->presentedAs(Digest::of($value), $kid);
+        $this->tokens()->add($signedBy('by-the-key', 'kid-revoked', '2026-01-15T10:00:00Z'));
+        $this->tokens()->add($signedBy('expired', 'kid-revoked', '2026-01-15T09:00:00Z'));
+        $this->tokens()->add($signedBy('by-another-key', 'kid-kept', '2026-01-15T10:00:00Z'));
+        $this->tokens()->add($this->aToken('opaque', $code));
+
+        $now = new DateTimeImmutable('2026-01-15T10:05:00Z');
+        $revoked = $this->tokens()->revokeSignedBy(
+            'kid-revoked',
+            new DateTimeImmutable('2026-01-15T08:00:00Z'),
+            $now,
+            $now,
+        );
+
+        self::assertSame(1, $revoked);
+        self::assertSame('kid-revoked', $this->tokens()->findByDigest(Digest::of('by-the-key'))?->signingKid);
+        self::assertTrue($this->tokens()->findByDigest(Digest::of('by-the-key'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('expired'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('by-another-key'))?->isRevoked());
+        self::assertFalse($this->tokens()->findByDigest(Digest::of('opaque'))?->isRevoked(), 'Nothing signed it.');
+        self::assertNull($this->tokens()->findByDigest(Digest::of('opaque'))?->signingKid);
+    }
+
+    #[Test]
     public function revokingACodeThatMintedNothingRevokesNothing(): void
     {
         $code = $this->aStoredCode('code-1');

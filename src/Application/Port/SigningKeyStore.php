@@ -63,12 +63,18 @@ interface SigningKeyStore
      */
     public function lockNext(): ?SigningKey;
 
+    /**
+     * The key `$kid` names, whatever its place, locked until the surrounding transaction ends: what
+     * revoking a retired key reads. Refuses to run outside a transaction.
+     */
+    public function lockByKid(string $kid): ?SigningKey;
+
     /** Record a status change of a key this store returned. */
     public function save(SigningKey $key): void;
 
     /**
      * Every key ever created, published or not, in the order the rotation moves them: the next
-     * key, the active one, then the others newest first.
+     * key, the active one, the retired ones, then the revoked ones, each newest first.
      *
      * @return list<SigningKey>
      */

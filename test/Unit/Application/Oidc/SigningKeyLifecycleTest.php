@@ -14,19 +14,33 @@ namespace ClaviaTest\Unit\Application\Oidc;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\NextSigningKeyAlreadyPrepared;
+use Clavia\Application\Oidc\Keys\NoSigningKeyToRevoke;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
-use Clavia\Application\Oidc\Keys\PublishedSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
+use Clavia\Application\Oidc\Keys\PublishedSigningKey;
+use Clavia\Application\Oidc\Keys\RevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Oidc\Keys\SigningKeyAlreadyActive;
+use Clavia\Application\Oidc\Keys\SigningKeyNotFound;
+use Clavia\Application\Oidc\Keys\SigningKeyStillInUse;
+use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\OAuth2\AccessToken;
+use Clavia\Domain\OAuth2\AccessTokenId;
 use Clavia\Domain\Oidc\Event\SigningKeyCreated;
+use Clavia\Domain\Oidc\Event\SigningKeyRevoked;
 use Clavia\Domain\Oidc\Event\SigningKeyRotated;
 use Clavia\Domain\Oidc\SigningAlgorithm;
+use Clavia\Domain\Shared\Audience;
+use Clavia\Domain\Shared\Digest;
+use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemorySigningKeyCertificates;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
+use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\TestCase;
 
 final class SigningKeyLifecycleTest extends TestCase
@@ -37,6 +51,7 @@ final class SigningKeyLifecycleTest extends TestCase
     private InMemorySigningKeys $keys;
     private InMemoryDomainEvents $events;
     private InMemorySigningKeyCertificates $certificates;
+    private InMemoryAccessTokenRepository $tokens;
 
     #[\Override]
     protected function setUp(): void
@@ -45,6 +60,7 @@ final class SigningKeyLifecycleTest extends TestCase
         $this->keys = new InMemorySigningKeys($this->clock);
         $this->events = new InMemoryDomainEvents();
         $this->certificates = new InMemorySigningKeyCertificates($this->keys);
+        $this->tokens = new InMemoryAccessTokenRepository();
     }
 
     public function testTheFirstKeyIsGeneratedActive(): void
@@ -211,6 +227,75 @@ final class SigningKeyLifecycleTest extends TestCase
         self::assertNull($published[2]->certificate);
     }
 
+    public function testRotateAndRevokeMakesAFreshKeyAndRevokesTheActiveAndNextKeysWithTheirTokens(): void
+    {
+        $old = $this->generate()();
+        $next = $this->keys->nextKey();
+        self::assertNotNull($next);
+        $this->tokens->add($this->jwtSignedBy($old->kid(), 'signed-by-the-old-key'));
+        $this->tokens->add($this->jwtSignedBy('another-kid', 'signed-by-another-key'));
+        $this->clock->advance(60);
+
+        $rotation = $this->rotateAndRevoke()();
+
+        self::assertNotSame($next->kid, $rotation->active->kid(), 'A fresh key, never the next one.');
+        self::assertNotSame($old->kid(), $rotation->active->kid());
+        self::assertNull($rotation->retired);
+        self::assertSame([$old->kid(), $next->kid], array_map(static fn ($key) => $key->kid(), $rotation->revoked));
+        self::assertSame($rotation->next->kid(), $this->keys->nextKey()?->kid);
+        self::assertSame(
+            [$rotation->active->kid(), $rotation->next->kid()],
+            array_map(static fn (PublishedSigningKey $key): string => $key->jwk->kid, $this->publish()()),
+            'Both revoked keys left the JWKS at once.',
+        );
+        self::assertTrue($this->tokens->findByDigest(Digest::of('signed-by-the-old-key'))?->isRevoked());
+        self::assertFalse($this->tokens->findByDigest(Digest::of('signed-by-another-key'))?->isRevoked());
+        $rotated = $this->events->ofType(SigningKeyRotated::class);
+        self::assertTrue(($rotated[count($rotated) - 1] ?? null)?->revoked);
+        $revoked = $this->events->ofType(SigningKeyRevoked::class);
+        self::assertSame([$old->kid(), $next->kid], array_map(static fn ($event) => $event->key->kid(), $revoked));
+        self::assertSame([1, 0], array_map(static fn ($event) => $event->tokensRevoked, $revoked));
+    }
+
+    public function testWithNoActiveKeyThereIsNothingToRevoke(): void
+    {
+        $this->expectException(NoSigningKeyToRevoke::class);
+
+        $this->rotateAndRevoke()();
+    }
+
+    public function testARetiredKeyIsRevokedWithItsTokensAndTheKeysInUseAreRefused(): void
+    {
+        $old = $this->generate()();
+        $this->tokens->add($this->jwtSignedBy($old->kid(), 'signed-by-the-old-key'));
+        $rotation = $this->rotate()();
+
+        $revoked = $this->revoke()($old->kid());
+
+        self::assertTrue($revoked->key->isRevoked());
+        self::assertFalse($revoked->published);
+        self::assertTrue($this->tokens->findByDigest(Digest::of('signed-by-the-old-key'))?->isRevoked());
+        self::assertNotContains(
+            $old->kid(),
+            array_map(static fn (PublishedSigningKey $key): string => $key->jwk->kid, $this->publish()()),
+        );
+        self::assertCount(1, $this->events->ofType(SigningKeyRevoked::class));
+
+        $this->revoke()($old->kid());
+        self::assertCount(1, $this->events->ofType(SigningKeyRevoked::class), 'Revoked already: nothing again.');
+
+        foreach ([$rotation->active->kid(), $rotation->next->kid()] as $inUse) {
+            try {
+                $this->revoke()($inUse);
+                self::fail("Key {$inUse} was revoked alone.");
+            } catch (SigningKeyStillInUse $refusal) {
+                self::assertStringContainsString('keys:rotate --revoke', $refusal->getMessage());
+            }
+        }
+        $this->expectException(SigningKeyNotFound::class);
+        $this->revoke()('no-such-key');
+    }
+
     public function testTheGraceOutlastsEveryTokenTwiceOverPlusADay(): void
     {
         self::assertSame(3600 * 2 + 86_400, RotateSigningKey::grace(3600));
@@ -251,6 +336,45 @@ final class SigningKeyLifecycleTest extends TestCase
             $this->events,
             $this->certificates,
         );
+    }
+
+    private function rotateAndRevoke(): RotateAndRevokeSigningKey
+    {
+        return new RotateAndRevokeSigningKey(
+            $this->keys,
+            $this->tokens,
+            new InMemoryTransactionManager(),
+            $this->clock,
+            SigningAlgorithm::RS256,
+            $this->events,
+            $this->certificates,
+        );
+    }
+
+    private function revoke(): RevokeSigningKey
+    {
+        return new RevokeSigningKey(
+            $this->keys,
+            $this->tokens,
+            new InMemoryTransactionManager(),
+            $this->clock,
+            $this->events,
+            $this->certificates,
+        );
+    }
+
+    /** A JWT access token recorded with the key that signed it, as the minter records one. */
+    private function jwtSignedBy(string $kid, string $value): AccessToken
+    {
+        return AccessToken::issueToClient(
+            AccessTokenId::generate(new SeededRandomSource(crc32($value))),
+            Digest::of('opaque-' . $value),
+            ClientId::fromString('reports'),
+            Audience::fromString('https://invoices.example/api/'),
+            ScopeSet::fromString('invoices:read'),
+            $this->clock->now(),
+            3600,
+        )->presentedAs(Digest::of($value), $kid);
     }
 
     private function publish(): PublishSigningKeys

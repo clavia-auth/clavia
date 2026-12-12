@@ -1408,6 +1408,19 @@ those are the ones worth having in production.
   next key is named. The JWKS and discovery
   cache lifetimes (`PublishSigningKeys::CACHE_MAX_AGE`, `DiscoveryHandler::CACHE_MAX_AGE`) are
   part of that reasoning.
+- **Revocation** (#371, docs/design/signing-key-rotation.md §5.2, §5.3): a key that may be compromised
+  is **revoked**: out of the JWKS at once (`published_until` becomes `revoked_at`), never published,
+  promoted nor signing again, its row kept. Clavia refuses what it recorded under it in the same
+  transaction: every JWT access token carries the `kid` that signed it (`oauth2_access_tokens.signing_kid`,
+  `AccessToken::$signingKid`), and `AccessTokenRepository::revokeSignedBy()` revokes them, older rows
+  without one by the key's active window on an API that takes JWTs. ID token hints fail at end-session on
+  their own, verified against the published keys. **Rotate and revoke** (`RotateAndRevokeSigningKey`,
+  `keys:rotate --revoke`, `POST /api/v1/signing-keys/rotate` with `{"revoke": true}`) makes a **fresh**
+  key active, never the next key (the same compromise exposed it), revokes the active and next keys and
+  makes a new next one; `RevokeSigningKey` (`keys:revoke <kid>`, `POST /api/v1/signing-keys/{kid}/revoke`)
+  revokes a retired key and refuses the active and next ones (`409`). Both need `delete:signing_keys`,
+  rotate and revoke `create:signing_keys` as well (checked by the handler for `revoke`); `409` on a remote
+  backend. Sessions and refresh tokens are left alone. Recorded as `signing_key.revoked`.
 - **Certificates** (#364): every token signing key has a self-signed X.509 certificate, for relying
   parties that verify with one, published in the JWKS as `x5c` and `x5t#S256` (RFC 7517 §4.7, §4.9)
   and listed by the Management API with its SHA-1 and SHA-256 fingerprints. The port is

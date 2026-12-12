@@ -27,7 +27,10 @@ namespace Clavia\Application\Management;
  * their record, and `update:users` never suffices.
  *
  * `create:signing_keys` rotates the signing key (a rotation makes a new one), as the hosted
- * providers name it; nothing in this API reads, exports or deletes key material.
+ * providers name it; `delete:signing_keys` revokes one (docs/design/signing-key-rotation.md §2), alone
+ * or within *rotate and revoke*, which needs both: revoking breaks every token the key signed, so an
+ * operator who may rotate on a schedule need not be able to. Nothing in this API reads, exports or
+ * deletes key material.
  *
  * `read:relationships` reads an API's relationship graph and tries its decisions
  * (docs/design/fine-grained-authorization.md §5.6): the API's data about people, asked about anyone,
@@ -81,6 +84,7 @@ enum ManagementPermission: string
     case ReadAuditEvents = 'read:audit_events';
     case ReadSigningKeys = 'read:signing_keys';
     case CreateSigningKeys = 'create:signing_keys';
+    case DeleteSigningKeys = 'delete:signing_keys';
     case ReadInitialAccessTokens = 'read:initial_access_tokens';
     case CreateInitialAccessTokens = 'create:initial_access_tokens';
     case DeleteInitialAccessTokens = 'delete:initial_access_tokens';
