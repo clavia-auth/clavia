@@ -12,12 +12,18 @@ declare(strict_types=1);
 namespace Clavia\Application\Clients\Registration;
 
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRefused;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Domain\Client\BackChannelLogout;
 use Clavia\Domain\Client\ClientAuthMethod;
+use Clavia\Domain\Client\ClientJwk;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -31,6 +37,11 @@ use Clavia\Domain\Shared\Url;
  * anything a request says — nor anything that is the operator's: `require_pkce`, `mfa_policy`,
  * pushed requests, connections. Those members are ignored like any other this server does not
  * take (§2), and the response leaves them out.
+ *
+ * A client may register the keys it signs its requests with (docs/design/signed-authorization-requests.md
+ * §2): `jwks`, `request_object_signing_alg` and `require_signed_request_object`, under the same rules as the
+ * Management API's, whoever let it in, since keys bring no privilege. `jwks_uri` makes this server fetch a
+ * URL, so it needs an initial access token, as a back-channel logout URI does.
  */
 final readonly class RegistrationMetadata
 {
@@ -51,8 +62,10 @@ final readonly class RegistrationMetadata
     /** Loopback literals (RFC 8252 §7.3). Never `localhost` by name, which can resolve elsewhere (§8.3). */
     private const array LOOPBACK_HOSTS = ['127.0.0.1', '[::1]'];
 
-    public function __construct(private BackChannelLogoutRegistration $backChannel)
-    {
+    public function __construct(
+        private BackChannelLogoutRegistration $backChannel,
+        private KeySetUrlRegistration $keySetUrls,
+    ) {
     }
 
     /**
@@ -71,6 +84,11 @@ final readonly class RegistrationMetadata
         if (! $access->isVetted() && self::string($members, 'backchannel_logout_uri') !== null) {
             throw RegistrationRefused::metadata(
                 "'backchannel_logout_uri' needs an initial access token: nobody vouches for this client.",
+            );
+        }
+        if (! $access->isVetted() && self::string($members, 'jwks_uri') !== null) {
+            throw RegistrationRefused::metadata(
+                "'jwks_uri' needs an initial access token: nobody vouches for this client. Send 'jwks' instead.",
             );
         }
 
@@ -109,6 +127,27 @@ final readonly class RegistrationMetadata
             throw RegistrationRefused::redirectUri("'redirect_uris' is required for the 'authorization_code' grant.");
         }
 
+        $jwks = self::jwks($members);
+        $jwksUri = $this->jwksUri($members);
+        if ($jwks !== null && $jwksUri !== null) {
+            throw RegistrationRefused::metadata("Send 'jwks' or 'jwks_uri', never both (RFC 7591 §2).");
+        }
+        $algorithm = self::oneOf(
+            $members,
+            'request_object_signing_alg',
+            RequestObjectAlgorithm::cases(),
+            RequestObjectAlgorithm::tryFrom(...),
+        );
+        if ($algorithm !== null && $jwks !== null && ! $jwks->hasKeyFor($algorithm)) {
+            throw RegistrationRefused::metadata("No key of 'jwks' suits 'request_object_signing_alg'.");
+        }
+        $requireSigned = self::bool($members, 'require_signed_request_object') ?? false;
+        if ($requireSigned && $jwks === null && $jwksUri === null) {
+            throw RegistrationRefused::metadata(
+                "'require_signed_request_object' needs the keys that verify the objects: 'jwks' or 'jwks_uri'.",
+            );
+        }
+
         return new ClientMetadata(
             $name,
             $type,
@@ -119,7 +158,67 @@ final readonly class RegistrationMetadata
             self::uris($members, 'post_logout_redirect_uris', $type),
             $this->backChannelLogout($members),
             self::bool($members, 'dpop_bound_access_tokens') ?? false,
+            $jwks,
+            $jwksUri,
+            $algorithm,
+            $requireSigned,
         );
+    }
+
+    /**
+     * RFC 7591 §2 `jwks`: a JWK Set, each key held to the rules of a key an operator registers ({@see ClientJwk}).
+     * A refusal names the rule broken, never the key.
+     *
+     * @param array<array-key, mixed> $members
+     *
+     * @throws RegistrationRefused
+     */
+    private static function jwks(array $members): ?ClientJwks
+    {
+        /** @var mixed $set */
+        $set = $members['jwks'] ?? null;
+        if ($set === null) {
+            return null;
+        }
+        // The body's nested objects arrive as objects; the keys are read as arrays, member by member.
+        try {
+            /** @var mixed $set */
+            $set = json_decode(json_encode($set, JSON_THROW_ON_ERROR), true, 8, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw RegistrationRefused::metadata("'jwks' must be a JWK Set: an object with a 'keys' array.");
+        }
+        /** @var mixed $keys */
+        $keys = is_array($set) ? ($set['keys'] ?? null) : null;
+        if (! is_array($keys) || ! array_is_list($keys)) {
+            throw RegistrationRefused::metadata("'jwks' must be a JWK Set: an object with a 'keys' array.");
+        }
+
+        try {
+            return ClientJwks::of(array_map(
+                static fn (mixed $key): ClientJwk => is_array($key)
+                    ? ClientJwk::fromArray($key)
+                    : throw new InvalidValue('A key is a JSON object.'),
+                $keys,
+            ));
+        } catch (InvalidValue $refused) {
+            throw RegistrationRefused::metadata("'jwks' is refused: " . $refused->getMessage());
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $members
+     *
+     * @throws RegistrationRefused
+     */
+    private function jwksUri(array $members): ?JwksUri
+    {
+        try {
+            return $this->keySetUrls->of(self::string($members, 'jwks_uri'));
+        } catch (KeySetUrlRefused) {
+            throw RegistrationRefused::metadata(
+                "'jwks_uri' must be an https URL, without a fragment, this server may fetch.",
+            );
+        }
     }
 
     /**

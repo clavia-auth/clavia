@@ -39,6 +39,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
   (at most 64 KiB) is held to the same rules as registered keys. It is read when first needed, kept an hour, read
   again when a request names a key it lacks (at most once a minute per URL), and the last keys read stand in while it
   fails.
+- **Keys in dynamic registration** (#385). A client registering itself (RFC 7591) can register `jwks`,
+  `request_object_signing_alg` and `require_signed_request_object` under the Management API's rules, whoever let it in;
+  `jwks_uri` needs an initial access token, since it makes this server fetch a URL. The answers echo them, and an RFC
+  7592 update replaces them.
+
+### Fixed
+
+- **A self-registered client's update kept the operator's settings, as documented** (#385): an RFC 7592 `PUT` no
+  longer drops the `accent_color` and `initiate_login_uri` an operator gave the client.
 
 ## [0.11.0] - 2026-12-12
 

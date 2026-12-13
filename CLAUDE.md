@@ -929,11 +929,14 @@ invalid_token`; the JSON object is read by `RegistrationMetadata`, the one place
 the field named, never its value); then one transaction spends a use, registers the client and
 its `ClientRegistration` (the digest of its registration access token, for RFC 7592), and
 dispatches `ClientRegistered` with the client as the actor and the token as `registered_with`.
+It may register the keys it signs its requests with (`jwks`, `request_object_signing_alg`,
+`require_signed_request_object`, the Management API's rules) under either policy, and a `jwks_uri` under
+the protected one only.
 **A self-registered client is third-party by construction** (`tpc_…`, generated from nothing in
 the request), so it never reaches a system API. It holds `authorization_code` and
 `refresh_token` only (no machine client, no device flow), authenticates with `none`,
 `client_secret_basic` (the default) or `client_secret_post`, keeps PKCE, has no connections of
-its own, and may set `dpop_bound_access_tokens`; everything else of the operator's
+its own, and may set `dpop_bound_access_tokens` and its keys; everything else of the operator's
 (`mfa_policy`, PAR, `require_pkce`) and every unknown member is ignored and left out of the
 answer. Redirect and post-logout URIs are https without a fragment, or, for a public client, http
 on `127.0.0.1` or `[::1]` (RFC 8252 §7.3), never `localhost`. The `201` (§3.2.1) carries the
@@ -984,7 +987,7 @@ request with an `Authorization` header is the protected path whatever the mode (
 never an open registration); one without, under `open`: the address's open registrations bounded
 (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_PER_ADDRESS` per `_OPEN_WINDOW`, counted when a client is made,
 `429`), the metadata read under the open policy (`RegistrationMetadata::read(…, Open)`: no
-`backchannel_logout_uri`), unvetted clients never used bounded (`_OPEN_MAX_UNUSED`, `RegistrationFull`,
+`backchannel_logout_uri`, no `jwks_uri`), unvetted clients never used bounded (`_OPEN_MAX_UNUSED`, `RegistrationFull`,
 `503` with `Retry-After: 3600`, logged), then the client and its `open` registration in one
 transaction, `ClientRegistered` naming the access. Both address counts key an IPv6 address by its /64
 (`RegistrationAddress`). `clavia_client_registrations_total{access, outcome}`. The Management API

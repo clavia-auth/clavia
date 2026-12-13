@@ -72,6 +72,17 @@ final class ClientInformation
             $view['backchannel_logout_session_required'] = $client->backChannelLogout->sessionRequired;
         }
         $view['dpop_bound_access_tokens'] = $client->requiresDpop;
+        // RFC 7591 §2, RFC 9101 §10.5: the keys its request objects are verified with, as registered.
+        if ($client->jwks !== null) {
+            $view['jwks'] = $client->jwks->toArray();
+        }
+        if ($client->jwksUri !== null) {
+            $view['jwks_uri'] = $client->jwksUri->uri->value;
+        }
+        if ($client->requestObjectAlgorithm !== null) {
+            $view['request_object_signing_alg'] = $client->requestObjectAlgorithm->value;
+        }
+        $view['require_signed_request_object'] = $client->requiresSignedRequestObject;
 
         return $view;
     }

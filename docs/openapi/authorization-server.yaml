@@ -1904,6 +1904,43 @@ components:
           description: An https URL on a public address. Refused without an initial access token.
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
+        jwks:
+          $ref: '#/components/schemas/ClientJwkSet'
+        jwks_uri:
+          type: string
+          maxLength: 2048
+          description: |
+            Where the client publishes its keys instead of `jwks` (never both): an https URL on a public address,
+            read when needed, kept an hour and read again for a key it lacks. Refused without an initial access
+            token.
+        request_object_signing_alg:
+          type: string
+          enum: [ES256, Ed25519, EdDSA, RS256]
+          description: The one algorithm its request objects are signed with; a key must suit it.
+        require_signed_request_object:
+          type: boolean
+          description: |
+            Whether its authorization requests must come as signed request objects (RFC 9101 §10.5), which needs
+            `jwks` or `jwks_uri`.
+
+    ClientJwkSet:
+      description: |
+        The client's public keys (RFC 7591 §2, RFC 7517 §5), which verify its request objects: one to ten RSA keys
+        of 2048 to 8192 bits, EC keys on P-256 or OKP keys on Ed25519, at most 16 KiB, no two with the same `kid`.
+        A key with a private member is refused, never stripped; only the members a verification reads are kept.
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [kty]
+            properties:
+              kty: {type: string, enum: [RSA, EC, OKP]}
+              kid: {type: string}
 
     ClientMetadataUpdate:
       description: The whole metadata again (RFC 7592 §2.2), naming the client.
@@ -1937,6 +1974,10 @@ components:
         backchannel_logout_uri: {type: string}
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
+        jwks: {$ref: '#/components/schemas/ClientJwkSet'}
+        jwks_uri: {type: string}
+        request_object_signing_alg: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
+        require_signed_request_object: {type: boolean}
 
     RegisteredClient:
       description: The client just registered (RFC 7591 §3.2.1), its secrets shown once.

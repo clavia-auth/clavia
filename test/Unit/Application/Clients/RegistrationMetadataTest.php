@@ -16,12 +16,14 @@ use Clavia\Application\Clients\Registration\RegistrationErrorCode;
 use Clavia\Application\Clients\Registration\RegistrationMetadata;
 use Clavia\Application\Clients\Registration\RegistrationRefused;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\Url;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,6 +35,15 @@ use PHPUnit\Framework\TestCase;
 final class RegistrationMetadataTest extends TestCase
 {
     private const array APP = ['client_name' => 'Acme', 'redirect_uris' => ['https://acme.example/cb']];
+
+    /** RFC 7517 Appendix A.1: a public P-256 key. */
+    private const array EC_KEY = [
+        'kty' => 'EC',
+        'crv' => 'P-256',
+        'x' => 'MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4',
+        'y' => '4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM',
+        'kid' => 'reports-1',
+    ];
 
     public function testTheDefaultsAreAConfidentialClientOfTheCodeFlow(): void
     {
@@ -113,6 +124,38 @@ final class RegistrationMetadataTest extends TestCase
     }
 
     /**
+     * Keys bring no privilege: a client registers them whoever let it in, and may be required to sign
+     * (docs/design/signed-authorization-requests.md §2).
+     */
+    public function testKeysAreTakenUnderEitherPolicy(): void
+    {
+        foreach ([RegistrationAccess::Protected, RegistrationAccess::Open] as $access) {
+            $metadata = self::policy()->read(self::APP + [
+                'jwks' => ['keys' => [self::EC_KEY]],
+                'request_object_signing_alg' => 'ES256',
+                'require_signed_request_object' => true,
+            ], $access);
+
+            self::assertSame(['reports-1'], array_map(static fn ($key) => $key->kid(), $metadata->jwks->keys ?? []));
+            self::assertSame(RequestObjectAlgorithm::ES256, $metadata->requestObjectAlgorithm);
+            self::assertTrue($metadata->requireSignedRequestObject);
+        }
+    }
+
+    /** A `jwks_uri` makes this server fetch a URL: an initial access token must stand behind it. */
+    public function testAKeySetUrlNeedsAnInitialAccessToken(): void
+    {
+        $members = self::APP + ['jwks_uri' => 'https://keys.acme.example/jwks.json'];
+
+        self::assertSame(
+            'https://keys.acme.example/jwks.json',
+            self::policy()->read($members, RegistrationAccess::Protected)->jwksUri?->uri->value,
+        );
+        $this->expectException(RegistrationRefused::class);
+        self::policy()->read($members, RegistrationAccess::Open);
+    }
+
+    /**
      * @param array<string, mixed> $members
      */
     #[DataProvider('refusals')]
@@ -172,6 +215,24 @@ final class RegistrationMetadataTest extends TestCase
             'redirect_uris' => ['http://localhost/cb'],
         ], $redirect];
         yield 'a fragment' => [['client_name' => 'x', 'redirect_uris' => ['https://acme.example/cb#here']], $redirect];
+        // The keys, under the Management API's rules.
+        yield 'a key with its private half' => [
+            ['jwks' => ['keys' => [self::EC_KEY + ['d' => 'secret']]]] + self::APP,
+            $metadata,
+        ];
+        yield 'a key set that is no set' => [['jwks' => ['kty' => 'EC']] + self::APP, $metadata];
+        yield 'both kinds of keys' => [
+            ['jwks' => ['keys' => [self::EC_KEY]], 'jwks_uri' => 'https://keys.acme.example/jwks.json'] + self::APP,
+            $metadata,
+        ];
+        yield 'a key set URL at home' => [['jwks_uri' => 'https://10.0.0.7/jwks.json'] + self::APP, $metadata];
+        yield 'a key set URL in clear' => [['jwks_uri' => 'http://keys.acme.example/jwks.json'] + self::APP, $metadata];
+        yield 'PS256' => [['request_object_signing_alg' => 'PS256'] + self::APP, $metadata];
+        yield 'an algorithm no key suits' => [
+            ['jwks' => ['keys' => [self::EC_KEY]], 'request_object_signing_alg' => 'RS256'] + self::APP,
+            $metadata,
+        ];
+        yield 'signing required without keys' => [['require_signed_request_object' => true] + self::APP, $metadata];
     }
 
     /** @param array<array-key, mixed> $members */
@@ -183,8 +244,11 @@ final class RegistrationMetadataTest extends TestCase
     private static function policy(): RegistrationMetadata
     {
         // Every name resolves to a public address: only literals and reserved names are refused.
-        return new RegistrationMetadata(new BackChannelLogoutRegistration(
-            new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']),
-        ));
+        $outbound = new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']);
+
+        return new RegistrationMetadata(
+            new BackChannelLogoutRegistration($outbound),
+            new KeySetUrlRegistration($outbound),
+        );
     }
 }

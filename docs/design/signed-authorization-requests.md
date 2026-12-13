@@ -1,6 +1,6 @@
 # Design: signed authorization requests (JAR)
 
-**Status:** agreed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#378 ·
+**Status:** built · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#378 ·
 **Specifications:** RFC 9101 (JWT-Secured Authorization Request), RFC 9126 (pushed authorization
 requests), RFC 7591 §2 (`jwks`, `jwks_uri`), RFC 7517 (JWK), RFC 8725 (JWT best current
 practices), OpenID Connect Core §6, FAPI 2.0 Message Signing §5.3 and Security Profile §5.4.1
@@ -357,3 +357,7 @@ What the slices settled differently from the sections above, so the code and thi
   application never parses a JWS header. The fetch bound is per URL rather than per client (a URL several
   clients share is not read more often for it), one fetch per minute window on the server's clock, a
   failed fetch included; the last good set is kept a week.
+- **Dynamic registration (#385).** `RegistrationMetadata` holds the keys to the Management API's rules itself
+  (it reads the body as JSON, not through the Management API's contract), the algorithm against the keys
+  included. The RFC 7592 update now passes the operator's colour and sign-in start address through, which it
+  had dropped.
