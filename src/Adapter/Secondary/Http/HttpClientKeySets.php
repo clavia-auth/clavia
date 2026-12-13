@@ -27,7 +27,8 @@ use Psr\Log\LoggerInterface;
  * {@see ClientKeySets} over HTTPS (docs/design/signed-authorization-requests.md §5.5), as OpenID Connect
  * discovery and SAML metadata are read: the URL held to the {@see OutboundUrlPolicy} first (the client then
  * connects to the addresses it checked), no redirect followed, a 200 only, at most {@see MAX_BYTES} read,
- * and the document held to {@see ClientJwks}'s rules.
+ * and the document held to {@see ClientJwks}'s rules. The client it is given streams, so the bound holds on
+ * the wire: a `Content-Length` over it is refused unread, and a body without one is read no further.
  *
  * Fetches are bounded per URL, once in each window of {@see ClientKeySets::MIN_SECONDS_BETWEEN_FETCHES} on
  * this server's clock, whoever asks: a URL several clients share is not read more often for it. A set read is fresh for
@@ -108,7 +109,14 @@ final readonly class HttpClientKeySets implements ClientKeySets
         if ($response->getStatusCode() !== StatusCodeInterface::STATUS_OK) {
             throw new InvalidValue(sprintf('it answered %d.', $response->getStatusCode()));
         }
+        $length = $response->getHeaderLine('Content-Length');
+        if (ctype_digit($length) && (int) $length > self::MAX_BYTES) {
+            $response->getBody()->close();
+            throw new InvalidValue(sprintf('it served over %d bytes.', self::MAX_BYTES));
+        }
 
+        // The client streams (`BoundedDownloadHttpClientFactory`): reading stops at the bound, and so does
+        // the download.
         $body = $response->getBody();
         $document = '';
         while (! $body->eof() && strlen($document) <= self::MAX_BYTES) {

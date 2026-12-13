@@ -101,6 +101,18 @@ final class HttpClientKeySetsTest extends IntegrationTestCase
         self::assertTrue($this->logger->hasRecordContaining('over 65536 bytes'));
     }
 
+    /** A declared length over the bound is refused before anything of the body is read. */
+    public function testADeclaredLengthOverTheBoundIsRefusedUnread(): void
+    {
+        $this->wire->answerWith(static fn (): ResponseInterface => new TextResponse(
+            RequestObjectSigner::es256()->jwks()->toJson(),
+            headers: ['Content-Length' => (string) (HttpClientKeySets::MAX_BYTES + 1)],
+        ));
+
+        self::assertNull($this->keySets()->current(JwksUri::fromString(self::URL)));
+        self::assertTrue($this->logger->hasRecordContaining('over 65536 bytes'));
+    }
+
     /** The policy is asked at every fetch: a name that now resolves inside the network is not reached. */
     public function testAUrlThePolicyRefusesIsNotFetched(): void
     {

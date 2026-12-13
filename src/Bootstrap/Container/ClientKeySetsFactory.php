@@ -23,15 +23,15 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Clients' published key sets read over the shared outbound client, held to the outbound URL policy, and
- * remembered in Redis.
+ * Clients' published key sets read over a streaming outbound client (so the 64 KiB bound holds on the wire),
+ * held to the outbound URL policy, and remembered in Redis.
  */
 final class ClientKeySetsFactory
 {
     public function __invoke(ContainerInterface $container): ClientKeySets
     {
         /** @var ClientInterface $client */
-        $client = $container->get(ClientInterface::class);
+        $client = $container->get(BoundedDownloadHttpClientFactory::SERVICE);
         /** @var RequestFactoryInterface $requests */
         $requests = $container->get(RequestFactoryInterface::class);
         /** @var OutboundUrlPolicy $outbound */

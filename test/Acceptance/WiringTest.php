@@ -28,6 +28,7 @@ use Clavia\Application\Port\SchemaMigrator;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Bootstrap\ConfigProvider;
+use Clavia\Bootstrap\Container\BoundedDownloadHttpClientFactory;
 use Clavia\Bootstrap\Container\HttpClientFactory;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
@@ -165,6 +166,17 @@ final class WiringTest extends AcceptanceTestCase
         self::assertInstanceOf(Client::class, $client);
         self::assertSame(HttpClientFactory::TIMEOUT, $client->getConfig(RequestOptions::TIMEOUT));
         self::assertSame(HttpClientFactory::CONNECT_TIMEOUT, $client->getConfig(RequestOptions::CONNECT_TIMEOUT));
+        self::assertFalse($client->getConfig(RequestOptions::ALLOW_REDIRECTS));
+    }
+
+    /** A bounded download streams, so its caller's size bound holds on the wire too (a client's key set). */
+    public function testABoundedDownloadStreamsWithTheSharedClientsBounds(): void
+    {
+        $client = $this->container()->get(BoundedDownloadHttpClientFactory::SERVICE);
+
+        self::assertInstanceOf(Client::class, $client);
+        self::assertTrue($client->getConfig(RequestOptions::STREAM));
+        self::assertSame(HttpClientFactory::TIMEOUT, $client->getConfig(RequestOptions::TIMEOUT));
         self::assertFalse($client->getConfig(RequestOptions::ALLOW_REDIRECTS));
     }
 
