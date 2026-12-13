@@ -345,3 +345,7 @@ What the slices settled differently from the sections above, so the code and thi
   request, which a client with `require_pushed_authorization_requests` is still refused. `request` can no
   longer reach the old refusal, so `request_not_supported` is gone from the code, and
   `refuseRequestObjects()` became `refuseRequestUri()`.
+- **Conformance (#383).** §8 expected the unsigned request object module to run and end for review. The suite
+  skips it, and `oidcc-ensure-request-object-with-redirect-uri` with it (for review until then): both send only
+  `alg: none`, and skip a server whose `request_object_signing_alg_values_supported` does not list it. The
+  baseline holds both as skipped.

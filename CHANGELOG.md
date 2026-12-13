@@ -29,8 +29,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `/oauth2/authorize` as `request` (RFC 9101 §5.1, OpenID Connect Core §6.1), for an application that does not push.
   Its parameters alone are the request; it is held by reference through sign-in, consent and step-up, so it keeps
   its signature; and one that does not stand is an error page, never a redirect. A client required to push is still
-  refused one. Discovery now says `request_parameter_supported: true`, so the conformance suite's unsigned request
-  object module runs: it ends for review, an error page, since Clavia takes no unsigned request object.
+  refused one. Discovery now says `request_parameter_supported: true`. The conformance suite's two request object
+  modules send only unsigned objects, which Clavia never accepts (`none` is not among the algorithms), so both are
+  now skipped; `oidcc-ensure-request-object-with-redirect-uri` was for review before.
 
 ## [0.11.0] - 2026-12-12
 
