@@ -206,6 +206,7 @@ final readonly class RegisterClientDynamically
                 requestObjectAlgorithm: $metadata->requestObjectAlgorithm,
                 requiresSignedRequestObject: $metadata->requireSignedRequestObject,
                 jwksUri: $metadata->jwksUri,
+                requestObjectEncryption: $metadata->requestObjectEncryption,
             );
         } catch (InvalidValue $contradiction) {
             // The domain's rules, as for an operator's client: they state a rule, never a value.

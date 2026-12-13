@@ -24,7 +24,10 @@ use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\ErrorCode;
 use Clavia\Domain\OAuth2\OAuth2Error;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectClaims;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 use Clavia\Domain\Shared\Url;
@@ -198,6 +201,27 @@ final class ReadRequestObjectTest extends TestCase
         self::assertSame([self::JWE], $this->decrypter->opened);
         self::assertSame(['inner.signed.object'], $this->verifier->objects);
         self::assertSame('inner', $parameters->get('state'));
+    }
+
+    public function testAJweIsOpenedWithAnyAcceptedAlgorithmWhenTheClientDeclaredNone(): void
+    {
+        ($this->read)(self::outer(['request' => self::JWE]), self::client(), self::ADDRESS);
+
+        self::assertSame(EncryptionAlgorithm::cases(), $this->decrypter->algorithms);
+        self::assertSame(ContentEncryption::cases(), $this->decrypter->encryptions);
+    }
+
+    /** OpenID Connect Dynamic Client Registration §2: what the client declared, and nothing else. */
+    public function testAJweIsOpenedWithTheAlgorithmsTheClientDeclared(): void
+    {
+        $client = self::client()->withRequestObjectEncryption(
+            RequestObjectEncryption::of(EncryptionAlgorithm::RsaOaep256, ContentEncryption::A256Gcm),
+        );
+
+        ($this->read)(self::outer(['request' => self::JWE]), $client, self::ADDRESS);
+
+        self::assertSame([EncryptionAlgorithm::RsaOaep256], $this->decrypter->algorithms);
+        self::assertSame([ContentEncryption::A256Gcm], $this->decrypter->encryptions);
     }
 
     public function testAJweThatDoesNotOpenIsRefusedAndCountedAgainstTheAddress(): void

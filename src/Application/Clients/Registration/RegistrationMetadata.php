@@ -23,7 +23,10 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -41,7 +44,9 @@ use Clavia\Domain\Shared\Url;
  * A client may register the keys it signs its requests with (docs/design/signed-authorization-requests.md
  * §2): `jwks`, `request_object_signing_alg` and `require_signed_request_object`, under the same rules as the
  * Management API's, whoever let it in, since keys bring no privilege. `jwks_uri` makes this server fetch a
- * URL, so it needs an initial access token, as a back-channel logout URI does.
+ * URL, so it needs an initial access token, as a back-channel logout URI does. What it encrypts its request objects
+ * with (`request_object_encryption_alg`, `request_object_encryption_enc`, OpenID Connect Dynamic Client Registration
+ * §2) under either policy too: it narrows what this server reads from it, and grants nothing.
  */
 final readonly class RegistrationMetadata
 {
@@ -148,6 +153,25 @@ final readonly class RegistrationMetadata
             );
         }
 
+        $encryptionAlgorithm = self::oneOf(
+            $members,
+            'request_object_encryption_alg',
+            EncryptionAlgorithm::cases(),
+            EncryptionAlgorithm::tryFrom(...),
+        );
+        $encryption = self::oneOf(
+            $members,
+            'request_object_encryption_enc',
+            ContentEncryption::cases(),
+            ContentEncryption::tryFrom(...),
+        );
+        if ($encryption !== null && $encryptionAlgorithm === null) {
+            throw RegistrationRefused::metadata(
+                "'request_object_encryption_enc' needs 'request_object_encryption_alg' (OpenID Connect Dynamic "
+                . 'Client Registration §2).',
+            );
+        }
+
         return new ClientMetadata(
             $name,
             $type,
@@ -162,6 +186,7 @@ final readonly class RegistrationMetadata
             $jwksUri,
             $algorithm,
             $requireSigned,
+            RequestObjectEncryption::of($encryptionAlgorithm, $encryption),
         );
     }
 

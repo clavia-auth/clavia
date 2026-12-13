@@ -14,7 +14,10 @@ namespace Clavia\Application\Management\Clients;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -35,6 +38,27 @@ final class RegistrationValues
         return $value === null ? null : RequestObjectAlgorithm::tryFrom($value) ?? throw new InvalidValue(
             sprintf("Unsupported request object signing algorithm '%s'.", $value),
         );
+    }
+
+    /**
+     * What a client declares it encrypts its request objects with (OpenID Connect Dynamic Client Registration §2).
+     *
+     * @throws InvalidValue                   For a value this server does not decrypt.
+     * @throws RequestObjectEncryptionRefused For an `enc` without an `alg`.
+     */
+    public static function requestObjectEncryption(?string $algorithm, ?string $encryption): ?RequestObjectEncryption
+    {
+        $alg = $algorithm === null ? null : EncryptionAlgorithm::tryFrom($algorithm) ?? throw new InvalidValue(
+            sprintf("Unsupported request object encryption algorithm '%s'.", $algorithm),
+        );
+        $enc = $encryption === null ? null : ContentEncryption::tryFrom($encryption) ?? throw new InvalidValue(
+            sprintf("Unsupported request object content encryption '%s'.", $encryption),
+        );
+        if ($alg === null && $enc !== null) {
+            throw RequestObjectEncryptionRefused::encryptionWithoutAlgorithm();
+        }
+
+        return RequestObjectEncryption::of($alg, $enc);
     }
 
     /**

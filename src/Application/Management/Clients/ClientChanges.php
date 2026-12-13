@@ -64,6 +64,10 @@ final readonly class ClientChanges
         public ?bool $requireSignedRequestObject = null,
         public bool $changesJwksUri = false,
         public ?string $jwksUri = null,
+        public bool $changesRequestObjectEncryptionAlg = false,
+        public ?string $requestObjectEncryptionAlg = null,
+        public bool $changesRequestObjectEncryptionEnc = false,
+        public ?string $requestObjectEncryptionEnc = null,
     ) {
     }
 }

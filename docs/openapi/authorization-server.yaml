@@ -200,7 +200,8 @@ paths:
         The signed request may come encrypted to this server (RFC 9101 §6.1), so that only this server reads
         it: a compact JWE whose payload is the signed request, encrypted to a key of the JWKS with `use:
         enc`. Its protected header names `alg` `RSA-OAEP-256`, an `enc` of
-        `request_object_encryption_enc_values_supported`, that key's `kid`, and no `zip`; `cty: JWT` may be
+        `request_object_encryption_enc_values_supported` (those the client registered, when it did:
+        `request_object_encryption_alg` and `_enc`, `enc` defaulting to `A128CBC-HS256` beside an `alg`), that key's `kid`, and no `zip`; `cty: JWT` may be
         added. A key the JWKS no longer lists is still read for a week after it left it
         (`CLAVIA_ENCRYPTION_KEY_GRACE_DAYS`). Anything wrong with it, a payload that is not signed included, is
         `invalid_request_object`, the one description; an address that keeps sending ones that do not stand is
@@ -1944,6 +1945,18 @@ components:
           type: string
           enum: [ES256, Ed25519, EdDSA, RS256]
           description: The one algorithm its request objects are signed with; a key must suit it.
+        request_object_encryption_alg:
+          type: string
+          enum: [RSA-OAEP-256]
+          description: |
+            What it encrypts its request objects' content key with (OpenID Connect Dynamic Client Registration
+            §2); an encrypted request object using another algorithm is refused.
+        request_object_encryption_enc:
+          type: string
+          enum: [A256GCM, A128GCM, A256CBC-HS512, A128CBC-HS256]
+          description: |
+            What it encrypts their content with; only beside `request_object_encryption_alg`, which alone means
+            `A128CBC-HS256` (Registration §2). An encrypted request object using another is refused.
         require_signed_request_object:
           type: boolean
           description: |
@@ -2004,6 +2017,8 @@ components:
         jwks: {$ref: '#/components/schemas/ClientJwkSet'}
         jwks_uri: {type: string}
         request_object_signing_alg: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
+        request_object_encryption_alg: {type: string, enum: [RSA-OAEP-256]}
+        request_object_encryption_enc: {type: string, enum: [A256GCM, A128GCM, A256CBC-HS512, A128CBC-HS256]}
         require_signed_request_object: {type: boolean}
 
     RegisteredClient:

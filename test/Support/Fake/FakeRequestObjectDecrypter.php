@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Application\Port\RequestObjectDecrypter;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 
 /**
@@ -24,6 +26,12 @@ final class FakeRequestObjectDecrypter implements RequestObjectDecrypter
     /** @var list<string> */
     public array $opened = [];
 
+    /** @var list<EncryptionAlgorithm> What it was last allowed. */
+    public array $algorithms = [];
+
+    /** @var list<ContentEncryption> What it was last allowed. */
+    public array $encryptions = [];
+
     public function __construct(private string|RequestObjectRefusal $answer)
     {
     }
@@ -32,6 +40,8 @@ final class FakeRequestObjectDecrypter implements RequestObjectDecrypter
     public function decrypt(string $jwe, array $algorithms, array $encryptions): string|RequestObjectRefusal
     {
         $this->opened[] = $jwe;
+        $this->algorithms = $algorithms;
+        $this->encryptions = $encryptions;
 
         return $this->answer;
     }
