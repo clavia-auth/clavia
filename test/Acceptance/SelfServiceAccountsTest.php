@@ -245,11 +245,17 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
 
     public function testTheLoginPageOffersAResetOnlyWhenMailCanBeSent(): void
     {
-        self::assertStringContainsString('Forgot your password?', (string) $this->get('/auth/login')->getBody());
+        // On the Password label's line, outside the label, so the field's name stays "Password".
+        self::assertStringContainsString(
+            '<label for="password">Password</label>' . "\n"
+            . '        <a href="&#x2F;auth&#x2F;password&#x2F;forgot">Forgot it?</a>',
+            (string) $this->get('/auth/login')->getBody(),
+        );
 
         $this->boot(['CLAVIA_EMAIL_BACKEND' => 'none']);
 
-        self::assertStringNotContainsString('Forgot your password?', (string) $this->get('/auth/login')->getBody());
+        self::assertStringNotContainsString('Forgot it?', (string) $this->get('/auth/login')->getBody());
+        self::assertStringNotContainsString('password&#x2F;forgot', (string) $this->get('/auth/login')->getBody());
         self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $this->forgot()->getStatusCode());
     }
 

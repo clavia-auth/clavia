@@ -13,8 +13,8 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
+use Clavia\Adapter\Primary\Http\Auth\LoginForm;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessStartHandler;
-use Clavia\Application\Authentication\LoginPage\DescribeLoginPage;
 use Clavia\Application\Authentication\Passwordless\StartPasswordlessSignIn;
 use Psr\Container\ContainerInterface;
 
@@ -24,13 +24,13 @@ final class PasswordlessStartHandlerFactory
     {
         /** @var StartPasswordlessSignIn $start */
         $start = $container->get(StartPasswordlessSignIn::class);
-        /** @var DescribeLoginPage $describe */
-        $describe = $container->get(DescribeLoginPage::class);
+        /** @var LoginForm $loginForm */
+        $loginForm = $container->get(LoginForm::class);
         /** @var AuthPageResponder $responder */
         $responder = $container->get(AuthPageResponder::class);
         /** @var AuthCookies $cookies */
         $cookies = $container->get(AuthCookies::class);
 
-        return new PasswordlessStartHandler($start, $describe, $responder, $cookies);
+        return new PasswordlessStartHandler($start, $loginForm, $responder, $cookies);
     }
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
 use Clavia\Application\Authentication\Mfa\TotpSeeds;
 use Clavia\Application\Port\Mailer;
 use Clavia\Application\Port\MailOutbox;
@@ -60,21 +61,97 @@ final class PasswordlessTest extends AcceptanceTestCase
 
     // ── What the login page offers ──────────────────────────────────────────────
 
-    public function testTheLoginPageOffersACodeAndALink(): void
+    /**
+     * One address field serves every way in (#409): the code and the link are buttons that send the password
+     * form's own fields elsewhere (`formaction`), so the address is typed once and nothing needs script.
+     */
+    public function testTheLoginPageOffersACodeAndALinkOnThePasswordFormsAddress(): void
     {
         $page = (string) $this->get('/auth/login')->getBody();
 
-        self::assertStringContainsString('action="/auth/passwordless/start"', $page);
-        self::assertStringContainsString('Email me a code', $page);
-        self::assertStringContainsString('Email me a sign-in link', $page);
-        self::assertStringContainsString('id="passwordless-email"', $page, 'Not the password form\'s field id.');
+        self::assertSame(1, substr_count($page, 'type="email"'), 'One address field.');
+        self::assertStringContainsString('<form id="sign-in" method="post" action="/auth/login"', $page);
+        self::assertStringContainsString(
+            '<button type="submit" form="sign-in" formaction="/auth/passwordless/start" name="mode" value="code"'
+            . ' class="secondary">Email me a sign-in code</button>',
+            $page,
+        );
+        self::assertStringContainsString(
+            '<button type="submit" form="sign-in" formaction="/auth/passwordless/start" name="mode" value="link"'
+            . ' class="secondary">Email me a sign-in link</button>',
+            $page,
+        );
+        self::assertStringNotContainsString('passwordless-email', $page);
+        self::assertSame(
+            1,
+            preg_match_all('/<button (?![^>]*class=)[^>]*>/', self::card($page)),
+            'One primary button: Sign in.',
+        );
+    }
+
+    /** What the page's code button sends: the password form whole, its password field included. */
+    public function testTheCodeButtonSendsThePasswordFormAndItsPasswordGoesNowhere(): void
+    {
+        $page = $this->get('/auth/login');
+        $typed = 'a password typed before changing my mind';
+
+        $started = $this->post('/auth/passwordless/start', [
+            'csrf_token' => self::csrfTokenFrom($page),
+            'state' => '',
+            'email' => self::EMAIL,
+            'password' => $typed,
+            'mode' => 'code',
+        ]);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_SEE_OTHER,
+            $started->getStatusCode(),
+            (string) $started->getBody(),
+        );
+        self::assertSame(PasswordlessPages::CODE_PATH, $started->getHeaderLine('Location'));
+        $mail = $this->lastMail();
+        self::assertSame(self::EMAIL, $mail->to);
+        self::assertStringNotContainsString($typed, $mail->text . $mail->subject);
+        self::assertFalse($this->logger->hasRecordContaining($typed), 'Never logged.');
+        self::assertNull(
+            $this->users()->findByEmail(ConnectionName::defaultPool(), self::EMAIL),
+            'No account was made in the pool from what was typed.',
+        );
+    }
+
+    /** Without the password, the emailed sign-in is the form's own, and its code button the primary one. */
+    public function testWithoutAPasswordTheCodeIsTheFormsOwnButton(): void
+    {
+        $this->publicClient();
+        $this->restrictTo(ConnectionName::EMAIL);
+        $state = $this->loginStateForTheClient();
+
+        $page = (string) $this->get('/auth/login', ['state' => $state])->getBody();
+
+        self::assertSame(1, substr_count($page, 'type="email"'));
+        self::assertStringNotContainsString('type="password"', $page);
+        self::assertStringContainsString('<form id="sign-in" method="post" action="/auth/passwordless/start"', $page);
+        self::assertStringContainsString(
+            '<button type="submit" name="mode" value="code">Email me a sign-in code</button>',
+            $page,
+        );
+        self::assertStringContainsString(
+            '<button type="submit" name="mode" value="link" class="secondary">Email me a sign-in link</button>',
+            $page,
+        );
+        self::assertStringNotContainsString('formaction=', $page);
+        self::assertSame(
+            1,
+            preg_match_all('/<button (?![^>]*class=)[^>]*>/', self::card($page)),
+            'One primary button: the code.',
+        );
     }
 
     public function testNotOfferedWhenTheServerCannotSendEmail(): void
     {
         $this->boot(['CLAVIA_EMAIL_BACKEND' => 'none']);
 
-        self::assertStringNotContainsString('Email me a code', (string) $this->get('/auth/login')->getBody());
+        self::assertStringNotContainsString('Email me a sign-in code', (string) $this->get('/auth/login')->getBody());
         $refused = $this->start();
         self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
         self::assertStringContainsString('not available for this application', (string) $refused->getBody());
@@ -87,7 +164,7 @@ final class PasswordlessTest extends AcceptanceTestCase
         $state = $this->loginStateForTheClient();
 
         self::assertStringNotContainsString(
-            'Email me a code',
+            'Email me a sign-in code',
             (string) $this->get('/auth/login', ['state' => $state])->getBody(),
         );
         $refused = $this->start(state: $state);
@@ -543,6 +620,14 @@ final class PasswordlessTest extends AcceptanceTestCase
             '/auth/passwordless/verify',
             ['token' => $token, 'csrf_token' => self::csrfTokenFrom($page)],
         );
+    }
+
+    /** The page's card, without the language and colour-scheme buttons below it. */
+    private static function card(string $page): string
+    {
+        $start = (int) strpos($page, '<main');
+
+        return substr($page, $start, (int) strpos($page, '</main>') - $start);
     }
 
     private function outbox(): MailOutbox

@@ -14,7 +14,6 @@ namespace Clavia\Adapter\Primary\Http\Auth;
 use Clavia\Adapter\Primary\Http\Shared\ClientAddress;
 use Clavia\Adapter\Primary\Http\Shared\Message;
 use Clavia\Adapter\Primary\Http\Shared\RequestParameterReader;
-use Clavia\Application\Authentication\LoginPage\DescribeLoginPage;
 use Clavia\Application\Authentication\Passwordless\PasswordlessCodeSent;
 use Clavia\Application\Authentication\Passwordless\PasswordlessLinkSent;
 use Clavia\Application\Authentication\Passwordless\PasswordlessStart;
@@ -32,14 +31,19 @@ use Psr\Http\Server\RequestHandlerInterface;
  * redirect rather than the page itself, so reloading it does not send another email. A
  * link leads nowhere in this browser — it works from whichever opens it — so the answer
  * is the "check your email" page. Anything refused re-renders the login form with the
- * same `state`: `400` for a bad request or an application that does not sign people in
- * by email, `429` past the send limit, `503` when mail cannot go out.
+ * same `state` ({@see LoginForm}, as the password's refusals do): `400` for a bad request or an
+ * application that does not sign people in by email, `429` past the send limit, `503` when mail
+ * cannot go out.
+ *
+ * The page's buttons submit the password form here (`formaction`, #409), so the body may carry what
+ * was typed in its `password` field too: this handler reads `email`, `mode`, `state` and `csrf_token`
+ * alone, and never reads, keeps or logs anything else.
  */
 final readonly class PasswordlessStartHandler implements RequestHandlerInterface
 {
     public function __construct(
         private StartPasswordlessSignIn $start,
-        private DescribeLoginPage $describe,
+        private LoginForm $loginForm,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
     ) {
@@ -99,21 +103,6 @@ final readonly class PasswordlessStartHandler implements RequestHandlerInterface
         Message $error,
         int $status,
     ): ResponseInterface {
-        $expired = $this->describe->expiredRequest($loginState);
-        if ($expired !== null) {
-            return $this->responder->expired($request, $expired);
-        }
-
-        return $this->responder->page(
-            $request,
-            LoginPages::form(
-                $loginState,
-                $this->describe->formOrigins($loginState),
-                $this->describe->methods($loginState),
-                $email,
-                $error,
-                $status,
-            ),
-        );
+        return $this->loginForm->render($request, $loginState, $email, $error, $status);
     }
 }

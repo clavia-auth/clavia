@@ -249,6 +249,24 @@ label {
   font-weight: 600;
 }
 
+/* A label with a link on its line, at its end: the password's "Forgot it?". */
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.label-row label { margin-bottom: 0; }
+
+.card .label-row a:not(.button):not(.provider) {
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
 input[type="email"],
 input[type="password"],
 input[type="text"] {
@@ -331,6 +349,7 @@ button:focus-visible,
 
 .card form + form { margin-top: 8px; }
 
+/* A passkey offered above a form (the second factor's page). */
 form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom: 24px; }
 
 .decision {
@@ -364,6 +383,27 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
   height: 1px;
   background: var(--line);
 }
+
+/* A divider only a passkey follows says nothing until the browser shows the passkey's button. */
+
+.passkey-divider:has(+ .alternatives [data-webauthn-start][hidden]) { display: none; }
+
+/* Below the "or": the other ways in, secondary buttons and links, evenly spaced. */
+
+.alternatives {
+  display: grid;
+  gap: 8px;
+}
+
+.card .alternatives button,
+.card .alternatives form,
+.card .alternatives form[data-webauthn-get],
+.alternatives .providers { margin: 0; }
+
+/* A passkey form whose button the browser does not show takes no room. */
+.alternatives form[data-webauthn-get]:not(:has([data-webauthn-start]:not([hidden]))) { display: none; }
+
+.alternatives form[data-webauthn-get] .hint { margin: 0 0 8px; }
 
 /* Other providers: links that look like secondary buttons. */
 
