@@ -6,11 +6,23 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-13
+
+**Encrypted authorization requests (JWE, RFC 9101 §6.1)**
+([design](docs/design/encrypted-request-objects.md)). A client can now encrypt its signed authorization request to
+this server, pushed or sent straight to the authorization endpoint, so that only this server reads it, the
+browser's address bar included. The server publishes encryption keys in its JWKS beside its signing keys, keeps them
+in PostgreSQL or in the KMS that holds its signing key, and rotates them apart from the signing keys.
+
 **Upgrading from 0.12**:
 - **Migration `0065`** runs on start: the encryption keys' table, empty. Nothing is published until
   `bin/clavia encryption-keys:generate` runs.
 - **Migration `0066`** runs on start: what a client encrypts its request objects with. Every existing client has
   nothing declared, and nothing changes for it.
+- **Nothing is encrypted until there is a key.** With `postgres`, run `bin/clavia encryption-keys:generate` once;
+  with a KMS, set `CLAVIA_ENCRYPTION_KEY_REF` (`docs/PRODUCTION.md` §4). Until then the JWKS publishes no encryption
+  key and every client goes on as before.
+- **The dashboard defaults to 0.13.0** (`CLAVIA_DASHBOARD_VERSION`), released beside this one.
 
 ### Added
 
@@ -40,6 +52,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   dynamic registration under either policy. A client that declares them is refused an encrypted request object using
   anything else; `enc` goes only with `alg` (`422` at `/request_object_encryption_enc`, `invalid_client_metadata` at
   registration), and `alg` alone means `A128CBC-HS256`, the registration's default.
+
+### Security
+
+- **laminas/laminas-diactoros 3.10.1** (GHSA-j3w3-jvjp-wgcf, medium): a CR or LF in a URI's host could reach the
+  `Host` header of a request built from it. No path in Clavia builds a host from what a client sends (outbound URLs
+  are parsed and checked first, the server's own hosts come from its settings), and the dependency is updated anyway.
 
 ## [0.12.0] - 2026-12-13
 
@@ -1163,7 +1181,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/clavia-auth/clavia/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/clavia-auth/clavia/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/clavia-auth/clavia/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/clavia-auth/clavia/compare/v0.9.0...v0.10.0
