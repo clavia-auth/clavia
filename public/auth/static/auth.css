@@ -1,183 +1,201 @@
-/* Styling for the auth origin's pages.
-   Served as a file rather than an inline <style> block so the Content Security
-   Policy can stay at style-src 'self' — see PAGE_HEADERS in clavia.auth.router.
-
-   Palette derived from the brand icon (assets/clavia-icon.svg): #52B788 green
-   for the mark and primary action, #D4A843 gold for the keyhole — used here
-   sparingly, as the focus ring and the wordmark — on white. Dark mode keeps the
-   same two hues on a deep green-black ground.
-
-   Theming: every token is a light-dark() pair, resolved by `color-scheme`. With
-   no preference the scheme follows the system; the toggle (POST /auth/theme)
-   sets a cookie the template turns into data-theme="light|dark" on <html>,
-   which pins the scheme below. One palette, no duplicated dark block. */
-
+/*
+ * The sign-in pages, on the Clavia design system's tokens (#407).
+ *
+ * Light and dark come from `color-scheme`: every colour below is a `light-dark()` pair, and
+ * `data-theme` on <html> (the theme toggle's cookie) forces one scheme. The names are the design
+ * system's, but for the three an application's branding overrides
+ * (`/auth/branding/{client}/style.css`): `--accent`, `--accent-hover` and `--accent-text` paint
+ * the primary button, the links and the "on" status, and nothing else reads `--action`.
+ *
+ * System fonts only: the pages load nothing from another origin.
+ */
 :root {
   color-scheme: light dark;
 
-  --green: #52b788;
-  --green-deep: #2d6a4f;
-  --gold: #d4a843;
+  --ground: light-dark(#f4f6f4, #0d1411);
+  --surface: light-dark(#ffffff, #141d19);
+  --surface-sunken: light-dark(#fafbfa, #111915);
+  --line: light-dark(#e2e7e3, #26322c);
+  --line-soft: light-dark(#edf0ee, #1f2a25);
+  --line-strong: light-dark(#cbd3cd, #34423b);
+  --ink: light-dark(#0f1a15, #e8efeb);
+  --ink-secondary: light-dark(#3d4a43, #b7c4bd);
+  --ink-muted: light-dark(#5e6b64, #8a9a92);
+  --neutral-bg: light-dark(#eef1ef, #222d28);
+  --link: light-dark(#1e5a3f, #8fd9b3);
+  --ok-bg: light-dark(#e7f4ec, #18352a);
+  --ok-ink: light-dark(#14432f, #8fd9b3);
+  --attention-bg: light-dark(#fbf3df, #3a3018);
+  --attention-ink: light-dark(#6b4e0a, #e9c46a);
+  --attention-line: light-dark(#ecd7a1, #5c4a1e);
+  /* The danger fill is the same red in both schemes, with white text (6.6:1). */
+  --danger: #b42318;
+  --danger-hover: #971d14;
+  --on-danger: #ffffff;
+  --danger-bg: light-dark(#fdecea, #3d1a17);
+  --danger-ink: light-dark(#8a1c12, #f4a39a);
+  --danger-line: light-dark(#e8b4ae, #6b2a24);
+  --focus: light-dark(#9a7a1f, #e2b957);
 
-  --bg: light-dark(#f1f8f4, #0f1a15);
-  --card: light-dark(#ffffff, #162520);
-  --text: light-dark(#12211a, #e8f1ec);
-  --muted: light-dark(#5a6b62, #96a89e);
-  --border: light-dark(#d2e3d9, #2a3d33);
-  --field: light-dark(#f7fbf8, #0f1a15);
-  --accent: light-dark(var(--green-deep), var(--green));
+  /* The primary colour: the design system's action, unless the application brings its own. */
+  --accent: light-dark(#2d6a4f, #52b788);
   --accent-hover: light-dark(#245741, #6cc79b);
-  --accent-text: light-dark(#ffffff, #0f1a15);
-  --focus: var(--gold);
-  --error: light-dark(#b3261e, #f2b8b5);
-  --error-bg: light-dark(#fbeeed, #3a1f1d);
+  --accent-text: light-dark(#ffffff, #0d1411);
+
+  --shadow-control: 0 1px 2px light-dark(rgba(15, 26, 21, .12), rgba(0, 0, 0, .4));
+  --shadow-emphasis: 0 6px 20px light-dark(rgba(45, 106, 79, .12), rgba(0, 0, 0, .35));
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
 
+/* An application's colour drives the links too; without one, links take the design's link colour. */
+:root:has(link[href^="/auth/branding/"]) { --link: var(--accent); }
+
 * { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1.5rem;
-  padding: 1.5rem;
-  background: var(--bg);
-  /* A faint radial wash in the brand green, so the page reads as Clavia's
-     without a single colour block competing with the form. */
-  background-image: radial-gradient(60rem 30rem at 50% -10rem, rgba(82, 183, 136, .18), transparent 70%);
-  color: var(--text);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 48px 16px 24px;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 14.5px/22px var(--font-sans);
 }
+
+/* The card: one column, one subject. */
 
 .card {
   width: 100%;
-  max-width: 22rem;
-  padding: 2rem;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(18, 33, 26, .04), 0 12px 32px -16px rgba(18, 33, 26, .25);
+  max-width: 400px;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-emphasis);
 }
 
+.card-wide { max-width: 460px; }
+
 .brand {
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
   text-align: center;
-  margin-bottom: 1.5rem;
 }
 
 .brand-mark {
   display: block;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 1rem;
-  border-radius: 11px; /* matches the icon's own corner radius */
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
 }
 
-/* An application's own logo (#25): any shape, fitted into the mark's height. */
 .brand-logo {
   display: block;
   max-width: 12rem;
-  max-height: 48px;
-  margin-bottom: 1rem;
+  max-height: 44px;
+  margin-bottom: 4px;
   object-fit: contain;
 }
 
-/* The application a sign-in is for, named above what the page asks. */
 .brand-name {
-  margin: -.5rem 0 .75rem;
-  color: var(--muted);
-  font-size: .8125rem;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: .02em;
+  line-height: 20px;
 }
 
 h1 {
-  margin: 0 0 .25rem;
-  font-size: 1.35rem;
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 650;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
   margin: 0;
-  color: var(--muted);
-  font-size: .875rem;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
 }
 
-label {
-  display: block;
-  margin-bottom: .35rem;
-  font-size: .8125rem;
+.subtitle strong { color: var(--ink); font-weight: 600; }
+
+.section {
+  margin: 28px 0 8px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
 }
 
-input[type="email"],
-input[type="password"] {
-  width: 100%;
-  margin-bottom: 1rem;
-  padding: .6rem .7rem;
-  font: inherit;
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-input:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-color: transparent;
-}
-
-.card button {
-  width: 100%;
-  margin-top: .25rem;
-  padding: .7rem;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-text);
-  background: var(--accent);
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.card button:hover { background: var(--accent-hover); }
-
-/* A navigation that is the page's one action — "Sign in" after a confirmed address or a new
-   password — looks like the primary button, but stays a link: it changes nothing. */
-.card a.button {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: .25rem;
-  padding: .7rem;
-  font-weight: 600;
+.footer {
+  margin: 24px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
   text-align: center;
-  text-decoration: none;
-  color: var(--accent-text);
-  background: var(--accent);
-  border-radius: 8px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
-.card a.button:hover { background: var(--accent-hover); }
-
-.card a.button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.wordmark {
+  color: var(--ink-secondary);
+  font-weight: 600;
 }
 
-/* A link in a card reads as Clavia's, not the browser's blue: the brand colour, underlined
-   only when pointed at. Buttons drawn as links (a.button, a.provider) keep their own look. */
+/* Text */
+
+.advice {
+  margin: 0 0 20px;
+  font-size: 14.5px;
+  line-height: 22px;
+}
+
+.hint {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.hint strong { color: var(--ink-secondary); }
+
+.hint.aside {
+  margin: 20px 0 0;
+  text-align: center;
+}
+
+.hint.aside + .hint.aside { margin-top: 8px; }
+
+label .hint { font-weight: 400; }
+
 .card a:not(.button):not(.provider) {
-  color: var(--accent);
+  color: var(--link);
   font-weight: 600;
   text-decoration: none;
   text-underline-offset: 3px;
@@ -191,211 +209,152 @@ button:focus-visible {
   border-radius: 4px;
 }
 
-/* The way in by passkey, once its button shows, stands apart from the password form below. */
-form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom: 1.5rem; }
+/* Notices: an error, and the warning a person reads before they decide. */
 
-/* A side road off the form ("Forgot your password?", "New here?"): centred under it, with room. */
-.hint.aside {
-  margin: 1.25rem 0 0;
-  text-align: center;
-  font-size: .875rem;
+.error,
+.warning {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 20px;
+  border: 1px solid;
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
-
-.hint.aside + .hint.aside { margin-top: .5rem; }
-
-/* Two submit buttons on one form — the email form's code and link — are two choices. */
-.card form:not(.decision) button + button { margin-top: .5rem; }
 
 .error {
-  margin: 0 0 1rem;
-  padding: .6rem .7rem;
-  font-size: .8125rem;
-  color: var(--error);
-  background: var(--error-bg);
-  border: 1px solid currentColor;
-  border-radius: 8px;
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  border-color: var(--danger-line);
 }
 
-/* An application nobody vetted (docs/design/open-client-registration.md §5.3): said before its scopes. */
 .warning {
-  margin: 0 0 1rem;
-  padding: .6rem .7rem;
-  font-size: .8125rem;
-  color: var(--text);
-  background: var(--error-bg);
-  border: 1px solid var(--error);
-  border-radius: 8px;
+  color: var(--attention-ink);
+  background: var(--attention-bg);
+  border-color: var(--attention-line);
 }
 
 .warning p { margin: 0; }
 
-.warning p + p { margin-top: .4rem; }
+.warning p + p { margin-top: 6px; }
 
-.footer {
-  margin: 1.5rem 0 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: .75rem;
-}
+/* Fields */
 
-.wordmark {
-  color: var(--gold);
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-
-/* ---- Two-factor authentication ---- */
-
-.card-wide { max-width: 26rem; }
-
-input[type="text"] {
-  width: 100%;
-  margin-bottom: 1rem;
-  padding: .6rem .7rem;
-  font: inherit;
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-/* Six digits read as digits: spaced, tabular, and hard to misread. */
-.code-input {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.25rem;
-  letter-spacing: .35em;
-  text-align: center;
-}
-
-.qr {
-  margin: 0 0 1.25rem;
-  padding: 1rem;
-  /* The code draws in currentColor, so it inverts with the theme instead of
-     turning into a dark square on a dark card. */
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.qr svg { display: block; width: 100%; height: auto; }
-
-/* What to do next, on an error page: the one paragraph the person must read. */
-.advice {
-  margin: 0 0 1.25rem;
-  font-size: .9375rem;
-  line-height: 1.5;
-}
-
-.hint {
-  margin: 0 0 .5rem;
-  color: var(--muted);
-  font-size: .8125rem;
-}
-
-.secret {
-  margin: 0 0 1.5rem;
-  padding: .5rem .7rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .9375rem;
-  letter-spacing: .08em;
-  word-break: break-all;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.codes {
-  margin: 0 0 1.25rem;
-  padding: .75rem;
-  list-style: none;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: .35rem .75rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .8125rem;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-/* Saving the codes, on the one page that shows them: both buttons stay hidden until their module runs. */
-.code-actions {
-  display: flex;
-  gap: .5rem;
-  margin: -.5rem 0 1.25rem;
-}
-
-.card .code-actions button { width: auto; margin: 0; }
-
-.status {
-  margin: 0 0 .5rem;
-  font-size: .875rem;
+label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 20px;
   font-weight: 600;
 }
 
-.status-on { color: var(--accent); }
-.status-off { color: var(--muted); }
-
-.card button.danger {
-  color: #ffffff;
-  background: var(--error);
+input[type="email"],
+input[type="password"],
+input[type="text"] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0 0 16px;
+  padding: 0 12px;
+  font: 400 15px var(--font-sans);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
 }
+
+input::placeholder { color: var(--ink-muted); opacity: 1; }
+
+input:hover { border-color: var(--ink-muted); }
+
+input.code-input {
+  height: 52px;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: .3em;
+  text-align: center;
+}
+
+input:focus-visible,
+button:focus-visible,
+.card a.button:focus-visible,
+.provider:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Buttons: full width; one primary per page, the others secondary. */
+
+.card button,
+.card a.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 10px 16px;
+  font: 600 14px/20px var(--font-sans);
+  text-align: center;
+  text-decoration: none;
+  color: var(--accent-text);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.card button:hover,
+.card a.button:hover { background: var(--accent-hover); }
 
 .card button.secondary {
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line-strong);
 }
 
-.card button.secondary:hover { border-color: var(--accent); background: var(--field); }
-
-/* ---- Consent ---- */
-
-.who { color: var(--muted); }
-
-.scopes {
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: .4rem;
+.card button.secondary:hover {
+  background: var(--surface-sunken);
+  border-color: var(--ink-muted);
 }
 
-.scopes li {
-  display: grid;
-  gap: .1rem;
-  padding: .55rem .75rem;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.card button.danger {
+  color: var(--on-danger);
+  background: var(--danger);
 }
 
-.scope-description { font-size: .9rem; }
+.card button.danger:hover { background: var(--danger-hover); }
 
-.scope-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .75rem;
-  color: var(--muted);
-}
+.card form:not(.decision) button + button { margin-top: 8px; }
+
+.card form + form { margin-top: 8px; }
+
+form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom: 24px; }
 
 .decision {
   display: grid;
-  gap: .5rem;
-  margin-top: .5rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 16px;
 }
 
-/* ---- Social sign-in ---- */
+.card .decision button { margin: 0; }
+
+/* "or", between two ways in */
 
 .divider {
   display: flex;
   align-items: center;
-  gap: .75rem;
-  margin: 1.25rem 0;
-  color: var(--muted);
-  font-size: .75rem;
+  gap: 12px;
+  margin: 24px 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .06em;
 }
 
 .divider::before,
@@ -403,112 +362,246 @@ input[type="text"] {
   content: "";
   flex: 1;
   height: 1px;
-  background: var(--border);
+  background: var(--line);
 }
+
+/* Other providers: links that look like secondary buttons. */
 
 .providers {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: .5rem;
+  gap: 8px;
 }
 
 .provider {
-  display: block;
-  padding: .65rem;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  font: 600 14px/20px var(--font-sans);
   text-align: center;
   text-decoration: none;
-  color: var(--text);
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
 }
 
-.provider:hover { border-color: var(--accent); }
-
-.provider:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.provider:hover {
+  background: var(--surface-sunken);
+  border-color: var(--ink-muted);
 }
 
-/* ---- Language switcher and theme toggle ----
-   The dashboard's segmented control (its Tabs list): a soft track, the chosen option
-   raised on the card colour, medium-weight muted text that darkens on hover. */
+/* Secrets shown once, and the authenticator's QR code */
+
+.secret {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  font: 500 14px/20px var(--font-mono);
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.codes {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+  font: 500 13.5px/20px var(--font-mono);
+  color: var(--ink);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -8px 0 20px;
+}
+
+.card .code-actions button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.qr {
+  margin: 0 0 20px;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.qr svg { display: block; width: 100%; height: auto; }
+
+/* What an application asks for */
+
+.scopes {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.scopes li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.scope-description {
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.scope-value {
+  font: 400 11.5px/16px var(--font-mono);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* A factor's state */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.status::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-on { color: var(--accent); }
+.status-off { color: var(--ink-muted); }
+
+/* Passkeys, one item each */
+
+.passkeys {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.passkeys li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.passkeys .hint { margin: 0; }
+
+.card .passkeys form { margin: 0; }
+
+.passkeys form.inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: end;
+}
+
+.passkeys form.inline label { grid-column: 1 / -1; }
+
+.passkeys form.inline input { margin: 0; }
+
+.card .passkeys form.inline button { width: auto; margin: 0; }
+
+.card .passkeys button { margin: 0; }
+
+/* The language and the colour scheme: segmented controls below the card */
 
 .preferences {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: .75rem;
+  gap: 12px;
 }
 
 .toggle {
   display: inline-flex;
   align-items: center;
-  height: 2rem;
-  padding: 3px;
   margin: 0;
-  background: light-dark(#e2eee7, #1b2c24);
-  border-radius: 8px;
+  padding: 3px;
+  background: var(--neutral-bg);
+  border-radius: 9px;
 }
 
 .toggle button {
-  height: 100%;
-  padding: 0 .75rem;
-  font: inherit;
-  font-size: .8125rem;
-  font-weight: 500;
-  line-height: 1;
+  height: 28px;
+  padding: 0 10px;
+  font: 500 12.5px/1 var(--font-sans);
   white-space: nowrap;
-  color: var(--muted);
+  color: var(--ink-secondary);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 0;
+  border-radius: 7px;
   cursor: pointer;
   transition: color .15s, background-color .15s, box-shadow .15s;
 }
 
-.toggle button:hover { color: var(--text); }
+.toggle button:hover { color: var(--ink); }
 
-.toggle button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
+.toggle button:focus-visible { outline-offset: 1px; }
 
 .toggle button[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--card);
-  border-color: light-dark(transparent, var(--border));
-  box-shadow: 0 1px 2px light-dark(rgba(18, 33, 26, .1), rgba(0, 0, 0, .3));
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-control);
 }
 
-/* ---- Passkeys ---- */
+/* A narrow screen: the card takes the width, with less around it. */
 
-[hidden] { display: none !important; }
+@media (max-width: 420px) {
+  body {
+    gap: 24px;
+    padding: 16px 12px;
+  }
 
-.passkeys {
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: .5rem;
+  .card {
+    padding: 24px 20px;
+    border-radius: var(--radius-lg);
+  }
+
+  .brand { margin-bottom: 20px; }
 }
 
-.passkeys li {
-  display: grid;
-  gap: .35rem;
-  padding: .65rem .75rem;
-  background: var(--field);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.passkeys form { margin: 0; }
-
-.section {
-  margin: 1.5rem 0 .5rem;
-  font-size: 1rem;
+@media (prefers-reduced-motion: reduce) {
+  .toggle button { transition: none; }
 }
