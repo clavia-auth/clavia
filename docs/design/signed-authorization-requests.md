@@ -32,7 +32,8 @@ request's parameters.
 
 ### Not in scope
 
-- **Encrypted request objects** (RFC 9101 §6.1, JWE): question 3.
+- **Encrypted request objects** (RFC 9101 §6.1, JWE): next, in #380, with a design of its own
+  (server encryption keys and their rotation). This design leaves the place for it (§5.2 step 2).
 - **`request_uri` by reference to the client's own URL** (OIDC Core §6.2, RFC 9101 §5.2):
   `request_uri_parameter_supported` stays `false`. The by-reference form here is PAR, which
   makes Clavia fetch nothing on a request's say-so.
@@ -48,9 +49,9 @@ request's parameters.
 | Where | **At `/oauth2/par` and at `/oauth2/authorize` by value** | PAR is where FAPI wants it (Message Signing §5.3.1) and where nothing travels through the browser. By value at the authorization endpoint is RFC 9101 §5.1 and OIDC Core §6.1, which relying parties without PAR use. The same reader serves both, so the second costs one call |
 | Which parameters count | **Only the object's** (RFC 9101 §6.3). The outer `client_id` must equal the object's `client_id` claim. Every other outer parameter is ignored, as the pushed-request path ignores them already | OIDC Core §6.1 used to merge the two sets, letting the unsigned half add what the signed half left out. RFC 9101 closed that, and Clavia already refuses a request whose plain parameters might say something other than its signed half (`Authorize`'s doc comment) |
 | Issuer and audience | `iss` **required**, equal to the client id. `aud` **required**: the issuer, or an array containing it | RFC 9101 §4 says SHOULD. RFC 9126 §3 lets the server require `iss`. FAPI Message Signing §5.3.1 requires `aud`. Without `aud`, an object meant for another server would be accepted here |
-| Lifetime | `nbf` and `exp` **required**. `exp` is at most 60 minutes after `nbf`, `nbf` at most 60 minutes in the past and 30 s in the future, and `exp` still ahead | FAPI Message Signing §5.3.1, applied to every client: an object without `exp` is good forever to whoever copies it. One rule, not a profile switch. Question 2 |
-| Explicit type | `typ` is `oauth-authz-req+jwt`, **or absent**. Any other value is refused | RFC 8725 §3.11 and RFC 9101 §10.8 recommend the type, and FAPI §5.3.1 requires accepting it. OIDC Core's request objects carry none, and most relying-party libraries still send none. The only JWTs a client signs with these keys are request objects (Clavia has no `private_key_jwt` yet), so nothing else can be passed off as one. Once `private_key_jwt` exists, a client assertion is told apart by its required claims (`sub`, no `response_type`). Question 4 |
-| Algorithms | `ES256`, `Ed25519` and `EdDSA` (the Ed25519 key), `RS256`. **Never `none`, never a MAC, not PS256** | Asymmetric only (RFC 9101 §6.2, RFC 8725 §3.1). PS256 costs about a second of CPU per verification in `web-token/jwt-library`'s pure-PHP RSA-PSS (dpop.md §11). At the authorization endpoint anyone can send an object naming a client with an RSA key, so PS256 would hand out a second of CPU per request. ES256 and EdDSA meet FAPI (Security Profile §5.4.1). Question 1 |
+| Lifetime | `nbf` and `exp` **required**. `exp` is at most 60 minutes after `nbf`, `nbf` at most 60 minutes in the past and 30 s in the future, and `exp` still ahead | FAPI Message Signing §5.3.1, applied to every client: an object without `exp` is good forever to whoever copies it. One rule, not a profile switch (§10, 2) |
+| Explicit type | `typ` is `oauth-authz-req+jwt`, **or absent**. Any other value is refused | RFC 8725 §3.11 and RFC 9101 §10.8 recommend the type, and FAPI §5.3.1 requires accepting it. OIDC Core's request objects carry none, and most relying-party libraries still send none. The only JWTs a client signs with these keys are request objects (Clavia has no `private_key_jwt` yet), so nothing else can be passed off as one. Once `private_key_jwt` exists, a client assertion is told apart by its required claims (`sub`, no `response_type`) (§10, 4) |
+| Algorithms | `ES256`, `Ed25519` and `EdDSA` (the Ed25519 key), `RS256`. **Never `none`, never a MAC, not PS256** | Asymmetric only (RFC 9101 §6.2, RFC 8725 §3.1). PS256 costs about a second of CPU per verification in `web-token/jwt-library`'s pure-PHP RSA-PSS (dpop.md §11). At the authorization endpoint anyone can send an object naming a client with an RSA key, so PS256 would hand out a second of CPU per request. ES256 and EdDSA meet FAPI (Security Profile §5.4.1) (§10, 1) |
 | Algorithm per client | `request_object_signing_alg` (RFC 7591 / OIDC Registration): when set, every object must use it. When unset, any accepted algorithm that matches the key's type | The registered value pins the algorithm, so a key that verifies under several cannot be used under another (RFC 8725 §3.1) |
 | Key selection | The header's `kid` names the key. Without a `kid`, the client must hold exactly one key that suits the algorithm | Trying keys in turn would multiply the work an attacker can cause, and makes `kid` meaningless |
 | Signed or not | Unsigned requests stay accepted, unless the client is registered with **`require_signed_request_object`** (off by default). Then an unsigned request is `invalid_request` at `/oauth2/par` (RFC 9126 §2.3) and at `/oauth2/authorize` | RFC 9101 §10.5. Combined with `require_pushed_authorization_requests`, it gives FAPI's shape: everything pushed, and everything signed |
@@ -61,7 +62,7 @@ request's parameters.
 | An object that fails | **Shown to the person, never redirected** | Until the object verifies, its `redirect_uri` is somebody's claim, and the outer one is to be ignored (RFC 9101 §6.3). Redirecting either would make a forged object an open redirector. This is step 1's rule: an untrusted redirect URI is never redirected to |
 | Client keys | `jwks` (held) or `jwks_uri` (fetched), **never both** (RFC 7591 §2). Public keys only: RSA of at least 2048 bits, EC P-256, OKP Ed25519. At most ten keys and 16 KiB. `kid` unique within the set. `use` absent or `sig` | Each key type matches an accepted algorithm, and nothing else is kept. A private member is refused, never stripped: a client that sends its private key has leaked it, and should be told |
 | `jwks_uri` | Fetched through `OutboundUrlPolicy` (https, global addresses, checked at registration and at fetch), 64 KiB at most, cached for an hour, fetched again on a `kid` the cached set lacks, at most once a minute per client | `IdTokenVerifier`'s rule for an upstream provider's keys. The once-a-minute bound stops a stream of objects with made-up `kid`s from making Clavia fetch on every request |
-| Dynamic registration | Accepts `jwks`, `request_object_signing_alg` and `require_signed_request_object` under both policies (protected and open). `jwks_uri` only under the protected one | Keys bring no privilege: they only let the client sign its own requests. dynamic-client-registration.md §1 left them out because nothing used them. A `jwks_uri` makes Clavia fetch a URL, so an initial access token must stand behind it. Question 5 |
+| Dynamic registration | Accepts `jwks`, `request_object_signing_alg` and `require_signed_request_object` under both policies (protected and open). `jwks_uri` only under the protected one | Keys bring no privilege: they only let the client sign its own requests. dynamic-client-registration.md §1 left them out because nothing used them. A `jwks_uri` makes Clavia fetch a URL, so an initial access token must stand behind it (§10, 5) |
 
 ## 3. Settings
 
@@ -152,6 +153,9 @@ The rules are the same at `POST /oauth2/register` and `PUT /oauth2/register/{cli
 `ReadRequestObject`, for parameters carrying `request`:
 
 1. `request` together with `request_uri` is `invalid_request`. The object is at most 32 KiB.
+   An object in the JWE form (five parts) is `invalid_request_object` until #380. That is where
+   decryption will go, before the client is looked up from the signed object it contains, so the
+   rest of these steps stays as it is.
 2. The client is the outer `client_id`, found as today (`AuthorizationRequestRules::client()`).
    At PAR it is the authenticated client, and an outer `client_id` naming another is
    `invalid_request` as today.
@@ -287,32 +291,30 @@ redirect URI), nothing changes: the object's parameters are the request.
 4. **`jwks_uri`.** `ClientKeySets`, the fetcher and its cache, the column, the Management API
    field. *Done when* a client whose keys are at a URL signs requests, and a rotation at that
    URL is picked up on the first unknown `kid`.
-5. **Dynamic registration.** The four fields in `RegistrationMetadata` under both policies, and
-   the registration guide. *Done when* a self-registered client can register keys and push
-   signed requests.
+5. **Dynamic registration.** The four fields in `RegistrationMetadata` (`jwks_uri` under the
+   protected policy only, refused as `invalid_client_metadata` under the open one), and the
+   registration guide. *Done when* a self-registered client can register keys and push signed
+   requests, and an open registration naming a `jwks_uri` is refused.
 
 Slice 3 depends on slice 2. Slices 4 and 5 depend on slice 1 and can follow in either order. A
 dashboard issue opens after slice 1, and a `private_key_jwt` issue after slice 4, since it uses
 the same keys.
 
-## 10. Open questions
+## 10. Questions settled
 
-1. **PS256.** FAPI lists PS256, ES256 and EdDSA, and any one of them is enough to meet it, but
-   some FAPI clients (open banking ones, notably) use only PS256. *Recommendation:* leave it out,
-   as DPoP did. Revisit if `web-token/jwt-library` gains an OpenSSL-backed RSA-PSS, or by
-   verifying PS256 through `openssl_public_decrypt()` and an EMSA-PSS check of our own (a known
-   answer test would pin it).
-2. **The lifetime rules for every client**, or only for those requiring signed requests?
-   *Recommendation:* for every client. A signed object with no `exp` is a standing permission
-   to start a sign-in, and relying-party libraries that sign objects set `exp` already.
-3. **Encrypted request objects (JWE).** *Recommendation:* not now. Over PAR the object travels on
-   an authenticated TLS channel, and FAPI does not ask for it. By value it would hide the
-   parameters from the browser, which PAR does better. It would need encryption keys published
-   in the JWKS, a lifecycle of their own.
-4. **An object without `typ`.** *Recommendation:* accept it, for OIDC Core's relying parties, and
-   reconsider when `private_key_jwt` arrives: refuse it then for a client that also authenticates
-   with a client assertion.
-5. **`jwks_uri` under open registration.** It lets a stranger make Clavia fetch a URL, within
-   `OutboundUrlPolicy` and once a minute per client. Webhooks already do this, but only for an
-   operator. *Recommendation:* allow `jwks` under both policies and `jwks_uri` only under the
-   protected one, where an initial access token stands behind it.
+Settled by the maintainer on 2026-12-13, as recommended:
+
+1. **PS256** stays out, as for DPoP. Revisit if `web-token/jwt-library` gains an OpenSSL-backed
+   RSA-PSS, or by verifying PS256 through OpenSSL and an EMSA-PSS check of our own, pinned by a
+   known-answer test.
+2. **The lifetime rules apply to every client**, not only to those requiring signed requests. A
+   signed object with no `exp` is a standing permission to start a sign-in, and relying-party
+   libraries that sign objects set `exp` already.
+3. **Encrypted request objects (JWE)** come next, in #380, with a design of their own. They need
+   encryption keys published in the JWKS, with a lifecycle of their own. Over PAR the object
+   already travels on an authenticated TLS channel.
+4. **An object without `typ` is accepted**, for OIDC Core's relying parties. To reconsider when
+   `private_key_jwt` arrives: refuse it then for a client that also authenticates with a client
+   assertion.
+5. **`jwks_uri` only under protected registration.** `jwks` is accepted under both policies.
+   A `jwks_uri` makes Clavia fetch a URL, so an initial access token must stand behind it.
