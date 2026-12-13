@@ -49,7 +49,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **Webhook deliveries, and outbound downloads, are pinned and bounded** (#390). The webhook sender's client
   streamed responses, which Guzzle serves with a handler that cannot pin the addresses the outbound policy checked,
   and refuses the pinning outright: wherever private addresses are refused (production), every delivery failed as
-  unreachable. Every outbound client is now cURL, pinned, never streamed, and aborts a transfer past 1 MiB; and what
+  unreachable. Every outbound client is now cURL, pinned, never streamed, never decompressing (a small compressed answer
+  cannot expand past the bound), and aborts a transfer past 1 MiB; and what
   is fetched from an address an operator or a client gave (SAML metadata, OpenID Connect discovery, an upstream
   provider's key set and answers, a client's key set) is read only up to its own bound, a larger declared length
   refused unread. A provider's answers had no bound at all, and now have 256 KiB.

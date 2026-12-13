@@ -1711,7 +1711,7 @@ never a concrete client. The composition root builds Guzzle (`HttpClientFactory`
 (`HttpClientFactory::pinnedOptions()`, the webhook sender's too), because pinning (`CURLOPT_RESOLVE`) is
 cURL's: **never `stream`**, which Guzzle serves with its PHP-stream handler, which cannot pin and refuses the
 pinning outright (`OutboundTransportTest`). A transfer is aborted past `MAX_DOWNLOAD_BYTES` (1 MiB, the
-`progress` option), and each caller reads its own bound through `BoundedBody` (#390), a declared
+`progress` option), never decompressed (`decode_content` off: the bound counts wire bytes), and each caller reads its own bound through `BoundedBody` (#390), a declared
 `Content-Length` over it refused unread: SAML metadata 1 MiB, a provider's answers and discovery 256 KiB
 (`ProviderHttp::MAX_BYTES`), a client's key set 64 KiB. Tests use `Fake\FakeHttpClient`,
 so the suite never reaches a real provider. Providers' failures are logged by endpoint and

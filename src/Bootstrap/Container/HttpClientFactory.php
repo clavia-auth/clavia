@@ -60,7 +60,8 @@ final class HttpClientFactory
 
     /**
      * The options every client fetching addresses someone gave this server shares: cURL, pinned to the
-     * addresses the policy checked, bounded in time and in what it downloads, following no redirect.
+     * addresses the policy checked, bounded in time and in what it downloads (never decompressed, so the
+     * bound is what reaches memory), following no redirect.
      *
      * @return array<string, mixed>
      */
@@ -76,6 +77,10 @@ final class HttpClientFactory
             RequestOptions::ALLOW_REDIRECTS => false,
             RequestOptions::HTTP_ERRORS => false,
             RequestOptions::PROGRESS => self::pastTheBound(...),
+            // The bound counts bytes on the wire: a compressed answer within it could expand to far more once
+            // decoded. Nothing asks for compression, and an answer compressed anyway stays as it came, which no
+            // caller can read, rather than expanding.
+            RequestOptions::DECODE_CONTENT => false,
         ];
     }
 

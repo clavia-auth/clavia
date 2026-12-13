@@ -192,6 +192,7 @@ final class WiringTest extends AcceptanceTestCase
     private static function assertPinnedAndBounded(Client $client): void
     {
         self::assertNotTrue($client->getConfig(RequestOptions::STREAM));
+        self::assertFalse($client->getConfig(RequestOptions::DECODE_CONTENT), 'A compressed bomb is never expanded.');
         $stack = $client->getConfig('handler');
         self::assertInstanceOf(HandlerStack::class, $stack);
         // The transport the stack ends in, and the middleware before it, as Guzzle keeps them.

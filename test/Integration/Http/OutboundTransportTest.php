@@ -99,6 +99,16 @@ final class OutboundTransportTest extends TestCase
         }
     }
 
+    /** The download bound counts wire bytes: nothing is asked compressed, nor expanded when sent so anyway. */
+    public function testACompressedAnswerIsNeitherAskedForNorExpanded(): void
+    {
+        $asked = self::client()->get(self::url('/accept-encoding'));
+        $bomb = self::client()->get(self::url('/gzip'));
+
+        self::assertSame('null', (string) $asked->getBody(), 'No Accept-Encoding sent.');
+        self::assertLessThan(65_536, strlen((string) $bomb->getBody()), 'Kept compressed, never 8 MiB.');
+    }
+
     private static function client(): Client
     {
         return new Client(self::options(HandlerStack::create(new CurlHandler())));
@@ -118,6 +128,7 @@ final class OutboundTransportTest extends TestCase
             RequestOptions::ALLOW_REDIRECTS => false,
             RequestOptions::HTTP_ERRORS => false,
             RequestOptions::PROGRESS => HttpClientFactory::pastTheBound(...),
+            RequestOptions::DECODE_CONTENT => false,
             'curl' => [CURLOPT_RESOLVE => [sprintf('pinned.test:%d:127.0.0.1', self::$port)]],
         ];
     }

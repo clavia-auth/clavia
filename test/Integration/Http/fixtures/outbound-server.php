@@ -24,6 +24,19 @@ if ($path === '/large') {
 
     return true;
 }
+if ($path === '/gzip') {
+    // Compressed whether asked or not: 8 MiB of spaces in a few KiB.
+    header('Content-Encoding: gzip');
+    echo (string) gzencode(str_repeat(' ', 8 * 1_048_576), 9);
+
+    return true;
+}
+if ($path === '/accept-encoding') {
+    // Whether one was sent, never what: the fixture repeats nothing of the request.
+    echo isset($_SERVER['HTTP_ACCEPT_ENCODING']) ? '"asked"' : 'null';
+
+    return true;
+}
 echo '{"ok":true}';
 
 return true;
