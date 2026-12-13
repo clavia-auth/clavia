@@ -39,7 +39,11 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
             Keys::forSecret(self::PREFIX, $handle),
             $ttlSeconds,
             json_encode(
-                ['client_id' => $request->clientId->value, 'parameters' => $request->parameters],
+                [
+                    'client_id' => $request->clientId->value,
+                    'parameters' => $request->parameters,
+                    'signed' => $request->signed,
+                ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             ),
         );
@@ -80,7 +84,10 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
                 $pairs[] = [$name, $value];
             }
 
-            return new PushedAuthorizationRequest(ClientId::fromString($clientId), $pairs);
+            // An entry written before requests could be signed was not signed.
+            $signed = is_array($data) && ($data['signed'] ?? false) === true;
+
+            return new PushedAuthorizationRequest(ClientId::fromString($clientId), $pairs, $signed);
         } catch (JsonException | InvalidValue) {
             // An entry this code cannot read is an entry that is not there.
             return null;

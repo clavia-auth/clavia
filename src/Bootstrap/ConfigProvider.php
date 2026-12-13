@@ -377,6 +377,7 @@ use Clavia\Application\OAuth2\Device\RequestDeviceAuthorization;
 use Clavia\Application\OAuth2\Device\UserCodeThrottle;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
@@ -620,6 +621,7 @@ final class ConfigProvider
                     Authorize::class => Container\AuthorizeFactory::class,
                     AuthorizationRequestRules::class => Container\AuthorizationRequestRulesFactory::class,
                     ReadDpopProof::class => Container\ReadDpopProofFactory::class,
+                    ReadRequestObject::class => Container\ReadRequestObjectFactory::class,
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,

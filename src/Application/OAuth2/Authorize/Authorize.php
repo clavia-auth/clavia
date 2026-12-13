@@ -121,10 +121,17 @@ final readonly class Authorize
      */
     public function __invoke(AuthorizationRequest $request): AuthorizationOutcome
     {
-        [$request, $pushed] = $this->readByReference($request);
+        [$request, $pushed, $signed] = $this->readByReference($request);
         $parameters = $request->parameters;
 
         $client = $this->rules->client($parameters);
+        if ($client->requiresSignedRequestObject && ! $signed && $parameters->get('request') === null) {
+            // RFC 9101 §10.5: this client's requests come signed. The redirect URI came unsigned, so it
+            // is not trusted to carry the refusal: it is shown, never redirected.
+            throw OAuth2Error::invalidRequest(
+                'This client must send its authorization requests as a signed request object.',
+            );
+        }
         $redirectUri = $this->rules->redirectUri($parameters, $client);
 
         // `state` is only echoed when it is unambiguous.
@@ -295,8 +302,9 @@ final readonly class Authorize
      * A `request_uri` this server did not hand out is left for the rules to refuse
      * (`request_uri_not_supported`).
      *
-     * @return array{AuthorizationRequest, string|null} The request to decide, and the pushed request's
-     *                                                 handle when there is one.
+     * @return array{AuthorizationRequest, string|null, bool} The request to decide, the pushed request's
+     *                                                       handle when there is one, and whether it came
+     *                                                       signed (RFC 9101).
      *
      * @throws OAuth2Error When the `request_uri` is unknown, expired or another client's: there is
      *                     then no redirect URI to trust, so it is shown, never redirected.
@@ -309,7 +317,7 @@ final readonly class Authorize
             ? null
             : PushedAuthorizationRequest::handleOf($requestUri);
         if ($handle === null || $handle === '') {
-            return [$request, null];
+            return [$request, null, false];
         }
 
         $client = $this->rules->client($query);
@@ -318,14 +326,14 @@ final readonly class Authorize
             throw OAuth2Error::invalidRequest("The 'request_uri' is unknown, has expired, or is another client's.");
         }
 
-        return [$request->withParameters(RequestParameters::fromPairs($pushed->parameters)), $handle];
+        return [$request->withParameters(RequestParameters::fromPairs($pushed->parameters)), $handle, $pushed->signed];
     }
 
     /**
      * Where the browser comes back to make this request again, after it signed in, consented or
      * stepped up. A pushed request comes back pushed again — by reference, its parameters never in
      * the address bar — under a new handle that lives as long as the login state holding it; the
-     * one it came under is spent, so it yields no second request.
+     * one it came under is spent, so it yields no second request. Whether it came signed goes with it.
      *
      * @param string|null $pushed The handle of the pushed request this is, if it is one.
      */
@@ -339,11 +347,13 @@ final readonly class Authorize
             return $request->resumption($parameters);
         }
 
+        // A signed request comes back signed (RFC 9101): its client may be required to sign.
+        $signed = $this->pushedRequests->find($pushed)?->signed ?? false;
         $_ = $this->pushedRequests->spend($pushed);
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,
-            new PushedAuthorizationRequest($client->id, $parameters->pairs()),
+            new PushedAuthorizationRequest($client->id, $parameters->pairs(), $signed),
             LoginState::LIFETIME_SECONDS,
         );
 

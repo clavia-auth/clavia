@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
 use Clavia\Configuration\Settings;
@@ -41,6 +42,8 @@ final class PushAuthorizationRequestFactory
         /** @var ReadDpopProof $dpop */
         $dpop = $container->get(ReadDpopProof::class);
         $endpoint = $settings->issuer() . ProviderMetadata::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT;
+        /** @var ReadRequestObject $requestObjects */
+        $requestObjects = $container->get(ReadRequestObject::class);
 
         return new PushAuthorizationRequest(
             $authenticator,
@@ -50,6 +53,7 @@ final class PushAuthorizationRequestFactory
             $lifetime,
             $dpop,
             $endpoint,
+            $requestObjects,
         );
     }
 }

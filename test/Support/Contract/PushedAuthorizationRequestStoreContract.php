@@ -37,6 +37,21 @@ trait PushedAuthorizationRequestStoreContract
         self::assertEquals($first, $again);
     }
 
+    /** RFC 9101: whether the request came signed is kept with it, and an unsigned one says so. */
+    #[Test]
+    public function whetherARequestWasSignedIsKept(): void
+    {
+        $this->pushedRequests()->push(
+            'signed',
+            new PushedAuthorizationRequest(ClientId::fromString('spa'), [['response_type', 'code']], true),
+            60,
+        );
+        $this->pushedRequests()->push('plain', $this->aRequest(), 60);
+
+        self::assertTrue($this->pushedRequests()->find('signed')?->signed);
+        self::assertFalse($this->pushedRequests()->find('plain')?->signed);
+    }
+
     #[Test]
     public function aRequestIsSpentOnceAndThenGone(): void
     {

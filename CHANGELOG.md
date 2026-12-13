@@ -17,7 +17,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `jwks` on `POST`, `PATCH` and `GET /api/v1/clients` (RSA of 2048 to 8192 bits, EC on P-256, OKP on Ed25519, one to
   ten keys, 16 KiB), with `request_object_signing_alg` to pin one algorithm (ES256, Ed25519, EdDSA or RS256). A key
   carrying a private member is refused, not stripped, and each key refused is a `422` pointing at it. Signed requests
-  themselves come next (#382); until then `require_signed_request_object: true` is refused.
+  themselves follow.
+- **Signed authorization requests at the PAR endpoint** (#382). A client with keys may push its authorization
+  request as one signed JWT (`request`, RFC 9101, RFC 9126 §3): its claims alone are the request, verified with the
+  client's keys (ES256, Ed25519, EdDSA or RS256; never `none`, a MAC or PS256), with `iss` and `client_id` the
+  client, `aud` the issuer, and `nbf` and `exp` no more than an hour apart. Anything wrong is one
+  `invalid_request_object`; the log says why. `require_signed_request_object` now works: such a client is refused
+  any unsigned request, at `/oauth2/par` and `/oauth2/authorize`, but keeps a signed request it resumes after
+  signing in. Discovery names `request_object_signing_alg_values_supported` and `require_signed_request_object`.
 
 ## [0.11.0] - 2026-12-12
 

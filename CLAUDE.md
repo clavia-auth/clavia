@@ -320,12 +320,12 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 |---|---|---|
 | `Shared` | `Clock`, `RandomSource`, `SecretGenerator`, `Digest`, `Scope`/`ScopeSet`, `Audience`, `Url`, `UuidId`, `Base64Url`, `PageRequest`/`Page`, `InvalidValue`, `AlreadyExists`, `DomainEvent` | Secrets are 43-character tokens; codes and tokens are stored as their SHA-256 `Digest`; URLs are kept byte for byte and compared exactly |
 | `Identity` | `User`, `Profile`, `AppMetadata`, `PasswordPolicy`, `ExternalIdentity`, `AssertedIdentity`, `AccountLink` | Every account belongs to one connection; an address is unique within it; a changed address is unverified; an emailed link dies with the address or password it was issued against; application metadata is a JSON object only operators write (16 KiB, five levels, keys sorted), replaced whole |
-| `Client` | `Client`, `ClientId`, `ClientType`, `ClientAuthMethod`, `GrantType`, `ResponseType`, `Ownership`, `BackChannelLogout`, `AccentColor`, `ClientLogo`, `InitiateLoginUri`, `ClientJwk`, `ClientJwks`, `Registration\InitialAccessToken` | Type, auth method and secret agree; the code flow needs a redirect URI; `client_credentials` needs a confidential client; `tpc_…` ids are third-party; an accent colour is `#` and six hex digits, its text colour worked out by WCAG contrast; a logo is PNG, JPEG or WebP by its content (never SVG), 16–1024 px a side, 256 KiB; a client's keys (`jwks`, docs/design/signed-authorization-requests.md) are public RSA (2048–8192 bits, an odd exponent of at most four bytes), EC P-256 or OKP Ed25519 keys, one to ten, 16 KiB, `kid`s unique, a private member refused (never stripped), only what a verification reads kept; a pinned `request_object_signing_alg` (`RequestObjectAlgorithm`: ES256, Ed25519, EdDSA, RS256, never PS256) is one a key suits; `require_signed_request_object` needs keys, and is refused until request objects are read (#382) |
+| `Client` | `Client`, `ClientId`, `ClientType`, `ClientAuthMethod`, `GrantType`, `ResponseType`, `Ownership`, `BackChannelLogout`, `AccentColor`, `ClientLogo`, `InitiateLoginUri`, `ClientJwk`, `ClientJwks`, `Registration\InitialAccessToken` | Type, auth method and secret agree; the code flow needs a redirect URI; `client_credentials` needs a confidential client; `tpc_…` ids are third-party; an accent colour is `#` and six hex digits, its text colour worked out by WCAG contrast; a logo is PNG, JPEG or WebP by its content (never SVG), 16–1024 px a side, 256 KiB; a client's keys (`jwks`, docs/design/signed-authorization-requests.md) are public RSA (2048–8192 bits, an odd exponent of at most four bytes), EC P-256 or OKP Ed25519 keys, one to ten, 16 KiB, `kid`s unique, a private member refused (never stripped), only what a verification reads kept; a pinned `request_object_signing_alg` (`RequestObjectAlgorithm`: ES256, Ed25519, EdDSA, RS256, never PS256) is one a key suits; `require_signed_request_object` needs keys |
 | `Connection` | `Connection`, `ConnectionName`, `ConnectionStrategy` (database, social, OIDC, passwordless, SAML), `OidcSettings`, `BuiltInConnection`, `Saml\*` (`SamlSettings`, `SamlCertificate`, `SamlOptions`, `SamlRequestId`, `ServiceProviderKey[Set]`) | The default pool, social providers and `email` are switched, never created or deleted; only a pool takes sign-ups or requires a verified address; only an OIDC or SAML connection requires provisioning; a SAML connection, and only one, has SAML settings: 1 to 3 pinned RSA certificates, https endpoints |
 | `ResourceServer` | `ResourceServer` (an API: `rs_…` id, audience, permissions, `AccessTokenFormat`, `UserAccess`, its `AuthorizationSettings`), `Permission`, `ClientGrant` (with its `SubjectType`) | A system API (the Management API, the Authorization API) can be renamed, never deleted, always enforces roles, and takes no fine-grained authorization; tokens are opaque unless the API takes JWTs |
 | `Rbac` | `Role`, `GrantedPermission`, `RoleRepository` (also the assignments) | A person holds a permission only through a role; `permissionsHeld(user, API)` is the question issuance asks; a **provisionable** role (one a SCIM group may grant) never holds a system API's permission, refused by the role and by a database trigger; an assignment is `by_hand` or a group's, and a group takes back only its own |
 | `Consent` | `UserConsent`, `ConsentPolicy`, `PendingConsent` | `ConsentPolicy` alone decides who is asked |
-| `OAuth2` | `AuthorizationCode`, `AccessToken`, `AccessTokenClaims` (RFC 9068), `RefreshToken` (families), `DeviceAuthorization`, `UserCode`, `CodeChallenge`/`CodeVerifier` (S256), `Prompt`, `MaxAge`, `OAuth2Error`/`ErrorCode`, `BearerTokenError` | Single use, exact matching, rotation with replay revocation |
+| `OAuth2` | `AuthorizationCode`, `AccessToken`, `AccessTokenClaims` (RFC 9068), `RefreshToken` (families), `DeviceAuthorization`, `UserCode`, `CodeChallenge`/`CodeVerifier` (S256), `Prompt`, `MaxAge`, `OAuth2Error`/`ErrorCode`, `BearerTokenError`, `RequestObject\*` (`RequestObjectAlgorithm`, `RequestObjectClaims`, `RequestObjectRefusal`) | Single use, exact matching, rotation with replay revocation; a request object's claims are the request (`iss` and `client_id` the client, `aud` the issuer, `nbf`/`exp` within an hour, string parameters) |
 | `Oidc` | `SigningKey`, `SigningAlgorithm`, `PublicJwk`, `Nonce`, `OidcScope`, `IdentityClaims`, `IdTokenClaims`, `LogoutTokenClaims` | One active key; retired keys stay published until their tokens expire |
 | `Authentication` | `Session`, `AuthenticationMethod` (RFC 8176 `amr`), `AuthenticationLevel` (`acr`), `AuthenticationContext`, `LocalPath`, `LoginState`, `MfaChallenge`, `Mfa\*` (`Totp`, `RecoveryCode`, `MfaFactor`), `Passkey\*` (`Passkey`, `CredentialId`, `PasskeyRepository`, `WebAuthnChallenge`, `RelyingParty`…), `PasswordlessChallenge`, `PendingExternalSignIn` | Sessions have idle and absolute lifetimes and a `sid`; a TOTP step is spent once; a passkey's signature counter must grow (a synced passkey's stays at zero), and its eligibility for backup never changes |
 | `Audit` | `AuditEvent`, `AuditEventType`, `Actor`, `AuditTarget`, `Outcome`, `AuditQuery`, `AuditLog` | Append-only; facts, never secrets |
@@ -345,7 +345,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`).
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`).
 
 ### Fine-grained authorization
 
@@ -485,8 +485,9 @@ only when the error must not be redirected. The order is fixed:
    never redirected. Redirect URIs match as exact strings (but for a public client's portless
    loopback URI, which takes any port: RFC 8252 §7.3). A client registered with
    `require_pushed_authorization_requests` is refused (`invalid_request`) anything not pushed.
-2. **Refuse repeated parameters** (RFC 6749 §3.1) and request objects: `request`, and any
-   `request_uri` but a pushed request's (`request_uri_not_supported`).
+2. **Refuse repeated parameters** (RFC 6749 §3.1) and request objects: `request` (read at PAR only,
+   until #383), and any `request_uri` but a pushed request's (`request_uri_not_supported`). A client
+   with `require_signed_request_object` is refused, on the page, any request but a signed one pushed.
 3. **Validate everything else**: response type, PKCE (S256), scope, `audience` (the API whose
    permissions the scope may hold; unknown is `invalid_target`), `nonce`, `prompt`, `max_age`.
    Failures are sent *to* the redirect URI with `state` and `iss`. An invalid request never
@@ -566,6 +567,20 @@ good for `CLAVIA_PAR_LIFETIME` (60 s by default). A `request_uri` in the push is
 yields a code, and pushed again under a new handle — as long as the login state — when it is held
 for the sign-in page, consent or a step-up. Discovery names the endpoint;
 `require_pushed_authorization_requests` is per client (RFC 9126 §6), off by default.
+
+**Signed requests** (RFC 9101, RFC 9126 §3; `docs/design/signed-authorization-requests.md`): a push may
+be one JWT, `request`, signed with a key the client registered (`jwks`, `ClientJwks`). `ReadRequestObject`
+is the one door: the outer `client_id` names the client; `RequestObjectVerifier`
+(`JoseRequestObjectVerifier`) checks `typ` (`oauth-authz-req+jwt` or none), an `alg` the client allows
+(`request_object_signing_alg`, or ES256, Ed25519, EdDSA, RS256; never `none`, a MAC or PS256), the key by
+`kid` or the only one that suits (never tried in turn), the signature, then a payload naming no member
+twice; `RequestObjectClaims::check()` the claims. The object's parameters alone are the request (RFC 9101
+§6.3), and the pushed request is `signed`, kept when it is pushed again. Every refusal is one
+`invalid_request_object` (the reason logged); a JWE is refused until #380. A client with
+`require_signed_request_object` (RFC 9101 §10.5, needs keys) is refused anything unsigned at PAR
+(`invalid_request`, RFC 9126 §2.3) and at the authorization endpoint (on the page). Discovery names
+`request_object_signing_alg_values_supported` and `require_signed_request_object: false`;
+`request_parameter_supported` stays false until the authorization endpoint reads `request` (#383).
 
 ### DPoP
 
@@ -1507,6 +1522,9 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   code; a held request resumes pushed again, by reference, so its parameters never reach the
   address bar.
 - Any repeated request parameter is refused.
+- A signed request object counts whole or not at all: only its parameters are the request, it is
+  verified only with the keys of the client it names, by an algorithm that key was made for, and a client
+  required to sign is never served an unsigned request, a resumed one included.
 
 **Browser**
 

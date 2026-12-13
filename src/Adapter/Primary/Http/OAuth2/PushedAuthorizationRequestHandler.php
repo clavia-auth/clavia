@@ -51,7 +51,9 @@ final readonly class PushedAuthorizationRequestHandler implements RequestHandler
             ));
         } catch (OAuth2Error $error) {
             if ($error->reason !== null) {
-                $this->logger->info('A DPoP proof was refused at the PAR endpoint: {reason}', [
+                // A DPoP proof's or a request object's refusal: the client is told one answer, the log why.
+                $this->logger->info('The PAR endpoint answered {error}: {reason}', [
+                    'error' => $error->error->value,
                     'reason' => $error->reason,
                 ]);
             }

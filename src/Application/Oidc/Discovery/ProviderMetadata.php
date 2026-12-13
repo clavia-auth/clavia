@@ -20,6 +20,7 @@ use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\CodeChallenge;
 use Clavia\Domain\OAuth2\Dpop\DpopAlgorithm;
 use Clavia\Domain\OAuth2\Prompt;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\ScopeSet;
 
@@ -135,7 +136,14 @@ final readonly class ProviderMetadata
             // OIDC Core §3.1.2.1; Discovery has no default for it, so it is always stated.
             'prompt_values_supported' => Prompt::SUPPORTED,
             'claims_parameter_supported' => false,
+            // OIDC's `request` at the authorization endpoint, which reads no request object yet (#383); a
+            // signed request object pushed to the PAR endpoint is RFC 9126 §3, advertised by the two below.
             'request_parameter_supported' => false,
+            // RFC 9101 §10.5, RFC 8414 §2: the algorithms a request object may be signed with (asymmetric
+            // only, never PS256: docs/design/signed-authorization-requests.md §2), and that signing is
+            // required per client, never of every client.
+            'request_object_signing_alg_values_supported' => RequestObjectAlgorithm::supported(),
+            'require_signed_request_object' => false,
             // The default is true. This is OIDC's `request_uri`: a request object fetched from a URL,
             // which this server never does. A pushed request's `request_uri` (RFC 9126) is another
             // thing, advertised by `pushed_authorization_request_endpoint`.
