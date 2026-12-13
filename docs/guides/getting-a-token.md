@@ -195,6 +195,12 @@ left the JWKS, so an application that keeps the JWKS an hour, and reads it again
 one. A JWE that does not decrypt is the same `invalid_request_object`; an address that keeps sending them is
 refused them for a while.
 
+An application can declare what it encrypts with, as it declares its signing algorithm:
+`request_object_encryption_alg` (`RSA-OAEP-256`) and `request_object_encryption_enc` (one of the four), with
+`PATCH /api/v1/clients/{client_id}` or at registration. A request encrypted otherwise is then refused. Declaring
+`request_object_encryption_alg` alone means `A128CBC-HS256` (OpenID Connect Dynamic Client Registration §2), so
+an application encrypting with `A256GCM` declares both.
+
 ## Which applications may act for people
 
 By default any application that may name an API can ask for a token for it on a person's behalf, and the

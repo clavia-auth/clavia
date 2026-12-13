@@ -88,6 +88,10 @@ final readonly class ClientHandler implements RequestHandlerInterface
                     $body->bool('require_signed_request_object'),
                     $body->has('jwks_uri'),
                     $body->string('jwks_uri'),
+                    $body->has('request_object_encryption_alg'),
+                    $body->string('request_object_encryption_alg'),
+                    $body->has('request_object_encryption_enc'),
+                    $body->string('request_object_encryption_enc'),
                 ));
 
                 return $this->responder->json(ManagementViews::client($this->read->describe($updated)));

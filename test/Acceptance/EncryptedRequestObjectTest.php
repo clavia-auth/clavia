@@ -16,6 +16,8 @@ use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Oidc\EncryptionJwk;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\FrozenClock;
@@ -149,6 +151,35 @@ final class EncryptedRequestObjectTest extends AcceptanceTestCase
         $this->assertInvalidRequestObject($after, 'decryption');
     }
 
+    /** Registration §2: a client that declared what it encrypts with is held to it; `alg` alone means A128CBC-HS256. */
+    public function testAClientIsHeldToWhatItDeclaredItEncryptsWith(): void
+    {
+        $this->pinEncryption(ContentEncryption::A256Gcm);
+        $challenge = $this->makePkcePair()[1];
+
+        $declared = $this->post('/oauth2/par', [
+            'client_id' => self::TEST_CLIENT_ID,
+            'request' => $this->encrypted($challenge, encryption: ContentEncryption::A256Gcm),
+        ]);
+        $other = $this->post('/oauth2/par', [
+            'client_id' => self::TEST_CLIENT_ID,
+            'request' => $this->encrypted($challenge, encryption: ContentEncryption::A128Gcm),
+        ]);
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $declared->getStatusCode(),
+            (string) $declared->getBody(),
+        );
+        $this->assertInvalidRequestObject($other, 'decryption');
+
+        $this->pinEncryption(null);
+        $default = $this->post('/oauth2/par', [
+            'client_id' => self::TEST_CLIENT_ID,
+            'request' => $this->encrypted($challenge, encryption: ContentEncryption::A128CbcHs256),
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $default->getStatusCode(), (string) $default->getBody());
+    }
+
     /** Encryption never stands in for a signature (design §7). */
     public function testAnEncryptedObjectThatIsNotSignedInsideIsRefused(): void
     {
@@ -267,6 +298,17 @@ final class EncryptedRequestObjectTest extends AcceptanceTestCase
         self::assertNotSame([], $published);
 
         return $published;
+    }
+
+    /** Declare that the test client encrypts with RSA-OAEP-256 and `$encryption` (null: the default). */
+    private function pinEncryption(?ContentEncryption $encryption): void
+    {
+        $clients = $this->service(ClientRepository::class);
+        $client = $clients->find(ClientId::fromString(self::TEST_CLIENT_ID));
+        self::assertNotNull($client);
+        $clients->save($client->withRequestObjectEncryption(
+            RequestObjectEncryption::of(EncryptionAlgorithm::RsaOaep256, $encryption),
+        ));
     }
 
     /** The public test client, holding the signer's key, and required to sign or not. */

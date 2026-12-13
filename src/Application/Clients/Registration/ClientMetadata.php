@@ -19,6 +19,7 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Shared\Url;
 
 /**
@@ -49,6 +50,7 @@ final readonly class ClientMetadata
         public ?JwksUri $jwksUri = null,
         public ?RequestObjectAlgorithm $requestObjectAlgorithm = null,
         public bool $requireSignedRequestObject = false,
+        public ?RequestObjectEncryption $requestObjectEncryption = null,
     ) {
     }
 }

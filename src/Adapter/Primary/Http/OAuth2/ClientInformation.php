@@ -83,6 +83,14 @@ final class ClientInformation
             $view['request_object_signing_alg'] = $client->requestObjectAlgorithm->value;
         }
         $view['require_signed_request_object'] = $client->requiresSignedRequestObject;
+        // OpenID Connect Dynamic Client Registration §2: what it encrypts its request objects with, as registered.
+        $encryption = $client->requestObjectEncryption;
+        if ($encryption !== null) {
+            $view['request_object_encryption_alg'] = $encryption->algorithm->value;
+            if ($encryption->encryption !== null) {
+                $view['request_object_encryption_enc'] = $encryption->encryption->value;
+            }
+        }
 
         return $view;
     }

@@ -186,6 +186,58 @@ final class ClientKeysTest extends AcceptanceTestCase
         self::assertNull($read['request_object_signing_alg']);
     }
 
+    /** OpenID Connect Dynamic Client Registration §2: what a client encrypts its request objects with. */
+    public function testWhatAClientEncryptsWithIsDeclaredReadAndCleared(): void
+    {
+        $this->adminToken();
+        $created = self::document($this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, self::app() + [
+            'request_object_encryption_alg' => 'RSA-OAEP-256',
+            'request_object_encryption_enc' => 'A256GCM',
+        ]));
+        self::assertSame('RSA-OAEP-256', $created['request_object_encryption_alg']);
+        self::assertSame('A256GCM', $created['request_object_encryption_enc']);
+        $path = self::CLIENTS . '/' . rawurlencode((string) $created['client_id']);
+
+        $changed = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['request_object_encryption_enc' => null]);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $changed->getStatusCode(), (string) $changed->getBody());
+        $read = self::document($this->api(RequestMethodInterface::METHOD_GET, $path));
+        self::assertSame('RSA-OAEP-256', $read['request_object_encryption_alg'], 'The algorithm stays.');
+        self::assertNull($read['request_object_encryption_enc'], 'Shown as declared: the default is not stored.');
+
+        $cleared = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['request_object_encryption_alg' => null]);
+        self::assertNull(self::document($cleared)['request_object_encryption_alg']);
+    }
+
+    /** §2: an `enc` goes with an `alg`, whether sent alone or left behind by removing the `alg`. */
+    public function testAContentEncryptionWithoutItsAlgorithmIsRefusedAndPointedAt(): void
+    {
+        $this->adminToken();
+        $alone = $this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, self::app() + [
+            'request_object_encryption_enc' => 'A256GCM',
+        ]);
+        $path = $this->created([
+            'request_object_encryption_alg' => 'RSA-OAEP-256',
+            'request_object_encryption_enc' => 'A256GCM',
+        ]);
+        $leftBehind = $this->api(
+            RequestMethodInterface::METHOD_PATCH,
+            $path,
+            ['request_object_encryption_alg' => null],
+        );
+
+        foreach ([$alone, $leftBehind] as $refused) {
+            self::assertSame(StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatusCode());
+            self::assertSame(
+                '/request_object_encryption_enc',
+                self::document($refused)['errors'][0]['pointer'] ?? null,
+            );
+        }
+        self::assertSame(
+            'RSA-OAEP-256',
+            self::document($this->api(RequestMethodInterface::METHOD_GET, $path))['request_object_encryption_alg'],
+        );
+    }
+
     /** RFC 9101 §10.5: a client with keys can be required to sign its requests. */
     public function testAClientWithKeysCanBeRequiredToSign(): void
     {

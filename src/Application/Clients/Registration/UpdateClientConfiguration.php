@@ -146,6 +146,7 @@ final readonly class UpdateClientConfiguration
                 $metadata->requestObjectAlgorithm,
                 $metadata->requireSignedRequestObject,
                 $metadata->jwksUri,
+                $metadata->requestObjectEncryption,
             );
         } catch (InvalidValue $contradiction) {
             throw RegistrationRefused::metadata($contradiction->getMessage());
@@ -179,6 +180,10 @@ final readonly class UpdateClientConfiguration
             'request_object_signing_alg' => $before->requestObjectAlgorithm !== $after->requestObjectAlgorithm,
             'require_signed_request_object' => $before->requiresSignedRequestObject
                 !== $after->requiresSignedRequestObject,
+            'request_object_encryption_alg' => $before->requestObjectEncryption?->algorithm
+                !== $after->requestObjectEncryption?->algorithm,
+            'request_object_encryption_enc' => $before->requestObjectEncryption?->encryption
+                !== $after->requestObjectEncryption?->encryption,
         ]));
     }
 }

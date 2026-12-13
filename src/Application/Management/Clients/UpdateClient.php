@@ -123,6 +123,17 @@ final readonly class UpdateClient
                 $jwksUri,
             );
         }
+        if ($changes->changesRequestObjectEncryptionAlg || $changes->changesRequestObjectEncryptionEnc) {
+            $pinned = $client->requestObjectEncryption;
+            $updated = $updated->withRequestObjectEncryption(RegistrationValues::requestObjectEncryption(
+                $changes->changesRequestObjectEncryptionAlg
+                    ? $changes->requestObjectEncryptionAlg
+                    : $pinned?->algorithm->value,
+                $changes->changesRequestObjectEncryptionEnc
+                    ? $changes->requestObjectEncryptionEnc
+                    : $pinned?->encryption?->value,
+            ));
+        }
         $this->clients->save($updated);
         $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
 
@@ -156,6 +167,8 @@ final readonly class UpdateClient
             'request_object_signing_alg' => $changes->changesRequestObjectSigningAlg,
             'require_signed_request_object' => $changes->requireSignedRequestObject !== null,
             'jwks_uri' => $changes->changesJwksUri,
+            'request_object_encryption_alg' => $changes->changesRequestObjectEncryptionAlg,
+            'request_object_encryption_enc' => $changes->changesRequestObjectEncryptionEnc,
         ]));
     }
 

@@ -9,6 +9,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
 **Upgrading from 0.12**:
 - **Migration `0065`** runs on start: the encryption keys' table, empty. Nothing is published until
   `bin/clavia encryption-keys:generate` runs.
+- **Migration `0066`** runs on start: what a client encrypts its request objects with. Every existing client has
+  nothing declared, and nothing changes for it.
 
 ### Added
 
@@ -28,6 +30,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `invalid_request_object`; one refused once opened counts against the address, on a counter of its own as strict as
   the sign-in's (`CLAVIA_LOGIN_MAX_ATTEMPTS`), past which an address's encrypted objects are refused unread. `seed-dev` makes the
   encryption keys too. The guide *Getting a token* says how to encrypt one.
+- **What a client encrypts with** (#398, OpenID Connect Dynamic Client Registration §2):
+  `request_object_encryption_alg` and `request_object_encryption_enc` on a client, in the Management API and in
+  dynamic registration under either policy. A client that declares them is refused an encrypted request object using
+  anything else; `enc` goes only with `alg` (`422` at `/request_object_encryption_enc`, `invalid_client_metadata` at
+  registration), and `alg` alone means `A128CBC-HS256`, the registration's default.
 
 ## [0.12.0] - 2026-12-13
 

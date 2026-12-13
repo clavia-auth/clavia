@@ -180,6 +180,8 @@ final class ManagementViews
             // RFC 7591 §2, RFC 9101 §10.5: the public keys its request objects are verified with, shown as kept.
             'jwks' => $client->jwks?->toArray(),
             'request_object_signing_alg' => $client->requestObjectAlgorithm?->value,
+            'request_object_encryption_alg' => $client->requestObjectEncryption?->algorithm->value,
+            'request_object_encryption_enc' => $client->requestObjectEncryption?->encryption?->value,
             'require_signed_request_object' => $client->requiresSignedRequestObject,
             'jwks_uri' => $client->jwksUri?->uri->value,
             // RFC 7591: which initial access token let it in, and when; null for the operator's own.

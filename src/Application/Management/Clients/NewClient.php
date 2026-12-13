@@ -52,6 +52,10 @@ final readonly class NewClient
      *                                    (RFC 9101 §10.5).
      * @param string|null  $jwksUri       Where it publishes those keys instead (`jwks_uri`, RFC 7591 §2); never
      *                                    with `$jwks`.
+     * @param string|null  $requestObjectEncryptionAlg What it encrypts its request objects' content key with
+     *                                    (`request_object_encryption_alg`); null for any accepted.
+     * @param string|null  $requestObjectEncryptionEnc What it encrypts their content with
+     *                                    (`request_object_encryption_enc`); only with an `alg`.
      */
     public function __construct(
         public string $name = '',
@@ -75,6 +79,8 @@ final readonly class NewClient
         public ?string $requestObjectSigningAlg = null,
         public bool $requireSignedRequestObject = false,
         public ?string $jwksUri = null,
+        public ?string $requestObjectEncryptionAlg = null,
+        public ?string $requestObjectEncryptionEnc = null,
     ) {
     }
 }

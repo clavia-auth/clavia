@@ -15,6 +15,7 @@ use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Claims\ClaimMappings;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 use DateTimeImmutable;
@@ -81,6 +82,7 @@ final readonly class Client
         public ?RequestObjectAlgorithm $requestObjectAlgorithm,
         public bool $requiresSignedRequestObject,
         public ?JwksUri $jwksUri,
+        public ?RequestObjectEncryption $requestObjectEncryption,
     ) {
     }
 
@@ -116,6 +118,8 @@ final readonly class Client
      *                                          as signed request objects (RFC 9101 §10.5).
      * @param JwksUri|null       $jwksUri       Where it publishes those keys instead (RFC 7591 §2); null when
      *                                          it publishes none. Never with `$jwks`.
+     * @param RequestObjectEncryption|null $requestObjectEncryption What it encrypts its request objects with
+     *                                          (`request_object_encryption_alg`, `_enc`); null for any accepted.
      *
      * @throws InvalidValue When the registration contradicts itself, or a third-party client would
      *                      list connections.
@@ -144,6 +148,7 @@ final readonly class Client
         ?RequestObjectAlgorithm $requestObjectAlgorithm = null,
         bool $requiresSignedRequestObject = false,
         ?JwksUri $jwksUri = null,
+        ?RequestObjectEncryption $requestObjectEncryption = null,
     ): self {
         $secretHash = $secretHash === '' ? null : $secretHash;
 
@@ -271,6 +276,7 @@ final readonly class Client
             $requestObjectAlgorithm,
             $requiresSignedRequestObject,
             $jwksUri,
+            $requestObjectEncryption,
         );
     }
 
@@ -307,6 +313,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -362,7 +369,17 @@ final readonly class Client
             $algorithm,
             $requiresSigned,
             $jwksUri,
+            $this->requestObjectEncryption,
         );
+    }
+
+    /**
+     * The same client, declaring what it encrypts its request objects with, or nothing (null: any accepted;
+     * docs/design/encrypted-request-objects.md §5.3).
+     */
+    public function withRequestObjectEncryption(?RequestObjectEncryption $encryption): self
+    {
+        return clone($this, ['requestObjectEncryption' => $encryption]);
     }
 
     /**
@@ -442,6 +459,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -474,6 +492,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -508,6 +527,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -540,6 +560,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -572,6 +593,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -605,6 +627,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 
@@ -645,6 +668,7 @@ final readonly class Client
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
             $this->jwksUri,
+            $this->requestObjectEncryption,
         );
     }
 

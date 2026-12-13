@@ -81,6 +81,28 @@ final class RegisteredClientKeysTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_CREATED, $signed->getStatusCode(), (string) $signed->getBody());
     }
 
+    /** Registration §2: what it encrypts with, under either policy, echoed as registered. */
+    public function testAClientDeclaresWhatItEncryptsWith(): void
+    {
+        $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'open']);
+
+        $registered = $this->registerItself(self::NATIVE_APP + [
+            'request_object_encryption_alg' => 'RSA-OAEP-256',
+            'request_object_encryption_enc' => 'A128GCM',
+        ], null);
+        $alone = $this->registerItself(self::NATIVE_APP + ['request_object_encryption_enc' => 'A128GCM'], null);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_CREATED,
+            $registered->getStatusCode(),
+            (string) $registered->getBody(),
+        );
+        self::assertSame('RSA-OAEP-256', self::json($registered)['request_object_encryption_alg'] ?? null);
+        self::assertSame('A128GCM', self::json($registered)['request_object_encryption_enc'] ?? null);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $alone->getStatusCode());
+        self::assertSame('invalid_client_metadata', self::json($alone)['error'] ?? null);
+    }
+
     /** Keys bring no privilege: an anonymous registrant registers them too. */
     public function testAnOpenRegistrationTakesKeys(): void
     {

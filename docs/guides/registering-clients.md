@@ -103,6 +103,8 @@ Its metadata is held to these rules:
 | `jwks` | The public keys it [signs its requests](getting-a-token.md#signed-requests) with: RSA of at least 2048 bits, EC on P-256 or Ed25519, one to ten, never a private key |
 | `jwks_uri` | Or the `https` URL where it publishes them, on a public address; never with `jwks` |
 | `request_object_signing_alg` | The one algorithm its request objects use: `ES256`, `Ed25519`, `EdDSA` or `RS256`; a key must suit it |
+| `request_object_encryption_alg` | What it encrypts its request objects' content key with, when it encrypts them: `RSA-OAEP-256` |
+| `request_object_encryption_enc` | What it encrypts their content with: `A256GCM`, `A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`; only with `request_object_encryption_alg`, which alone means `A128CBC-HS256` |
 | `require_signed_request_object` | `true` to refuse any request it does not sign; needs `jwks` or `jwks_uri` |
 
 PKCE stays mandatory. Members the operator sets (`mfa_policy`, pushed authorization requests,

@@ -108,6 +108,10 @@ final readonly class RegisterClient
             RegistrationValues::requestObjectAlgorithm($new->requestObjectSigningAlg),
             $new->requireSignedRequestObject,
             $jwksUri,
+            RegistrationValues::requestObjectEncryption(
+                $new->requestObjectEncryptionAlg,
+                $new->requestObjectEncryptionEnc,
+            ),
         );
         $this->clients->save($client);
         $this->events->dispatch(new ClientRegistered($client));

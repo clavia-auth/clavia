@@ -84,7 +84,7 @@ final readonly class ReadRequestObject
             throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Throttled->value);
         }
         try {
-            return $this->read($this->opened($object), $client);
+            return $this->read($this->opened($object, $client), $client);
         } catch (OAuth2Error $refused) {
             $this->throttle->recordFailure($clientAddress);
 
@@ -122,13 +122,19 @@ final readonly class ReadRequestObject
     }
 
     /**
-     * The signed object a JWE holds.
+     * The signed object a JWE holds, encrypted as the client declared it encrypts (OpenID Connect Dynamic Client
+     * Registration §2), or with any accepted algorithm when it declared nothing.
      *
      * @throws OAuth2Error `invalid_request_object` when the JWE does not open.
      */
-    private function opened(string $jwe): string
+    private function opened(string $jwe, Client $client): string
     {
-        $opened = $this->decrypter->decrypt($jwe, EncryptionAlgorithm::cases(), ContentEncryption::cases());
+        $pinned = $client->requestObjectEncryption;
+        $opened = $this->decrypter->decrypt(
+            $jwe,
+            $pinned?->algorithms() ?? EncryptionAlgorithm::cases(),
+            $pinned?->encryptions() ?? ContentEncryption::cases(),
+        );
         if ($opened instanceof RequestObjectRefusal) {
             throw OAuth2Error::invalidRequestObject($opened->value);
         }
