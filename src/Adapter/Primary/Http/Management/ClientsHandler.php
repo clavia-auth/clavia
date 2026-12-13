@@ -54,6 +54,11 @@ final readonly class ClientsHandler implements RequestHandlerInterface
 
     private function register(JsonObject $body): ResponseInterface
     {
+        $jwks = ClientKeysBody::read($body);
+        if ($jwks instanceof Problem) {
+            return $this->responder->problem($jwks);
+        }
+
         $registered = ($this->register)(new NewClient(
             $body->string('name') ?? '',
             $body->string('client_type') ?? 'public',
@@ -72,6 +77,9 @@ final readonly class ClientsHandler implements RequestHandlerInterface
             $body->bool('dpop_bound_access_tokens') ?? false,
             $body->string('accent_color'),
             $body->string('initiate_login_uri'),
+            $jwks,
+            $body->string('request_object_signing_alg'),
+            $body->bool('require_signed_request_object') ?? false,
         ));
 
         return $this->responder->created(

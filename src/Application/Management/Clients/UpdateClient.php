@@ -41,9 +41,14 @@ final readonly class UpdateClient
      * @throws NotFound
      * @throws InvalidValue
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
+     * @throws SignedRequestObjectsRefused When signed request objects are required before this server reads them.
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
+        if ($changes->requireSignedRequestObject === true) {
+            throw SignedRequestObjectsRefused::notSupportedYet();
+        }
+
         $client = $this->clients->find($id) ?? throw NotFound::of('client');
 
         $updated = $client->reconfigure(
@@ -97,6 +102,19 @@ final readonly class UpdateClient
                 $changes->initiateLoginUri === null ? null : InitiateLoginUri::fromString($changes->initiateLoginUri),
             );
         }
+        if (
+            $changes->changesJwks
+            || $changes->changesRequestObjectSigningAlg
+            || $changes->requireSignedRequestObject !== null
+        ) {
+            $updated = $updated->withRequestObjects(
+                $changes->changesJwks ? $changes->jwks : $client->jwks,
+                $changes->changesRequestObjectSigningAlg
+                    ? RegistrationValues::requestObjectAlgorithm($changes->requestObjectSigningAlg)
+                    : $client->requestObjectAlgorithm,
+                $changes->requireSignedRequestObject ?? $client->requiresSignedRequestObject,
+            );
+        }
         $this->clients->save($updated);
         $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
 
@@ -126,6 +144,9 @@ final readonly class UpdateClient
             'claims' => $changes->claims !== null,
             'accent_color' => $changes->changesAccentColor,
             'initiate_login_uri' => $changes->changesInitiateLoginUri,
+            'jwks' => $changes->changesJwks,
+            'request_object_signing_alg' => $changes->changesRequestObjectSigningAlg,
+            'require_signed_request_object' => $changes->requireSignedRequestObject !== null,
         ]));
     }
 }

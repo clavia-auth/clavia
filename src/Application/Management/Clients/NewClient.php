@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Clients;
 
+use Clavia\Domain\Client\ClientJwks;
+
 /**
  * A client to register. The id and the secret are not here: both are generated.
  */
@@ -43,6 +45,11 @@ final readonly class NewClient
      * @param string|null  $initiateLoginUri Where it starts a sign-in of its own (`initiate_login_uri`, OpenID
      *                                    Connect Dynamic Client Registration 1.0 §2): where a person whose
      *                                    request expired is sent to start again; null for none.
+     * @param ClientJwks|null $jwks       The public keys that verify what it signs (RFC 7591 §2); null for none.
+     * @param string|null  $requestObjectSigningAlg The one algorithm its request objects are signed with
+     *                                    (`request_object_signing_alg`); null for any its keys suit.
+     * @param bool         $requireSignedRequestObject Whether its authorization requests must come signed
+     *                                    (RFC 9101 §10.5).
      */
     public function __construct(
         public string $name = '',
@@ -62,6 +69,9 @@ final readonly class NewClient
         public bool $requireDpop = false,
         public ?string $accentColor = null,
         public ?string $initiateLoginUri = null,
+        public ?ClientJwks $jwks = null,
+        public ?string $requestObjectSigningAlg = null,
+        public bool $requireSignedRequestObject = false,
     ) {
     }
 }

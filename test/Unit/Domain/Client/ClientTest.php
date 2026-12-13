@@ -20,10 +20,14 @@ use Clavia\Domain\Claims\ClaimSource;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientJwk;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\InitiateLoginUri;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
+use Clavia\Domain\Shared\Base64Url;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 use DateTimeImmutable;
@@ -460,6 +464,63 @@ final class ClientTest extends TestCase
             ClaimSource::fromString('app_metadata.tenant'),
             [ClaimDestination::IdToken],
         )]));
+    }
+
+    /** RFC 7591 §2: keys, kept through the client's other changes, and removed by setting none. */
+    public function testAClientRegistersTheKeysThatVerifyWhatItSigns(): void
+    {
+        $client = $this->register();
+        self::assertNull($client->jwks, 'No keys unless registered.');
+        self::assertFalse($client->requiresSignedRequestObject);
+
+        $keyed = $client->withRequestObjects(self::keys(), RequestObjectAlgorithm::ES256, true);
+        self::assertSame(self::keys()->toArray(), $keyed->jwks?->toArray());
+        self::assertSame(RequestObjectAlgorithm::ES256, $keyed->requestObjectAlgorithm);
+        self::assertTrue($keyed->requiresSignedRequestObject);
+        self::assertSame(
+            self::keys()->toArray(),
+            $keyed->requiringMfa(MfaPolicy::Required)->jwks?->toArray(),
+            'Kept through other changes.',
+        );
+
+        $bare = $keyed->withRequestObjects(null, null, false);
+        self::assertNull($bare->jwks);
+        self::assertNull($bare->requestObjectAlgorithm);
+    }
+
+    /** RFC 9101 §10.5: a client required to sign its requests has keys to verify them with. */
+    public function testRequiringSignedRequestObjectsNeedsKeys(): void
+    {
+        $this->expectException(InvalidValue::class);
+
+        $this->register()->withRequestObjects(null, null, true);
+    }
+
+    public function testKeysCannotBeRemovedFromAClientRequiredToSign(): void
+    {
+        $keyed = $this->register()->withRequestObjects(self::keys(), null, true);
+
+        $this->expectException(InvalidValue::class);
+        $keyed->withRequestObjects(null, null, true);
+    }
+
+    /** RFC 8725 §3.1: the algorithm a client pins is one of its keys can verify. */
+    public function testThePinnedAlgorithmIsOneAKeySuits(): void
+    {
+        $this->expectException(InvalidValue::class);
+
+        $this->register()->withRequestObjects(self::keys(), RequestObjectAlgorithm::RS256, false);
+    }
+
+    private static function keys(): ClientJwks
+    {
+        return ClientJwks::of([ClientJwk::fromArray([
+            'kty' => 'EC',
+            'crv' => 'P-256',
+            'kid' => 'app-1',
+            'x' => Base64Url::encode(str_repeat("\1", 32)),
+            'y' => Base64Url::encode(str_repeat("\2", 32)),
+        ])]);
     }
 
     /**

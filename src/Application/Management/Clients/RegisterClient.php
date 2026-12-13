@@ -57,9 +57,14 @@ final readonly class RegisterClient
      * @throws InvalidValue
      * @throws NotFound          When a connection named does not exist.
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
+     * @throws SignedRequestObjectsRefused When signed request objects are required before this server reads them.
      */
     public function __invoke(NewClient $new): ClientWithSecret
     {
+        if ($new->requireSignedRequestObject) {
+            throw SignedRequestObjectsRefused::notSupportedYet();
+        }
+
         $type = ClientType::tryFrom($new->type) ?? throw new InvalidValue(
             sprintf("Unsupported client type '%s'.", $new->type),
         );
@@ -93,6 +98,9 @@ final readonly class RegisterClient
             null,
             $new->accentColor === null ? null : AccentColor::fromString($new->accentColor),
             $new->initiateLoginUri === null ? null : InitiateLoginUri::fromString($new->initiateLoginUri),
+            $new->jwks,
+            RegistrationValues::requestObjectAlgorithm($new->requestObjectSigningAlg),
+            $new->requireSignedRequestObject,
         );
         $this->clients->save($client);
         $this->events->dispatch(new ClientRegistered($client));

@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Shared\AccessTokenCredentials;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
+use Clavia\Application\Management\Clients\SignedRequestObjectsRefused;
 use Clavia\Application\Management\Connections\OfferPasskeysRefused;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PersonRequired;
@@ -141,6 +142,12 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
                 StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
                 ContractViolation::REFUSED,
                 [['pointer' => '/offer_passkeys', 'detail' => $refusal->getMessage()]],
+            ));
+        } catch (SignedRequestObjectsRefused $refusal) {
+            return $this->responder->problem(new Problem(
+                StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+                ContractViolation::REFUSED,
+                [['pointer' => '/require_signed_request_object', 'detail' => $refusal->getMessage()]],
             ));
         } catch (PolicyCannotBeMet $refusal) {
             // Wherever an operation takes `mfa_policy`, that is the member at fault.

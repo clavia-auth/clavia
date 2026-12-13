@@ -6,6 +6,19 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+**Upgrading**:
+- **Migration `0063`** runs on start: the client's public keys (`jwks`), `request_object_signing_alg` and
+  `require_signed_request_object`. Every existing client has none, and nothing changes for it.
+
+### Added
+
+- **Client keys** (#381, `docs/design/signed-authorization-requests.md`), the first step towards signed
+  authorization requests (JAR, RFC 9101, #378). A client registers the public keys that will verify what it signs:
+  `jwks` on `POST`, `PATCH` and `GET /api/v1/clients` (RSA of 2048 to 8192 bits, EC on P-256, OKP on Ed25519, one to
+  ten keys, 16 KiB), with `request_object_signing_alg` to pin one algorithm (ES256, Ed25519, EdDSA or RS256). A key
+  carrying a private member is refused, not stripped, and each key refused is a `422` pointing at it. Signed requests
+  themselves come next (#382); until then `require_signed_request_object: true` is refused.
+
 ## [0.11.0] - 2026-12-12
 
 **Signing key rotation: a next key, and revocation**

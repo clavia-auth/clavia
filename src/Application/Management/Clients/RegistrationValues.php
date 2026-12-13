@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Clients;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -24,6 +25,16 @@ final class RegistrationValues
 {
     private function __construct()
     {
+    }
+
+    /**
+     * @throws InvalidValue
+     */
+    public static function requestObjectAlgorithm(?string $value): ?RequestObjectAlgorithm
+    {
+        return $value === null ? null : RequestObjectAlgorithm::tryFrom($value) ?? throw new InvalidValue(
+            sprintf("Unsupported request object signing algorithm '%s'.", $value),
+        );
     }
 
     /**

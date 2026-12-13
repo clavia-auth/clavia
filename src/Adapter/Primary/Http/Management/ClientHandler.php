@@ -57,6 +57,10 @@ final readonly class ClientHandler implements RequestHandlerInterface
                 if ($claims instanceof Problem) {
                     return $this->responder->problem($claims);
                 }
+                $jwks = ClientKeysBody::read($body);
+                if ($jwks instanceof Problem) {
+                    return $this->responder->problem($jwks);
+                }
 
                 $updated = ($this->update)($id, new ClientChanges(
                     $body->string('name'),
@@ -77,6 +81,11 @@ final readonly class ClientHandler implements RequestHandlerInterface
                     $body->string('accent_color'),
                     $body->has('initiate_login_uri'),
                     $body->string('initiate_login_uri'),
+                    $body->has('jwks'),
+                    $jwks,
+                    $body->has('request_object_signing_alg'),
+                    $body->string('request_object_signing_alg'),
+                    $body->bool('require_signed_request_object'),
                 ));
 
                 return $this->responder->json(ManagementViews::client($this->read->describe($updated)));
