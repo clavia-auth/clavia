@@ -1,25 +1,15 @@
 <?php
-/**
- * The login page: the sign-in form, or — for a visitor already signed in with no
- * authorization request to return to — who they are and how to sign out.
- *
- * Variables (set by Clavia\Adapter\Primary\Http\Auth\LoginPages):
- * @var Laminas\View\Renderer\PhpRenderer $this
- * @var string      $csrfToken
- * @var string      $loginState
- * @var string      $email      Prefilled after a failed attempt, or ''.
- * @var string|null $signedInAs
- * @var bool        $password   Whether the password form is offered.
- * @var bool        $emailSignIn Whether the email form — a code or a link by email — is offered.
- * @var list<array{label: string, href: string}> $providers External connections, as links.
- * @var string      $signUpHref ''  when sign-up is not offered; otherwise the sign-up page for this request.
- * @var string      $forgotHref ''  when a reset is not offered; otherwise the reset page for this request.
- */
+// One address field serves every way in (#409): the password form's, which the emailed code and link submit
+// elsewhere (`formaction`), so it is typed once and works without script; and the passkey's autofill.
+$addressField = $password || $emailSignIn;
+// Below the "or": the passkey, the emailed sign-in when the password form leads, the other providers.
+$emailBelow = $password && $emailSignIn;
+$below = $emailBelow || $passkeyOptions !== null || $providers !== [];
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
 <?php if ($signedInAs !== null): ?>
       <p class="subtitle"><?= $this->emphasised('login.signed_in.subtitle', ['email' => $signedInAs], 'email') ?></p>
-<?php else: ?>
+<?php elseif (! $applicationNamed): ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t('login.subtitle')) ?></p>
 <?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
@@ -31,52 +21,52 @@
 <?php elseif (! $password && ! $emailSignIn && $providers === []): ?>
     <p class="hint"><?= $this->escapeHtml($this->t('login.no_method')) ?></p>
 <?php else: ?>
-<?php if ($passkeyOptions !== null): ?>
-    <form method="post" action="/auth/passkey" data-webauthn-get="<?= $this->escapeHtmlAttr($passkeyOptions) ?>" data-webauthn-conditional>
-<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
-      <input type="hidden" name="credential" value="">
-      <p class="hint" data-webauthn-failed hidden><?= $this->escapeHtml($this->t('login.passkey.failed')) ?></p>
-      <button type="submit" data-webauthn-start hidden><?= $this->escapeHtml($this->t('login.passkey.submit')) ?></button>
-    </form>
-<?php endif ?>
-<?php if ($password): ?>
-    <form method="post" action="/auth/login" autocomplete="on" novalidate>
+<?php if ($addressField): ?>
+    <form id="sign-in" method="post" action="<?= $password ? '/auth/login' : '/auth/passwordless/start' ?>" autocomplete="on" novalidate>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
 <?= $this->partial('partial::field', ['name' => 'email', 'label' => $this->t('login.email'), 'type' => 'email', 'autocomplete' => $passkeyOptions !== null ? 'username webauthn' : 'username', 'value' => $email, 'autofocus' => true]) ?>
-<?= $this->partial('partial::field', ['name' => 'password', 'label' => $this->t('login.password'), 'type' => 'password', 'autocomplete' => 'current-password', 'value' => '', 'autofocus' => false]) ?>
+<?php if ($password): ?>
+<?= $this->partial('partial::field', ['name' => 'password', 'label' => $this->t('login.password'), 'type' => 'password', 'autocomplete' => 'current-password', 'value' => '', 'autofocus' => false, 'asideHref' => $forgotHref, 'asideText' => $this->t('login.password.forgot')]) ?>
 
       <button type="submit"><?= $this->escapeHtml($this->t('login.submit')) ?></button>
-    </form>
-<?php if ($forgotHref !== ''): ?>
-    <p class="hint aside"><a href="<?= $this->escapeHtmlAttr($forgotHref) ?>"><?= $this->escapeHtml($this->t('login.forgot_password')) ?></a></p>
-<?php endif ?>
-<?php endif ?>
-<?php if ($emailSignIn): ?>
-<?php if ($password): ?>
+<?php else: ?>
 
-    <div class="divider"><span><?= $this->escapeHtml($this->t('login.or')) ?></span></div>
-<?php endif ?>
-    <!-- One field, two buttons: the mode is the value of the one pressed, with no script. -->
-    <form method="post" action="/auth/passwordless/start" autocomplete="on" novalidate>
-<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
-<?= $this->partial('partial::field', ['name' => 'email', 'id' => 'passwordless-email', 'label' => $this->t('login.email'), 'type' => 'email', 'autocomplete' => 'email', 'value' => $email, 'autofocus' => ! $password]) ?>
-
-      <button type="submit" name="mode" value="code"<?php if ($password): ?> class="secondary"<?php endif ?>><?= $this->escapeHtml($this->t('login.email_code')) ?></button>
+      <!-- No password: the emailed sign-in is this form's own, the code its one primary button. -->
+      <button type="submit" name="mode" value="code"><?= $this->escapeHtml($this->t('login.email_code')) ?></button>
       <button type="submit" name="mode" value="link" class="secondary"><?= $this->escapeHtml($this->t('login.email_link')) ?></button>
+<?php endif ?>
     </form>
+<?php if ($below): ?>
+
+    <div class="divider<?php if (! $emailBelow && $providers === []): ?> passkey-divider<?php endif ?>"><span><?= $this->escapeHtml($this->t('login.or')) ?></span></div>
+<?php endif ?>
+<?php endif ?>
+<?php if ($below): ?>
+    <div class="alternatives">
+<?php if ($passkeyOptions !== null): ?>
+      <form method="post" action="/auth/passkey" data-webauthn-get="<?= $this->escapeHtmlAttr($passkeyOptions) ?>" data-webauthn-conditional>
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+        <input type="hidden" name="credential" value="">
+        <p class="hint" data-webauthn-failed hidden><?= $this->escapeHtml($this->t('login.passkey.failed')) ?></p>
+        <button type="submit" class="secondary" data-webauthn-start hidden><?= $this->escapeHtml($this->t('login.passkey.submit')) ?></button>
+      </form>
+<?php endif ?>
+<?php if ($emailBelow): ?>
+      <!-- The password form's address, sent elsewhere: the mode is the value of the button pressed, with no
+           script. The password field goes along with it, and /auth/passwordless/start never reads it. -->
+      <button type="submit" form="sign-in" formaction="/auth/passwordless/start" name="mode" value="code" class="secondary"><?= $this->escapeHtml($this->t('login.email_code')) ?></button>
+      <button type="submit" form="sign-in" formaction="/auth/passwordless/start" name="mode" value="link" class="secondary"><?= $this->escapeHtml($this->t('login.email_link')) ?></button>
 <?php endif ?>
 <?php if ($providers !== []): ?>
-<?php if ($password || $emailSignIn): ?>
-
-    <div class="divider"><span><?= $this->escapeHtml($this->t('login.or')) ?></span></div>
-<?php endif ?>
-    <!-- Links, not a form: starting an external sign-in is a navigation. The login
-         page's handle rides along, so the sign-in comes back to the same request. -->
-    <ul class="providers">
+      <!-- Links, not a form: starting an external sign-in is a navigation. The login
+           page's handle rides along, so the sign-in comes back to the same request. -->
+      <ul class="providers">
 <?php foreach ($providers as $provider): ?>
-      <li><a class="provider" href="<?= $this->escapeHtmlAttr($provider['href']) ?>"><?= $this->escapeHtml($this->t('login.continue_with', ['provider' => $provider['label']])) ?></a></li>
+        <li><a class="provider" href="<?= $this->escapeHtmlAttr($provider['href']) ?>"><?= $this->escapeHtml($this->t('login.continue_with', ['provider' => $provider['label']])) ?></a></li>
 <?php endforeach ?>
-    </ul>
+      </ul>
+<?php endif ?>
+    </div>
 <?php endif ?>
 <?php if ($signUpHref !== ''): ?>
     <p class="hint aside"><?= $this->escapeHtml($this->t('login.new_here')) ?> <a href="<?= $this->escapeHtmlAttr($signUpHref) ?>"><?= $this->escapeHtml($this->t('login.sign_up')) ?></a></p>

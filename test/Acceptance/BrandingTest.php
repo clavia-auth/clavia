@@ -97,7 +97,10 @@ final class BrandingTest extends AcceptanceTestCase
             '<img class="brand-logo" src="' . $base . '&#x2F;logo&#x3F;v&#x3D;' . $version . '" alt="">',
             $body,
         );
-        self::assertStringContainsString('<p class="brand-name">Acme &lt;Reports&gt;</p>', $body);
+        // The heading names the application (#409), so its name is not said a second time above it.
+        self::assertStringContainsString('<h1>Sign in to Acme &lt;Reports&gt;</h1>', $body);
+        self::assertStringNotContainsString('brand-name', $body);
+        self::assertStringNotContainsString('Continue to the application that sent you here', $body);
         self::assertStringNotContainsString('class="brand-mark"', $body);
         // The policy is the one every page has: no inline style, images from this origin only.
         $policy = $page->getHeaderLine('Content-Security-Policy');
@@ -146,6 +149,7 @@ final class BrandingTest extends AcceptanceTestCase
 
         self::assertStringContainsString('class="brand-mark"', $body);
         self::assertStringNotContainsString('brand-name', $body);
+        self::assertStringContainsString('<h1>Sign in</h1>', $body);
         self::assertStringNotContainsString('/auth/branding/', html_entity_decode($body));
     }
 

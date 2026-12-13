@@ -668,6 +668,11 @@ All first factors end at `SignIn\CompleteFirstFactor`, which either establishes 
 when a factor is confirmed, opens the second-factor challenge. A second factor therefore
 applies however the person signed in.
 
+- **The login page** (#409) has one address field for every way in: the password form's, whose code and
+  link buttons submit it to `/auth/passwordless/start` (`formaction`, so no script; that handler reads the
+  address, `mode`, `state` and the CSRF token, never the `password` that comes along), and the passkey's
+  autofill (`username webauthn`). Without a password the emailed code is the form's own, and its primary
+  button; below the "or", the passkey, the emailed sign-in and the other providers, all secondary.
 - **Password** (`SignInWithPassword`): looks only in the pools the application enables. An
   unknown account, wrong password, deactivated account, missing password and throttled subject
   are one outcome (`CredentialsRejected`), one message, one status. `simulateVerification()`
@@ -1713,7 +1718,9 @@ someone else's or names something deleted gives the same "expired" page.
   look, found as its language is (`HeldRequests`, then `BrandingChoice`): its name above the heading,
   its logo for this server's, and its colour, through two files of the sign-in origin,
   `GET /auth/branding/{client_id}/logo` (`nosniff`, a policy allowing nothing) and `…/style.css` (three
-  custom properties), each named by a version. The pages' policy is unchanged: no inline style, no image
+  custom properties), each named by a version. A page may name it in its heading
+  (`HtmlPage::$brandedHeading`, the login page's "Sign in to {application}", #409), only when it wears
+  its look, so an unvetted application is never named; its name is then not repeated above. The pages' policy is unchanged: no inline style, no image
   from anywhere else. Operators set them (`accent_color`, `PUT|DELETE /api/v1/clients/{id}/logo`,
   `update:clients`); dynamic registration never does.
 - **Words come from the catalogue** (`translations/*.arb`, docs/design/translated-sign-in-pages.md):

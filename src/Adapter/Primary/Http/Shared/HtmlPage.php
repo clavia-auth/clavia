@@ -36,6 +36,10 @@ final readonly class HtmlPage
      * @param string|null                    $script      A module this server serves (`/auth/static/…`) that
      *                                                    the page loads: the only way a page runs script,
      *                                                    and what lets its CSP allow it.
+     * @param Message|null                   $brandedHeading The `<h1>` when the page wears the look of the
+     *                                                    application whose request it serves, naming it: the
+     *                                                    renderer gives its name as the argument
+     *                                                    `application`. Null keeps `heading` whatever the look.
      */
     public function __construct(
         public string $template,
@@ -48,6 +52,7 @@ final readonly class HtmlPage
         public array $formOrigins = [],
         public bool $wide = false,
         public ?string $script = null,
+        public ?Message $brandedHeading = null,
     ) {
     }
 }

@@ -42,7 +42,20 @@
   "@login.title": {
     "description": "Title and heading of the sign-in page."
   },
+  "login.title.application": "Sign in to {application}",
+  "@login.title.application": {
+    "description": "Heading of the sign-in page when it serves an application's request, which it names.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Acme Reports"
+      }
+    }
+  },
   "login.subtitle": "Continue to the application that sent you here.",
+  "@login.subtitle": {
+    "description": "Below the heading of the sign-in page, when the heading names no application."
+  },
   "login.email": "Email",
   "@login.email": {
     "description": "Label of the email address field."
@@ -52,16 +65,22 @@
   "@login.submit": {
     "description": "The button that submits the email and password."
   },
-  "login.forgot_password": "Forgot your password?",
+  "login.password.forgot": "Forgot it?",
+  "@login.password.forgot": {
+    "description": "A short link on the Password label's line, to choose a new password."
+  },
   "login.or": "or",
   "@login.or": {
     "description": "Between two ways of signing in, on a dividing line."
   },
-  "login.email_code": "Email me a code",
+  "login.email_code": "Email me a sign-in code",
   "@login.email_code": {
-    "description": "Button: send a six-digit sign-in code to the address typed."
+    "description": "Button: send a six-digit sign-in code to the address typed in the Email field."
   },
   "login.email_link": "Email me a sign-in link",
+  "@login.email_link": {
+    "description": "Button: send a sign-in link to the address typed in the Email field."
+  },
   "login.continue_with": "Continue with {provider}",
   "@login.continue_with": {
     "description": "A link that signs in through another service.",

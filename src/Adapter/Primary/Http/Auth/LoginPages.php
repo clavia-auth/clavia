@@ -50,8 +50,9 @@ final class LoginPages
      * The sign-in form.
      *
      * @param list<string> $formOrigins
-     * @param SignInMethods $methods    The password form and the email form when they are offered, the
-     *                                  external connections as links below them.
+     * @param SignInMethods $methods    The ways in it offers: one address field for the password and the
+     *                                  emailed code or link (which submit the same form elsewhere), then the
+     *                                  passkey and the external connections as links below them.
      * @param AssertionOptions|null $passkey The ceremony a passkey answers, when one is offered: the page
      *                                  then loads `passkeys.js`, which offers it in the address field's
      *                                  autofill and behind a button.
@@ -102,6 +103,8 @@ final class LoginPages
             status: $status,
             formOrigins: $formOrigins,
             script: $passkey === null ? null : PasskeyPages::SCRIPT,
+            // "Sign in to Acme Reports" when the page wears the look of the application it serves (#409).
+            brandedHeading: Message::of('login.title.application'),
         );
     }
 

@@ -78,11 +78,22 @@ final readonly class PageRenderer
         // translated-sign-in-pages.md §5.1); said in <html lang> and Content-Language (RFC 9110 §8.5).
         $language = ($this->choice)($request);
         $this->language->set($language);
+        $brand = self::brand($this->branding, $request);
+        // A page that serves an application's request may name it in its heading (#409): only when the page
+        // wears its look, so an application this server does not describe (an unvetted one) is never named.
+        $named = $brand !== null && $page->brandedHeading !== null;
+        $heading = $brand !== null && $page->brandedHeading !== null
+            ? Message::of(
+                $page->brandedHeading->key,
+                [...$page->brandedHeading->values, 'application' => $brand['name']],
+            )
+            : $page->heading;
         $html = $this->templates->render($page->template, [
             'layout' => new ViewModel([
                 'language' => $language->tag,
                 'title' => $this->word($language, $page->title),
-                'heading' => $this->word($language, $page->heading),
+                'heading' => $this->word($language, $heading),
+                'named' => $named,
                 'error' => $page->error === null ? null : $this->word($language, $page->error),
                 'theme' => self::theme($request),
                 'returnTo' => $page->returnTo,
@@ -91,13 +102,15 @@ final readonly class PageRenderer
                 'script' => $page->script === null ? null : $this->assets->url($page->script),
                 'stylesheet' => $this->assets->url('/auth/static/auth.css'),
                 'icon' => $this->assets->url('/auth/static/clavia-icon.svg'),
-                'brand' => self::brand($this->branding, $request),
+                'brand' => $brand,
             ], 'layout::page'),
             // A variable that is a message reaches its template worded.
             ...array_map(
                 fn (mixed $value): mixed => $value instanceof Message ? $this->word($language, $value) : $value,
                 $page->variables,
             ),
+            // Whether the heading names the application, for a page that words the rest around it.
+            'applicationNamed' => $named,
             ...$variables,
         ]);
 
