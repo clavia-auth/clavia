@@ -47,6 +47,7 @@ final readonly class RegisterClient
         private BackChannelLogoutRegistration $backChannel,
         private DomainEvents $events,
         private MfaPolicies $policies,
+        private KeySetUrlRegistration $keySetUrls,
     ) {
     }
 
@@ -58,10 +59,15 @@ final readonly class RegisterClient
      * @throws NotFound          When a connection named does not exist.
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
      * @throws SignedRequestObjectsRefused When signed request objects are required of a client without keys.
+     * @throws KeySetUrlRefused            When the `jwks_uri` will not be fetched, or comes beside `jwks`.
      */
     public function __invoke(NewClient $new): ClientWithSecret
     {
-        if ($new->requireSignedRequestObject && $new->jwks === null) {
+        if ($new->jwks !== null && $new->jwksUri !== null) {
+            throw KeySetUrlRefused::besideHeldKeys();
+        }
+        $jwksUri = $this->keySetUrls->of($new->jwksUri);
+        if ($new->requireSignedRequestObject && $new->jwks === null && $jwksUri === null) {
             throw SignedRequestObjectsRefused::withoutKeys();
         }
 
@@ -101,6 +107,7 @@ final readonly class RegisterClient
             $new->jwks,
             RegistrationValues::requestObjectAlgorithm($new->requestObjectSigningAlg),
             $new->requireSignedRequestObject,
+            $jwksUri,
         );
         $this->clients->save($client);
         $this->events->dispatch(new ClientRegistered($client));

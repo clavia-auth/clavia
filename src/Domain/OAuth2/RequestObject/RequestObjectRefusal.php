@@ -24,6 +24,8 @@ enum RequestObjectRefusal: string
     case Encrypted = 'encrypted';
     /** The client registered no keys, or none the `kid` and the algorithm pick. */
     case UnknownKey = 'unknown_key';
+    /** The client's `jwks_uri` could not be read, and no set read before is at hand. */
+    case KeysUnavailable = 'keys_unavailable';
     case BadSignature = 'bad_signature';
     /** `none`, a MAC, PS256, or another algorithm than the client pinned. */
     case Algorithm = 'algorithm';

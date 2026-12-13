@@ -80,6 +80,7 @@ final readonly class ClientsHandler implements RequestHandlerInterface
             $jwks,
             $body->string('request_object_signing_alg'),
             $body->bool('require_signed_request_object') ?? false,
+            $body->string('jwks_uri'),
         ));
 
         return $this->responder->created(

@@ -178,6 +178,7 @@ final class ManagementViews
             'jwks' => $client->jwks?->toArray(),
             'request_object_signing_alg' => $client->requestObjectAlgorithm?->value,
             'require_signed_request_object' => $client->requiresSignedRequestObject,
+            'jwks_uri' => $client->jwksUri?->uri->value,
             // RFC 7591: which initial access token let it in, and when; null for the operator's own.
             'claims' => array_map(
                 static fn (ClaimMapping $mapping): array => $mapping->toArray(),

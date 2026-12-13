@@ -142,7 +142,10 @@ with `insufficient_user_authentication`. [Errors](errors.md#stepping-up) explain
 
 An application can sign its authorization requests (RFC 9101), so that what it asked for is provably
 its own. It registers its public keys first (`jwks`, with `PATCH /api/v1/clients/{client_id}`, scope
-`update:clients`): RSA of at least 2048 bits, EC on P-256 or Ed25519, never a private key.
+`update:clients`): RSA of at least 2048 bits, EC on P-256 or Ed25519, never a private key. Or it names
+the https URL where it publishes them (`jwks_uri`), and rotates its keys by changing what that URL serves:
+the server reads it when first needed, keeps it an hour, and reads it again when a request names a key it
+has not seen, at most once a minute.
 
 ```json
 {

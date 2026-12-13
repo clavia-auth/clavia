@@ -13,13 +13,14 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Signing\Jose\JoseRequestObjectVerifier;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\Port\ClientKeySets;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
 /**
- * The request object reader on its adapter: `web-token/jwt-library` for the signature, and this server's
- * issuer for the audience an object must name.
+ * The request object reader on its adapter: `web-token/jwt-library` for the signature, this server's
+ * issuer for the audience an object must name, and the key sets clients publish.
  */
 final class ReadRequestObjectFactory
 {
@@ -30,6 +31,9 @@ final class ReadRequestObjectFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        return new ReadRequestObject(new JoseRequestObjectVerifier(), $clock, $settings->issuer());
+        /** @var ClientKeySets $keySets */
+        $keySets = $container->get(ClientKeySets::class);
+
+        return new ReadRequestObject(new JoseRequestObjectVerifier(), $clock, $settings->issuer(), $keySets);
     }
 }

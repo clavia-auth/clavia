@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Shared\AccessTokenCredentials;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
+use Clavia\Application\Management\Clients\KeySetUrlRefused;
 use Clavia\Application\Management\Clients\SignedRequestObjectsRefused;
 use Clavia\Application\Management\Connections\OfferPasskeysRefused;
 use Clavia\Application\Management\NotFound;
@@ -142,6 +143,12 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
                 StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
                 ContractViolation::REFUSED,
                 [['pointer' => '/offer_passkeys', 'detail' => $refusal->getMessage()]],
+            ));
+        } catch (KeySetUrlRefused $refusal) {
+            return $this->responder->problem(new Problem(
+                StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+                ContractViolation::REFUSED,
+                [['pointer' => '/jwks_uri', 'detail' => $refusal->getMessage()]],
             ));
         } catch (SignedRequestObjectsRefused $refusal) {
             return $this->responder->problem(new Problem(

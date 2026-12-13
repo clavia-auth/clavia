@@ -50,6 +50,8 @@ final readonly class NewClient
      *                                    (`request_object_signing_alg`); null for any its keys suit.
      * @param bool         $requireSignedRequestObject Whether its authorization requests must come signed
      *                                    (RFC 9101 §10.5).
+     * @param string|null  $jwksUri       Where it publishes those keys instead (`jwks_uri`, RFC 7591 §2); never
+     *                                    with `$jwks`.
      */
     public function __construct(
         public string $name = '',
@@ -72,6 +74,7 @@ final readonly class NewClient
         public ?ClientJwks $jwks = null,
         public ?string $requestObjectSigningAlg = null,
         public bool $requireSignedRequestObject = false,
+        public ?string $jwksUri = null,
     ) {
     }
 }

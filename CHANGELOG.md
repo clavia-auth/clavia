@@ -7,8 +7,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
 ## [Unreleased]
 
 **Upgrading**:
-- **Migration `0063`** runs on start: the client's public keys (`jwks`), `request_object_signing_alg` and
-  `require_signed_request_object`. Every existing client has none, and nothing changes for it.
+- **Migrations `0063` and `0064`** run on start: the client's public keys (`jwks`) or where it publishes them
+  (`jwks_uri`), `request_object_signing_alg` and `require_signed_request_object`. Every existing client has none,
+  and nothing changes for it.
 
 ### Added
 
@@ -32,6 +33,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   refused one. Discovery now says `request_parameter_supported: true`. The conformance suite's two request object
   modules send only unsigned objects, which Clavia never accepts (`none` is not among the algorithms), so both are
   now skipped; `oidcc-ensure-request-object-with-redirect-uri` was for review before.
+- **Client keys at a URL** (#384). Instead of registering its keys, a client can name where it publishes them,
+  `jwks_uri` (RFC 7591 §2; never with `jwks`, so setting one removes the other), and rotate them by changing what
+  the URL serves. The URL is held to the outbound URL policy when it is registered and at every fetch; what it serves
+  (at most 64 KiB) is held to the same rules as registered keys. It is read when first needed, kept an hour, read
+  again when a request names a key it lacks (at most once a minute per URL), and the last keys read stand in while it
+  fails.
 
 ## [0.11.0] - 2026-12-12
 

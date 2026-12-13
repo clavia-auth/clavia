@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\UpdateClient;
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Port\DomainEvents;
@@ -31,6 +32,9 @@ final class UpdateClientFactory
         /** @var MfaPolicies $policies */
         $policies = $container->get(MfaPolicies::class);
 
-        return new UpdateClient($clients, $backChannel, $events, $policies);
+        /** @var KeySetUrlRegistration $keySetUrls */
+        $keySetUrls = $container->get(KeySetUrlRegistration::class);
+
+        return new UpdateClient($clients, $backChannel, $events, $policies, $keySetUrls);
     }
 }

@@ -12,8 +12,10 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\RequestObject;
 
 use Clavia\Application\OAuth2\RequestParameters;
+use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\RequestObjectVerifier;
 use Clavia\Domain\Client\Client;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectClaims;
@@ -25,7 +27,10 @@ use Clavia\Domain\Shared\Clock;
  * §5.2), wherever it arrives: in a push to `/oauth2/par` (RFC 9126 §3).
  *
  * The object is verified with the keys of the client the request is sent under, by the algorithm the
- * client pinned or any accepted one, then its claims are held to {@see RequestObjectClaims}.
+ * client pinned or any accepted one, then its claims are held to {@see RequestObjectClaims}. The keys are
+ * the ones the client registered (`jwks`), or the ones it publishes (`jwks_uri`, §5.5) as last read: when
+ * an object names a key that set lacks, the set is read again once (a rotation at the client), within the
+ * rate {@see ClientKeySets} keeps.
  * What comes back is the object's parameters, and only those (RFC 9101 §6.3): every other parameter of
  * the request, but the client's credentials already checked, is ignored.
  *
@@ -41,6 +46,7 @@ final readonly class ReadRequestObject
         private RequestObjectVerifier $verifier,
         private Clock $clock,
         private string $issuer,
+        private ClientKeySets $keySets,
     ) {
     }
 
@@ -57,17 +63,17 @@ final readonly class ReadRequestObject
         if (strlen($object) > self::MAX_BYTES) {
             throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Malformed->value);
         }
-        if ($client->jwks === null) {
-            throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::UnknownKey->value);
-        }
+        $allowed = $client->requestObjectAlgorithm === null
+            ? RequestObjectAlgorithm::cases()
+            : [$client->requestObjectAlgorithm];
 
-        $claims = $this->verifier->verify(
-            $object,
-            $client->jwks,
-            $client->requestObjectAlgorithm === null
-                ? RequestObjectAlgorithm::cases()
-                : [$client->requestObjectAlgorithm],
-        );
+        $claims = $this->verifier->verify($object, $this->keysOf($client), $allowed);
+        if ($claims === RequestObjectRefusal::UnknownKey && $client->jwksUri !== null) {
+            $fresh = $this->keySets->refreshed($client->jwksUri);
+            if ($fresh !== null) {
+                $claims = $this->verifier->verify($object, $fresh, $allowed);
+            }
+        }
         if ($claims instanceof RequestObjectRefusal) {
             throw OAuth2Error::invalidRequestObject($claims->value);
         }
@@ -77,5 +83,21 @@ final readonly class ReadRequestObject
         }
 
         return RequestParameters::fromPairs($claims->parameters());
+    }
+
+    /**
+     * @throws OAuth2Error When the client has no keys, or its published ones cannot be read.
+     */
+    private function keysOf(Client $client): ClientJwks
+    {
+        if ($client->jwks !== null) {
+            return $client->jwks;
+        }
+        if ($client->jwksUri === null) {
+            throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::UnknownKey->value);
+        }
+
+        return $this->keySets->current($client->jwksUri)
+            ?? throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::KeysUnavailable->value);
     }
 }

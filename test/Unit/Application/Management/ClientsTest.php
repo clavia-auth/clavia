@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Application\Management;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Application\Management\Caller\ManagementCaller;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ClientChanges;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\ClientWithSecret;
@@ -322,6 +323,7 @@ final class ClientsTest extends TestCase
             self::backChannel(),
             new InMemoryDomainEvents(),
             new MfaPolicies($passkeys),
+            self::keySetUrls(),
         );
     }
 
@@ -336,6 +338,7 @@ final class ClientsTest extends TestCase
             self::backChannel(),
             new InMemoryDomainEvents(),
             new MfaPolicies($passkeys),
+            self::keySetUrls(),
         )($new);
     }
 
@@ -393,5 +396,10 @@ final class ClientsTest extends TestCase
         return new BackChannelLogoutRegistration(
             new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']),
         );
+    }
+
+    private static function keySetUrls(): KeySetUrlRegistration
+    {
+        return new KeySetUrlRegistration(new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']));
     }
 }
