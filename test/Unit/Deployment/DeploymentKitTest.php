@@ -128,9 +128,36 @@ final class DeploymentKitTest extends TestCase
         self::assertStringContainsString("\nversion: " . $version . "\n", $chart, 'The chart\'s version.');
         self::assertStringContainsString("\nappVersion: \"" . $version . "\"\n", $chart, 'The chart\'s appVersion.');
         self::assertStringContainsString('${CLAVIA_VERSION:-' . $version . '}', $compose);
-        self::assertStringContainsString('${CLAVIA_DASHBOARD_VERSION:-' . $version . '}', $compose);
         self::assertStringContainsString("CLAVIA_VERSION=" . $version . "\n", $env);
-        self::assertStringContainsString("CLAVIA_DASHBOARD_VERSION=" . $version . "\n", $env);
+    }
+
+    /**
+     * The dashboard is released beside Clavia at its number, and may take a patch of its own in between
+     * (0.13.1 beside Clavia 0.13.0): the kits default to a dashboard release of Clavia's own minor version, the
+     * same one in each, and never an older patch than Clavia's.
+     */
+    public function testEveryKitDefaultsToADashboardOfThisMinorVersion(): void
+    {
+        /** @var array{version: string} $composer */
+        $composer = json_decode(self::read('composer.json'), true, 8, JSON_THROW_ON_ERROR);
+        $version = $composer['version'];
+        $compose = self::read('deploy/compose/compose.yaml');
+        $env = self::read('deploy/compose/env.example');
+        $values = self::read('deploy/helm/clavia/values.yaml');
+        self::assertSame(1, preg_match('/\$\{CLAVIA_DASHBOARD_VERSION:-([0-9.]+)\}/', $compose, $inCompose));
+        self::assertSame(1, preg_match('/^CLAVIA_DASHBOARD_VERSION=([0-9.]+)$/m', $env, $inEnv));
+        self::assertSame(1, preg_match('/clavia-dashboard\n\s+(?:#[^\n]*\n\s+)?tag: "([0-9.]*)"/', $values, $inChart));
+        $dashboard = $inCompose[1];
+
+        self::assertSame($dashboard, $inEnv[1], 'env.example names the dashboard compose.yaml does.');
+        self::assertContains($inChart[1], ['', $dashboard], 'The chart names it too, or takes its appVersion.');
+        self::assertSame(self::minor($version), self::minor($dashboard), 'A dashboard of Clavia\'s minor version.');
+        self::assertTrue(version_compare($dashboard, $version, '>='), 'Never an older patch than Clavia\'s.');
+    }
+
+    private static function minor(string $version): string
+    {
+        return implode('.', array_slice(explode('.', $version), 0, 2));
     }
 
     /**

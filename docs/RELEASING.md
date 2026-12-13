@@ -53,7 +53,10 @@ It changes three things:
   `/healthz` and the console report), the chart's `version` and `appVersion`
   (`deploy/helm/clavia/Chart.yaml`), and the Compose kit's defaults (`CLAVIA_VERSION` and
   `CLAVIA_DASHBOARD_VERSION` in `deploy/compose/compose.yaml` and `env.example`).
-  `DeploymentKitTest` fails until they all agree with `composer.json`.
+  `DeploymentKitTest` fails until they all agree with `composer.json`. The dashboard's default is a dashboard
+  release of Clavia's own minor version, the same in `compose.yaml`, `env.example` and the chart's
+  `dashboard.image.tag` (empty for its `appVersion`): set it to the new release, and between releases a dashboard
+  patch (0.13.1 beside 0.13.0) may move it on its own.
 
 Merge it once `composer check` is green.
 

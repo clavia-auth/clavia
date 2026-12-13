@@ -6,6 +6,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Changed
+
+- **The deploy kits default to dashboard 0.13.1**, which shows Clavia 0.13.0's encrypted requests: the Compose kit
+  (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`). The dashboard may take a patch of its own between
+  Clavia's releases; the kits name a dashboard of Clavia's own minor version.
+
 ## [0.13.0] - 2026-12-13
 
 **Encrypted authorization requests (JWE, RFC 9101 §6.1)**

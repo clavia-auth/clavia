@@ -97,7 +97,8 @@ dashboard:
   enabled: true
   image:
     repository: ghcr.io/clavia-auth/clavia-dashboard
-    tag: ""
+    # A dashboard release of Clavia's own minor version; empty for the chart's appVersion.
+    tag: "0.13.1"
     pullPolicy: IfNotPresent
   # A Secret with the dashboard's settings (CLAVIA_ISSUER, CLAVIA_CLIENT_ID, CLAVIA_CLIENT_SECRET,
   # CLAVIA_MANAGEMENT_API, DASHBOARD_URL, DASHBOARD_SESSION_SECRET, DASHBOARD_REDIS_URL). Required
