@@ -320,3 +320,23 @@ Settled by the maintainer on 2026-12-13, as recommended:
    assertion.
 5. **`jwks_uri` only under protected registration.** `jwks` is accepted under both policies.
    A `jwks_uri` makes Clavia fetch a URL, so an initial access token must stand behind it.
+
+## 11. As built
+
+What the slices settled differently from the sections above, so the code and this document agree.
+
+- **Client keys (#381).** The client holds `?ClientJwks $jwks` until `jwks_uri` (slice 4) brings
+  `ClientKeySource`. An RSA key's exponent is at most four bytes and odd, and its modulus at most 8192
+  bits: bounds on the work one verification costs.
+- **`request_parameter_supported` comes with slice 3 (#383), not slice 2.** It is OpenID Connect's
+  `request` at the authorization endpoint, which slice 2 still refuses: advertising it then would name
+  what does not exist. Slice 2 advertises `request_object_signing_alg_values_supported` and
+  `require_signed_request_object`; the conformance baseline changes with slice 3, when the Basic OP
+  plan's unsigned request object module runs.
+- **`sub` is one of the JWT's own claims**, never a parameter, beside `iss`, `aud`, `exp`, `nbf`, `iat`
+  and `jti`.
+- **A pushed request's `signed` flag is read back when the request is pushed again** (`Authorize::resume()`),
+  rather than carried through every step that may hold it.
+- **`require_signed_request_object` without keys** is a `422` at `/require_signed_request_object`
+  (`SignedRequestObjectsRefused`), on creation, on update, and when the keys of a client requiring it
+  are removed; the domain and a database check refuse it too.

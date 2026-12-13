@@ -14,17 +14,14 @@ namespace Clavia\Application\Management\Clients;
 use DomainException;
 
 /**
- * `require_signed_request_object` asked of a client while this server does not read request objects yet
- * (docs/design/signed-authorization-requests.md §9, slice 1): the keys are kept, but a client required to
- * sign could not sign in. The Management API answers `422` at `/require_signed_request_object`. Lifted
- * when request objects are read (#382).
+ * `require_signed_request_object` asked of a client with no keys to verify its request objects with, or
+ * the keys of a client that requires it taken away (RFC 9101 §10.5; docs/design/signed-authorization-requests.md
+ * §4): it could never sign in. The Management API answers `422` at `/require_signed_request_object`.
  */
 final class SignedRequestObjectsRefused extends DomainException
 {
-    public static function notSupportedYet(): self
+    public static function withoutKeys(): self
     {
-        return new self(
-            'This server does not read signed request objects yet, so no client can be required to send them.',
-        );
+        return new self('A client that must sign its requests registers the keys that verify them (jwks).');
     }
 }

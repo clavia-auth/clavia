@@ -6513,7 +6513,9 @@ components:
       type: boolean
       description: |
         Whether the client's authorization requests must come as signed request objects (RFC 9101 §10.5),
-        which needs keys. This server does not read request objects yet, so `true` is refused (422).
+        pushed to `/oauth2/par`: anything unsigned is then refused there (`invalid_request`, RFC 9126 §2.3)
+        and at `/oauth2/authorize`. It needs keys: `true` without them, or removing the keys of a client
+        that requires it, is a `422` here.
 
     InitiateLoginUri:
       type: string

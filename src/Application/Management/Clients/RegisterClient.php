@@ -57,12 +57,12 @@ final readonly class RegisterClient
      * @throws InvalidValue
      * @throws NotFound          When a connection named does not exist.
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
-     * @throws SignedRequestObjectsRefused When signed request objects are required before this server reads them.
+     * @throws SignedRequestObjectsRefused When signed request objects are required of a client without keys.
      */
     public function __invoke(NewClient $new): ClientWithSecret
     {
-        if ($new->requireSignedRequestObject) {
-            throw SignedRequestObjectsRefused::notSupportedYet();
+        if ($new->requireSignedRequestObject && $new->jwks === null) {
+            throw SignedRequestObjectsRefused::withoutKeys();
         }
 
         $type = ClientType::tryFrom($new->type) ?? throw new InvalidValue(

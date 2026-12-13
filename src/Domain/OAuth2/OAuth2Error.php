@@ -26,7 +26,8 @@ final class OAuth2Error extends DomainException
 {
     /**
      * @param string|null $dpopNonce The nonce to send in `DPoP-Nonce` (RFC 9449 §8), for `use_dpop_nonce`.
-     * @param string|null $reason    Why, for the log and never the client: a DPoP proof's refusal.
+     * @param string|null $reason    Why, for the log and never the client: a DPoP proof's or a request
+     *                               object's refusal.
      */
     private function __construct(
         public readonly ErrorCode $error,
@@ -137,6 +138,15 @@ final class OAuth2Error extends DomainException
     public static function requestNotSupported(string $description): self
     {
         return new self(ErrorCode::RequestNotSupported, $description);
+    }
+
+    /**
+     * RFC 9101 §6.2, §7: one answer, whatever was wrong with the request object, so a forger learns nothing
+     * of which check failed; `$reason` is for the log.
+     */
+    public static function invalidRequestObject(string $reason): self
+    {
+        return new self(ErrorCode::InvalidRequestObject, 'The request object is invalid.', null, $reason);
     }
 
     public static function requestUriNotSupported(string $description): self

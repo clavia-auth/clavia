@@ -32,10 +32,14 @@ final readonly class PushedAuthorizationRequest
     /**
      * @param list<array{string, string}> $parameters Every parameter, name and value, in order; never the
      *                                                client's credentials.
+     * @param bool                        $signed     Whether they came as a signed request object (RFC 9101),
+     *                                                kept when the request is pushed again, so a client required
+     *                                                to sign is not refused its own resumed request.
      */
     public function __construct(
         public ClientId $clientId,
         public array $parameters,
+        public bool $signed = false,
     ) {
     }
 

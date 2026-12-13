@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\Token\TokenRequest;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -33,9 +34,14 @@ use Clavia\Domain\Shared\SecretGenerator;
  * The client authenticates as it would at the token endpoint (§2), so a confidential client's
  * request is known to be its own, and a public client names itself with `client_id`. The request
  * is then held to every rule of the authorization endpoint ({@see AuthorizationRequestRules}),
- * and refused here — as a JSON error, §2.3 — rather than later in a browser. Two parameters are
- * refused outright: `request_uri`, which only this endpoint hands out (§2.1), and `request`, since
- * this server takes no request object.
+ * and refused here — as a JSON error, §2.3 — rather than later in a browser. `request_uri` is
+ * refused outright: only this endpoint hands it out (§2.1).
+ *
+ * The request may come as a signed request object, `request` (§3, RFC 9101;
+ * docs/design/signed-authorization-requests.md §5.3): {@see ReadRequestObject} verifies it with the
+ * client's keys, and its parameters alone are the request. A client registered with
+ * `require_signed_request_object` sends nothing else (RFC 9101 §10.5): anything unsigned is
+ * `invalid_request` (§2.3). The held request remembers it was signed.
  *
  * What is held is the request without the client's credentials: `client_secret` never reaches
  * storage.
@@ -65,6 +71,7 @@ final readonly class PushAuthorizationRequest
         private int $lifetimeSeconds,
         private ReadDpopProof $dpop,
         private string $endpoint,
+        private ReadRequestObject $requestObjects,
     ) {
     }
 
@@ -85,6 +92,17 @@ final readonly class PushAuthorizationRequest
             throw OAuth2Error::invalidRequest("The 'client_id' is not the client that authenticated.");
         }
         $parameters = $parameters->without('client_secret')->with('client_id', $client->id->value);
+
+        // RFC 9126 §3: a request object stands for the whole request, and only its parameters count
+        // (RFC 9101 §6.3). A client required to sign sends nothing else (RFC 9126 §2.3).
+        $signed = $parameters->get('request') !== null;
+        if ($signed) {
+            $parameters = ($this->requestObjects)($parameters, $client);
+        } elseif ($client->requiresSignedRequestObject) {
+            throw OAuth2Error::invalidRequest(
+                'This client must send its authorization requests as a signed request object.',
+            );
+        }
 
         $proof = ($this->dpop)($request->dpopProofs, new ProofRequirement('POST', $this->endpoint), true);
         $requestedKey = AuthorizationRequestRules::dpopKey($parameters);
@@ -107,7 +125,7 @@ final readonly class PushAuthorizationRequest
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,
-            new PushedAuthorizationRequest($client->id, $parameters->pairs()),
+            new PushedAuthorizationRequest($client->id, $parameters->pairs(), $signed),
             $this->lifetimeSeconds,
         );
 

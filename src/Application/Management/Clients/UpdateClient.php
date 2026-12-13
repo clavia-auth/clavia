@@ -41,13 +41,10 @@ final readonly class UpdateClient
      * @throws NotFound
      * @throws InvalidValue
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
-     * @throws SignedRequestObjectsRefused When signed request objects are required before this server reads them.
+     * @throws SignedRequestObjectsRefused When a client that must sign its requests would have no keys.
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
-        if ($changes->requireSignedRequestObject === true) {
-            throw SignedRequestObjectsRefused::notSupportedYet();
-        }
 
         $client = $this->clients->find($id) ?? throw NotFound::of('client');
 
@@ -107,8 +104,12 @@ final readonly class UpdateClient
             || $changes->changesRequestObjectSigningAlg
             || $changes->requireSignedRequestObject !== null
         ) {
+            $jwks = $changes->changesJwks ? $changes->jwks : $client->jwks;
+            if (($changes->requireSignedRequestObject ?? $client->requiresSignedRequestObject) && $jwks === null) {
+                throw SignedRequestObjectsRefused::withoutKeys();
+            }
             $updated = $updated->withRequestObjects(
-                $changes->changesJwks ? $changes->jwks : $client->jwks,
+                $jwks,
                 $changes->changesRequestObjectSigningAlg
                     ? RegistrationValues::requestObjectAlgorithm($changes->requestObjectSigningAlg)
                     : $client->requestObjectAlgorithm,

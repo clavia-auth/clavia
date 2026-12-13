@@ -185,19 +185,32 @@ final class ClientKeysTest extends AcceptanceTestCase
         self::assertNull($read['request_object_signing_alg']);
     }
 
-    /** Until request objects are read (#382), no client can be required to send them. */
-    public function testRequiringSignedRequestObjectsIsRefusedForNow(): void
+    /** RFC 9101 §10.5: a client with keys can be required to sign its requests. */
+    public function testAClientWithKeysCanBeRequiredToSign(): void
     {
         $this->adminToken();
         $path = $this->created(['jwks' => ['keys' => [self::EC_KEY]]]);
 
         $patched = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['require_signed_request_object' => true]);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $patched->getStatusCode(), (string) $patched->getBody());
+        self::assertTrue(self::document($patched)['require_signed_request_object']);
+    }
+
+    /** A client that must sign, with nothing to verify its signature with, could never sign in. */
+    public function testRequiringSignedRequestsNeedsKeys(): void
+    {
+        $this->adminToken();
+        $path = $this->created();
+        $keyed = $this->created(['jwks' => ['keys' => [self::EC_KEY]], 'require_signed_request_object' => true]);
+
+        $patched = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['require_signed_request_object' => true]);
         $created = $this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, self::app() + [
-            'jwks' => ['keys' => [self::EC_KEY]],
             'require_signed_request_object' => true,
         ]);
+        $removed = $this->api(RequestMethodInterface::METHOD_PATCH, $keyed, ['jwks' => null]);
 
-        foreach ([$patched, $created] as $refused) {
+        foreach ([$patched, $created, $removed] as $refused) {
             self::assertSame(StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatusCode());
             $pointer = self::errors($refused)[0]['pointer'] ?? null;
             self::assertSame('/require_signed_request_object', $pointer);
