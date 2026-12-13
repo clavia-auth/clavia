@@ -138,6 +138,44 @@ server, refreshed once at a time, and the core's Management API client then call
 When the Management API's MFA policy is `required`, a token from a one-factor sign-in is refused
 with `insufficient_user_authentication`. [Errors](errors.md#stepping-up) explains how to step up.
 
+### Signed requests
+
+An application can sign its authorization requests (RFC 9101), so that what it asked for is provably
+its own. It registers its public keys first (`jwks`, with `PATCH /api/v1/clients/{client_id}`, scope
+`update:clients`): RSA of at least 2048 bits, EC on P-256 or Ed25519, never a private key. Or it names
+the https URL where it publishes them (`jwks_uri`), and rotates its keys by changing what that URL serves:
+the server reads it when first needed, keeps it an hour, and reads it again when a request names a key it
+has not seen, at most once a minute.
+
+```json
+{
+  "jwks": {"keys": [{"kty": "EC", "crv": "P-256", "kid": "reports-1", "x": "…", "y": "…"}]},
+  "request_object_signing_alg": "ES256"
+}
+```
+
+It then pushes the request ([`POST /oauth2/par`](../openapi/authorization-server.yaml#tag/tokens/POST/oauth2/par))
+as one JWT, `request`, beside its `client_id` and credentials. The JWT's header names `typ:
+oauth-authz-req+jwt` and the key's `kid`; its claims are the request's parameters, with `iss` and
+`client_id` set to the client's id, `aud` to the issuer, and `nbf` and `exp` no more than an hour apart:
+
+```json
+{
+  "iss": "<client_id>", "client_id": "<client_id>", "aud": "https://auth.example.com",
+  "nbf": 1768471140, "exp": 1768471740,
+  "response_type": "code", "redirect_uri": "<registered redirect URI>",
+  "audience": "https://management.example.com/api/v1/", "scope": "read:users",
+  "code_challenge": "<S256 challenge>", "code_challenge_method": "S256", "state": "<state>"
+}
+```
+
+Only what the JWT says counts: any other parameter of the push is ignored. The answer's `request_uri`
+goes to `/oauth2/authorize` with the `client_id`, as for any pushed request. An application that does
+not push can send the same JWT to [`GET /oauth2/authorize`](../openapi/authorization-server.yaml#tag/browser/GET/oauth2/authorize)
+instead, as `request` beside the `client_id`; it then travels through the browser, signed but readable. An object that does not
+stand is refused with `invalid_request_object`, whatever is wrong with it; the server's log says what.
+With `require_signed_request_object: true`, the application gets nothing without a signed request.
+
 ## Which applications may act for people
 
 By default any application that may name an API can ask for a token for it on a person's behalf, and the

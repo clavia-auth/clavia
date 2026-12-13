@@ -100,6 +100,10 @@ Its metadata is held to these rules:
 | `backchannel_logout_uri` | An `https` URL on a public address, told when a person's session ends; with `backchannel_logout_session_required` to receive the `sid` |
 | `token_endpoint_auth_method` | `client_secret_basic` (the default), `client_secret_post`, or `none` for a public client |
 | `dpop_bound_access_tokens` | `true` to [require DPoP](dpop.md) for its tokens |
+| `jwks` | The public keys it [signs its requests](getting-a-token.md#signed-requests) with: RSA of at least 2048 bits, EC on P-256 or Ed25519, one to ten, never a private key |
+| `jwks_uri` | Or the `https` URL where it publishes them, on a public address; never with `jwks` |
+| `request_object_signing_alg` | The one algorithm its request objects use: `ES256`, `Ed25519`, `EdDSA` or `RS256`; a key must suit it |
+| `require_signed_request_object` | `true` to refuse any request it does not sign; needs `jwks` or `jwks_uri` |
 
 PKCE stays mandatory. Members the operator sets (`mfa_policy`, pushed authorization requests,
 `require_pkce`, custom claims, `initiate_login_uri`) and members this server doesn't know are
@@ -159,7 +163,8 @@ Nobody has checked such a client, so it is held apart:
   still sign people in with the OpenID Connect scopes.
 - **People are told.** Its sign-in pages show nothing of it; its consent screen says nobody has
   checked it, gives its name as it named itself, and says where the browser will be sent.
-- **It may not name a `backchannel_logout_uri`** (`invalid_client_metadata`).
+- **It may not name a `backchannel_logout_uri` or a `jwks_uri`** (`invalid_client_metadata`): either
+  would make this server call an address nobody vouched for. It may register `jwks`.
 
 What one address may do, and how many there may be:
 

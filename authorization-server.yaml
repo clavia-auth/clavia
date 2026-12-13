@@ -184,6 +184,18 @@ paths:
 
         With a `DPoP` header, the code it yields is bound to the proof's key; a `dpop_jkt` naming
         another key is `invalid_dpop_proof`.
+
+        The request may come signed (RFC 9126 §3, RFC 9101): `request`, a JWT the client signs with a key
+        it registered (`jwks`), whose claims are the request. Then they alone count: every other member of
+        the form but `client_id` and the client's credentials is ignored. Its header names `typ:
+        oauth-authz-req+jwt` or no type, an `alg` of `request_object_signing_alg_values_supported` (the
+        client's `request_object_signing_alg` when it set one) and the `kid` of the key, which may be left
+        out while the client holds one key of that kind. Its claims carry `iss` and `client_id`, both the
+        client's id; `aud`, this server's issuer or an array holding it; `nbf` and `exp`, at most an hour
+        apart, `nbf` at most an hour old and 30 seconds ahead; and no `request` or `request_uri`. Every
+        parameter is a string, but `max_age`, which may be an integer. Anything wrong with it is
+        `invalid_request_object`, with one description whatever the reason. A client registered with
+        `require_signed_request_object` is refused anything else (`invalid_request`, RFC 9126 §2.3).
       security:
         - clientSecretBasic: []
         - {}
@@ -194,10 +206,14 @@ paths:
         content:
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PushedAuthorizationRequest'
+              anyOf:
+                - $ref: '#/components/schemas/PushedAuthorizationRequest'
+                - $ref: '#/components/schemas/SignedPushedAuthorizationRequest'
             examples:
               PushedAuthorizationRequest:
                 $ref: '#/components/examples/PushedAuthorizationRequest'
+              SignedPushedAuthorizationRequest:
+                $ref: '#/components/examples/SignedPushedAuthorizationRequest'
       responses:
         '201':
           description: The request is held behind `request_uri`.
@@ -219,9 +235,9 @@ paths:
           description: |
             The request is refused (RFC 9126 §2.3, RFC 6749 §4.1.2.1): `invalid_request`,
             `unauthorized_client`, `unsupported_response_type`, `invalid_scope`, `invalid_target`,
-            `access_denied` (a third-party application asking for a system API), `request_not_supported`
-            and `request_uri_not_supported` (request objects), and DPoP's `invalid_dpop_proof` and
-            `use_dpop_nonce` (with `DPoP-Nonce`).
+            `access_denied` (a third-party application asking for a system API), `invalid_request_object`
+            (a signed request that does not stand), and DPoP's `invalid_dpop_proof` and `use_dpop_nonce`
+            (with `DPoP-Nonce`).
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControl'
@@ -440,9 +456,14 @@ paths:
            match registered ones exactly.
         2. **A pushed request** (RFC 9126): `client_id` and `request_uri` alone stand for what was pushed
            to `/oauth2/par`. A client registered with `require_pushed_authorization_requests` must push.
-        3. **Everything else is validated**: a repeated parameter, a request object (`request`, any other
-           `request_uri`), the response type, PKCE (S256 only), scope, `audience`, `prompt`, `max_age`.
-           These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
+           **Or a signed request** (RFC 9101 §5.1, OpenID Connect Core §6.1): `client_id` and `request`,
+           a JWT held to the rules `/oauth2/par` describes, whose claims alone are the request; every
+           other parameter is ignored. One that does not stand is `invalid_request_object`, refused here,
+           never redirected. A client registered with `require_signed_request_object` must send one, by
+           value or pushed.
+        3. **Everything else is validated**: a repeated parameter, a `request_uri` this server did not hand
+           out (`request_uri_not_supported`), the response type, PKCE (S256 only), scope, `audience`,
+           `prompt`, `max_age`. These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
         4. **The person**: with no session, or one that does not meet `prompt`, `max_age` or the levels
            asked for (`acr_values`, the client's and the API's MFA policy), the browser goes to the
            sign-in page (`303`), and comes back here when done. `prompt=none` answers `login_required`
@@ -468,6 +489,7 @@ paths:
         - {$ref: '#/components/parameters/UiLocales'}
         - {$ref: '#/components/parameters/LoginHint'}
         - {$ref: '#/components/parameters/RequestUri'}
+        - {$ref: '#/components/parameters/RequestObject'}
       responses:
         '302':
           $ref: '#/components/responses/ToTheClient'
@@ -947,6 +969,13 @@ components:
       in: query
       description: The handle `/oauth2/par` answered (RFC 9126 §4), with `client_id` alone.
       schema: {type: string, pattern: '^urn:ietf:params:oauth:request_uri:'}
+    RequestObject:
+      name: request
+      in: query
+      description: |
+        The whole request as a signed JWT (RFC 9101 §5.1), with `client_id` alone beside it: see
+        `/oauth2/par` for what it must be. Encrypted request objects are not read.
+      schema: {type: string, maxLength: 32768, pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'}
     IdTokenHint:
       name: id_token_hint
       in: query
@@ -1061,7 +1090,8 @@ components:
       description: |
         The client or its redirect URI cannot be trusted, so nothing is redirected (RFC 6749 §4.1.2.1):
         a page for a person, the error document for a program. Also an unknown, expired or another
-        client's `request_uri`.
+        client's `request_uri`, a signed request object that does not stand (`invalid_request_object`), and
+        a client required to sign sending anything else.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -1453,6 +1483,23 @@ components:
               type: string
               description: The thumbprint of the key the code is to be bound to (RFC 9449 §10).
 
+    SignedPushedAuthorizationRequest:
+      description: |
+        A signed authorization request (RFC 9126 §3, RFC 9101 §4): `request` stands for every parameter of
+        the request, and the client's authentication.
+      allOf:
+        - $ref: '#/components/schemas/ClientAuthentication'
+        - type: object
+          required: [request]
+          properties:
+            request:
+              type: string
+              maxLength: 32768
+              pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+              description: |
+                A compact JWS (RFC 7515) signed with one of the client's registered keys, whose claims are
+                the authorization request. Encrypted request objects are not read.
+
     PushedAuthorizationResponse:
       type: object
       additionalProperties: false
@@ -1602,8 +1649,7 @@ components:
                 - invalid_scope
                 - invalid_target
                 - access_denied
-                - request_not_supported
-                - request_uri_not_supported
+                - invalid_request_object
                 - invalid_dpop_proof
                 - use_dpop_nonce
 
@@ -1664,6 +1710,7 @@ components:
         ui_locales: {type: string}
         login_hint: {type: string}
         request_uri: {type: string}
+        request: {type: string, maxLength: 32768}
 
     EndSessionRequest:
       description: An RP-Initiated Logout request as a form, or the confirmation page's answer.
@@ -1810,6 +1857,13 @@ components:
           description: The languages the sign-in pages are offered in, for `ui_locales` (`CLAVIA_LANGUAGES`).
         claims_parameter_supported: {type: boolean}
         request_parameter_supported: {type: boolean}
+        request_object_signing_alg_values_supported:
+          type: array
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
+          description: The algorithms a request object may be signed with (RFC 9101 §10.5); never PS256.
+        require_signed_request_object:
+          type: boolean
+          description: Whether every client must sign its requests; false, since it is required per client.
         request_uri_parameter_supported: {type: boolean}
         code_challenge_methods_supported: {type: array, items: {type: string, enum: [S256]}}
         authorization_response_iss_parameter_supported: {type: boolean}
@@ -1850,6 +1904,43 @@ components:
           description: An https URL on a public address. Refused without an initial access token.
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
+        jwks:
+          $ref: '#/components/schemas/ClientJwkSet'
+        jwks_uri:
+          type: string
+          maxLength: 2048
+          description: |
+            Where the client publishes its keys instead of `jwks` (never both): an https URL on a public address,
+            read when needed, kept an hour and read again for a key it lacks. Refused without an initial access
+            token.
+        request_object_signing_alg:
+          type: string
+          enum: [ES256, Ed25519, EdDSA, RS256]
+          description: The one algorithm its request objects are signed with; a key must suit it.
+        require_signed_request_object:
+          type: boolean
+          description: |
+            Whether its authorization requests must come as signed request objects (RFC 9101 §10.5), which needs
+            `jwks` or `jwks_uri`.
+
+    ClientJwkSet:
+      description: |
+        The client's public keys (RFC 7591 §2, RFC 7517 §5), which verify its request objects: one to ten RSA keys
+        of 2048 to 8192 bits, EC keys on P-256 or OKP keys on Ed25519, at most 16 KiB, no two with the same `kid`.
+        A key with a private member is refused, never stripped; only the members a verification reads are kept.
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [kty]
+            properties:
+              kty: {type: string, enum: [RSA, EC, OKP]}
+              kid: {type: string}
 
     ClientMetadataUpdate:
       description: The whole metadata again (RFC 7592 §2.2), naming the client.
@@ -1883,6 +1974,10 @@ components:
         backchannel_logout_uri: {type: string}
         backchannel_logout_session_required: {type: boolean}
         dpop_bound_access_tokens: {type: boolean}
+        jwks: {$ref: '#/components/schemas/ClientJwkSet'}
+        jwks_uri: {type: string}
+        request_object_signing_alg: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
+        require_signed_request_object: {type: boolean}
 
     RegisteredClient:
       description: The client just registered (RFC 7591 §3.2.1), its secrets shown once.
@@ -2001,6 +2096,11 @@ components:
         nonce: "n-0S6_WzA2Mj"
         code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
         code_challenge_method: S256
+    SignedPushedAuthorizationRequest:
+      summary: The same sign-in, signed with the client's ES256 key (the signature is not a real one)
+      value:
+        client_id: "Xk7pQ2mN9vR4tL8wC3yB6hJ1dF5gS0aE"
+        request: "eyJ0eXAiOiJvYXV0aC1hdXRoei1yZXErand0IiwiYWxnIjoiRVMyNTYiLCJraWQiOiJyZXBvcnRzLTIwMjYtMDEifQ.eyJpc3MiOiJYazdwUTJtTjl2UjR0TDh3QzN5QjZoSjFkRjVnUzBhRSIsImF1ZCI6Imh0dHBzOi8vYXV0aC5leGFtcGxlLmNvbSIsImNsaWVudF9pZCI6IlhrN3BRMm1OOXZSNHRMOHdDM3lCNmhKMWRGNWdTMGFFIiwibmJmIjoxNzY4NDcxMTQwLCJleHAiOjE3Njg0NzE4MDAsInJlc3BvbnNlX3R5cGUiOiJjb2RlIiwicmVkaXJlY3RfdXJpIjoiaHR0cHM6Ly9yZXBvcnRzLmV4YW1wbGUuY29tL2NhbGxiYWNrIiwic2NvcGUiOiJvcGVuaWQgcHJvZmlsZSIsInN0YXRlIjoiYWYwaWZqc2xka2oiLCJjb2RlX2NoYWxsZW5nZSI6IkU5TWVsaG9hMk93dkZyRU1USmd1Q0hhb2VLMXQ4VVJXYnVHSlNzdHctY00iLCJjb2RlX2NoYWxsZW5nZV9tZXRob2QiOiJTMjU2In0.example-signature-not-a-real-one"
     PushedAuthorizationResponse:
       summary: The handle
       value:
@@ -2130,6 +2230,8 @@ components:
         token_endpoint_auth_methods_supported: [client_secret_basic, client_secret_post, none]
         code_challenge_methods_supported: [S256]
         dpop_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
+        request_object_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
+        require_signed_request_object: false
         id_token_signing_alg_values_supported: [RS256]
         subject_types_supported: [public]
         authorization_response_iss_parameter_supported: true
