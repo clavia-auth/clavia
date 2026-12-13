@@ -31,9 +31,9 @@ use Clavia\Domain\Shared\Url;
  * metadata, under the same policy as at registration ({@see RegistrationMetadata}), and gets a new
  * registration access token; the old one stops working (§3).
  *
- * A `PUT` replaces: an omitted field takes its default. What is not the client's to say stays as
- * it is — its id, its type, its secret, and the operator's settings (PKCE, MFA policy, pushed
- * requests, connections).
+ * A `PUT` replaces: an omitted field takes its default, its keys included. What is not the client's to
+ * say stays as it is — its id, its type, its secret, and the operator's settings (PKCE, MFA policy, pushed
+ * requests, connections, its colour and its sign-in start address).
  */
 final readonly class UpdateClientConfiguration
 {
@@ -139,6 +139,13 @@ final readonly class UpdateClientConfiguration
                 $client->mfaPolicy,
                 $client->requiresPushedAuthorizationRequests,
                 $metadata->requireDpop,
+                $client->claims,
+                $client->accentColor,
+                $client->initiateLoginUri,
+                $metadata->jwks,
+                $metadata->requestObjectAlgorithm,
+                $metadata->requireSignedRequestObject,
+                $metadata->jwksUri,
             );
         } catch (InvalidValue $contradiction) {
             throw RegistrationRefused::metadata($contradiction->getMessage());
@@ -167,6 +174,11 @@ final readonly class UpdateClientConfiguration
             'backchannel_logout_session_required' => ($before->backChannelLogout->sessionRequired ?? false)
                 !== ($after->backChannelLogout->sessionRequired ?? false),
             'dpop_bound_access_tokens' => $before->requiresDpop !== $after->requiresDpop,
+            'jwks' => $before->jwks?->toArray() !== $after->jwks?->toArray(),
+            'jwks_uri' => $before->jwksUri?->uri->value !== $after->jwksUri?->uri->value,
+            'request_object_signing_alg' => $before->requestObjectAlgorithm !== $after->requestObjectAlgorithm,
+            'require_signed_request_object' => $before->requiresSignedRequestObject
+                !== $after->requiresSignedRequestObject,
         ]));
     }
 }

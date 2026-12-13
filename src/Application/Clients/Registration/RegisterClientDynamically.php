@@ -202,6 +202,10 @@ final readonly class RegisterClientDynamically
                 MfaPolicy::Optional,
                 false,
                 $metadata->requireDpop,
+                jwks: $metadata->jwks,
+                requestObjectAlgorithm: $metadata->requestObjectAlgorithm,
+                requiresSignedRequestObject: $metadata->requireSignedRequestObject,
+                jwksUri: $metadata->jwksUri,
             );
         } catch (InvalidValue $contradiction) {
             // The domain's rules, as for an operator's client: they state a rule, never a value.

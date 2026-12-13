@@ -13,9 +13,12 @@ namespace Clavia\Application\Clients\Registration;
 
 use Clavia\Domain\Client\BackChannelLogout;
 use Clavia\Domain\Client\ClientAuthMethod;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\ResponseType;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\Url;
 
 /**
@@ -42,6 +45,10 @@ final readonly class ClientMetadata
         public array $postLogoutRedirectUris,
         public ?BackChannelLogout $backChannelLogout,
         public bool $requireDpop,
+        public ?ClientJwks $jwks = null,
+        public ?JwksUri $jwksUri = null,
+        public ?RequestObjectAlgorithm $requestObjectAlgorithm = null,
+        public bool $requireSignedRequestObject = false,
     ) {
     }
 }

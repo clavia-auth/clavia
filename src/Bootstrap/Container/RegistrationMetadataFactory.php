@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Clients\Registration\RegistrationMetadata;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Psr\Container\ContainerInterface;
 
 final class RegistrationMetadataFactory
@@ -22,6 +23,9 @@ final class RegistrationMetadataFactory
         /** @var BackChannelLogoutRegistration $backChannel */
         $backChannel = $container->get(BackChannelLogoutRegistration::class);
 
-        return new RegistrationMetadata($backChannel);
+        /** @var KeySetUrlRegistration $keySetUrls */
+        $keySetUrls = $container->get(KeySetUrlRegistration::class);
+
+        return new RegistrationMetadata($backChannel, $keySetUrls);
     }
 }
