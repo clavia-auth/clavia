@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Adapter\Secondary\IdentityProvider;
 
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\IdentityProvider\HttpOidcDiscovery;
+use Clavia\Adapter\Secondary\IdentityProvider\ProviderHttp;
 use Clavia\Application\Port\DiscoveryFailed;
 use ClaviaTest\Support\Fake\FakeHttpClient;
 use ClaviaTest\Support\Fake\FakeOpenIdProvider;
@@ -127,6 +128,17 @@ final class HttpOidcDiscoveryTest extends TestCase
             'answered 404',
         ];
         yield 'not JSON' => [static fn (): ResponseInterface => new HtmlResponse('<html>'), 'is not JSON'];
+        // Bounded on the wire (BoundedBody): declared too long, or longer than the bound once read.
+        yield 'declared too large' => [
+            static fn (): ResponseInterface => new JsonResponse([], headers: [
+                'Content-Length' => (string) (ProviderHttp::MAX_BYTES + 1),
+            ]),
+            'answered over 262144 bytes',
+        ];
+        yield 'too large' => [
+            static fn (): ResponseInterface => new HtmlResponse(str_repeat(' ', ProviderHttp::MAX_BYTES + 1)),
+            'answered over 262144 bytes',
+        ];
     }
 
     private function discovery(): HttpOidcDiscovery

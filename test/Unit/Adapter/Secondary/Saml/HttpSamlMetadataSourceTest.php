@@ -60,6 +60,10 @@ final class HttpSamlMetadataSourceTest extends TestCase
                 new TextResponse('gone', StatusCodeInterface::STATUS_NOT_FOUND),
                 new TextResponse('moved', StatusCodeInterface::STATUS_FOUND),
                 new TextResponse(str_repeat('x', SimpleSamlServiceProvider::MAX_METADATA_BYTES + 1)),
+                // Refused unread (BoundedBody): the length declared is over the bound.
+                new TextResponse('<md/>', headers: [
+                    'Content-Length' => (string) (SimpleSamlServiceProvider::MAX_METADATA_BYTES + 1),
+                ]),
             ] as $response
         ) {
             try {

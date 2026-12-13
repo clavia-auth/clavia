@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\IdentityProvider;
 
+use Clavia\Adapter\Secondary\Http\BoundedBody;
 use Clavia\Application\Port\IdentityProviderFailed;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
@@ -35,6 +36,13 @@ final readonly class ProviderHttp
 {
     /** GitHub's API refuses requests without one (it names the caller to the provider's operators). */
     public const string USER_AGENT = 'Clavia';
+
+    /**
+     * The most a provider's answer may be: a discovery document, a key set (with its certificate chains), a
+     * token or userinfo answer. Far beyond what any provider sends, small enough to bound what a broken or
+     * hostile one can push into memory ({@see BoundedBody}).
+     */
+    public const int MAX_BYTES = 262_144;
 
     public function __construct(
         private ClientInterface $client,
@@ -137,9 +145,14 @@ final readonly class ProviderHttp
             $this->fail($provider, sprintf('%s answered %d.', $endpoint, $status));
         }
 
+        $body = BoundedBody::read($response, self::MAX_BYTES);
+        if ($body === null) {
+            $this->fail($provider, sprintf('%s answered over %d bytes.', $endpoint, self::MAX_BYTES));
+        }
+
         try {
             /** @var mixed $decoded */
-            $decoded = json_decode((string) $response->getBody(), true, 32, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             $this->fail($provider, sprintf('%s did not answer JSON.', $endpoint));
         }

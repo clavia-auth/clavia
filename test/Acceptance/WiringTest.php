@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Application\Port\WebhookSender;
+use Clavia\Adapter\Secondary\Http\HttpWebhookSender;
 use Clavia\Adapter\Secondary\Authorization\NoDecisionEngine;
 use Clavia\Adapter\Secondary\Authorization\OpenFgaDecisionEngine;
 use Clavia\Application\Metrics\CountingMailer;
@@ -28,7 +30,6 @@ use Clavia\Application\Port\SchemaMigrator;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Bootstrap\ConfigProvider;
-use Clavia\Bootstrap\Container\BoundedDownloadHttpClientFactory;
 use Clavia\Bootstrap\Container\HttpClientFactory;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
@@ -40,6 +41,8 @@ use ClaviaTest\Support\AcceptanceTestCase;
 use DateTimeImmutable;
 use Fig\Http\Message\StatusCodeInterface;
 use GuzzleHttp\Client;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\HandlerStack;
 use GuzzleHttp\RequestOptions;
 use Laminas\ServiceManager\Exception\ServiceNotCreatedException;
 use Psr\Http\Client\ClientInterface;
@@ -167,17 +170,44 @@ final class WiringTest extends AcceptanceTestCase
         self::assertSame(HttpClientFactory::TIMEOUT, $client->getConfig(RequestOptions::TIMEOUT));
         self::assertSame(HttpClientFactory::CONNECT_TIMEOUT, $client->getConfig(RequestOptions::CONNECT_TIMEOUT));
         self::assertFalse($client->getConfig(RequestOptions::ALLOW_REDIRECTS));
+        self::assertPinnedAndBounded($client);
     }
 
-    /** A bounded download streams, so its caller's size bound holds on the wire too (a client's key set). */
-    public function testABoundedDownloadStreamsWithTheSharedClientsBounds(): void
+    /** The webhook sender's own client is held to the same: pinned, cURL, bounded. */
+    public function testTheWebhookSendersClientIsPinnedAndBoundedToo(): void
     {
-        $client = $this->container()->get(BoundedDownloadHttpClientFactory::SERVICE);
+        $sender = $this->container()->get(WebhookSender::class);
+        self::assertInstanceOf(HttpWebhookSender::class, $sender);
+        $client = (new \ReflectionProperty(HttpWebhookSender::class, 'http'))->getValue($sender);
 
         self::assertInstanceOf(Client::class, $client);
-        self::assertTrue($client->getConfig(RequestOptions::STREAM));
-        self::assertSame(HttpClientFactory::TIMEOUT, $client->getConfig(RequestOptions::TIMEOUT));
-        self::assertFalse($client->getConfig(RequestOptions::ALLOW_REDIRECTS));
+        self::assertPinnedAndBounded($client);
+    }
+
+    /**
+     * Pinning is cURL's (`CURLOPT_RESOLVE`): the transport is named cURL, and nothing streams, since Guzzle
+     * would hand a streaming request to its PHP-stream handler, which ignores the pinning and resolves the
+     * name again (#390). What cURL downloads is bounded instead.
+     */
+    private static function assertPinnedAndBounded(Client $client): void
+    {
+        self::assertNotTrue($client->getConfig(RequestOptions::STREAM));
+        self::assertFalse($client->getConfig(RequestOptions::DECODE_CONTENT), 'A compressed bomb is never expanded.');
+        $stack = $client->getConfig('handler');
+        self::assertInstanceOf(HandlerStack::class, $stack);
+        // The transport the stack ends in, and the middleware before it, as Guzzle keeps them.
+        $handler = (new \ReflectionProperty(HandlerStack::class, 'handler'))->getValue($stack);
+        self::assertInstanceOf(CurlHandler::class, $handler, 'cURL, named: never chosen, never a stream handler.');
+        /** @var list<array{0: callable, 1: string|null}> $middleware */
+        $middleware = (new \ReflectionProperty(HandlerStack::class, 'stack'))->getValue($stack);
+        self::assertContains('pin-checked-addresses', array_column($middleware, 1));
+        /** @var mixed $progress */
+        $progress = $client->getConfig(RequestOptions::PROGRESS);
+        self::assertIsCallable($progress);
+        // The transfer is aborted once the declared or downloaded size passes the bound.
+        self::assertTrue($progress(HttpClientFactory::MAX_DOWNLOAD_BYTES + 1, 0));
+        self::assertTrue($progress(0, HttpClientFactory::MAX_DOWNLOAD_BYTES + 1));
+        self::assertFalse($progress(0, 1024));
     }
 
     public function testAProviderIsOfferedOnlyWithBothHalvesOfItsCredentials(): void

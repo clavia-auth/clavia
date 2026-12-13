@@ -219,8 +219,10 @@ What the slices settled differently from the sections above, so the code and thi
   endpoint for the run.
 - **A timeout is a `connection` failure**: PSR-18 does not tell a timeout from a refusal without a
   vendor's exception, and the category tells an operator the same thing either way.
-- **The answer is never downloaded** rather than read up to 1 KiB: the sender's client is built with
-  `stream`, and the body is closed unread.
+- **The answer is never read** rather than read up to 1 KiB: the body is closed unread, and the client
+  downloads at most `HttpClientFactory::MAX_DOWNLOAD_BYTES` of it. (Amended in #390: the client was built with
+  `stream`, which Guzzle serves with its PHP-stream handler, which cannot pin the checked addresses and
+  refuses the pinning outright; it is now cURL, pinned, with the transfer aborted past the bound.)
 - **The test event is the audit event `webhook.tested`**, past tense like every other type, not
   `webhook.test`: asking for a test is itself recorded (who asked, of which endpoint), and the outbox
   sends that event to its target alone. A delivery therefore always has an audit event; there is no
