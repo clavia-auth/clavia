@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2\RequestObject;
 
-use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -57,7 +57,7 @@ final class ReadRequestObjectTest extends TestCase
     private FrozenClock $clock;
     private InMemoryClientKeySets $keySets;
     private FakeRequestObjectDecrypter $decrypter;
-    private LoginThrottle $throttle;
+    private RequestObjectThrottle $throttle;
     private ReadRequestObject $read;
 
     #[\Override]
@@ -67,7 +67,7 @@ final class ReadRequestObjectTest extends TestCase
         $this->verifier = new FakeRequestObjectVerifier(new RequestObjectClaims(self::claims($this->clock->now())));
         $this->keySets = new InMemoryClientKeySets($this->clock);
         $this->decrypter = new FakeRequestObjectDecrypter('inner.signed.object');
-        $this->throttle = new LoginThrottle(new InMemoryAttemptCounter($this->clock), 3, 900);
+        $this->throttle = new RequestObjectThrottle(new InMemoryAttemptCounter($this->clock), 3, 900);
         $this->read = $this->reader();
     }
 
@@ -208,10 +208,38 @@ final class ReadRequestObjectTest extends TestCase
         $this->assertRefused(RequestObjectRefusal::Decryption, self::outer(['request' => self::JWE]), self::client());
 
         self::assertSame([], $this->verifier->objects, 'Nothing reaches the verifier.');
-        self::assertFalse($this->throttle->isAddressThrottled(self::ADDRESS));
-        $this->throttle->recordAddressFailure(self::ADDRESS);
-        $this->throttle->recordAddressFailure(self::ADDRESS);
-        self::assertTrue($this->throttle->isAddressThrottled(self::ADDRESS), 'The refusal counted once.');
+        self::assertFalse($this->throttle->isThrottled(self::ADDRESS));
+        $this->throttle->recordFailure(self::ADDRESS);
+        $this->throttle->recordFailure(self::ADDRESS);
+        self::assertTrue($this->throttle->isThrottled(self::ADDRESS), 'The refusal counted once.');
+    }
+
+    /** Anybody can encrypt a badly signed object to the public key: that refusal costs a key operation too. */
+    public function testAnOpenedObjectThatDoesNotStandCountsAgainstTheAddress(): void
+    {
+        $this->verifier->answer(RequestObjectRefusal::BadSignature);
+
+        foreach (range(1, 3) as $attempt) {
+            $this->assertRefused(
+                RequestObjectRefusal::BadSignature,
+                self::outer(['request' => self::JWE]),
+                self::client(),
+            );
+        }
+
+        self::assertTrue($this->throttle->isThrottled(self::ADDRESS));
+    }
+
+    /** A signed object costs no key operation, and is never counted. */
+    public function testASignedObjectThatDoesNotStandIsNotCounted(): void
+    {
+        $this->verifier->answer(RequestObjectRefusal::BadSignature);
+
+        foreach (range(1, 3) as $attempt) {
+            $this->assertRefused(RequestObjectRefusal::BadSignature, self::outer(), self::client());
+        }
+
+        self::assertFalse($this->throttle->isThrottled(self::ADDRESS));
     }
 
     public function testAJweHoldingNoSignedObjectIsRefusedAsUnsigned(): void
@@ -226,7 +254,7 @@ final class ReadRequestObjectTest extends TestCase
     public function testAJweFromAThrottledAddressIsNotOpened(): void
     {
         foreach (range(1, 3) as $failure) {
-            $this->throttle->recordAddressFailure(self::ADDRESS);
+            $this->throttle->recordFailure(self::ADDRESS);
         }
 
         $this->assertRefused(RequestObjectRefusal::Throttled, self::outer(['request' => self::JWE]), self::client());

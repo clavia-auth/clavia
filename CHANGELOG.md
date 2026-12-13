@@ -25,8 +25,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   server reads it. `RSA-OAEP-256` with `A256GCM`, `A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`, named by discovery
   (`request_object_encryption_alg_values_supported`, `request_object_encryption_enc_values_supported`); never
   `RSA1_5`, `dir` or `zip`. It must be signed inside, and is then read as a signed object. Every failure is one
-  `invalid_request_object`; one that does not decrypt counts against the address in the sign-in throttle
-  (`CLAVIA_LOGIN_MAX_ATTEMPTS`), past which an address's encrypted objects are refused unread. `seed-dev` makes the
+  `invalid_request_object`; one refused once opened counts against the address, on a counter of its own as strict as
+  the sign-in's (`CLAVIA_LOGIN_MAX_ATTEMPTS`), past which an address's encrypted objects are refused unread. `seed-dev` makes the
   encryption keys too. The guide *Getting a token* says how to encrypt one.
 
 ## [0.12.0] - 2026-12-13

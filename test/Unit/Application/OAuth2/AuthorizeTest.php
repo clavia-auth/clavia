@@ -30,7 +30,6 @@ use Clavia\Application\Authentication\Mfa\BeginStepUp;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
-use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\OAuth2\Authorize\AuthorizationOutcome;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequest;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
@@ -42,6 +41,7 @@ use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Domain\Authentication\AuthenticationMethod;
@@ -160,7 +160,7 @@ final class AuthorizeTest extends TestCase
                 'https://auth.clavia.test',
                 new InMemoryClientKeySets(new FrozenClock()),
                 new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
-                new LoginThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
+                new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
         );
@@ -484,7 +484,7 @@ final class AuthorizeTest extends TestCase
                 'https://auth.clavia.test',
                 new InMemoryClientKeySets(new FrozenClock()),
                 new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
-                new LoginThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
+                new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
         );

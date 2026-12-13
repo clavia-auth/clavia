@@ -586,13 +586,16 @@ twice; `RequestObjectClaims::check()` the claims. The object's parameters alone 
 §6.3), and the pushed request is `signed`, kept when it is pushed again. Every refusal is one
 `invalid_request_object` (the reason logged). **An encrypted object** (a JWE, RFC 9101 §6.1,
 docs/design/encrypted-request-objects.md §5.2, #397) is opened first, by the same door: once the client is known,
-an address past the sign-in throttle (`LoginThrottle::isAddressThrottled()`) is refused it unread (`throttled`);
+an address past `RequestObjectThrottle` (a counter of its own, never the sign-in's, which a page making its visitors
+send forged objects by value would otherwise lock out; as strict as `CLAVIA_LOGIN_MAX_ATTEMPTS`) is refused it unread
+(`throttled`);
 otherwise `RequestObjectDecrypter` (`JoseRequestObjectDecrypter`: `alg` `RSA-OAEP-256`; `enc` `A256GCM`,
 `A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`, web-token's content encryption; the `kid` of an encryption key
 that still decrypts, a retired one within its grace included; no `zip`, no `crit`, no member twice) checks the
 header before the one key operation (`EncryptionKeys::decryptKey()`), carries on with a random content key when it
-does not unwrap (RFC 7516 §11.5), and the payload must be a compact JWS (`unsigned`); a failure is `decryption`,
-counted against the address. What it holds is then read as a signed object: encryption never stands in for a
+does not unwrap (RFC 7516 §11.5), and the payload must be a compact JWS (`unsigned`); a failure is `decryption`.
+Every refusal once a JWE is opened counts against the address, the signed object's own included (anybody can encrypt
+a badly signed object to the public key). What it holds is then read as a signed object: encryption never stands in for a
 signature, so a client required to sign may send it encrypted. The authorization endpoint
 reads an object by value through the same door (step 0 above). A client with
 `require_signed_request_object` (RFC 9101 §10.5, needs keys) is refused anything unsigned at PAR

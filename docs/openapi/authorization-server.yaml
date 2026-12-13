@@ -203,8 +203,8 @@ paths:
         `request_object_encryption_enc_values_supported`, that key's `kid`, and no `zip`; `cty: JWT` may be
         added. A key the JWKS no longer lists is still read for a week after it left it
         (`CLAVIA_ENCRYPTION_KEY_GRACE_DAYS`). Anything wrong with it, a payload that is not signed included, is
-        `invalid_request_object`, the one description; an address that keeps sending ones that do not decrypt
-        is refused them for a while, past the sign-in throttle's limit.
+        `invalid_request_object`, the one description; an address that keeps sending ones that do not stand is
+        refused them for a while.
       security:
         - clientSecretBasic: []
         - {}

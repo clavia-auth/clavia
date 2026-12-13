@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\RequestObject;
 
-use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\RequestObjectDecrypter;
@@ -32,9 +31,10 @@ use Clavia\Domain\Shared\Clock;
  *
  * An object encrypted to this server (a JWE, RFC 9101 §6.1; docs/design/encrypted-request-objects.md §5.2) is opened
  * first, and what it holds is the signed object from then on. Anybody can send one, and opening it costs a private-key
- * operation, so the client is already known and the address not past the sign-in throttle ({@see LoginThrottle}) when
- * it is opened, and a failure counts against the address: a forger gets a header check, or at most one key operation
- * per failure the throttle allows.
+ * operation, so the client is already known and the address not past {@see RequestObjectThrottle} when it is opened,
+ * and every refusal once it is opened counts against the address, the signed object's own included: anybody can
+ * encrypt a badly signed object to the public key. A forger gets a header check, or at most one key operation per
+ * failure the throttle allows.
  *
  * The object is verified with the keys of the client the request is sent under, by the algorithm the
  * client pinned or any accepted one, then its claims are held to {@see RequestObjectClaims}. The keys are
@@ -58,12 +58,12 @@ final readonly class ReadRequestObject
         private string $issuer,
         private ClientKeySets $keySets,
         private RequestObjectDecrypter $decrypter,
-        private LoginThrottle $throttle,
+        private RequestObjectThrottle $throttle,
     ) {
     }
 
     /**
-     * @param string $clientAddress Where the request came from, which a JWE that does not open counts against.
+     * @param string $clientAddress Where the request came from, which a JWE that does not stand counts against.
      *
      * @throws OAuth2Error `invalid_request` for a request object sent twice or beside a `request_uri`;
      *                     `invalid_request_object` for an object that does not stand.
@@ -77,9 +77,28 @@ final readonly class ReadRequestObject
         if (strlen($object) > self::MAX_BYTES) {
             throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Malformed->value);
         }
-        if (substr_count($object, '.') === 4) {
-            $object = $this->opened($object, $clientAddress);
+        if (substr_count($object, '.') !== 4) {
+            return $this->read($object, $client);
         }
+        if ($this->throttle->isThrottled($clientAddress)) {
+            throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Throttled->value);
+        }
+        try {
+            return $this->read($this->opened($object), $client);
+        } catch (OAuth2Error $refused) {
+            $this->throttle->recordFailure($clientAddress);
+
+            throw $refused;
+        }
+    }
+
+    /**
+     * The parameters of a signed object.
+     *
+     * @throws OAuth2Error `invalid_request_object` for an object that does not stand.
+     */
+    private function read(string $object, Client $client): RequestParameters
+    {
         $allowed = $client->requestObjectAlgorithm === null
             ? RequestObjectAlgorithm::cases()
             : [$client->requestObjectAlgorithm];
@@ -105,17 +124,12 @@ final readonly class ReadRequestObject
     /**
      * The signed object a JWE holds.
      *
-     * @throws OAuth2Error `invalid_request_object` when the address is past the throttle, or the JWE does not open.
+     * @throws OAuth2Error `invalid_request_object` when the JWE does not open.
      */
-    private function opened(string $jwe, string $clientAddress): string
+    private function opened(string $jwe): string
     {
-        if ($this->throttle->isAddressThrottled($clientAddress)) {
-            throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Throttled->value);
-        }
         $opened = $this->decrypter->decrypt($jwe, EncryptionAlgorithm::cases(), ContentEncryption::cases());
         if ($opened instanceof RequestObjectRefusal) {
-            $this->throttle->recordAddressFailure($clientAddress);
-
             throw OAuth2Error::invalidRequestObject($opened->value);
         }
 

@@ -196,6 +196,15 @@ final class EncryptedRequestObjectTest extends AcceptanceTestCase
             'request' => $this->signer->sign($this->claims($this->makePkcePair()[1])),
         ]);
         self::assertSame(StatusCodeInterface::STATUS_CREATED, $signed->getStatusCode(), (string) $signed->getBody());
+
+        // A counter of its own: a hostile page making its visitors send forged objects never locks them out of
+        // signing in.
+        $this->user();
+        self::assertSame(
+            StatusCodeInterface::STATUS_SEE_OTHER,
+            $this->submitLogin()->getStatusCode(),
+            'The person still signs in with a password.',
+        );
     }
 
     private function assertInvalidRequestObject(ResponseInterface $response, string $reason): void

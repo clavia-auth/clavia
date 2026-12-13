@@ -13,8 +13,9 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Signing\Jose\JoseRequestObjectDecrypter;
 use Clavia\Adapter\Secondary\Signing\Jose\JoseRequestObjectVerifier;
-use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
+use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Configuration\Settings;
@@ -24,7 +25,8 @@ use Psr\Container\ContainerInterface;
 /**
  * The request object reader on its adapters: `web-token/jwt-library` for the signature and the content of an
  * encrypted object, this server's encryption keys for its content key, this server's issuer for the audience an
- * object must name, the key sets clients publish, and the sign-in throttle a forged encrypted object counts against.
+ * object must name, the key sets clients publish, and the throttle a forged encrypted object counts against, as
+ * strict as the sign-in's.
  */
 final class ReadRequestObjectFactory
 {
@@ -40,8 +42,11 @@ final class ReadRequestObjectFactory
 
         /** @var EncryptionKeys $encryptionKeys */
         $encryptionKeys = $container->get(EncryptionKeys::class);
-        /** @var LoginThrottle $throttle */
-        $throttle = $container->get(LoginThrottle::class);
+        /** @var AttemptCounter $counter */
+        $counter = $container->get(AttemptCounter::class);
+        $maxFailures = $settings->loginMaxAttempts;
+        $window = $settings->loginAttemptWindow;
+        assert($maxFailures > 0 && $window > 0);
 
         return new ReadRequestObject(
             new JoseRequestObjectVerifier(),
@@ -49,7 +54,7 @@ final class ReadRequestObjectFactory
             $settings->issuer(),
             $keySets,
             new JoseRequestObjectDecrypter($encryptionKeys),
-            $throttle,
+            new RequestObjectThrottle($counter, $maxFailures, $window),
         );
     }
 }
