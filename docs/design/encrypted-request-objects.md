@@ -1,6 +1,6 @@
 # Design: encrypted request objects (JWE)
 
-**Status:** agreed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#380 ·
+**Status:** built · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#380 ·
 **Specifications:** RFC 9101 §6.1 (encrypted request objects), RFC 7516 (JWE), RFC 7518 §4.3 (RSA-OAEP), §5.2, §5.3
 (content encryption), RFC 7517 §4.2 (`use: enc`), RFC 8725 §3.1 and §3.11, OpenID Connect Core §6.1 and Discovery §3,
 OpenID Connect Dynamic Client Registration §2 (`request_object_encryption_alg`, `request_object_encryption_enc`)
@@ -87,8 +87,9 @@ form, an alias refused (exit 78), no provider called. With `postgres` they are r
   `web-token/jwt-library`'s content decryption with the key unwrapping done by the port below.
 - Port `EncryptionKeys` (the signing side is `TokenSigner`): `publicKeys()` for the JWKS, and `decryptKey(string $kid,
   string $encryptedKey): string`, RSA-OAEP-256, `DecryptionFailed` whatever went wrong. `PostgresEncryptionKeys` is the
-  one class that opens an encryption key's private half; `NoEncryptionKeys` stands for a remote backend until #396,
-  where the KMS decrypts through the decryption keys SAML has, `Saml\Remote\*DecryptionKey`, generalised out of `Saml`.
+  one class that opens an encryption key's private half; with a KMS, `RemoteEncryptionKeys` has the provider decrypt
+  through the decryption keys SAML has, `RemoteDecryptionKey` and its three, generalised out of `Saml` into
+  `Signing\Remote` (#396); a KMS deployment naming no key has `NoEncryptionKeys`.
   Port `EncryptionKeyStore` makes, locks, saves and lists them (`postgres` only), as `SigningKeyStore` does.
 - `ReadRequestObject`, step 2: a five-part object is decrypted first (`RequestObjectDecrypter`, with the client's
   pins), counted in the throttle on failure, then its payload is the signed object read as today.
@@ -228,3 +229,9 @@ visitor's browser send, so sharing the counter would let a hostile page lock its
 refusal once a JWE is opened counts, the signed object's own included, since anybody can encrypt a badly signed
 object to the public key. And `seed-dev` makes the encryption keys
 as it makes a signing key, so a development server and the end-to-end stack read a JWE.
+
+Slice 2 (#396) takes the remote keys from the signing backend's provider, a built-in KMS only (a backend of the
+operator's own keeps no encryption key), and `CLAVIA_ENCRYPTION_KEY_REF` is optional there: unset, nothing is
+published, as before. A provider that cannot be read takes the encryption keys out of the JWKS and leaves the signing
+keys, so a KMS outage on one key never stops tokens verifying. The keys' public halves are cached by reference beside
+the signing keys' (`PublicKeyCache`), and `OaepDigest` moved out of the SAML port, as the decryption keys did.

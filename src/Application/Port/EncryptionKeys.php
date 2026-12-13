@@ -25,6 +25,8 @@ interface EncryptionKeys
      * The keys clients encrypt to, for the JWKS: the active key, then the next one. Never a retired key.
      *
      * @return list<EncryptionJwk>
+     *
+     * @throws DecryptionFailed When a key held at a provider cannot be read.
      */
     public function publicKeys(): array;
 

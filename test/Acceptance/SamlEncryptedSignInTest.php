@@ -13,7 +13,7 @@ namespace ClaviaTest\Acceptance;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Saml\Postgres\PostgresServiceProviderKeyStore;
-use Clavia\Adapter\Secondary\Saml\Remote\AwsKmsDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\AwsKmsDecryptionKey;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
 use Clavia\Adapter\Secondary\Signing\Remote\Aws\AwsKmsKey;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;

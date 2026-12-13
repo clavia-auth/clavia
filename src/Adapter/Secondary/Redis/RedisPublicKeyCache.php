@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Secondary\Redis;
 
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
+use Clavia\Domain\Oidc\EncryptionJwk;
 use Clavia\Domain\Oidc\PublicJwk;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\Digest;
@@ -19,7 +20,8 @@ use Clavia\Domain\Shared\InvalidValue;
 use JsonException;
 
 /**
- * Remote signing keys' public halves in Redis, under `signing-public-key:<digest>` — of the
+ * Remote signing keys' public halves in Redis, under `signing-public-key:<digest>` (encryption keys' under
+ * `encryption-public-key:<digest>`) — of the
  * algorithm and the reference, which names an account, a project or a vault and is
  * nobody's business in a key listing.
  *
@@ -32,6 +34,8 @@ final readonly class RedisPublicKeyCache implements PublicKeyCache
     public const int TTL = 86_400;
 
     private const string PREFIX = 'signing-public-key';
+
+    private const string ENCRYPTION_PREFIX = 'encryption-public-key';
 
     public function __construct(private RedisConnection $redis)
     {
@@ -64,6 +68,40 @@ final readonly class RedisPublicKeyCache implements PublicKeyCache
             self::TTL,
             json_encode($key->toArray(), JSON_THROW_ON_ERROR),
         );
+    }
+
+    #[\Override]
+    public function encryptionKey(string $reference): ?EncryptionJwk
+    {
+        /** @var mixed $stored */
+        $stored = $this->redis->client()->get(self::encryptionKeyOf($reference));
+        if (! is_string($stored)) {
+            return null;
+        }
+
+        try {
+            /** @var mixed $jwk */
+            $jwk = json_decode($stored, true, 4, JSON_THROW_ON_ERROR);
+
+            return is_array($jwk) ? EncryptionJwk::fromArray($jwk) : null;
+        } catch (JsonException | InvalidValue) {
+            return null;
+        }
+    }
+
+    #[\Override]
+    public function putEncryptionKey(string $reference, EncryptionJwk $key): void
+    {
+        $this->redis->client()->setex(
+            self::encryptionKeyOf($reference),
+            self::TTL,
+            json_encode($key->toArray(), JSON_THROW_ON_ERROR),
+        );
+    }
+
+    private static function encryptionKeyOf(string $reference): string
+    {
+        return Keys::forIdentifier(self::ENCRYPTION_PREFIX, Digest::of($reference)->toString());
     }
 
     private static function key(string $reference, SigningAlgorithm $algorithm): string

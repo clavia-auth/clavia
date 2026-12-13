@@ -20,8 +20,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   signing keys, a retired key decrypting for `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` (1–90, 7) after it leaves the JWKS.
   `bin/clavia encryption-keys:generate [--next]`, `encryption-keys:rotate`, `encryption-keys:list`, and the Management
   API's `GET /api/v1/encryption-keys`, `POST …/rotate` and `POST …/next` (`read:signing_keys`, `create:signing_keys`;
-  `409` with a remote backend, which publishes none until #396). Recorded as `encryption_key.created` and
-  `encryption_key.rotated`. The `postgres` backend only, sealed with `CLAVIA_SECRET_ENCRYPTION_KEY`.
+  `409` with a remote backend). Recorded as `encryption_key.created` and `encryption_key.rotated`. With `postgres`,
+  sealed with `CLAVIA_SECRET_ENCRYPTION_KEY`.
+- **Encryption keys in a KMS** (#396): with `aws-kms`, `gcp-kms` or `azure-key-vault`, `CLAVIA_ENCRYPTION_KEY_REF`
+  names an RSA key of the same provider made to decrypt with OAEP over SHA-256, and `CLAVIA_ENCRYPTION_NEXT_KEY_REF`
+  and `CLAVIA_ENCRYPTION_RETIRED_KEY_REFS` its rotation; each is held to the provider's form at boot (an alias stops
+  the server). The key never leaves the provider, which decrypts one content key at a time. Unset, a KMS deployment
+  publishes no encryption key, as before. `docs/PRODUCTION.md` lists what each provider's key needs.
 - **Encrypted request objects** (#397, RFC 9101 §6.1): a client may encrypt its signed request object to one of
   those keys and send it as `request`, pushed to `/oauth2/par` or by value to `/oauth2/authorize`, so that only this
   server reads it. `RSA-OAEP-256` with `A256GCM`, `A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`, named by discovery

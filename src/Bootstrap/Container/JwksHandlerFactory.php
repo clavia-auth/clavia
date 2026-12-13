@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Http\Oidc\JwksHandler;
 use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 
 final class JwksHandlerFactory
 {
@@ -26,6 +27,9 @@ final class JwksHandlerFactory
         /** @var PublishEncryptionKeys $encryption */
         $encryption = $container->get(PublishEncryptionKeys::class);
 
-        return new JwksHandler($publish, $encryption);
+        /** @var LoggerInterface $logger */
+        $logger = $container->get(LoggerInterface::class);
+
+        return new JwksHandler($publish, $encryption, $logger);
     }
 }

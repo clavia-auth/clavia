@@ -9,17 +9,16 @@
 
 declare(strict_types=1);
 
-namespace Clavia\Adapter\Secondary\Saml\Remote;
+namespace Clavia\Adapter\Secondary\Signing\Remote;
 
 use Aws\Exception\AwsException;
 use Aws\Exception\CredentialsException;
 use Aws\Kms\KmsClient;
 use Aws\Result;
 use Clavia\Adapter\Secondary\Signing\Remote\Aws\AwsKmsKey;
-use Clavia\Adapter\Secondary\Signing\Remote\InvalidKeyReference;
 use Clavia\Adapter\Secondary\Signing\X509\RsaPublicKey;
 use Clavia\Application\Port\DecryptionFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Closure;
 
 /**

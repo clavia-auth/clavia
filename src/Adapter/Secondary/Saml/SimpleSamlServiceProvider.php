@@ -14,7 +14,7 @@ namespace Clavia\Adapter\Secondary\Saml;
 use Clavia\Application\Port\Saml\AuthnRequestDetails;
 use Clavia\Application\Port\Saml\ExpectedResponse;
 use Clavia\Application\Port\Saml\IdentityProviderMetadata;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\SamlIdentity;
 use Clavia\Application\Port\Saml\SamlRefusal;
 use Clavia\Application\Port\Saml\SamlRefused;

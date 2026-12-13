@@ -46,6 +46,7 @@ final readonly class Settings
      *
      * @param list<non-empty-string> $trustedProxies
      * @param list<string> $signingRetiredKeyRefs
+     * @param list<string> $encryptionRetiredKeyRefs
      * @param list<string> $samlRetiredEncryptionKeyRefs
      * @param list<string> $scopesSupported
      * @param list<non-empty-string> $languages
@@ -113,6 +114,25 @@ final readonly class Settings
          */
         #[Range(min: 1, max: 90)]
         public int $encryptionKeyGraceDays = 7,
+        /**
+         * With a KMS signing backend, the key clients encrypt request objects to
+         * (docs/design/encrypted-request-objects.md §3): an RSA key of the same provider made to decrypt with
+         * RSA-OAEP over SHA-256, never leaving it. One key version, never an alias, as for signing. Unset, a KMS
+         * deployment publishes no encryption key. Refused with `postgres`, which makes its own
+         * (`clavia encryption-keys:generate`).
+         */
+        public ?string $encryptionKeyRef = null,
+        /**
+         * The next encryption key of the same provider: published beside the active one, so a client may encrypt
+         * to it before the operator promotes it by making it `CLAVIA_ENCRYPTION_KEY_REF`. Needs an active key.
+         */
+        public ?string $encryptionNextKeyRef = null,
+        /**
+         * Encryption keys of the same provider that are published no more and still decrypt, for a request a
+         * client encrypted to a JWKS it had cached: listed for the grace the operator chooses (a week, as
+         * `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` keeps the postgres backend's), then removed.
+         */
+        public array $encryptionRetiredKeyRefs = [],
         /** JWS algorithm for issued tokens. RS256 is mandatory-to-implement for OIDC. */
         public string $signingAlgorithm = 'RS256',
         /** Region for the AWS KMS backend. Falls through to the AWS resolution chain when unset. */

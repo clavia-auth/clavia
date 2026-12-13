@@ -15,7 +15,7 @@ use Clavia\Application\Connection\Saml\GenerateServiceProviderKeys;
 use Clavia\Application\Connection\Saml\RotateServiceProviderKeys;
 use Clavia\Application\Connection\Saml\RotationStep;
 use Clavia\Application\Connection\Saml\ServiceProviderKeysExist;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysGenerated;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysRotated;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeyStatus;

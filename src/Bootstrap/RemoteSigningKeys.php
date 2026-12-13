@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap;
 
 use Aws\Kms\KmsClient;
-use Clavia\Adapter\Secondary\Saml\Remote\AwsKmsDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\AzureKeyVaultDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\GcpKmsDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\AwsKmsDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\AzureKeyVaultDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\GcpKmsDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\AccessTokens;
 use Clavia\Adapter\Secondary\Signing\Remote\Aws\AwsKmsKey;
 use Clavia\Adapter\Secondary\Signing\Remote\Azure\AzureKeyVaultKey;

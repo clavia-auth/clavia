@@ -12,12 +12,12 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Adapter\Secondary\Saml;
 
 use Aws\CommandInterface;
-use Clavia\Adapter\Secondary\Saml\Remote\AwsKmsDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\AwsKmsDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\Aws\AwsKmsKey;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
 use Clavia\Application\Port\DecryptionFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use ClaviaTest\Support\Contract\ServiceProviderKeysContract;
 use ClaviaTest\Support\Fake\FakeKms;
 use ClaviaTest\Support\Fake\LocalHsm;

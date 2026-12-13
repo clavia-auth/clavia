@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-namespace Clavia\Application\Port\Saml;
+namespace Clavia\Application\Port;
 
 /**
  * The digest of RSA-OAEP key transport (RFC 8017 §7.1): SHA-1 for XML Encryption's `rsa-oaep-mgf1p`

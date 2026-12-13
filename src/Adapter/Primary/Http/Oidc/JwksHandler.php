@@ -14,11 +14,13 @@ namespace Clavia\Adapter\Primary\Http\Oidc;
 use Clavia\Application\Oidc\Keys\PublishedSigningKey;
 use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
+use Clavia\Application\Port\DecryptionFailed;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * The JWK Set relying parties verify this server's tokens with (RFC 7517 §5), at the
@@ -37,6 +39,7 @@ final readonly class JwksHandler implements RequestHandlerInterface
     public function __construct(
         private PublishSigningKeys $publish,
         private PublishEncryptionKeys $encryption,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -53,8 +56,16 @@ final readonly class JwksHandler implements RequestHandlerInterface
             ];
         }, ($this->publish)());
         // After the signing keys, the keys clients encrypt request objects to (`use: enc`, RFC 7517 §4.2).
-        foreach (($this->encryption)() as $key) {
-            $keys[] = $key->toArray();
+        try {
+            foreach (($this->encryption)() as $key) {
+                $keys[] = $key->toArray();
+            }
+        } catch (DecryptionFailed $unavailable) {
+            // A KMS that cannot be read takes the encryption keys out, never the signing keys: clients then encrypt
+            // nothing, and tokens still verify.
+            $this->logger->warning('The JWKS is served without its encryption keys: {reason}', [
+                'reason' => $unavailable->getMessage(),
+            ]);
         }
 
         return new JsonResponse(

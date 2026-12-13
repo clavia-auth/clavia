@@ -14,7 +14,7 @@ namespace ClaviaTest\Support\Fake;
 use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
 use Clavia\Application\Port\DecryptionFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\Saml\ServiceProviderKeyStore;
 use Clavia\Application\Port\SigningFailed;
