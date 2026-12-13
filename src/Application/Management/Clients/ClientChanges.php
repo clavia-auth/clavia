@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\Clients;
 
 use Clavia\Domain\Claims\ClaimMappings;
+use Clavia\Domain\Client\ClientJwks;
 
 /**
  * Changes to a client's registration; null leaves a field alone. The type is not among
@@ -30,6 +31,10 @@ final readonly class ClientChanges
      *                                                       gives the pages this server's colour back.
      * @param bool              $changesInitiateLoginUri     Whether `$initiateLoginUri` is a change — null then
      *                                                       clears it — or absent.
+     * @param bool              $changesJwks                 Whether `$jwks` is a change — null then removes the
+     *                                                       keys — or absent.
+     * @param bool              $changesRequestObjectSigningAlg Whether `$requestObjectSigningAlg` is a change —
+     *                                                       null then allows any algorithm the keys suit.
      */
     public function __construct(
         public ?string $name = null,
@@ -50,6 +55,11 @@ final readonly class ClientChanges
         public ?string $accentColor = null,
         public bool $changesInitiateLoginUri = false,
         public ?string $initiateLoginUri = null,
+        public bool $changesJwks = false,
+        public ?ClientJwks $jwks = null,
+        public bool $changesRequestObjectSigningAlg = false,
+        public ?string $requestObjectSigningAlg = null,
+        public ?bool $requireSignedRequestObject = null,
     ) {
     }
 }

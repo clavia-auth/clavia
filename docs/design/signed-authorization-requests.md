@@ -1,6 +1,6 @@
 # Design: signed authorization requests (JAR)
 
-**Status:** proposed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#378 ·
+**Status:** agreed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#378 ·
 **Specifications:** RFC 9101 (JWT-Secured Authorization Request), RFC 9126 (pushed authorization
 requests), RFC 7591 §2 (`jwks`, `jwks_uri`), RFC 7517 (JWK), RFC 8725 (JWT best current
 practices), OpenID Connect Core §6, FAPI 2.0 Message Signing §5.3 and Security Profile §5.4.1
@@ -80,7 +80,8 @@ None. The lifetimes are FAPI's, the algorithms a fixed list, and every switch is
 - `Domain\Client\ClientJwks` (value object): one to ten `ClientJwk`, `kid`s unique, at most
   16 KiB as JSON. `keyFor(?string $kid, RequestObjectAlgorithm): ?ClientJwk`: the key the `kid`
   names if it suits the algorithm; without a `kid`, the only key that suits it, or none.
-- `Domain\Client\ClientKeySource`: `ClientJwks` or a `jwks_uri` (`Url`, https), never both.
+- `Domain\Client\ClientKeySource`: `ClientJwks` or a `jwks_uri` (`Url`, https), never both. It arrives with
+  `jwks_uri` (slice 4): until then the client holds `?ClientJwks $jwks`.
   `Client` gains `?ClientKeySource $keys`, `?RequestObjectAlgorithm $requestObjectAlgorithm`
   and `bool $requiresSignedRequestObject`. The rule: requiring signed requests needs keys
   (`InvalidValue`, a `422` at `/require_signed_request_object`).
@@ -296,7 +297,8 @@ redirect URI), nothing changes: the object's parameters are the request.
    registration guide. *Done when* a self-registered client can register keys and push signed
    requests, and an open registration naming a `jwks_uri` is refused.
 
-Slice 3 depends on slice 2. Slices 4 and 5 depend on slice 1 and can follow in either order. A
+Slice 3 depends on slice 2, and slice 4 on slice 1. Slice 5 depends on slices 2 and 4: its client pushes signed
+requests, and registers a `jwks_uri` under the protected policy. A
 dashboard issue opens after slice 1, and a `private_key_jwt` issue after slice 4, since it uses
 the same keys.
 

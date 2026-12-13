@@ -174,6 +174,10 @@ final class ManagementViews
             'logo_version' => $logoVersion,
             // OpenID Connect Registration 1.0 §2: where a person whose sign-in request expired is sent (#219).
             'initiate_login_uri' => $client->initiateLoginUri?->uri->value,
+            // RFC 7591 §2, RFC 9101 §10.5: the public keys its request objects are verified with, shown as kept.
+            'jwks' => $client->jwks?->toArray(),
+            'request_object_signing_alg' => $client->requestObjectAlgorithm?->value,
+            'require_signed_request_object' => $client->requiresSignedRequestObject,
             // RFC 7591: which initial access token let it in, and when; null for the operator's own.
             'claims' => array_map(
                 static fn (ClaimMapping $mapping): array => $mapping->toArray(),

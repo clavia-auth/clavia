@@ -19,6 +19,7 @@ use Clavia\Domain\Client\BackChannelLogout;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
@@ -26,6 +27,7 @@ use Clavia\Domain\Client\InitiateLoginUri;
 use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Connection\ConnectionName;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Url;
@@ -40,7 +42,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
     private const string COLUMNS = 'client_id, client_secret_hash, name, client_type, redirect_uris, '
         . 'grant_types, response_types, token_endpoint_auth_method, created_at, post_logout_redirect_uris, '
         . 'backchannel_logout_uri, backchannel_logout_session_required, require_pkce, mfa_policy, '
-        . 'require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri';
+        . 'require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri, '
+        . 'jwks, request_object_signing_alg, require_signed_request_object';
 
     public function __construct(
         private Database $database,
@@ -137,14 +140,16 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     client_id, client_secret_hash, name, client_type, redirect_uris, grant_types,
                     response_types, token_endpoint_auth_method, created_at, post_logout_redirect_uris,
                     backchannel_logout_uri, backchannel_logout_session_required, require_pkce, mfa_policy,
-                    require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri
+                    require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri,
+                    jwks, request_object_signing_alg, require_signed_request_object
                 ) VALUES (
                     :client_id, :client_secret_hash, :name, :client_type, CAST(:redirect_uris AS jsonb),
                     CAST(:grant_types AS jsonb), CAST(:response_types AS jsonb), :auth_method, :created_at,
                     CAST(:post_logout_redirect_uris AS jsonb), :backchannel_logout_uri,
                     :backchannel_logout_session_required, :require_pkce, :mfa_policy,
                     :require_pushed_authorization_requests, :require_dpop, CAST(:claims AS jsonb), :accent_color,
-                    :initiate_login_uri
+                    :initiate_login_uri, CAST(:jwks AS jsonb), :request_object_signing_alg,
+                    :require_signed_request_object
                 )
                 ON CONFLICT (client_id) DO UPDATE SET
                     client_secret_hash = EXCLUDED.client_secret_hash,
@@ -162,7 +167,10 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     require_dpop = EXCLUDED.require_dpop,
                     claims = EXCLUDED.claims,
                     accent_color = EXCLUDED.accent_color,
-                    initiate_login_uri = EXCLUDED.initiate_login_uri
+                    initiate_login_uri = EXCLUDED.initiate_login_uri,
+                    jwks = EXCLUDED.jwks,
+                    request_object_signing_alg = EXCLUDED.request_object_signing_alg,
+                    require_signed_request_object = EXCLUDED.require_signed_request_object
                 SQL,
             [
                 'client_id' => $client->id->value,
@@ -192,6 +200,9 @@ final readonly class PhpDbClientRepository implements ClientRepository
                 'claims' => $client->claims->toJson(),
                 'accent_color' => $client->accentColor?->hex,
                 'initiate_login_uri' => $client->initiateLoginUri?->uri->value,
+                'jwks' => $client->jwks?->toJson(),
+                'request_object_signing_alg' => $client->requestObjectAlgorithm?->value,
+                'require_signed_request_object' => $client->requiresSignedRequestObject,
             ],
         );
     }
@@ -250,7 +261,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
          *            post_logout_redirect_uris: string, backchannel_logout_uri: string|null,
          *            backchannel_logout_session_required: bool, require_pkce: bool, mfa_policy: string,
          *            require_pushed_authorization_requests: bool, require_dpop: bool, claims: string,
-         *            accent_color: string|null, initiate_login_uri: string|null} $row
+         *            accent_color: string|null, initiate_login_uri: string|null, jwks: string|null,
+         *            request_object_signing_alg: string|null, require_signed_request_object: bool} $row
          */
         return Client::register(
             ClientId::fromString($row['client_id']),
@@ -275,6 +287,11 @@ final readonly class PhpDbClientRepository implements ClientRepository
             ClaimMappings::forApplicationFromJson($row['claims']),
             $row['accent_color'] === null ? null : AccentColor::fromString($row['accent_color']),
             $row['initiate_login_uri'] === null ? null : InitiateLoginUri::fromString($row['initiate_login_uri']),
+            $row['jwks'] === null ? null : ClientJwks::fromJson($row['jwks']),
+            $row['request_object_signing_alg'] === null
+                ? null
+                : RequestObjectAlgorithm::from($row['request_object_signing_alg']),
+            $row['require_signed_request_object'],
         );
     }
 }

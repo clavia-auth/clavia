@@ -14,6 +14,7 @@ namespace Clavia\Domain\Client;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Claims\ClaimMappings;
 use Clavia\Domain\Connection\ConnectionName;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 use DateTimeImmutable;
@@ -76,6 +77,9 @@ final readonly class Client
         public ClaimMappings $claims,
         public ?AccentColor $accentColor,
         public ?InitiateLoginUri $initiateLoginUri,
+        public ?ClientJwks $jwks,
+        public ?RequestObjectAlgorithm $requestObjectAlgorithm,
+        public bool $requiresSignedRequestObject,
     ) {
     }
 
@@ -102,6 +106,13 @@ final readonly class Client
      * @param AccentColor|null   $accentColor   Its colour on the sign-in pages; null for this server's.
      * @param InitiateLoginUri|null $initiateLoginUri Where it starts a sign-in of its own; null when it
      *                                          registered none.
+     * @param ClientJwks|null    $jwks          The public keys that verify what it signs (RFC 7591 §2);
+     *                                          null when it registered none.
+     * @param RequestObjectAlgorithm|null $requestObjectAlgorithm The one algorithm its request objects
+     *                                          are signed with (`request_object_signing_alg`); null for
+     *                                          any accepted one its keys suit.
+     * @param bool               $requiresSignedRequestObject Whether its authorization requests must come
+     *                                          as signed request objects (RFC 9101 §10.5).
      *
      * @throws InvalidValue When the registration contradicts itself, or a third-party client would
      *                      list connections.
@@ -126,6 +137,9 @@ final readonly class Client
         ?ClaimMappings $claims = null,
         ?AccentColor $accentColor = null,
         ?InitiateLoginUri $initiateLoginUri = null,
+        ?ClientJwks $jwks = null,
+        ?RequestObjectAlgorithm $requestObjectAlgorithm = null,
+        bool $requiresSignedRequestObject = false,
     ): self {
         $secretHash = $secretHash === '' ? null : $secretHash;
 
@@ -210,6 +224,18 @@ final readonly class Client
             throw new InvalidValue('A third-party application takes no custom claims: no consent screen names them.');
         }
 
+        // RFC 9101 §10.5: a client whose requests must be signed has keys to verify them with
+        // (docs/design/signed-authorization-requests.md §4).
+        if ($requiresSignedRequestObject && $jwks === null) {
+            throw new InvalidValue(
+                'A client that requires signed request objects registers the keys that verify them.',
+            );
+        }
+        // RFC 8725 §3.1: the algorithm it pins is one at least one of its keys can verify.
+        if ($requestObjectAlgorithm !== null && $jwks !== null && ! $jwks->hasKeyFor($requestObjectAlgorithm)) {
+            throw new InvalidValue("None of the client's keys suits its request object signing algorithm.");
+        }
+
         return new self(
             $id,
             $name,
@@ -230,6 +256,9 @@ final readonly class Client
             $claims ?? ClaimMappings::none(),
             $accentColor,
             $initiateLoginUri,
+            $jwks,
+            $requestObjectAlgorithm,
+            $requiresSignedRequestObject,
         );
     }
 
@@ -262,6 +291,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -277,6 +309,44 @@ final readonly class Client
     public function withInitiateLoginUri(?InitiateLoginUri $initiateLoginUri): self
     {
         return clone($this, ['initiateLoginUri' => $initiateLoginUri]);
+    }
+
+    /**
+     * The same client, verifying what it signs with `$jwks` (null: no keys), its request objects signed
+     * with `$algorithm` only (null: any its keys suit), and required to sign its authorization requests or
+     * not (RFC 9101 §10.5; docs/design/signed-authorization-requests.md §4).
+     *
+     * @throws InvalidValue When signed requests are required without keys, or no key suits the algorithm.
+     */
+    public function withRequestObjects(
+        ?ClientJwks $jwks,
+        ?RequestObjectAlgorithm $algorithm,
+        bool $requiresSigned,
+    ): self {
+        return self::register(
+            $this->id,
+            $this->name,
+            $this->type,
+            $this->authMethod,
+            $this->secretHash,
+            $this->redirectUris,
+            $this->grantTypes,
+            $this->responseTypes,
+            $this->createdAt,
+            $this->postLogoutRedirectUris,
+            $this->connections,
+            $this->backChannelLogout,
+            $this->requiresPkce,
+            $this->mfaPolicy,
+            $this->requiresPushedAuthorizationRequests,
+            $this->requiresDpop,
+            $this->claims,
+            $this->accentColor,
+            $this->initiateLoginUri,
+            $jwks,
+            $algorithm,
+            $requiresSigned,
+        );
     }
 
     /**
@@ -346,6 +416,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -374,6 +447,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -404,6 +480,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -432,6 +511,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -460,6 +542,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -489,6 +574,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
@@ -525,6 +613,9 @@ final readonly class Client
             $this->claims,
             $this->accentColor,
             $this->initiateLoginUri,
+            $this->jwks,
+            $this->requestObjectAlgorithm,
+            $this->requiresSignedRequestObject,
         );
     }
 
