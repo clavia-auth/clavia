@@ -1707,7 +1707,10 @@ someone else's or names something deleted gives the same "expired" page.
 
 PSR-18 is the port: adapters receive `Psr\Http\Client\ClientInterface` and PSR-17 factories,
 never a concrete client. The composition root builds Guzzle (`HttpClientFactory`: 5 s to connect,
-10 s in all, no redirects followed, no exception on a status). Tests use `Fake\FakeHttpClient`,
+10 s in all, no redirects followed, no exception on a status, streaming). What is fetched from an address
+someone gave this server is read through `BoundedBody` (#390): a declared `Content-Length` over the bound
+refused unread, a body read no further than it, so no more reaches memory: SAML metadata 1 MiB, a
+provider's answers and discovery 256 KiB (`ProviderHttp::MAX_BYTES`), a client's key set 64 KiB. Tests use `Fake\FakeHttpClient`,
 so the suite never reaches a real provider. Providers' failures are logged by endpoint and
 status, never by body.
 

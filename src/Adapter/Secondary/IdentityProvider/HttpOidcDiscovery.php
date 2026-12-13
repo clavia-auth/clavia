@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\IdentityProvider;
 
+use Clavia\Adapter\Secondary\Http\BoundedBody;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\Http\OutboundUrlRefused;
 use Clavia\Application\Port\DiscoveredProvider;
@@ -62,9 +63,16 @@ final readonly class HttpOidcDiscovery implements OidcDiscovery
             throw new DiscoveryFailed(sprintf('Could not fetch %s: it answered %d.', $url, $response->getStatusCode()));
         }
 
+        $body = BoundedBody::read($response, ProviderHttp::MAX_BYTES);
+        if ($body === null) {
+            throw new DiscoveryFailed(
+                sprintf('Could not fetch %s: it answered over %d bytes.', $url, ProviderHttp::MAX_BYTES),
+            );
+        }
+
         try {
             /** @var mixed $document */
-            $document = json_decode((string) $response->getBody(), true, 16, JSON_THROW_ON_ERROR);
+            $document = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw new DiscoveryFailed(sprintf('The discovery document at %s is not JSON.', $url));
         }

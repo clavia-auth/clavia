@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\Saml;
 
+use Clavia\Adapter\Secondary\Http\BoundedBody;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\Http\OutboundUrlRefused;
 use Clavia\Adapter\Secondary\IdentityProvider\ProviderHttp;
@@ -27,7 +28,7 @@ use Psr\Http\Message\RequestFactoryInterface;
  * An identity provider's metadata over HTTPS (docs/design/saml-connections.md §5.2), as OpenID
  * Connect discovery is read: the URL held to `OutboundUrlPolicy` first (the client then connects to
  * the addresses it checked), no redirect followed, a 200 only, at most
- * {@see SimpleSamlServiceProvider::MAX_METADATA_BYTES} read.
+ * {@see SimpleSamlServiceProvider::MAX_METADATA_BYTES} downloaded ({@see BoundedBody}).
  */
 final readonly class HttpSamlMetadataSource implements SamlMetadataSource
 {
@@ -58,23 +59,11 @@ final readonly class HttpSamlMetadataSource implements SamlMetadataSource
         if ($response->getStatusCode() !== StatusCodeInterface::STATUS_OK) {
             throw new MetadataUnavailable(sprintf('The metadata URL answered %d.', $response->getStatusCode()));
         }
-        $body = $response->getBody();
-        $document = '';
-        while (! $body->eof() && strlen($document) <= SimpleSamlServiceProvider::MAX_METADATA_BYTES) {
-            $chunk = $body->read(65_536);
-            if ($chunk === '') {
-                break;
-            }
-            $document .= $chunk;
-        }
-        $body->close();
-        if (strlen($document) > SimpleSamlServiceProvider::MAX_METADATA_BYTES) {
-            throw new MetadataUnavailable(sprintf(
+
+        return BoundedBody::read($response, SimpleSamlServiceProvider::MAX_METADATA_BYTES)
+            ?? throw new MetadataUnavailable(sprintf(
                 'The metadata is over %d bytes.',
                 SimpleSamlServiceProvider::MAX_METADATA_BYTES,
             ));
-        }
-
-        return $document;
     }
 }

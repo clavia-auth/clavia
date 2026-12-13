@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Http\BoundedBody;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\Http\PinCheckedAddresses;
 use GuzzleHttp\Client;
@@ -31,6 +32,11 @@ use Psr\Http\Client\ClientInterface;
  * Every request passes the outbound policy and goes to the addresses it checked
  * ({@see PinCheckedAddresses}): the server fetches URLs an operator typed in, and the
  * guard against aiming it at its own network must hold at the moment of the fetch.
+ *
+ * It streams: a body comes off the connection as it is read, never buffered whole first.
+ * What reads it whole still can; what bounds it ({@see BoundedBody}: metadata, discovery, key
+ * sets, a provider's answers) downloads no more than its bound, however much the other end
+ * sends within the timeout.
  */
 final class HttpClientFactory
 {
@@ -51,6 +57,7 @@ final class HttpClientFactory
             RequestOptions::TIMEOUT => self::TIMEOUT,
             RequestOptions::ALLOW_REDIRECTS => false,
             RequestOptions::HTTP_ERRORS => false,
+            RequestOptions::STREAM => true,
         ]);
     }
 }

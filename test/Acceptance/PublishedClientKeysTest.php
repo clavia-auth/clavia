@@ -12,7 +12,6 @@ declare(strict_types=1);
 namespace ClaviaTest\Acceptance;
 
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
-use Clavia\Bootstrap\Container\BoundedDownloadHttpClientFactory;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\JwksUri;
@@ -23,6 +22,7 @@ use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\RequestObjectSigner;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response\TextResponse;
+use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -49,7 +49,7 @@ final class PublishedClientKeysTest extends AcceptanceTestCase
         $this->wire = new FakeHttpClient(fn (): ResponseInterface => $this->published === null
             ? new TextResponse('down', StatusCodeInterface::STATUS_SERVICE_UNAVAILABLE)
             : new TextResponse($this->published, headers: ['Content-Type' => 'application/jwk-set+json']));
-        $this->container()->setService(BoundedDownloadHttpClientFactory::SERVICE, $this->wire);
+        $this->container()->setService(ClientInterface::class, $this->wire);
         $this->container()->setService(
             OutboundUrlPolicy::class,
             new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']),

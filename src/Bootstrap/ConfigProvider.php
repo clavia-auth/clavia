@@ -625,8 +625,6 @@ final class ConfigProvider
                     ReadDpopProof::class => Container\ReadDpopProofFactory::class,
                     ReadRequestObject::class => Container\ReadRequestObjectFactory::class,
                     ClientKeySets::class => Container\ClientKeySetsFactory::class,
-                    Container\BoundedDownloadHttpClientFactory::SERVICE =>
-                        Container\BoundedDownloadHttpClientFactory::class,
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,

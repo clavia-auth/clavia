@@ -46,6 +46,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **Outbound downloads are bounded on the wire** (#390). The outbound HTTP client now streams, and what is fetched
+  from an address an operator or a client gave (SAML metadata, OpenID Connect discovery, an upstream provider's key
+  set and answers, a client's key set) is read only up to its bound: a larger declared length is refused unread, and
+  an undeclared body is read no further. Before, the whole body was downloaded first, so a broken or hostile endpoint
+  could push far more than the bound into a worker's memory within the ten-second timeout; a provider's answers had
+  no bound at all, and now have 256 KiB.
 - **A self-registered client's update kept the operator's settings, as documented** (#385): an RFC 7592 `PUT` no
   longer drops the `accent_color` and `initiate_login_uri` an operator gave the client.
 
