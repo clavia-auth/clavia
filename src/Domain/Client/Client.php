@@ -80,6 +80,7 @@ final readonly class Client
         public ?ClientJwks $jwks,
         public ?RequestObjectAlgorithm $requestObjectAlgorithm,
         public bool $requiresSignedRequestObject,
+        public ?JwksUri $jwksUri,
     ) {
     }
 
@@ -113,6 +114,8 @@ final readonly class Client
      *                                          any accepted one its keys suit.
      * @param bool               $requiresSignedRequestObject Whether its authorization requests must come
      *                                          as signed request objects (RFC 9101 §10.5).
+     * @param JwksUri|null       $jwksUri       Where it publishes those keys instead (RFC 7591 §2); null when
+     *                                          it publishes none. Never with `$jwks`.
      *
      * @throws InvalidValue When the registration contradicts itself, or a third-party client would
      *                      list connections.
@@ -140,6 +143,7 @@ final readonly class Client
         ?ClientJwks $jwks = null,
         ?RequestObjectAlgorithm $requestObjectAlgorithm = null,
         bool $requiresSignedRequestObject = false,
+        ?JwksUri $jwksUri = null,
     ): self {
         $secretHash = $secretHash === '' ? null : $secretHash;
 
@@ -224,9 +228,16 @@ final readonly class Client
             throw new InvalidValue('A third-party application takes no custom claims: no consent screen names them.');
         }
 
+        // RFC 7591 §2: "The jwks_uri and jwks parameters MUST NOT both be present in the same request or
+        // response." One place to read a client's keys from, never two to disagree.
+        if ($jwks !== null && $jwksUri !== null) {
+            throw new InvalidValue(
+                'A client registers its keys (jwks) or where it publishes them (jwks_uri), never both.',
+            );
+        }
         // RFC 9101 §10.5: a client whose requests must be signed has keys to verify them with
         // (docs/design/signed-authorization-requests.md §4).
-        if ($requiresSignedRequestObject && $jwks === null) {
+        if ($requiresSignedRequestObject && $jwks === null && $jwksUri === null) {
             throw new InvalidValue(
                 'A client that requires signed request objects registers the keys that verify them.',
             );
@@ -259,6 +270,7 @@ final readonly class Client
             $jwks,
             $requestObjectAlgorithm,
             $requiresSignedRequestObject,
+            $jwksUri,
         );
     }
 
@@ -294,6 +306,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -312,16 +325,18 @@ final readonly class Client
     }
 
     /**
-     * The same client, verifying what it signs with `$jwks` (null: no keys), its request objects signed
-     * with `$algorithm` only (null: any its keys suit), and required to sign its authorization requests or
-     * not (RFC 9101 §10.5; docs/design/signed-authorization-requests.md §4).
+     * The same client, verifying what it signs with `$jwks` or the keys at `$jwksUri` (neither: no keys),
+     * its request objects signed with `$algorithm` only (null: any its keys suit), and required to sign its
+     * authorization requests or not (RFC 9101 §10.5; docs/design/signed-authorization-requests.md §4).
      *
-     * @throws InvalidValue When signed requests are required without keys, or no key suits the algorithm.
+     * @throws InvalidValue When both key sources are given, signed requests are required without keys, or
+     *                      no held key suits the algorithm.
      */
     public function withRequestObjects(
         ?ClientJwks $jwks,
         ?RequestObjectAlgorithm $algorithm,
         bool $requiresSigned,
+        ?JwksUri $jwksUri = null,
     ): self {
         return self::register(
             $this->id,
@@ -346,6 +361,7 @@ final readonly class Client
             $jwks,
             $algorithm,
             $requiresSigned,
+            $jwksUri,
         );
     }
 
@@ -362,6 +378,12 @@ final readonly class Client
         }
 
         return clone($this, ['claims' => $claims]);
+    }
+
+    /** Whether it has keys to verify what it signs: held here (`jwks`) or published (`jwks_uri`). */
+    public function hasKeys(): bool
+    {
+        return $this->jwks !== null || $this->jwksUri !== null;
     }
 
     /** Whether it lists `$connection` among those its users may sign in through. */
@@ -419,6 +441,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -450,6 +473,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -483,6 +507,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -514,6 +539,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -545,6 +571,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -577,6 +604,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 
@@ -616,6 +644,7 @@ final readonly class Client
             $this->jwks,
             $this->requestObjectAlgorithm,
             $this->requiresSignedRequestObject,
+            $this->jwksUri,
         );
     }
 

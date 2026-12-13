@@ -35,6 +35,8 @@ final readonly class ClientChanges
      *                                                       keys — or absent.
      * @param bool              $changesRequestObjectSigningAlg Whether `$requestObjectSigningAlg` is a change —
      *                                                       null then allows any algorithm the keys suit.
+     * @param bool              $changesJwksUri              Whether `$jwksUri` is a change — null then removes it;
+     *                                                       a URL removes `jwks`, as `jwks` removes the URL.
      */
     public function __construct(
         public ?string $name = null,
@@ -60,6 +62,8 @@ final readonly class ClientChanges
         public bool $changesRequestObjectSigningAlg = false,
         public ?string $requestObjectSigningAlg = null,
         public ?bool $requireSignedRequestObject = null,
+        public bool $changesJwksUri = false,
+        public ?string $jwksUri = null,
     ) {
     }
 }

@@ -286,6 +286,7 @@ use Clavia\Application\Management\ClientGrants\ReadClientGrants;
 use Clavia\Application\Management\ClientGrants\RemoveClientGrant;
 use Clavia\Application\Management\ClientGrants\SetClientGrant;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\DeleteClient;
 use Clavia\Application\Management\Clients\ReadClientLogo;
@@ -408,6 +409,7 @@ use Clavia\Application\Oidc\Logout\EndSession;
 use Clavia\Application\Oidc\UserInfo\ReadUserInfo;
 use Clavia\Application\Metrics\MetricsSubscriber;
 use Clavia\Application\Metrics\ReadMetrics;
+use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\AccountLinkStore;
 use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\BackChannelLogoutDelivery;
@@ -622,6 +624,9 @@ final class ConfigProvider
                     AuthorizationRequestRules::class => Container\AuthorizationRequestRulesFactory::class,
                     ReadDpopProof::class => Container\ReadDpopProofFactory::class,
                     ReadRequestObject::class => Container\ReadRequestObjectFactory::class,
+                    ClientKeySets::class => Container\ClientKeySetsFactory::class,
+                    Container\BoundedDownloadHttpClientFactory::SERVICE =>
+                        Container\BoundedDownloadHttpClientFactory::class,
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,
@@ -704,6 +709,7 @@ final class ConfigProvider
                     AfterResponseTasks::class => Container\AfterResponseTasksFactory::class,
                     UserSessions::class => Container\UserSessionsFactory::class,
                     BackChannelLogoutRegistration::class => Container\BackChannelLogoutRegistrationFactory::class,
+                    KeySetUrlRegistration::class => Container\KeySetUrlRegistrationFactory::class,
                     DescribeLoginPage::class => Container\DescribeLoginPageFactory::class,
                     CompactJws::class => Container\CompactJwsFactory::class,
                     IdTokenIssuer::class => Container\IdTokenIssuerFactory::class,

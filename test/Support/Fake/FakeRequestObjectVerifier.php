@@ -16,6 +16,7 @@ use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectClaims;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
+use Closure;
 
 /**
  * A {@see RequestObjectVerifier} that answers what it is told, for the use cases' tests: the JOSE work
@@ -27,20 +28,38 @@ final class FakeRequestObjectVerifier implements RequestObjectVerifier
     /** @var list<RequestObjectAlgorithm> */
     public array $allowed = [];
 
-    public function __construct(private RequestObjectClaims|RequestObjectRefusal $answer)
+    /** @var list<ClientJwks> The key sets it was asked to verify with, in order. */
+    public array $keys = [];
+
+    /** @var Closure(ClientJwks): (RequestObjectClaims|RequestObjectRefusal) */
+    private Closure $answer;
+
+    public function __construct(RequestObjectClaims|RequestObjectRefusal $answer)
     {
+        $this->answer($answer);
     }
 
     public function answer(RequestObjectClaims|RequestObjectRefusal $answer): void
     {
-        $this->answer = $answer;
+        $this->answer = static fn (): RequestObjectClaims|RequestObjectRefusal => $answer;
+    }
+
+    /**
+     * Answer by the keys it is handed: a set holding the key the object names, or not.
+     *
+     * @param callable(ClientJwks): (RequestObjectClaims|RequestObjectRefusal) $answer
+     */
+    public function answerBy(callable $answer): void
+    {
+        $this->answer = $answer(...);
     }
 
     #[\Override]
     public function verify(string $jws, ClientJwks $keys, array $allowed): RequestObjectClaims|RequestObjectRefusal
     {
         $this->allowed = $allowed;
+        $this->keys[] = $keys;
 
-        return $this->answer;
+        return ($this->answer)($keys);
     }
 }

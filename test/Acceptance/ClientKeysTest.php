@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
@@ -239,6 +240,59 @@ final class ClientKeysTest extends AcceptanceTestCase
 
         /** @var list<array<array-key, mixed>> $errors */
         return $errors;
+    }
+
+    /** RFC 7591 §2: keys published at a URL instead, never beside registered ones. */
+    public function testAKeySetUrlIsRegisteredAndReplacesHeldKeys(): void
+    {
+        $this->adminToken();
+        $this->resolveEverywhereButTheNetwork();
+        $path = $this->created(['jwks' => ['keys' => [self::EC_KEY]]]);
+
+        $published = $this->api(RequestMethodInterface::METHOD_PATCH, $path, [
+            'jwks_uri' => 'https://keys.reports.example/jwks.json',
+            'require_signed_request_object' => true,
+        ]);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $published->getStatusCode(), (string) $published->getBody());
+        $read = self::document($this->api(RequestMethodInterface::METHOD_GET, $path));
+        self::assertSame('https://keys.reports.example/jwks.json', $read['jwks_uri']);
+        self::assertNull($read['jwks'], 'Setting one removes the other.');
+        self::assertTrue($read['require_signed_request_object'], 'Published keys are keys enough.');
+
+        $held = self::document($this->api(RequestMethodInterface::METHOD_PATCH, $path, [
+            'jwks' => ['keys' => [self::EC_KEY]],
+        ]));
+        self::assertNull($held['jwks_uri'], 'And the other way round.');
+    }
+
+    public function testAKeySetUrlIsRefusedBesideHeldKeysOrInsideTheNetwork(): void
+    {
+        $this->adminToken();
+        $this->resolveEverywhereButTheNetwork();
+
+        $both = $this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, self::app() + [
+            'jwks' => ['keys' => [self::EC_KEY]],
+            'jwks_uri' => 'https://keys.reports.example/jwks.json',
+        ]);
+        $inside = $this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, self::app() + [
+            'jwks_uri' => 'https://10.0.0.7/jwks.json',
+        ]);
+
+        foreach ([$both, $inside] as $refused) {
+            self::assertSame(StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatusCode());
+            self::assertSame('/jwks_uri', self::errors($refused)[0]['pointer'] ?? null);
+        }
+        self::assertStringNotContainsString('10.0.0.7', (string) $inside->getBody());
+    }
+
+    /** Names resolve to a public address, as in OidcConnectionTest; an address in a URL is checked as written. */
+    private function resolveEverywhereButTheNetwork(): void
+    {
+        $this->container()->setService(
+            OutboundUrlPolicy::class,
+            new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34']),
+        );
     }
 
     /**

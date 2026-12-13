@@ -16,8 +16,10 @@ use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\ErrorCode;
 use Clavia\Domain\OAuth2\OAuth2Error;
@@ -27,6 +29,7 @@ use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryClientKeySets;
 use ClaviaTest\Support\RequestObjectSigner;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
@@ -40,8 +43,11 @@ final class ReadRequestObjectTest extends TestCase
 {
     private const string ISSUER = 'https://auth.clavia.test';
 
+    private const string JWKS_URI = 'https://keys.app.test/jwks.json';
+
     private FakeRequestObjectVerifier $verifier;
     private FrozenClock $clock;
+    private InMemoryClientKeySets $keySets;
     private ReadRequestObject $read;
 
     #[\Override]
@@ -49,7 +55,8 @@ final class ReadRequestObjectTest extends TestCase
     {
         $this->clock = new FrozenClock();
         $this->verifier = new FakeRequestObjectVerifier(new RequestObjectClaims(self::claims($this->clock->now())));
-        $this->read = new ReadRequestObject($this->verifier, $this->clock, self::ISSUER);
+        $this->keySets = new InMemoryClientKeySets($this->clock);
+        $this->read = new ReadRequestObject($this->verifier, $this->clock, self::ISSUER, $this->keySets);
     }
 
     /** RFC 9101 §6.3: only the object's parameters count; the outer ones are gone. */
@@ -120,6 +127,57 @@ final class ReadRequestObjectTest extends TestCase
         }
     }
 
+    /** RFC 7591 §2: the keys a client publishes verify its objects as registered ones would. */
+    public function testThePublishedKeysVerifyAnObject(): void
+    {
+        $published = RequestObjectSigner::es256('published')->jwks();
+        $this->keySets->publish(self::JWKS_URI, $published->toJson());
+
+        ($this->read)(self::outer(), self::publishingClient());
+
+        self::assertSame(
+            [$published->toArray()],
+            array_map(static fn (ClientJwks $keys): array => $keys->toArray(), $this->verifier->keys),
+        );
+    }
+
+    public function testAUrlThatCannotBeReadIsRefused(): void
+    {
+        $this->keySets->publish(self::JWKS_URI, null);
+
+        $this->assertRefused(RequestObjectRefusal::KeysUnavailable, self::outer(), self::publishingClient());
+    }
+
+    /** A rotation at the client: an object naming a key the set read lacks has the set read again, once. */
+    public function testAKeyTheSetLacksHasItReadAgainOnce(): void
+    {
+        $this->keySets->publish(self::JWKS_URI, RequestObjectSigner::es256('old')->jwks()->toJson());
+        $this->verifier->answerBy(
+            fn (ClientJwks $keys): RequestObjectClaims|RequestObjectRefusal => $keys->keys[0]->kid() === 'new'
+                ? new RequestObjectClaims(self::claims($this->clock->now()))
+                : RequestObjectRefusal::UnknownKey,
+        );
+        // The old set is read and kept; a minute later the client has rotated.
+        $this->keySets->current(JwksUri::fromString(self::JWKS_URI));
+        $this->clock->advance(60);
+        $this->keySets->publish(self::JWKS_URI, RequestObjectSigner::es256('new')->jwks()->toJson());
+
+        $parameters = ($this->read)(self::outer(), self::publishingClient());
+
+        self::assertSame('inner', $parameters->get('state'));
+        self::assertCount(2, $this->verifier->keys, 'Verified with the old set, then the new one.');
+    }
+
+    /** Within the minute, a made-up `kid` costs nothing more: the set is not read again. */
+    public function testAnUnknownKeyWithinTheMinuteIsRefusedWithoutReadingAgain(): void
+    {
+        $this->keySets->publish(self::JWKS_URI, RequestObjectSigner::es256('old')->jwks()->toJson());
+        $this->verifier->answer(RequestObjectRefusal::UnknownKey);
+
+        $this->assertRefused(RequestObjectRefusal::UnknownKey, self::outer(), self::publishingClient());
+        self::assertSame(1, $this->keySets->fetches);
+    }
+
     private function assertRefused(RequestObjectRefusal $reason, RequestParameters $request, Client $client): void
     {
         try {
@@ -148,6 +206,12 @@ final class ReadRequestObjectTest extends TestCase
             'redirect_uri' => 'https://app.test/cb',
             'state' => 'inner',
         ], $now->getTimestamp());
+    }
+
+    private static function publishingClient(): Client
+    {
+        return self::client(withKeys: false)
+            ->withRequestObjects(null, null, false, JwksUri::fromString(self::JWKS_URI));
     }
 
     private static function client(?RequestObjectAlgorithm $algorithm = null, bool $withKeys = true): Client

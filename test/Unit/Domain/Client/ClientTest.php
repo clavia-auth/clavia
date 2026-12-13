@@ -25,6 +25,7 @@ use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\InitiateLoginUri;
+use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Shared\Base64Url;
@@ -510,6 +511,20 @@ final class ClientTest extends TestCase
         $this->expectException(InvalidValue::class);
 
         $this->register()->withRequestObjects(self::keys(), RequestObjectAlgorithm::RS256, false);
+    }
+
+    /** RFC 7591 §2: keys held here or published at a URL, never both. */
+    public function testAClientPublishesItsKeysOrRegistersThemNeverBoth(): void
+    {
+        $uri = JwksUri::fromString('https://app.example/jwks.json');
+        $publishing = $this->register()->withRequestObjects(null, null, true, $uri);
+
+        self::assertSame($uri, $publishing->jwksUri);
+        self::assertTrue($publishing->hasKeys(), 'Published keys are keys enough to require signing.');
+        self::assertFalse($this->register()->hasKeys());
+
+        $this->expectException(InvalidValue::class);
+        $this->register()->withRequestObjects(self::keys(), null, false, $uri);
     }
 
     private static function keys(): ClientJwks

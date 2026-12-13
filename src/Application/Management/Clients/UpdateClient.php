@@ -18,9 +18,11 @@ use Clavia\Application\Port\DomainEvents;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Event\ClientChanged;
 use Clavia\Domain\Client\InitiateLoginUri;
+use Clavia\Domain\Client\JwksUri;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
@@ -34,6 +36,7 @@ final readonly class UpdateClient
         private BackChannelLogoutRegistration $backChannel,
         private DomainEvents $events,
         private MfaPolicies $policies,
+        private KeySetUrlRegistration $keySetUrls,
     ) {
     }
 
@@ -42,6 +45,7 @@ final readonly class UpdateClient
      * @throws InvalidValue
      * @throws PolicyCannotBeMet When the MFA policy asks for what this server has turned off.
      * @throws SignedRequestObjectsRefused When a client that must sign its requests would have no keys.
+     * @throws KeySetUrlRefused            When the `jwks_uri` will not be fetched, or comes beside `jwks`.
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
@@ -101,11 +105,13 @@ final readonly class UpdateClient
         }
         if (
             $changes->changesJwks
+            || $changes->changesJwksUri
             || $changes->changesRequestObjectSigningAlg
             || $changes->requireSignedRequestObject !== null
         ) {
-            $jwks = $changes->changesJwks ? $changes->jwks : $client->jwks;
-            if (($changes->requireSignedRequestObject ?? $client->requiresSignedRequestObject) && $jwks === null) {
+            [$jwks, $jwksUri] = $this->keys($client, $changes);
+            $required = $changes->requireSignedRequestObject ?? $client->requiresSignedRequestObject;
+            if ($required && $jwks === null && $jwksUri === null) {
                 throw SignedRequestObjectsRefused::withoutKeys();
             }
             $updated = $updated->withRequestObjects(
@@ -113,7 +119,8 @@ final readonly class UpdateClient
                 $changes->changesRequestObjectSigningAlg
                     ? RegistrationValues::requestObjectAlgorithm($changes->requestObjectSigningAlg)
                     : $client->requestObjectAlgorithm,
-                $changes->requireSignedRequestObject ?? $client->requiresSignedRequestObject,
+                $required,
+                $jwksUri,
             );
         }
         $this->clients->save($updated);
@@ -148,6 +155,32 @@ final readonly class UpdateClient
             'jwks' => $changes->changesJwks,
             'request_object_signing_alg' => $changes->changesRequestObjectSigningAlg,
             'require_signed_request_object' => $changes->requireSignedRequestObject !== null,
+            'jwks_uri' => $changes->changesJwksUri,
         ]));
+    }
+
+    /**
+     * The client's keys after the changes (RFC 7591 §2: held or published, never both): a set given removes
+     * the URL, a URL given removes the set, and `null` for either removes just that one.
+     *
+     * @return array{ClientJwks|null, JwksUri|null}
+     *
+     * @throws KeySetUrlRefused
+     */
+    private function keys(Client $client, ClientChanges $changes): array
+    {
+        if ($changes->jwks !== null && $changes->jwksUri !== null) {
+            throw KeySetUrlRefused::besideHeldKeys();
+        }
+        $jwks = $changes->changesJwks ? $changes->jwks : $client->jwks;
+        $jwksUri = $changes->changesJwksUri ? $this->keySetUrls->of($changes->jwksUri) : $client->jwksUri;
+        if ($changes->jwks !== null) {
+            $jwksUri = null;
+        }
+        if ($changes->changesJwksUri && $jwksUri !== null) {
+            $jwks = null;
+        }
+
+        return [$jwks, $jwksUri];
     }
 }

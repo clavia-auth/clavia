@@ -349,3 +349,11 @@ What the slices settled differently from the sections above, so the code and thi
   skips it, and `oidcc-ensure-request-object-with-redirect-uri` with it (for review until then): both send only
   `alg: none`, and skip a server whose `request_object_signing_alg_values_supported` does not list it. The
   baseline holds both as skipped.
+- **Published keys (#384).** `Client` holds `?JwksUri $jwksUri` beside `?ClientJwks $jwks`, with the rule
+  that never both (domain and a database check), rather than a `ClientKeySource`: two nullable fields and
+  one rule read as plainly, and nothing asks for the source as a whole. `ClientKeySets` has two questions,
+  `current()` and `refreshed()`: `ReadRequestObject` verifies with the current set and, only for a client
+  with a `jwks_uri` and an object naming a key that set lacks, once more with a refreshed one, so the
+  application never parses a JWS header. The fetch bound is per URL rather than per client (a URL several
+  clients share is not read more often for it), one fetch per minute window on the server's clock, a
+  failed fetch included; the last good set is kept a week.

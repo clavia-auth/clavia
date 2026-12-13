@@ -3980,6 +3980,7 @@ components:
               use: "sig"
         request_object_signing_alg: "ES256"
         require_signed_request_object: false
+        jwks_uri: null
         logo_version: "3f1c2a9b8d7e6f50"
         registration: null
         created_at: "2026-01-15T10:00:00Z"
@@ -4008,6 +4009,7 @@ components:
         jwks: null
         request_object_signing_alg: null
         require_signed_request_object: false
+        jwks_uri: null
         logo_version: null
         registration:
           access: "protected"
@@ -4040,6 +4042,7 @@ components:
             jwks: null
             request_object_signing_alg: null
             require_signed_request_object: false
+            jwks_uri: null
             logo_version: null
             registration:
               access: "protected"
@@ -4068,6 +4071,7 @@ components:
             jwks: null
             request_object_signing_alg: null
             require_signed_request_object: false
+            jwks_uri: null
             logo_version: null
             registration: null
             created_at: "2026-01-15T10:00:00Z"
@@ -4112,6 +4116,7 @@ components:
         jwks: null
         request_object_signing_alg: null
         require_signed_request_object: false
+        jwks_uri: null
         logo_version: null
         registration: null
         created_at: "2026-01-15T10:00:00Z"
@@ -6304,7 +6309,7 @@ components:
         response_types, post_logout_redirect_uris, is_first_party, connections, backchannel_logout_uri,
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
-        require_signed_request_object, logo_version, registration, created_at,
+        require_signed_request_object, jwks_uri, logo_version, registration, created_at,
         claims]
       properties:
         client_id:
@@ -6391,6 +6396,10 @@ components:
           type: boolean
           description: |
             Whether its authorization requests must come as signed request objects (RFC 9101 §10.5).
+        jwks_uri:
+          type: string
+          nullable: true
+          description: Where it publishes its public keys instead of `jwks` (see `JwksUri`); null when it publishes none.
         logo_version:
           type: string
           nullable: true
@@ -6445,7 +6454,8 @@ components:
       required: [keys]
       description: |
         The public keys a client registers (`jwks`, RFC 7591 §2): a JSON Web Key Set (RFC 7517 §5) whose keys
-        verify the request objects it signs (RFC 9101); null for none. One to ten keys, at most 16 KiB, and no two with the
+        verify the request objects it signs (RFC 9101); null for none. A client registers these, or a `jwks_uri`
+        where it publishes them, never both. One to ten keys, at most 16 KiB, and no two with the
         same `kid`. A key without a `kid` can be used only while it is the one key of its kind. Keys are public,
         so they are shown as kept. Each key the server refuses is a `422` pointing at it (`/jwks/keys/2`) that
         names the rule broken, never the key.
@@ -6509,13 +6519,26 @@ components:
         objects use that algorithm only, and at least one of its keys must suit it (422). Null for any
         algorithm its keys suit.
 
+    JwksUri:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      pattern: '^https://'
+      description: |
+        Where the client publishes the public keys that verify what it signs (`jwks_uri`, RFC 7591 §2), instead of
+        registering them (`jwks`): never both, so setting one removes the other, and sending both is a `422`. An
+        https URL without a fragment, that this server may fetch (not at itself or its internal network, `422`
+        otherwise). What it serves is held to `ClientJwks`'s rules, in at most 64 KiB. It is read when first
+        needed, kept an hour, read again when an object names a key it lacks (at most once a minute), and the
+        last set read stands in while it fails, so a client rotates its keys by changing what the URL serves.
+
     RequireSignedRequestObject:
       type: boolean
       description: |
-        Whether the client's authorization requests must come as signed request objects (RFC 9101 §10.5),
-        pushed to `/oauth2/par`: anything unsigned is then refused there (`invalid_request`, RFC 9126 §2.3)
-        and at `/oauth2/authorize`. It needs keys: `true` without them, or removing the keys of a client
-        that requires it, is a `422` here.
+        Whether the client's authorization requests must come as signed request objects (RFC 9101 §10.5): anything
+        unsigned is then refused at `/oauth2/par` (`invalid_request`, RFC 9126 §2.3) and at `/oauth2/authorize`.
+        It needs keys, `jwks` or a `jwks_uri`: `true` without them, or removing the keys of a client that requires
+        it, is a `422` here.
 
     InitiateLoginUri:
       type: string
@@ -6558,7 +6581,7 @@ components:
         response_types, post_logout_redirect_uris, is_first_party, connections, backchannel_logout_uri,
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
-        require_signed_request_object, logo_version, registration, created_at, claims,
+        require_signed_request_object, jwks_uri, logo_version, registration, created_at, claims,
         client_secret]
       properties:
         client_id:
@@ -6645,6 +6668,10 @@ components:
           type: boolean
           description: |
             Whether its authorization requests must come as signed request objects (RFC 9101 §10.5).
+        jwks_uri:
+          type: string
+          nullable: true
+          description: Where it publishes its public keys instead of `jwks` (see `JwksUri`); null when it publishes none.
         logo_version:
           type: string
           nullable: true
@@ -6777,6 +6804,8 @@ components:
           $ref: '#/components/schemas/RequestObjectSigningAlg'
         require_signed_request_object:
           $ref: '#/components/schemas/RequireSignedRequestObject'
+        jwks_uri:
+          $ref: '#/components/schemas/JwksUri'
       description: |
         `client_type` defaults to `public`; `token_endpoint_auth_method` to `none` for a
         public client and `client_secret_basic` for a confidential one.
@@ -6864,6 +6893,13 @@ components:
           description: The one algorithm its request objects are signed with; null allows any its keys suit.
         require_signed_request_object:
           $ref: '#/components/schemas/RequireSignedRequestObject'
+        jwks_uri:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 2048
+          pattern: '^https://'
+          description: Where it publishes its public keys (see `JwksUri`), which removes `jwks`; null removes it.
         claims:
           type: array
           maxItems: 20

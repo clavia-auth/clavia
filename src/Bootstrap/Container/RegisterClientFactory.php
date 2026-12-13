@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\RegisterClient;
 use Clavia\Application\Management\MfaPolicies;
@@ -43,6 +44,9 @@ final class RegisterClientFactory
         /** @var MfaPolicies $policies */
         $policies = $container->get(MfaPolicies::class);
 
+        /** @var KeySetUrlRegistration $keySetUrls */
+        $keySetUrls = $container->get(KeySetUrlRegistration::class);
+
         return new RegisterClient(
             $clients,
             $hasher,
@@ -52,6 +56,7 @@ final class RegisterClientFactory
             $backChannel,
             $events,
             $policies,
+            $keySetUrls,
         );
     }
 }
