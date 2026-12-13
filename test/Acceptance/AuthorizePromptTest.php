@@ -227,31 +227,28 @@ final class AuthorizePromptTest extends AcceptanceTestCase
 
     // ── Request objects ─────────────────────────────────────────────────────────
 
-    public function testRequestObjectsAreRefusedWithTheDefinedErrors(): void
+    /** OIDC Core §6.2: a request object fetched from the client's own URL is not supported. */
+    public function testARequestUriThisServerDidNotHandOutIsRefusedWithTheDefinedError(): void
     {
         $this->signedIn();
 
-        $byValue = self::redirectParams($this->authorize(['request' => 'eyJhbGciOiJub25lIn0.e30.', 'state' => 's3']));
         $byReference = self::redirectParams($this->authorize(['request_uri' => 'https://client.test/req']));
 
-        self::assertSame('request_not_supported', $byValue['error'] ?? null);
-        self::assertSame('s3', $byValue['state'] ?? null);
         self::assertSame('request_uri_not_supported', $byReference['error'] ?? null);
     }
 
-    public function testARequestObjectIsRefusedEvenWithoutTheOtherParameters(): void
+    /**
+     * RFC 9101 §6.2: an unsigned request object stands for nothing. It is refused on the page: its redirect
+     * URI is not trusted until the object verifies, and the one beside it is to be ignored.
+     */
+    public function testAnUnsignedRequestObjectIsShownNotRedirected(): void
     {
-        // A request object carries the parameters itself; their absence beside it is not
-        // the error to report.
-        $this->publicClient();
+        $this->signedIn();
 
-        $response = $this->get('/oauth2/authorize', [
-            'client_id' => self::TEST_CLIENT_ID,
-            'redirect_uri' => self::TEST_REDIRECT_URI,
-            'request' => 'eyJhbGciOiJub25lIn0.e30.',
-        ]);
+        $response = $this->authorize(['request' => 'eyJhbGciOiJub25lIn0.e30.', 'state' => 's3']);
 
-        self::assertSame('request_not_supported', self::redirectParams($response)['error'] ?? null);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
+        self::assertSame('', $response->getHeaderLine('Location'));
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────

@@ -32,10 +32,12 @@ codes bound to nothing.
 **For review** (the suite asks a person to look at a screenshot): `oidcc-prompt-login` and
 `oidcc-max-age-1` (the login page is shown a second time), `oidcc-ensure-registered-redirect-uri`
 and `oidcc-ensure-request-object-with-redirect-uri` (an error page, not a redirect, for an
-unregistered redirect URI).
+unregistered redirect URI), and `oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported`
+(an error page for an unsigned request object, `alg: none`: Clavia takes only signed ones, and until an
+object verifies its redirect URI is not trusted; `docs/design/signed-authorization-requests.md`).
 
 **Skipped** by the suite because discovery does not advertise them: the `address` and `phone`
-scopes (and `oidcc-scope-all`), and request objects.
+scopes (and `oidcc-scope-all`), and request objects by reference (`request_uri_parameter_supported`).
 
 **Warnings**, none of them a requirement:
 

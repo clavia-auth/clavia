@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Application\Authentication\ResolveEndUser;
 use Clavia\Application\OAuth2\Authorize\Authorize;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 
 final class AuthorizeHandlerFactory
 {
@@ -31,6 +32,9 @@ final class AuthorizeHandlerFactory
         /** @var AuthCookies $cookies */
         $cookies = $container->get(AuthCookies::class);
 
-        return new AuthorizeHandler($authorize, $resolveEndUser, $responder, $cookies);
+        /** @var LoggerInterface $logger */
+        $logger = $container->get(LoggerInterface::class);
+
+        return new AuthorizeHandler($authorize, $resolveEndUser, $responder, $cookies, $logger);
     }
 }

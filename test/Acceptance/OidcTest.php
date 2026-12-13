@@ -84,7 +84,7 @@ final class OidcTest extends AcceptanceTestCase
 
         // Stated because the specification's default is the opposite of what this server does.
         self::assertFalse($document['request_uri_parameter_supported']);
-        self::assertFalse($document['request_parameter_supported']);
+        self::assertTrue($document['request_parameter_supported']);
         self::assertFalse($document['claims_parameter_supported']);
         self::assertSame(['normal'], $document['claim_types_supported']);
         self::assertTrue($document['authorization_response_iss_parameter_supported']);

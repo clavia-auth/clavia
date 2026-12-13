@@ -135,11 +135,6 @@ final class OAuth2Error extends DomainException
         return new self(ErrorCode::UnsupportedTokenType, $description);
     }
 
-    public static function requestNotSupported(string $description): self
-    {
-        return new self(ErrorCode::RequestNotSupported, $description);
-    }
-
     /**
      * RFC 9101 §6.2, §7: one answer, whatever was wrong with the request object, so a forger learns nothing
      * of which check failed; `$reason` is for the log.

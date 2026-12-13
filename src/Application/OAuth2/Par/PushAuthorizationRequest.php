@@ -113,7 +113,7 @@ final readonly class PushAuthorizationRequest
             $parameters = $parameters->with('dpop_jkt', $proof->thumbprint->value);
         }
 
-        AuthorizationRequestRules::refuseRequestObjects($parameters);
+        AuthorizationRequestRules::refuseRequestUri($parameters);
         $this->rules->redirectUri($parameters, $client);
         [$scope] = $this->rules->validate($parameters, $client);
         $nonce = $this->rules->nonce($parameters, $client, $scope);

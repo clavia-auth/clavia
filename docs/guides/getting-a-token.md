@@ -167,7 +167,9 @@ oauth-authz-req+jwt` and the key's `kid`; its claims are the request's parameter
 ```
 
 Only what the JWT says counts: any other parameter of the push is ignored. The answer's `request_uri`
-goes to `/oauth2/authorize` with the `client_id`, as for any pushed request. An object that does not
+goes to `/oauth2/authorize` with the `client_id`, as for any pushed request. An application that does
+not push can send the same JWT to [`GET /oauth2/authorize`](../openapi/authorization-server.yaml#tag/browser/GET/oauth2/authorize)
+instead, as `request` beside the `client_id`; it then travels through the browser, signed but readable. An object that does not
 stand is refused with `invalid_request_object`, whatever is wrong with it; the server's log says what.
 With `require_signed_request_object: true`, the application gets nothing without a signed request.
 

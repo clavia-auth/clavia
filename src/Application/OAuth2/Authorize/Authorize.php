@@ -17,6 +17,7 @@ use Clavia\Application\Authentication\Mfa\StrongerSignInStep;
 use Clavia\Application\Authentication\Passkey\OfferPasskey;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\LoginStateStore;
@@ -57,9 +58,10 @@ use Clavia\Domain\Shared\SecretGenerator;
  *    unregistered URI — even to report a problem — would make this endpoint an open
  *    redirector and hand codes to whoever supplied the URI.
  * 2. **Everything else about the request, reported to the client by redirect**
- *    (§4.1.2.1), `state` included. A request object — `request` or `request_uri` — is
- *    refused first (OIDC Core §6.1, §6.2): honouring the plain parameters of a request
- *    whose signed half may say something else would be worse than refusing it.
+ *    (§4.1.2.1), `state` included. A signed request object (`request`, RFC 9101) is read
+ *    before step 1, and its parameters alone are the request; one that does not verify is
+ *    shown, never redirected. A `request_uri` this server did not hand out is refused
+ *    (OIDC Core §6.2).
  * 3. **Only then, the user.** Nobody is ever shown a login page for a request that
  *    would be refused anyway: an endpoint that asks for credentials on the strength of
  *    attacker-supplied parameters is a phishing surface. A session established through
@@ -92,6 +94,8 @@ final readonly class Authorize
      * @param positive-int $nonceLifetimeSeconds How long a used nonce is remembered: at least as long as a
      *                                           code carrying it, then an ID token minted from that code,
      *                                           remain valid.
+     * @param positive-int $parLifetimeSeconds   How long a request object sent by value is held, as a pushed
+     *                                           request is (`CLAVIA_PAR_LIFETIME`).
      */
     public function __construct(
         private AuthorizationRequestRules $rules,
@@ -112,6 +116,8 @@ final readonly class Authorize
         private Clock $clock,
         private int $codeLifetimeSeconds,
         private int $nonceLifetimeSeconds,
+        private ReadRequestObject $requestObjects,
+        private int $parLifetimeSeconds,
     ) {
     }
 
@@ -122,10 +128,15 @@ final readonly class Authorize
     public function __invoke(AuthorizationRequest $request): AuthorizationOutcome
     {
         [$request, $pushed, $signed] = $this->readByReference($request);
+        $byValue = $pushed === null && $request->parameters->get('request') !== null;
+        if ($byValue) {
+            [$request, $pushed] = $this->readByValue($request);
+            $signed = true;
+        }
         $parameters = $request->parameters;
 
         $client = $this->rules->client($parameters);
-        if ($client->requiresSignedRequestObject && ! $signed && $parameters->get('request') === null) {
+        if ($client->requiresSignedRequestObject && ! $signed) {
             // RFC 9101 §10.5: this client's requests come signed. The redirect URI came unsigned, so it
             // is not trusted to carry the refusal: it is shown, never redirected.
             throw OAuth2Error::invalidRequest(
@@ -138,11 +149,12 @@ final readonly class Authorize
         $state = $parameters->isRepeated('state') ? null : $parameters->get('state');
 
         try {
-            if ($client->requiresPushedAuthorizationRequests && $pushed === null) {
-                // RFC 9126 §6: this client's requests come pushed, or not at all.
+            if ($client->requiresPushedAuthorizationRequests && ($pushed === null || $byValue)) {
+                // RFC 9126 §6: this client's requests come pushed, or not at all; a request object sent
+                // by value is signed, but it was not pushed.
                 throw OAuth2Error::invalidRequest('This client must push its authorization requests to /oauth2/par.');
             }
-            AuthorizationRequestRules::refuseRequestObjects($parameters);
+            AuthorizationRequestRules::refuseRequestUri($parameters);
             [$scope, $target] = $this->rules->validate($parameters, $client);
             $nonce = $this->rules->nonce($parameters, $client, $scope);
             $challenge = AuthorizationRequestRules::challenge($parameters, $client, $nonce);
@@ -327,6 +339,33 @@ final readonly class Authorize
         }
 
         return [$request->withParameters(RequestParameters::fromPairs($pushed->parameters)), $handle, $pushed->signed];
+    }
+
+    /**
+     * A signed request object sent by value (RFC 9101 §5.1, OpenID Connect Core §6.1;
+     * docs/design/signed-authorization-requests.md §5.4): read by {@see ReadRequestObject}, its parameters
+     * alone are the request. It is then held as a pushed request would be, signed, for as long as one, so
+     * the endpoint goes on as if it had come by `request_uri`: every hold and resumption goes by reference,
+     * and the request keeps its signature through them.
+     *
+     * @return array{AuthorizationRequest, string} The request to decide, and the handle it is held under.
+     *
+     * @throws OAuth2Error When the object does not stand (`invalid_request_object`): until it verifies, its
+     *                     `redirect_uri` is somebody's claim, and the outer one is to be ignored, so the
+     *                     refusal is shown, never redirected.
+     */
+    private function readByValue(AuthorizationRequest $request): array
+    {
+        $client = $this->rules->client($request->parameters);
+        $parameters = ($this->requestObjects)($request->parameters, $client);
+        $handle = $this->secrets->token();
+        $this->pushedRequests->push(
+            $handle,
+            new PushedAuthorizationRequest($client->id, $parameters->pairs(), true),
+            $this->parLifetimeSeconds,
+        );
+
+        return [$request->withParameters($parameters), $handle];
     }
 
     /**

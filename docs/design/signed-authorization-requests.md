@@ -340,3 +340,8 @@ What the slices settled differently from the sections above, so the code and thi
 - **`require_signed_request_object` without keys** is a `422` at `/require_signed_request_object`
   (`SignedRequestObjectsRefused`), on creation, on update, and when the keys of a client requiring it
   are removed; the domain and a database check refuse it too.
+- **By value (#383).** A request object at the authorization endpoint, read and held as a pushed request
+  (`Authorize::readByValue()`), keeps the endpoint's single path: everything after step 0 sees a pushed
+  request, which a client with `require_pushed_authorization_requests` is still refused. `request` can no
+  longer reach the old refusal, so `request_not_supported` is gone from the code, and
+  `refuseRequestObjects()` became `refuseRequestUri()`.
