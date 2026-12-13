@@ -638,13 +638,16 @@ paths:
   /oidc/jwks.json:
     get:
       tags: [openid-connect]
-      summary: Get the signing keys
+      summary: Get the public keys
       operationId: getJwks
       description: |
-        The public keys tokens are signed with (RFC 7517 §5): the active key and the retired ones whose
-        tokens may still be live. Pick a key by the token's `kid`, and the algorithm by the key's `alg`,
-        never the token's header. A token with an unknown `kid` is a reason to fetch this again, once.
+        The public keys tokens are signed with (RFC 7517 §5): the active key, the next one and the retired
+        ones whose tokens may still be live. Pick a key by the token's `kid`, and the algorithm by the key's
+        `alg`, never the token's header. A token with an unknown `kid` is a reason to fetch this again, once.
         Each key carries its self-signed certificate (`x5c`, `x5t#S256`) where it has one.
+
+        After them, `use: enc`, the keys a client encrypts a request object to (RFC 9101 §6.1, RSA-OAEP-256):
+        the active key first, then the next one. A signing key is never one of them, nor the reverse.
       responses:
         '200':
           description: The key set. Cacheable for a short while.
@@ -1773,7 +1776,12 @@ components:
       properties:
         kty: {type: string, enum: [RSA, EC, OKP]}
         kid: {type: string}
-        use: {type: string, enum: [sig]}
+        use:
+          type: string
+          enum: [sig, enc]
+          description: |
+            `sig` for a key tokens are signed with; `enc` for a key a client encrypts a request object to
+            (`alg` `RSA-OAEP-256`, never with a certificate).
         alg: {type: string}
         n: {type: string}
         e: {type: string}

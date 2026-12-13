@@ -1,6 +1,6 @@
 # Design: encrypted request objects (JWE)
 
-**Status:** proposed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#380 ·
+**Status:** agreed · **Date:** 2026-12-13 · **Issue:** clavia-auth/clavia#380 ·
 **Specifications:** RFC 9101 §6.1 (encrypted request objects), RFC 7516 (JWE), RFC 7518 §4.3 (RSA-OAEP), §5.2, §5.3
 (content encryption), RFC 7517 §4.2 (`use: enc`), RFC 8725 §3.1 and §3.11, OpenID Connect Core §6.1 and Discovery §3,
 OpenID Connect Dynamic Client Registration §2 (`request_object_encryption_alg`, `request_object_encryption_enc`)
@@ -67,9 +67,10 @@ form, an alias refused (exit 78), no provider called. With `postgres` they are r
 
 ### Domain
 
-- `Domain\Oidc\KeyUse` (enum `sig`, `enc`) on the signing key aggregate, which becomes the server's key: `SigningKey`
-  gains `use`. The rules: at most one active and one next key **of each use** (the database enforces both, as today for
-  signing); an `enc` key is RSA 3072 and is never asked to sign, a `sig` key never to decrypt.
+- `Domain\Oidc\EncryptionKey` (with `EncryptionKeyStatus` and `EncryptionJwk`), an aggregate of its own beside
+  `SigningKey`: **next → active → retired**, at most one active and one next key (the database enforces both, as for
+  signing); an encryption key is RSA 3072, published as `use: enc`, `alg: RSA-OAEP-256`, and a retired one decrypts
+  until `decrypts_until`. (As built, #395: apart from the signing keys rather than a `use` on them; see §11.)
 - `Domain\OAuth2\RequestObject\EncryptionAlgorithm` (enum `RSA-OAEP-256`) and `ContentEncryption` (enum `A256GCM`,
   `A128GCM`, `A256CBC-HS512`, `A128CBC-HS256`), each with its JOSE name. Discovery reads `cases()`.
 - `Client` gains `?EncryptionAlgorithm $requestObjectEncryptionAlgorithm` and `?ContentEncryption
@@ -84,28 +85,30 @@ form, an alias refused (exit 78), no provider called. With `postgres` they are r
   no `zip`, which RFC 8725 §3.6 warns about), the content key unwrapped through `ServerKeys::decryptKey()`, the
   content decrypted and authenticated, the payload returned. One adapter, `JoseRequestObjectDecrypter`, on
   `web-token/jwt-library`'s content decryption with the key unwrapping done by the port below.
-- Port `ServerKeys` (the signing side today is `TokenSigner`): `decryptKey(string $kid, string $encryptedKey):
-  string`, RSA-OAEP-256, `DecryptionFailed` whatever went wrong. Implemented by `PostgresTokenSigner`'s backend (the one
-  class that opens a private key, as for signing) and `RemoteTokenSigner` (the KMS decrypts, through the decryption
-  keys SAML has, `Saml\Remote\*DecryptionKey`, generalised out of `Saml`).
+- Port `EncryptionKeys` (the signing side is `TokenSigner`): `publicKeys()` for the JWKS, and `decryptKey(string $kid,
+  string $encryptedKey): string`, RSA-OAEP-256, `DecryptionFailed` whatever went wrong. `PostgresEncryptionKeys` is the
+  one class that opens an encryption key's private half; `NoEncryptionKeys` stands for a remote backend until #396,
+  where the KMS decrypts through the decryption keys SAML has, `Saml\Remote\*DecryptionKey`, generalised out of `Saml`.
+  Port `EncryptionKeyStore` makes, locks, saves and lists them (`postgres` only), as `SigningKeyStore` does.
 - `ReadRequestObject`, step 2: a five-part object is decrypted first (`RequestObjectDecrypter`, with the client's
   pins), counted in the throttle on failure, then its payload is the signed object read as today.
-- Key lifecycle use cases: `GenerateEncryptionKey`, `PrepareNextEncryptionKey`, `RotateEncryptionKey` (promote the
-  next, retire the active for the grace, make a new next, in one transaction), `ListServerKeys` gains the use.
+- Key lifecycle use cases: `GenerateEncryptionKeys` (the plural: `GenerateEncryptionKey` is `secrets:generate-key`'s),
+  `PrepareNextEncryptionKey`, `RotateEncryptionKey` (promote the next, retire the active for the grace, make a new next,
+  in one transaction), `ListEncryptionKeys`, `PublishEncryptionKeys`.
 
 ### Adapters
 
-- `PostgresSigningKeyStore` makes `enc` keys too (RSA 3072, sealed under `kid` as associated data); the JWKS
-  (`PublishSigningKeys`) lists active and next `enc` keys with `use: enc` and `alg: RSA-OAEP-256`, and no `x5c` (a
-  certificate says nothing a relying party needs about an encryption key).
+- `PostgresEncryptionKeyStore` makes the keys (RSA 3072, sealed under `encryption-key:<kid>`); the JWKS lists the
+  active and next keys after the signing keys (`PublishEncryptionKeys`), with `use: enc` and `alg: RSA-OAEP-256`, and
+  no `x5c` (a certificate says nothing a relying party needs about an encryption key).
 - Console: `encryption-keys:generate [--next]`, `encryption-keys:rotate`, `encryption-keys:list`; the Management API
   as for signing keys (`GET /api/v1/encryption-keys`, `POST …/rotate`, `POST …/next`; `read:signing_keys`,
   `create:signing_keys`), `409` with a remote backend.
 
 ### Migrations
 
-- `oidc_signing_keys` gains `use varchar(3) NOT NULL DEFAULT 'sig'`, and its one-active and one-next unique indexes
-  become per use.
+- `oidc_encryption_keys` (`0065`): `kid`, the public JWK, the sealed private key, the status, its dates and
+  `decrypts_until`, with one-active and one-next unique indexes. `oidc_signing_keys` is untouched.
 - `oauth2_clients` gains `request_object_encryption_alg` and `request_object_encryption_enc`, each `NULL` or one of its
   values.
 
@@ -178,8 +181,8 @@ and the answers echo them, as for the other request object members.
 
 ## 9. Slices
 
-1. **Encryption keys.** `use` on the server's keys, the migration, `enc` keys made, rotated, listed and published with
-   `postgres`, the console commands and the Management API operations, `ServerKeys::decryptKey()` for `postgres`.
+1. **Encryption keys.** Their own table, the migration, keys made, rotated, listed and published with `postgres`, the
+   console commands and the Management API operations, `EncryptionKeys::decryptKey()` for `postgres`.
    *Done when* the JWKS publishes an active and a next encryption key that rotate, and a content key encrypted to either
    is unwrapped by the port.
 2. **Remote encryption keys.** The `CLAVIA_ENCRYPTION_*` references, checked at boot, and `decryptKey()` through each KMS.
@@ -204,3 +207,16 @@ Slices 2 and 3 depend on slice 1; slice 4 on slice 3.
 4. **One rotation for both uses?** `keys:rotate` could rotate the signing and the encryption keys together.
    *Recommendation:* apart. They answer to different audiences (relying parties verifying tokens, clients encrypting
    requests), and a compromise of one is no reason to rotate the other.
+
+## 11. Settled
+
+The open questions were settled as recommended when the design was merged: `RSA-OAEP-256` alone, no ECDH-ES, a JWE by
+value and pushed, and the encryption keys rotated apart from the signing keys.
+
+Two choices were made while building slice 1 (#395):
+
+- **A table of their own** (`oidc_encryption_keys`), not a `use` column on `oidc_signing_keys`. With one table, every
+  query of the signing keys (the JWKS, the active key, rotation, revocation) would need a filter on `use`, and one
+  forgotten would let an encryption key sign or be published as a signing key. Apart, no query can reach the wrong kind.
+- **`EncryptionKeys`** names the port, not `ServerKeys`: it serves the encryption keys alone, as `TokenSigner` serves
+  the signing keys.

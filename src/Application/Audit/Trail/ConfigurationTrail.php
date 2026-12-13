@@ -31,6 +31,8 @@ use Clavia\Domain\Connection\Event\ConnectionCreated;
 use Clavia\Domain\Connection\Event\ConnectionDeleted;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysGenerated;
 use Clavia\Domain\Connection\Saml\Event\ServiceProviderKeysRotated;
+use Clavia\Domain\Oidc\Event\EncryptionKeyCreated;
+use Clavia\Domain\Oidc\Event\EncryptionKeyRotated;
 use Clavia\Domain\Oidc\Event\SigningKeyCreated;
 use Clavia\Domain\Oidc\Event\SigningKeyRevoked;
 use Clavia\Domain\Oidc\Event\SigningKeyRotated;
@@ -92,6 +94,8 @@ final readonly class ConfigurationTrail implements EventSubscriber
             SigningKeyCreated::class => $this->signingKeyCreated(...),
             SigningKeyRotated::class => $this->signingKeyRotated(...),
             SigningKeyRevoked::class => $this->signingKeyRevoked(...),
+            EncryptionKeyCreated::class => $this->encryptionKeyCreated(...),
+            EncryptionKeyRotated::class => $this->encryptionKeyRotated(...),
             ServiceProviderKeysGenerated::class => $this->serviceProviderKeysGenerated(...),
             ServiceProviderKeysRotated::class => $this->serviceProviderKeysRotated(...),
             InitialAccessTokenIssued::class => $this->initialAccessTokenIssued(...),
@@ -278,6 +282,21 @@ final readonly class ConfigurationTrail implements EventSubscriber
             'retired_kid' => $event->retired?->kid(),
             'next_kid' => $event->next->kid(),
             'revoked' => $event->revoked,
+        ]);
+    }
+
+    private function encryptionKeyCreated(EncryptionKeyCreated $event): void
+    {
+        $this->audit->record(AuditEventType::EncryptionKeyCreated, AuditTarget::encryptionKey($event->key->kid()), [
+            'status' => $event->key->status()->value,
+        ]);
+    }
+
+    private function encryptionKeyRotated(EncryptionKeyRotated $event): void
+    {
+        $this->audit->record(AuditEventType::EncryptionKeyRotated, AuditTarget::encryptionKey($event->active->kid()), [
+            'retired_kid' => $event->retired?->kid(),
+            'next_kid' => $event->next->kid(),
         ]);
     }
 

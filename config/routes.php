@@ -39,6 +39,7 @@ use Clavia\Adapter\Primary\Http\Auth\Saml\SamlSignInHandler;
 use Clavia\Adapter\Primary\Http\Auth\SignUpHandler;
 use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
+use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\AuditEventsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientGrantHandler;
@@ -51,6 +52,7 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionMetadataRefreshHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
+use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokensHandler;
@@ -423,6 +425,17 @@ return static function (Application $app, ContainerInterface $container): void {
         '/api/v1/signing-keys/next',
         $management(PrepareNextSigningKeyHandler::class),
         'api.signing-keys.next',
+    );
+    $app->get('/api/v1/encryption-keys', $management(EncryptionKeysHandler::class), 'api.encryption-keys');
+    $app->post(
+        '/api/v1/encryption-keys/rotate',
+        $management(EncryptionKeysHandler::class),
+        'api.encryption-keys.rotate',
+    );
+    $app->post(
+        '/api/v1/encryption-keys/next',
+        $management(PrepareNextEncryptionKeyHandler::class),
+        'api.encryption-keys.next',
     );
     $app->post(
         '/api/v1/signing-keys/{kid}/revoke',

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Http\Oidc\JwksHandler;
+use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class JwksHandlerFactory
         /** @var PublishSigningKeys $publish */
         $publish = $container->get(PublishSigningKeys::class);
 
-        return new JwksHandler($publish);
+        /** @var PublishEncryptionKeys $encryption */
+        $encryption = $container->get(PublishEncryptionKeys::class);
+
+        return new JwksHandler($publish, $encryption);
     }
 }

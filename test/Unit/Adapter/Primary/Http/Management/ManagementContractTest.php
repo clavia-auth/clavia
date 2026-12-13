@@ -114,7 +114,7 @@ final class ManagementContractTest extends TestCase
                     && (! str_ends_with($operation->path->template, '/rotate')
                         || $operation->path->template === '/api/v1/signing-keys/rotate')
                     && ! str_ends_with($operation->path->template, 'signing-keys/{kid}/revoke')
-                    && ! str_ends_with($operation->path->template, 'signing-keys/next')
+                    && ! str_ends_with($operation->path->template, 'keys/next')
                     && ! str_ends_with($operation->path->template, 'password-reset')
                     && ! str_ends_with($operation->path->template, 'users-exports')
                     && ! str_ends_with($operation->path->template, '/test')
