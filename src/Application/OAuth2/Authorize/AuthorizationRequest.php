@@ -29,6 +29,8 @@ final readonly class AuthorizationRequest
         public RequestParameters $parameters,
         public string $endpoint,
         public ?EndUser $endUser,
+        /** Where the request came from (`REMOTE_ADDR`), which a request object that does not open counts against. */
+        public string $clientAddress,
     ) {
     }
 
@@ -40,7 +42,7 @@ final readonly class AuthorizationRequest
     /** The same request, its parameters being `$parameters`: those it pushed (RFC 9126 §4). */
     public function withParameters(RequestParameters $parameters): self
     {
-        return new self($parameters, $this->endpoint, $this->endUser);
+        return new self($parameters, $this->endpoint, $this->endUser, $this->clientAddress);
     }
 
     /**

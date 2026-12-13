@@ -20,6 +20,8 @@ use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\OAuth2\CodeChallenge;
 use Clavia\Domain\OAuth2\Dpop\DpopAlgorithm;
 use Clavia\Domain\OAuth2\Prompt;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\ScopeSet;
@@ -145,6 +147,17 @@ final readonly class ProviderMetadata
             // required per client, never of every client.
             'request_object_signing_alg_values_supported' => RequestObjectAlgorithm::supported(),
             'require_signed_request_object' => false,
+            // RFC 9101 §6.1, OIDC Discovery §3: a request object may come encrypted to a `use: enc` key of the
+            // JWKS, its content key by RSA-OAEP-256 alone (docs/design/encrypted-request-objects.md §2), and
+            // signed inside.
+            'request_object_encryption_alg_values_supported' => array_map(
+                static fn (EncryptionAlgorithm $algorithm): string => $algorithm->value,
+                EncryptionAlgorithm::cases(),
+            ),
+            'request_object_encryption_enc_values_supported' => array_map(
+                static fn (ContentEncryption $encryption): string => $encryption->value,
+                ContentEncryption::cases(),
+            ),
             // The default is true. This is OIDC's `request_uri`: a request object fetched from a URL,
             // which this server never does. A pushed request's `request_uri` (RFC 9126) is another
             // thing, advertised by `pushed_authorization_request_endpoint`.

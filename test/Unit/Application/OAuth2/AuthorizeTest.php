@@ -41,6 +41,7 @@ use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Domain\Authentication\AuthenticationMethod;
@@ -64,6 +65,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
 use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
+use ClaviaTest\Support\Fake\FakeRequestObjectDecrypter;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
@@ -157,6 +159,8 @@ final class AuthorizeTest extends TestCase
                 new FrozenClock(),
                 'https://auth.clavia.test',
                 new InMemoryClientKeySets(new FrozenClock()),
+                new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
+                new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
         );
@@ -390,6 +394,7 @@ final class AuthorizeTest extends TestCase
             $this->valid(['nonce' => 'n-0S6_WzA2Mj']),
             self::ENDPOINT,
             new EndUser($this->userId, $session),
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(CodeIssued::class, $outcome);
@@ -478,6 +483,8 @@ final class AuthorizeTest extends TestCase
                 new FrozenClock(),
                 'https://auth.clavia.test',
                 new InMemoryClientKeySets(new FrozenClock()),
+                new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
+                new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
         );
@@ -486,6 +493,7 @@ final class AuthorizeTest extends TestCase
             $this->valid(['nonce' => 'once']),
             self::ENDPOINT,
             new EndUser($this->userId),
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -498,7 +506,7 @@ final class AuthorizeTest extends TestCase
         $this->authorizeAsUser($this->valid(['nonce' => 'once']));
 
         $outcome = ($this->authorize)(
-            new AuthorizationRequest($this->valid(['nonce' => 'once']), self::ENDPOINT, null),
+            new AuthorizationRequest($this->valid(['nonce' => 'once']), self::ENDPOINT, null, '192.0.2.1'),
         );
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -528,7 +536,7 @@ final class AuthorizeTest extends TestCase
 
     public function testWithoutAUserTheRequestIsParkedBehindAnOpaqueHandle(): void
     {
-        $outcome = ($this->authorize)(new AuthorizationRequest($this->valid(), self::ENDPOINT, null));
+        $outcome = ($this->authorize)(new AuthorizationRequest($this->valid(), self::ENDPOINT, null, '192.0.2.1'));
 
         self::assertInstanceOf(LoginRequired::class, $outcome);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/D', $outcome->loginState);
@@ -543,7 +551,7 @@ final class AuthorizeTest extends TestCase
     public function testAnInvalidRequestIsRefusedBeforeAnyoneIsAskedToSignIn(): void
     {
         $outcome = ($this->authorize)(
-            new AuthorizationRequest($this->valid(['code_challenge' => null]), self::ENDPOINT, null),
+            new AuthorizationRequest($this->valid(['code_challenge' => null]), self::ENDPOINT, null, '192.0.2.1'),
         );
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -557,6 +565,7 @@ final class AuthorizeTest extends TestCase
                 $this->valid(['redirect_uri' => 'https://evil.example/cb']),
                 self::ENDPOINT,
                 null,
+                '192.0.2.1',
             ));
             self::fail('The request was accepted.');
         } catch (OAuth2Error) {
@@ -632,7 +641,7 @@ final class AuthorizeTest extends TestCase
     public function testPromptNoneCannotAskAnyoneToSignIn(): void
     {
         $outcome = ($this->authorize)(
-            new AuthorizationRequest($this->valid(['prompt' => 'none']), self::ENDPOINT, null),
+            new AuthorizationRequest($this->valid(['prompt' => 'none']), self::ENDPOINT, null, '192.0.2.1'),
         );
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -746,6 +755,7 @@ final class AuthorizeTest extends TestCase
             ]),
             self::ENDPOINT,
             null,
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -765,6 +775,7 @@ final class AuthorizeTest extends TestCase
             $this->valid(),
             self::ENDPOINT,
             new EndUser($this->userId, $this->sessionThrough(ConnectionName::defaultPool())),
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(LoginRequired::class, $outcome);
@@ -781,6 +792,7 @@ final class AuthorizeTest extends TestCase
             $this->valid(['prompt' => 'none']),
             self::ENDPOINT,
             new EndUser($this->userId, $this->sessionThrough(ConnectionName::defaultPool())),
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(RequestRefused::class, $outcome);
@@ -793,6 +805,7 @@ final class AuthorizeTest extends TestCase
             $this->valid(),
             self::ENDPOINT,
             new EndUser($this->userId, $this->sessionThrough(ConnectionName::defaultPool())),
+            '192.0.2.1',
         ));
 
         self::assertInstanceOf(CodeIssued::class, $outcome);
@@ -810,7 +823,7 @@ final class AuthorizeTest extends TestCase
         self::assertNotNull($session);
 
         $outcome = ($this->authorize)(
-            new AuthorizationRequest($this->valid(), self::ENDPOINT, new EndUser($this->userId, $session)),
+            new AuthorizationRequest($this->valid(), self::ENDPOINT, new EndUser($this->userId, $session), '192.0.2.1'),
         );
 
         self::assertInstanceOf(CodeIssued::class, $outcome);
@@ -887,7 +900,12 @@ final class AuthorizeTest extends TestCase
 
     private function authorizeAsUser(RequestParameters $parameters): AuthorizationOutcome
     {
-        return ($this->authorize)(new AuthorizationRequest($parameters, self::ENDPOINT, new EndUser($this->userId)));
+        return ($this->authorize)(new AuthorizationRequest(
+            $parameters,
+            self::ENDPOINT,
+            new EndUser($this->userId),
+            '192.0.2.1',
+        ));
     }
 
     private function refusedOutright(RequestParameters $parameters): OAuth2Error

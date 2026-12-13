@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\OAuth2\RequestObject;
 
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -27,8 +28,10 @@ use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectClaims;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 use Clavia\Domain\Shared\Url;
+use ClaviaTest\Support\Fake\FakeRequestObjectDecrypter;
 use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryClientKeySets;
 use ClaviaTest\Support\RequestObjectSigner;
 use DateTimeImmutable;
@@ -45,9 +48,16 @@ final class ReadRequestObjectTest extends TestCase
 
     private const string JWKS_URI = 'https://keys.app.test/jwks.json';
 
+    private const string ADDRESS = '192.0.2.1';
+
+    /** What a JWE looks like to the reader: five parts. The decrypter is a double here. */
+    private const string JWE = 'eyJhbGciOiJSU0EtT0FFUC0yNTYifQ.k.i.c.t';
+
     private FakeRequestObjectVerifier $verifier;
     private FrozenClock $clock;
     private InMemoryClientKeySets $keySets;
+    private FakeRequestObjectDecrypter $decrypter;
+    private RequestObjectThrottle $throttle;
     private ReadRequestObject $read;
 
     #[\Override]
@@ -56,7 +66,9 @@ final class ReadRequestObjectTest extends TestCase
         $this->clock = new FrozenClock();
         $this->verifier = new FakeRequestObjectVerifier(new RequestObjectClaims(self::claims($this->clock->now())));
         $this->keySets = new InMemoryClientKeySets($this->clock);
-        $this->read = new ReadRequestObject($this->verifier, $this->clock, self::ISSUER, $this->keySets);
+        $this->decrypter = new FakeRequestObjectDecrypter('inner.signed.object');
+        $this->throttle = new RequestObjectThrottle(new InMemoryAttemptCounter($this->clock), 3, 900);
+        $this->read = $this->reader();
     }
 
     /** RFC 9101 §6.3: only the object's parameters count; the outer ones are gone. */
@@ -64,7 +76,7 @@ final class ReadRequestObjectTest extends TestCase
     {
         $outer = self::outer(['redirect_uri' => 'https://evil.test/cb', 'state' => 'outer']);
 
-        $parameters = ($this->read)($outer, self::client());
+        $parameters = ($this->read)($outer, self::client(), self::ADDRESS);
 
         self::assertSame('https://app.test/cb', $parameters->get('redirect_uri'));
         self::assertSame('inner', $parameters->get('state'));
@@ -75,7 +87,7 @@ final class ReadRequestObjectTest extends TestCase
 
     public function testAPinnedAlgorithmIsTheOnlyOneAllowed(): void
     {
-        ($this->read)(self::outer(), self::client(RequestObjectAlgorithm::Ed25519));
+        ($this->read)(self::outer(), self::client(RequestObjectAlgorithm::Ed25519), self::ADDRESS);
 
         self::assertSame([RequestObjectAlgorithm::Ed25519], $this->verifier->allowed);
     }
@@ -119,7 +131,7 @@ final class ReadRequestObjectTest extends TestCase
             ] as $request
         ) {
             try {
-                ($this->read)($request, self::client());
+                ($this->read)($request, self::client(), self::ADDRESS);
                 self::fail('Expected a refusal.');
             } catch (OAuth2Error $error) {
                 self::assertSame(ErrorCode::InvalidRequest, $error->error);
@@ -133,7 +145,7 @@ final class ReadRequestObjectTest extends TestCase
         $published = RequestObjectSigner::es256('published')->jwks();
         $this->keySets->publish(self::JWKS_URI, $published->toJson());
 
-        ($this->read)(self::outer(), self::publishingClient());
+        ($this->read)(self::outer(), self::publishingClient(), self::ADDRESS);
 
         self::assertSame(
             [$published->toArray()],
@@ -162,7 +174,7 @@ final class ReadRequestObjectTest extends TestCase
         $this->clock->advance(60);
         $this->keySets->publish(self::JWKS_URI, RequestObjectSigner::es256('new')->jwks()->toJson());
 
-        $parameters = ($this->read)(self::outer(), self::publishingClient());
+        $parameters = ($this->read)(self::outer(), self::publishingClient(), self::ADDRESS);
 
         self::assertSame('inner', $parameters->get('state'));
         self::assertCount(2, $this->verifier->keys, 'Verified with the old set, then the new one.');
@@ -178,10 +190,96 @@ final class ReadRequestObjectTest extends TestCase
         self::assertSame(1, $this->keySets->fetches);
     }
 
+    /** RFC 9101 §6.1: a JWE is opened, and the signed object inside is what the verifier reads. */
+    public function testAnEncryptedObjectIsOpenedAndTheSignedObjectInsideRead(): void
+    {
+        $parameters = ($this->read)(self::outer(['request' => self::JWE]), self::client(), self::ADDRESS);
+
+        self::assertSame([self::JWE], $this->decrypter->opened);
+        self::assertSame(['inner.signed.object'], $this->verifier->objects);
+        self::assertSame('inner', $parameters->get('state'));
+    }
+
+    public function testAJweThatDoesNotOpenIsRefusedAndCountedAgainstTheAddress(): void
+    {
+        $this->decrypter = new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption);
+        $this->read = $this->reader();
+
+        $this->assertRefused(RequestObjectRefusal::Decryption, self::outer(['request' => self::JWE]), self::client());
+
+        self::assertSame([], $this->verifier->objects, 'Nothing reaches the verifier.');
+        self::assertFalse($this->throttle->isThrottled(self::ADDRESS));
+        $this->throttle->recordFailure(self::ADDRESS);
+        $this->throttle->recordFailure(self::ADDRESS);
+        self::assertTrue($this->throttle->isThrottled(self::ADDRESS), 'The refusal counted once.');
+    }
+
+    /** Anybody can encrypt a badly signed object to the public key: that refusal costs a key operation too. */
+    public function testAnOpenedObjectThatDoesNotStandCountsAgainstTheAddress(): void
+    {
+        $this->verifier->answer(RequestObjectRefusal::BadSignature);
+
+        foreach (range(1, 3) as $attempt) {
+            $this->assertRefused(
+                RequestObjectRefusal::BadSignature,
+                self::outer(['request' => self::JWE]),
+                self::client(),
+            );
+        }
+
+        self::assertTrue($this->throttle->isThrottled(self::ADDRESS));
+    }
+
+    /** A signed object costs no key operation, and is never counted. */
+    public function testASignedObjectThatDoesNotStandIsNotCounted(): void
+    {
+        $this->verifier->answer(RequestObjectRefusal::BadSignature);
+
+        foreach (range(1, 3) as $attempt) {
+            $this->assertRefused(RequestObjectRefusal::BadSignature, self::outer(), self::client());
+        }
+
+        self::assertFalse($this->throttle->isThrottled(self::ADDRESS));
+    }
+
+    public function testAJweHoldingNoSignedObjectIsRefusedAsUnsigned(): void
+    {
+        $this->decrypter = new FakeRequestObjectDecrypter(RequestObjectRefusal::Unsigned);
+        $this->read = $this->reader();
+
+        $this->assertRefused(RequestObjectRefusal::Unsigned, self::outer(['request' => self::JWE]), self::client());
+    }
+
+    /** No key operation past the throttle: a forger's JWEs stop costing anything (design §7). */
+    public function testAJweFromAThrottledAddressIsNotOpened(): void
+    {
+        foreach (range(1, 3) as $failure) {
+            $this->throttle->recordFailure(self::ADDRESS);
+        }
+
+        $this->assertRefused(RequestObjectRefusal::Throttled, self::outer(['request' => self::JWE]), self::client());
+
+        self::assertSame([], $this->decrypter->opened);
+        ($this->read)(self::outer(), self::client(), self::ADDRESS);
+        self::assertCount(1, $this->verifier->objects, 'A signed object is not throttled: it costs no key.');
+    }
+
+    private function reader(): ReadRequestObject
+    {
+        return new ReadRequestObject(
+            $this->verifier,
+            $this->clock,
+            self::ISSUER,
+            $this->keySets,
+            $this->decrypter,
+            $this->throttle,
+        );
+    }
+
     private function assertRefused(RequestObjectRefusal $reason, RequestParameters $request, Client $client): void
     {
         try {
-            ($this->read)($request, $client);
+            ($this->read)($request, $client, self::ADDRESS);
             self::fail('Expected a refusal.');
         } catch (OAuth2Error $error) {
             self::assertSame(ErrorCode::InvalidRequestObject, $error->error);

@@ -220,3 +220,11 @@ Two choices were made while building slice 1 (#395):
   forgotten would let an encryption key sign or be published as a signing key. Apart, no query can reach the wrong kind.
 - **`EncryptionKeys`** names the port, not `ServerKeys`: it serves the encryption keys alone, as `TokenSigner` serves
   the signing keys.
+
+Slice 3 (#397) added one reason to `RequestObjectRefusal`, `throttled`, for a JWE refused unread because its address is
+past its throttle, so the log tells it from one that did not decrypt. That throttle, `RequestObjectThrottle`, is
+a counter of its own rather than the sign-in throttle's §5.2 named: an object by value is a GET any page can make a
+visitor's browser send, so sharing the counter would let a hostile page lock its visitors out of signing in. Every
+refusal once a JWE is opened counts, the signed object's own included, since anybody can encrypt a badly signed
+object to the public key. And `seed-dev` makes the encryption keys
+as it makes a signing key, so a development server and the end-to-end stack read a JWE.

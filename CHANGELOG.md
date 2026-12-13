@@ -20,6 +20,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   API's `GET /api/v1/encryption-keys`, `POST …/rotate` and `POST …/next` (`read:signing_keys`, `create:signing_keys`;
   `409` with a remote backend, which publishes none until #396). Recorded as `encryption_key.created` and
   `encryption_key.rotated`. The `postgres` backend only, sealed with `CLAVIA_SECRET_ENCRYPTION_KEY`.
+- **Encrypted request objects** (#397, RFC 9101 §6.1): a client may encrypt its signed request object to one of
+  those keys and send it as `request`, pushed to `/oauth2/par` or by value to `/oauth2/authorize`, so that only this
+  server reads it. `RSA-OAEP-256` with `A256GCM`, `A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`, named by discovery
+  (`request_object_encryption_alg_values_supported`, `request_object_encryption_enc_values_supported`); never
+  `RSA1_5`, `dir` or `zip`. It must be signed inside, and is then read as a signed object. Every failure is one
+  `invalid_request_object`; one refused once opened counts against the address, on a counter of its own as strict as
+  the sign-in's (`CLAVIA_LOGIN_MAX_ATTEMPTS`), past which an address's encrypted objects are refused unread. `seed-dev` makes the
+  encryption keys too. The guide *Getting a token* says how to encrypt one.
 
 ## [0.12.0] - 2026-12-13
 

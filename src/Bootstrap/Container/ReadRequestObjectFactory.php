@@ -11,16 +11,22 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Signing\Jose\JoseRequestObjectDecrypter;
 use Clavia\Adapter\Secondary\Signing\Jose\JoseRequestObjectVerifier;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
+use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
+use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\ClientKeySets;
+use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
 /**
- * The request object reader on its adapter: `web-token/jwt-library` for the signature, this server's
- * issuer for the audience an object must name, and the key sets clients publish.
+ * The request object reader on its adapters: `web-token/jwt-library` for the signature and the content of an
+ * encrypted object, this server's encryption keys for its content key, this server's issuer for the audience an
+ * object must name, the key sets clients publish, and the throttle a forged encrypted object counts against, as
+ * strict as the sign-in's.
  */
 final class ReadRequestObjectFactory
 {
@@ -34,6 +40,21 @@ final class ReadRequestObjectFactory
         /** @var ClientKeySets $keySets */
         $keySets = $container->get(ClientKeySets::class);
 
-        return new ReadRequestObject(new JoseRequestObjectVerifier(), $clock, $settings->issuer(), $keySets);
+        /** @var EncryptionKeys $encryptionKeys */
+        $encryptionKeys = $container->get(EncryptionKeys::class);
+        /** @var AttemptCounter $counter */
+        $counter = $container->get(AttemptCounter::class);
+        $maxFailures = $settings->loginMaxAttempts;
+        $window = $settings->loginAttemptWindow;
+        assert($maxFailures > 0 && $window > 0);
+
+        return new ReadRequestObject(
+            new JoseRequestObjectVerifier(),
+            $clock,
+            $settings->issuer(),
+            $keySets,
+            new JoseRequestObjectDecrypter($encryptionKeys),
+            new RequestObjectThrottle($counter, $maxFailures, $window),
+        );
     }
 }

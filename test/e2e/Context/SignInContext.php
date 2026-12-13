@@ -19,8 +19,15 @@ use Behat\Step\When;
 use Fig\Http\Message\RequestMethodInterface;
 use GuzzleHttp\Cookie\SetCookie;
 use Jose\Component\Core\AlgorithmManager;
+use Jose\Component\Core\JWK;
 use Jose\Component\Core\JWKSet;
+use Jose\Component\Encryption\Algorithm\ContentEncryption\A256GCM;
+use Jose\Component\Encryption\Algorithm\KeyEncryption\RSAOAEP256;
+use Jose\Component\Encryption\JWEBuilder;
+use Jose\Component\Encryption\Serializer\CompactSerializer as JweSerializer;
+use Jose\Component\Signature\Algorithm\ES256;
 use Jose\Component\Signature\Algorithm\RS256;
+use Jose\Component\Signature\JWSBuilder;
 use Jose\Component\Signature\JWSVerifier;
 use Jose\Component\Signature\Serializer\CompactSerializer;
 use Psr\Http\Message\ResponseInterface;
@@ -65,15 +72,79 @@ final class SignInContext implements Context
         $this->landAtTheApplication();
     }
 
+    /**
+     * RFC 9101 §6.1: the application signs its request, encrypts it to the server's `use: enc` key read from the
+     * JWKS over TLS, and sends it by value: the request crosses the browser unreadable, and the server reads it.
+     */
+    #[When('the person signs in to the application through an encrypted request object, asking for :scope')]
+    public function thePersonSignsInThroughAnEncryptedRequest(string $scope): void
+    {
+        $application = $this->management->application();
+        $stack = $this->browser->stack();
+        $now = time();
+        $claims = [
+            'iss' => $application->clientId,
+            'client_id' => $application->clientId,
+            'aud' => $stack->authUrl(),
+            'nbf' => $now - 5,
+            'exp' => $now + 300,
+            ...$this->authorizationRequest($scope),
+        ];
+        $key = $this->management->requestSigningKey();
+        $signed = new CompactSerializer()->serialize(
+            new JWSBuilder(new AlgorithmManager([new ES256()]))
+                ->withPayload(json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES))
+                ->addSignature($key, ['alg' => 'ES256', 'kid' => $key->get('kid'), 'typ' => 'oauth-authz-req+jwt'])
+                ->build(),
+            0,
+        );
+
+        $jwks = $this->browser->request(RequestMethodInterface::METHOD_GET, $stack->authUrl('/oidc/jwks.json'));
+        $encryption = array_values(array_filter(
+            JWKSet::createFromJson((string) $jwks->getBody())->all(),
+            static fn (JWK $candidate): bool => $candidate->has('use') && $candidate->get('use') === 'enc',
+        ));
+        Check::that($encryption !== [], 'the JWKS publishes no encryption key');
+        $to = $encryption[0];
+        $encrypted = new JweSerializer()->serialize(
+            new JWEBuilder(new AlgorithmManager([new RSAOAEP256(), new A256GCM()]))
+                ->withPayload($signed)
+                ->withSharedProtectedHeader([
+                    'alg' => 'RSA-OAEP-256',
+                    'enc' => 'A256GCM',
+                    'kid' => $to->get('kid'),
+                    'cty' => 'JWT',
+                ])
+                ->addRecipient($to)
+                ->build(),
+            0,
+        );
+
+        $page = $this->loginPageFor(['client_id' => $application->clientId, 'request' => $encrypted]);
+        $person = $this->management->person();
+        $this->postLogin($page, $person->email, $person->password);
+        $this->landAtTheApplication();
+    }
+
     /** Start an authorization request with nobody signed in, and stop at the login page it sends to. */
     public function loginPage(string $scope): LoginPage
+    {
+        return $this->loginPageFor($this->authorizationRequest($scope));
+    }
+
+    /**
+     * A fresh authorization request's parameters, its verifier, state and nonce kept for what follows.
+     *
+     * @return array<string, string>
+     */
+    private function authorizationRequest(string $scope): array
     {
         $application = $this->management->application();
         $this->verifier = self::base64Url(random_bytes(48));
         $this->state = bin2hex(random_bytes(8));
         $this->nonce = bin2hex(random_bytes(8));
 
-        $authorize = '/oauth2/authorize?' . http_build_query([
+        return [
             'response_type' => 'code',
             'client_id' => $application->clientId,
             'redirect_uri' => $application->redirectUri,
@@ -82,7 +153,16 @@ final class SignInContext implements Context
             'nonce' => $this->nonce,
             'code_challenge' => self::base64Url(hash('sha256', $this->verifier, true)),
             'code_challenge_method' => 'S256',
-        ]);
+        ];
+    }
+
+    /**
+     * @param array<string, string> $query
+     */
+    private function loginPageFor(array $query): LoginPage
+    {
+        $application = $this->management->application();
+        $authorize = '/oauth2/authorize?' . http_build_query($query);
         $this->browser->request(RequestMethodInterface::METHOD_GET, $this->browser->stack()->authUrl($authorize));
 
         // Not signed in: sent to the login page, which is shown, not redirected through.

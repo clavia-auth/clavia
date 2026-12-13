@@ -48,11 +48,8 @@ final readonly class JoseRequestObjectVerifier implements RequestObjectVerifier
     #[\Override]
     public function verify(string $jws, ClientJwks $keys, array $allowed): RequestObjectClaims|RequestObjectRefusal
     {
-        $parts = substr_count($jws, '.');
-        if ($parts === 4) {
-            return RequestObjectRefusal::Encrypted;
-        }
-        if ($parts !== 2) {
+        // A JWE is opened by the decrypter first (RFC 9101 §6.1): what reaches here is a JWS, or nothing.
+        if (substr_count($jws, '.') !== 2) {
             return RequestObjectRefusal::Malformed;
         }
 
@@ -124,7 +121,7 @@ final readonly class JoseRequestObjectVerifier implements RequestObjectVerifier
 
     private static function claims(string $payload): RequestObjectClaims|RequestObjectRefusal
     {
-        if (self::namesAMemberTwice($payload)) {
+        if (JsonMembers::namedTwice($payload)) {
             return RequestObjectRefusal::DuplicateMember;
         }
 
@@ -142,57 +139,5 @@ final readonly class JoseRequestObjectVerifier implements RequestObjectVerifier
         $named = array_combine(array_map(strval(...), array_keys($claims)), array_values($claims));
 
         return new RequestObjectClaims($named);
-    }
-
-    /**
-     * Whether any object in `$json` names a member twice. A scan of the text, since a decoder keeps only
-     * one of them: each string followed by a colon inside an object is a member name, compared decoded,
-     * so `"a"` and `"a"` are the same name. Text that is not JSON is left for the decoder to refuse.
-     */
-    private static function namesAMemberTwice(string $json): bool
-    {
-        /** @var list<array<string, true>|null> $scopes An object's names so far, or null for an array. */
-        $scopes = [];
-        $length = strlen($json);
-        for ($at = 0; $at < $length; $at++) {
-            $character = $json[$at];
-            if ($character === '{') {
-                $scopes[] = [];
-            } elseif ($character === '[') {
-                $scopes[] = null;
-            } elseif ($character === '}' || $character === ']') {
-                array_pop($scopes);
-            } elseif ($character === '"') {
-                $start = $at;
-                for ($at++; $at < $length && $json[$at] !== '"'; $at++) {
-                    if ($json[$at] === '\\') {
-                        $at++;
-                    }
-                }
-                $next = $at + 1;
-                while ($next < $length && ctype_space($json[$next])) {
-                    $next++;
-                }
-                $top = array_key_last($scopes);
-                if ($top === null || $scopes[$top] === null || ($json[$next] ?? '') !== ':') {
-                    continue;
-                }
-                try {
-                    /** @var mixed $name */
-                    $name = json_decode(substr($json, $start, $at - $start + 1), flags: JSON_THROW_ON_ERROR);
-                } catch (JsonException) {
-                    return false;
-                }
-                if (! is_string($name)) {
-                    return false;
-                }
-                if (isset($scopes[$top][$name])) {
-                    return true;
-                }
-                $scopes[$top][$name] = true;
-            }
-        }
-
-        return false;
     }
 }

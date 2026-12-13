@@ -29,6 +29,8 @@ final readonly class SeededDevelopmentData
         public bool $clientCreated,
         public ?string $signingKeyId,
         public bool $signingKeyCreated,
+        /** Whether an encryption key was made, active or next: false when they existed, or are a provider's. */
+        public bool $encryptionKeysCreated,
     ) {
     }
 }

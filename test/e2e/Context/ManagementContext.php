@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\E2e\Context;
 
+use Jose\Component\Core\JWK;
+use Jose\Component\KeyManagement\JWKFactory;
 use Behat\Behat\Context\Context;
 use Behat\Step\Given;
 use Behat\Step\When;
@@ -26,6 +28,7 @@ final class ManagementContext implements Context
     private ?Person $person = null;
     private ?Application $application = null;
     private ?string $pool = null;
+    private ?JWK $requestSigningKey = null;
     private readonly Browser $api;
 
     public function __construct()
@@ -76,6 +79,29 @@ final class ManagementContext implements Context
             'connections' => ['password'],
         ]);
         $this->application = new Application((string) $created['client_id'], '');
+    }
+
+    /**
+     * The key the application signs its request objects with, private half included: the scenario plays the
+     * application.
+     */
+    public function requestSigningKey(): JWK
+    {
+        return $this->requestSigningKey ?? throw new \LogicException('No signing key: add a Given step.');
+    }
+
+    #[Given('the application signs its requests with a key it registered')]
+    public function theApplicationSignsItsRequests(): void
+    {
+        $key = new JWKFactory()->ec('P-256', ['kid' => 'e2e-' . bin2hex(random_bytes(4))]);
+        $public = array_intersect_key($key->toPublic()->all(), array_flip(['kty', 'crv', 'kid', 'x', 'y']));
+        $this->call(
+            RequestMethodInterface::METHOD_PATCH,
+            '/api/v1/clients/' . rawurlencode($this->application()->clientId),
+            ['jwks' => ['keys' => [$public]], 'request_object_signing_alg' => 'ES256'],
+            200,
+        );
+        $this->requestSigningKey = $key;
     }
 
     #[Given('a pool that takes sign-ups and requires a verified address')]

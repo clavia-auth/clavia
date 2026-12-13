@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\EncryptionKeyStore;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Bootstrap\SigningBackend;
@@ -41,6 +42,10 @@ final class SeedDevelopmentDataFactory
         $settings = $container->get(Settings::class);
         /** @var SigningKeyStore|null $signingKeys */
         $signingKeys = SigningBackend::managesItsKeys($settings) ? $container->get(SigningKeyStore::class) : null;
+        /** @var EncryptionKeyStore|null $encryptionKeys */
+        $encryptionKeys = SigningBackend::managesItsKeys($settings)
+            ? $container->get(EncryptionKeyStore::class)
+            : null;
         /** @var SigningAlgorithm $algorithm */
         $algorithm = $container->get(SigningAlgorithm::class);
         /** @var SecretGenerator $secrets */
@@ -57,6 +62,7 @@ final class SeedDevelopmentDataFactory
             $transactions,
             $signingKeys,
             $algorithm,
+            $encryptionKeys,
             $secrets,
             $random,
             $clock,

@@ -346,7 +346,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`) and the encryption keys (`EncryptionKeys`,
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and the encryption keys (`EncryptionKeys`,
 `EncryptionKeyStore`).
 
 ### Fine-grained authorization
@@ -584,12 +584,25 @@ minute window per URL on the server's clock, the last good set kept a week). `Re
 `kid` or the only one that suits (never tried in turn), the signature, then a payload naming no member
 twice; `RequestObjectClaims::check()` the claims. The object's parameters alone are the request (RFC 9101
 §6.3), and the pushed request is `signed`, kept when it is pushed again. Every refusal is one
-`invalid_request_object` (the reason logged); a JWE is refused until #380. The authorization endpoint
+`invalid_request_object` (the reason logged). **An encrypted object** (a JWE, RFC 9101 §6.1,
+docs/design/encrypted-request-objects.md §5.2, #397) is opened first, by the same door: once the client is known,
+an address past `RequestObjectThrottle` (a counter of its own, never the sign-in's, which a page making its visitors
+send forged objects by value would otherwise lock out; as strict as `CLAVIA_LOGIN_MAX_ATTEMPTS`) is refused it unread
+(`throttled`);
+otherwise `RequestObjectDecrypter` (`JoseRequestObjectDecrypter`: `alg` `RSA-OAEP-256`; `enc` `A256GCM`,
+`A128GCM`, `A256CBC-HS512` or `A128CBC-HS256`, web-token's content encryption; the `kid` of an encryption key
+that still decrypts, a retired one within its grace included; no `zip`, no `crit`, no member twice) checks the
+header before the one key operation (`EncryptionKeys::decryptKey()`), carries on with a random content key when it
+does not unwrap (RFC 7516 §11.5), and the payload must be a compact JWS (`unsigned`); a failure is `decryption`.
+Every refusal once a JWE is opened counts against the address, the signed object's own included (anybody can encrypt
+a badly signed object to the public key). What it holds is then read as a signed object: encryption never stands in for a
+signature, so a client required to sign may send it encrypted. The authorization endpoint
 reads an object by value through the same door (step 0 above). A client with
 `require_signed_request_object` (RFC 9101 §10.5, needs keys) is refused anything unsigned at PAR
 (`invalid_request`, RFC 9126 §2.3) and at the authorization endpoint (on the page). Discovery names
-`request_parameter_supported: true`, `request_object_signing_alg_values_supported` and
-`require_signed_request_object: false`.
+`request_parameter_supported: true`, `request_object_signing_alg_values_supported`,
+`request_object_encryption_alg_values_supported`, `request_object_encryption_enc_values_supported` and
+`require_signed_request_object: false`. `seed-dev` makes the encryption keys, as it makes a signing key.
 
 ### DPoP
 
