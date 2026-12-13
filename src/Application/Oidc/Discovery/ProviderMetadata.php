@@ -136,9 +136,10 @@ final readonly class ProviderMetadata
             // OIDC Core §3.1.2.1; Discovery has no default for it, so it is always stated.
             'prompt_values_supported' => Prompt::SUPPORTED,
             'claims_parameter_supported' => false,
-            // OIDC's `request` at the authorization endpoint, which reads no request object yet (#383); a
-            // signed request object pushed to the PAR endpoint is RFC 9126 §3, advertised by the two below.
-            'request_parameter_supported' => false,
+            // OIDC Core §6.1, RFC 9101 §5.1: a signed request object by value at the authorization
+            // endpoint, as at the PAR endpoint (RFC 9126 §3). Never unsigned: `none` is not among the
+            // algorithms below.
+            'request_parameter_supported' => true,
             // RFC 9101 §10.5, RFC 8414 §2: the algorithms a request object may be signed with (asymmetric
             // only, never PS256: docs/design/signed-authorization-requests.md §2), and that signing is
             // required per client, never of every client.

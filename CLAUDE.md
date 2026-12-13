@@ -480,14 +480,18 @@ only when the error must not be redirected. The order is fixed:
 0. **A pushed request** (RFC 9126): a `request_uri` this server handed out at `/oauth2/par`
    replaces the query with the parameters pushed, the query keeping only `client_id` (which
    must be the pushing client's); anything else in it is ignored. An unknown, expired or
-   another client's `request_uri` is thrown, never redirected.
+   another client's `request_uri` is thrown, never redirected. **Or a signed request object by
+   value** (`request`, RFC 9101 §5.1): read by `ReadRequestObject` as at PAR (a refusal thrown,
+   never redirected), its parameters alone replace the query, and it is then held as a pushed
+   request, `signed`, for `CLAVIA_PAR_LIFETIME`, so everything after goes by reference.
 1. **Settle the client and the redirect URI**, or throw. That error is shown to the person,
    never redirected. Redirect URIs match as exact strings (but for a public client's portless
    loopback URI, which takes any port: RFC 8252 §7.3). A client registered with
    `require_pushed_authorization_requests` is refused (`invalid_request`) anything not pushed.
-2. **Refuse repeated parameters** (RFC 6749 §3.1) and request objects: `request` (read at PAR only,
-   until #383), and any `request_uri` but a pushed request's (`request_uri_not_supported`). A client
-   with `require_signed_request_object` is refused, on the page, any request but a signed one pushed.
+2. **Refuse repeated parameters** (RFC 6749 §3.1), and any `request_uri` but a pushed request's
+   (`request_uri_not_supported`). A client with `require_signed_request_object` is refused, on the
+   page, any request but a signed one (by value or pushed); one with
+   `require_pushed_authorization_requests` is refused a request object by value (it was not pushed).
 3. **Validate everything else**: response type, PKCE (S256), scope, `audience` (the API whose
    permissions the scope may hold; unknown is `invalid_target`), `nonce`, `prompt`, `max_age`.
    Failures are sent *to* the redirect URI with `state` and `iss`. An invalid request never
@@ -576,11 +580,12 @@ is the one door: the outer `client_id` names the client; `RequestObjectVerifier`
 `kid` or the only one that suits (never tried in turn), the signature, then a payload naming no member
 twice; `RequestObjectClaims::check()` the claims. The object's parameters alone are the request (RFC 9101
 §6.3), and the pushed request is `signed`, kept when it is pushed again. Every refusal is one
-`invalid_request_object` (the reason logged); a JWE is refused until #380. A client with
+`invalid_request_object` (the reason logged); a JWE is refused until #380. The authorization endpoint
+reads an object by value through the same door (step 0 above). A client with
 `require_signed_request_object` (RFC 9101 §10.5, needs keys) is refused anything unsigned at PAR
 (`invalid_request`, RFC 9126 §2.3) and at the authorization endpoint (on the page). Discovery names
-`request_object_signing_alg_values_supported` and `require_signed_request_object: false`;
-`request_parameter_supported` stays false until the authorization endpoint reads `request` (#383).
+`request_parameter_supported: true`, `request_object_signing_alg_values_supported` and
+`require_signed_request_object: false`.
 
 ### DPoP
 

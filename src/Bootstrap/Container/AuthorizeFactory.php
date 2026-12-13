@@ -17,6 +17,7 @@ use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
 use Clavia\Application\OAuth2\Authorize\Authorize;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\NonceRegistry;
@@ -78,6 +79,10 @@ final class AuthorizeFactory
         $strongerSignIn = $container->get(AskForStrongerSignIn::class);
         /** @var OfferPasskey $offerPasskey */
         $offerPasskey = $container->get(OfferPasskey::class);
+        /** @var ReadRequestObject $requestObjects */
+        $requestObjects = $container->get(ReadRequestObject::class);
+        $parLifetime = $settings->parLifetime;
+        assert($parLifetime > 0);
 
         return new Authorize(
             $rules,
@@ -98,6 +103,8 @@ final class AuthorizeFactory
             $clock,
             $lifetime,
             $nonceLifetime,
+            $requestObjects,
+            $parLifetime,
         );
     }
 }

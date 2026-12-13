@@ -30,12 +30,16 @@ without either, nothing ties the code to the client's own request, and Clavia re
 codes bound to nothing.
 
 **For review** (the suite asks a person to look at a screenshot): `oidcc-prompt-login` and
-`oidcc-max-age-1` (the login page is shown a second time), `oidcc-ensure-registered-redirect-uri`
-and `oidcc-ensure-request-object-with-redirect-uri` (an error page, not a redirect, for an
-unregistered redirect URI).
+`oidcc-max-age-1` (the login page is shown a second time), and `oidcc-ensure-registered-redirect-uri`
+(an error page, not a redirect, for an unregistered redirect URI).
 
 **Skipped** by the suite because discovery does not advertise them: the `address` and `phone`
-scopes (and `oidcc-scope-all`), and request objects.
+scopes (and `oidcc-scope-all`), and unsigned request objects. Clavia reads signed request objects
+(`request_parameter_supported: true`, #383) but never `alg: none`, so
+`request_object_signing_alg_values_supported` does not list it, and the suite skips
+`oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported` and
+`oidcc-ensure-request-object-with-redirect-uri`, both of which send only unsigned objects. The latter was for
+review before (#383): with request objects not advertised at all, it sent one and got an error page.
 
 **Warnings**, none of them a requirement:
 

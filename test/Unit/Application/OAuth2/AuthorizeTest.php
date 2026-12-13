@@ -39,6 +39,7 @@ use Clavia\Application\OAuth2\Authorize\LoginRequired;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Domain\Authentication\AuthenticationMethod;
@@ -49,6 +50,7 @@ use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\ErrorCode;
 use Clavia\Domain\OAuth2\OAuth2Error;
+use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 use Clavia\Domain\Oidc\Nonce;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -60,6 +62,7 @@ use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
+use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
@@ -148,6 +151,12 @@ final class AuthorizeTest extends TestCase
             $clock,
             60,
             360,
+            new ReadRequestObject(
+                new FakeRequestObjectVerifier(RequestObjectRefusal::Malformed),
+                new FrozenClock(),
+                'https://auth.clavia.test',
+            ),
+            60,
         );
 
         $this->clients->save(Clients::public('spa'));
@@ -462,6 +471,12 @@ final class AuthorizeTest extends TestCase
             new FrozenClock(),
             60,
             360,
+            new ReadRequestObject(
+                new FakeRequestObjectVerifier(RequestObjectRefusal::Malformed),
+                new FrozenClock(),
+                'https://auth.clavia.test',
+            ),
+            60,
         );
 
         $outcome = $authorize(new AuthorizationRequest(
@@ -647,18 +662,30 @@ final class AuthorizeTest extends TestCase
         self::assertSame(self::ENDPOINT . '?' . $this->valid()->toQueryString(), $parked->nextUrl);
     }
 
-    public function testRequestObjectsAreRefusedBeforeTheOtherParametersAreLookedAt(): void
+    /**
+     * RFC 9101 §6.2: a request object that does not stand is shown, never redirected: its `redirect_uri` is
+     * somebody's claim until it verifies, and the outer one is ignored.
+     */
+    public function testARequestObjectThatDoesNotStandIsShownNotRedirected(): void
     {
-        // The parameters a request object carries need not be beside it.
-        $byValue = $this->authorizeAsUser(RequestParameters::fromMap([
-            'client_id' => 'spa',
-            'redirect_uri' => Clients::REDIRECT_URI,
-            'request' => 'e30',
-        ]));
+        try {
+            $this->authorizeAsUser(RequestParameters::fromMap([
+                'client_id' => 'spa',
+                'redirect_uri' => Clients::REDIRECT_URI,
+                'request' => 'e30',
+            ]));
+            self::fail('Expected a refusal shown on the page.');
+        } catch (OAuth2Error $refusal) {
+            self::assertSame(ErrorCode::InvalidRequestObject, $refusal->error);
+        }
+        self::assertSame([], $this->codes->all());
+    }
+
+    /** OIDC Core §6.2: a request object fetched from the client's own URL is not supported. */
+    public function testARequestUriThisServerDidNotHandOutIsRefused(): void
+    {
         $byReference = $this->authorizeAsUser($this->valid(['request_uri' => 'https://client.test/r']));
 
-        self::assertInstanceOf(RequestRefused::class, $byValue);
-        self::assertSame(ErrorCode::RequestNotSupported, $byValue->error->error);
         self::assertInstanceOf(RequestRefused::class, $byReference);
         self::assertSame(ErrorCode::RequestUriNotSupported, $byReference->error->error);
         self::assertSame([], $this->codes->all());

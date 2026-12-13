@@ -32,6 +32,7 @@ use Clavia\Domain\OAuth2\OAuth2Error;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * `GET|POST /oauth2/authorize` — the authorization endpoint (RFC 6749 §3.1).
@@ -48,6 +49,7 @@ final readonly class AuthorizeHandler implements RequestHandlerInterface
         private ResolveEndUser $resolveEndUser,
         private OAuth2Responder $responder,
         private AuthCookies $cookies,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -62,6 +64,14 @@ final readonly class AuthorizeHandler implements RequestHandlerInterface
                 ($this->resolveEndUser)(RequestCookies::first($request, $this->cookies->sessionCookieName)),
             ));
         } catch (OAuth2Error $error) {
+            if ($error->reason !== null) {
+                // A request object's refusal: the page shows one answer, the log says why.
+                $this->logger->info('The authorization endpoint answered {error}: {reason}', [
+                    'error' => $error->error->value,
+                    'reason' => $error->reason,
+                ]);
+            }
+
             return $this->responder->authorizationError($request, $error);
         }
 

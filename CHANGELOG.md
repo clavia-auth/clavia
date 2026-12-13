@@ -25,6 +25,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `invalid_request_object`; the log says why. `require_signed_request_object` now works: such a client is refused
   any unsigned request, at `/oauth2/par` and `/oauth2/authorize`, but keeps a signed request it resumes after
   signing in. Discovery names `request_object_signing_alg_values_supported` and `require_signed_request_object`.
+- **Signed authorization requests by value** (#383). The same signed JWT can be sent straight to
+  `/oauth2/authorize` as `request` (RFC 9101 §5.1, OpenID Connect Core §6.1), for an application that does not push.
+  Its parameters alone are the request; it is held by reference through sign-in, consent and step-up, so it keeps
+  its signature; and one that does not stand is an error page, never a redirect. A client required to push is still
+  refused one. Discovery now says `request_parameter_supported: true`. The conformance suite's two request object
+  modules send only unsigned objects, which Clavia never accepts (`none` is not among the algorithms), so both are
+  now skipped; `oidcc-ensure-request-object-with-redirect-uri` was for review before.
 
 ## [0.11.0] - 2026-12-12
 

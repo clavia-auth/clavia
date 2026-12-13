@@ -95,16 +95,14 @@ final readonly class AuthorizationRequestRules
     }
 
     /**
-     * OIDC Core §6: this server takes no request object, by value or by reference, and
-     * says so with the errors defined for that.
+     * OIDC Core §6.2: this server fetches no request object from a client's URL, and says so with the
+     * error defined for that. A pushed request's `request_uri` is read before this (RFC 9126 §4), and a
+     * signed request object by value too (RFC 9101 §5.1): neither reaches here.
      *
      * @throws OAuth2Error
      */
-    public static function refuseRequestObjects(RequestParameters $parameters): void
+    public static function refuseRequestUri(RequestParameters $parameters): void
     {
-        if ($parameters->get('request') !== null) {
-            throw OAuth2Error::requestNotSupported('Request objects are not supported: send the parameters as such.');
-        }
         if ($parameters->get('request_uri') !== null) {
             throw OAuth2Error::requestUriNotSupported('Request objects by reference are not supported.');
         }

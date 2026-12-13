@@ -456,9 +456,14 @@ paths:
            match registered ones exactly.
         2. **A pushed request** (RFC 9126): `client_id` and `request_uri` alone stand for what was pushed
            to `/oauth2/par`. A client registered with `require_pushed_authorization_requests` must push.
-        3. **Everything else is validated**: a repeated parameter, a request object (`request`, any other
-           `request_uri`), the response type, PKCE (S256 only), scope, `audience`, `prompt`, `max_age`.
-           These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
+           **Or a signed request** (RFC 9101 §5.1, OpenID Connect Core §6.1): `client_id` and `request`,
+           a JWT held to the rules `/oauth2/par` describes, whose claims alone are the request; every
+           other parameter is ignored. One that does not stand is `invalid_request_object`, refused here,
+           never redirected. A client registered with `require_signed_request_object` must send one, by
+           value or pushed.
+        3. **Everything else is validated**: a repeated parameter, a `request_uri` this server did not hand
+           out (`request_uri_not_supported`), the response type, PKCE (S256 only), scope, `audience`,
+           `prompt`, `max_age`. These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
         4. **The person**: with no session, or one that does not meet `prompt`, `max_age` or the levels
            asked for (`acr_values`, the client's and the API's MFA policy), the browser goes to the
            sign-in page (`303`), and comes back here when done. `prompt=none` answers `login_required`
@@ -484,6 +489,7 @@ paths:
         - {$ref: '#/components/parameters/UiLocales'}
         - {$ref: '#/components/parameters/LoginHint'}
         - {$ref: '#/components/parameters/RequestUri'}
+        - {$ref: '#/components/parameters/RequestObject'}
       responses:
         '302':
           $ref: '#/components/responses/ToTheClient'
@@ -963,6 +969,13 @@ components:
       in: query
       description: The handle `/oauth2/par` answered (RFC 9126 §4), with `client_id` alone.
       schema: {type: string, pattern: '^urn:ietf:params:oauth:request_uri:'}
+    RequestObject:
+      name: request
+      in: query
+      description: |
+        The whole request as a signed JWT (RFC 9101 §5.1), with `client_id` alone beside it: see
+        `/oauth2/par` for what it must be. Encrypted request objects are not read.
+      schema: {type: string, maxLength: 32768, pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'}
     IdTokenHint:
       name: id_token_hint
       in: query
@@ -1077,7 +1090,8 @@ components:
       description: |
         The client or its redirect URI cannot be trusted, so nothing is redirected (RFC 6749 §4.1.2.1):
         a page for a person, the error document for a program. Also an unknown, expired or another
-        client's `request_uri`.
+        client's `request_uri`, a signed request object that does not stand (`invalid_request_object`), and
+        a client required to sign sending anything else.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -1696,6 +1710,7 @@ components:
         ui_locales: {type: string}
         login_hint: {type: string}
         request_uri: {type: string}
+        request: {type: string, maxLength: 32768}
 
     EndSessionRequest:
       description: An RP-Initiated Logout request as a form, or the confirmation page's answer.
