@@ -6,10 +6,23 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
-**Upgrading**:
+## [0.12.0] - 2026-12-13
+
+**Signed authorization requests (JAR, RFC 9101)**
+([design](docs/design/signed-authorization-requests.md)), and **webhooks that are delivered**. A client can now sign
+its authorization requests with a key it registered or publishes, push them or send them straight to the
+authorization endpoint, and be required to: what it asked for is provably its own. And the webhook sender, which
+failed every delivery wherever private addresses are refused since webhooks shipped in 0.3.0, now delivers.
+
+**Upgrading from 0.11**:
+- **Webhooks start being delivered.** In production (`CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES` off) every delivery
+  since 0.3.0 failed as `connection` and was retried, then abandoned after its eighth attempt. Deliveries still
+  pending are sent on the next `webhooks:deliver`; abandoned ones are not sent again. An endpoint the worker switched
+  off for failing (`disabled_reason: failing`) stays off until an operator switches it on.
 - **Migrations `0063` and `0064`** run on start: the client's public keys (`jwks`) or where it publishes them
   (`jwks_uri`), `request_object_signing_alg` and `require_signed_request_object`. Every existing client has none,
   and nothing changes for it.
+- **The dashboard defaults to 0.12.0** (`CLAVIA_DASHBOARD_VERSION`), released beside this one.
 
 ### Added
 
@@ -54,6 +67,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   is fetched from an address an operator or a client gave (SAML metadata, OpenID Connect discovery, an upstream
   provider's key set and answers, a client's key set) is read only up to its own bound, a larger declared length
   refused unread. A provider's answers had no bound at all, and now have 256 KiB.
+- **A self-registered client's update kept the operator's settings, as documented** (#385): an RFC 7592 `PUT` no
+  longer drops the `accent_color` and `initiate_login_uri` an operator gave the client.
 
 ## [0.11.0] - 2026-12-12
 
@@ -1113,7 +1128,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/clavia-auth/clavia/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/clavia-auth/clavia/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/clavia-auth/clavia/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/clavia-auth/clavia/compare/v0.8.0...v0.9.0
