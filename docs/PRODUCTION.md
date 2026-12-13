@@ -144,8 +144,25 @@ with `bin/clavia encryption-keys:generate` (an active key and a next one, both p
 `bin/clavia encryption-keys:rotate`: the next key takes over, the old one leaves the JWKS at once and still
 decrypts for `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` (seven by default), and a new next key is made.
 `encryption-keys:list` shows them; the Management API does the same at `/api/v1/encryption-keys`. A server
-upgraded from 0.12 has none until you generate them, and nothing needs them until a client encrypts. With a
-KMS none is published yet (#396).
+upgraded from 0.12 has none until you generate them, and nothing needs them until a client encrypts.
+
+With a KMS (`aws-kms`, `gcp-kms`, `azure-key-vault`), the encryption key lives at the same provider as the
+signing key and never leaves it. Create an RSA key (2048 bits or more) made to decrypt with OAEP over SHA-256,
+and name **a key version**, never an alias, in `CLAVIA_ENCRYPTION_KEY_REF`:
+- AWS: key usage `ENCRYPT_DECRYPT`, key spec `RSA_2048` or larger, offering `RSAES_OAEP_SHA_256`. The server's
+  role needs `kms:Decrypt` and `kms:GetPublicKey` on it, and nothing else.
+- Google Cloud: purpose `ASYMMETRIC_DECRYPT`, algorithm `RSA_DECRYPT_OAEP_*_SHA256`. The server's account needs
+  `cloudkms.cryptoKeyVersions.useToDecrypt` and `viewPublicKey` on the version.
+- Azure Key Vault: an RSA key whose permitted operations include `decrypt`; the server's identity needs the
+  `decrypt` and `get` key permissions.
+
+Leave it unset and no encryption key is published: clients encrypt nothing. **Rotating** is moving the
+references: name a new key version in `CLAVIA_ENCRYPTION_NEXT_KEY_REF` (published beside the active key); later
+make it `CLAVIA_ENCRYPTION_KEY_REF`, and list the old one in `CLAVIA_ENCRYPTION_RETIRED_KEY_REFS` for a week, as
+long as `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` keeps a postgres key decrypting: it is published no more and still
+decrypts what clients encrypted to the JWKS they had cached. The Management API's encryption key operations
+answer `409`: the keys are the provider's. A provider that cannot be read takes the encryption keys out of the
+JWKS, never the signing keys, and the server logs a warning.
 
 **SAML connections** have keys of their own, a signing key and an encryption key, behind
 `CLAVIA_SAML_KEY_BACKEND`.

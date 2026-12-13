@@ -14,14 +14,21 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Signing\NoEncryptionKeys;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresEncryptionKeys;
+use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteEncryptionKeys;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\SecretCipher;
+use Clavia\Bootstrap\RemoteSigningKeys;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
-/** The encryption keys on the signing keys' backend: kept in PostgreSQL, or none yet with a KMS (#396). */
+/**
+ * The encryption keys on the signing keys' backend: kept in PostgreSQL, or at the KMS the settings name them in
+ * (`CLAVIA_ENCRYPTION_KEY_REF`), or none when a KMS deployment names none.
+ */
 final class EncryptionKeysFactory
 {
     public function __invoke(ContainerInterface $container): EncryptionKeys
@@ -29,7 +36,7 @@ final class EncryptionKeysFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         if (! SigningBackend::managesItsKeys($settings)) {
-            return new NoEncryptionKeys();
+            return self::remote($container, $settings);
         }
         /** @var Database $database */
         $database = $container->get(Database::class);
@@ -39,5 +46,28 @@ final class EncryptionKeysFactory
         $clock = $container->get(Clock::class);
 
         return new PostgresEncryptionKeys($database, $cipher, $clock);
+    }
+
+    private static function remote(ContainerInterface $container, Settings $settings): EncryptionKeys
+    {
+        if ($settings->encryptionKeyRef === null) {
+            return new NoEncryptionKeys();
+        }
+        $keys = new RemoteSigningKeys($container, $settings);
+        $backend = $settings->signingBackend;
+        /** @var PublicKeyCache $cache */
+        $cache = $container->get(PublicKeyCache::class);
+
+        return new RemoteEncryptionKeys(
+            $keys->decryptionKeyFor($backend, $settings->encryptionKeyRef),
+            $settings->encryptionNextKeyRef === null
+                ? null
+                : $keys->decryptionKeyFor($backend, $settings->encryptionNextKeyRef),
+            array_map(
+                static fn (string $reference): RemoteDecryptionKey => $keys->decryptionKeyFor($backend, $reference),
+                $settings->encryptionRetiredKeyRefs,
+            ),
+            $cache,
+        );
     }
 }

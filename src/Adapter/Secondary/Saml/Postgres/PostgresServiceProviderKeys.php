@@ -13,7 +13,7 @@ namespace Clavia\Adapter\Secondary\Saml\Postgres;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Application\Port\DecryptionFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\SigningFailed;

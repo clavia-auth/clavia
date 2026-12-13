@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Bootstrap\EnvironmentVariables;
 use Clavia\Bootstrap\LanguageCatalogues;
+use Clavia\Bootstrap\EncryptionKeyReferences;
 use Clavia\Bootstrap\SamlKeyReferences;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
@@ -29,6 +30,7 @@ final class SettingsFactory
 
         $settings = Settings::fromEnvironment(EnvironmentVariables::load($config['clavia']['project_root']));
         SamlKeyReferences::check($settings);
+        EncryptionKeyReferences::check($settings);
         LanguageCatalogues::check($settings);
 
         return $settings;

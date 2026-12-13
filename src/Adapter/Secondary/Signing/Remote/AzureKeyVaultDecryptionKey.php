@@ -9,16 +9,13 @@
 
 declare(strict_types=1);
 
-namespace Clavia\Adapter\Secondary\Saml\Remote;
+namespace Clavia\Adapter\Secondary\Signing\Remote;
 
-use Clavia\Adapter\Secondary\Signing\Remote\AccessTokens;
 use Clavia\Adapter\Secondary\Signing\Remote\Azure\AzureKeyVaultKey;
-use Clavia\Adapter\Secondary\Signing\Remote\InvalidKeyReference;
-use Clavia\Adapter\Secondary\Signing\Remote\JsonApi;
 use Clavia\Adapter\Secondary\Signing\X509\RsaPublicKey;
 use Clavia\Application\Port\DecryptionFailed;
 use Clavia\Application\Port\SigningFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Domain\Shared\Base64Url;
 use Clavia\Domain\Shared\InvalidValue;
 

@@ -411,6 +411,8 @@ final class SettingsBuilder
             }
         }
 
+        $this->refuseUnusableEncryptionKeys($settings);
+
         if ($settings->azureClientSecret !== null || $settings->azureFederatedTokenFile !== null) {
             if ($settings->azureClientSecret !== null && $settings->azureFederatedTokenFile !== null) {
                 throw new InvalidSettings(
@@ -537,6 +539,47 @@ final class SettingsBuilder
      * Each language a BCP 47 tag of a language and an optional region, offered once, the default among
      * them. Whether each has a catalogue is the composition root's to check: it knows where they are.
      */
+    /**
+     * The encryption key references (docs/design/encrypted-request-objects.md §3): a built-in KMS's only, each
+     * named once, a next key beside an active one.
+     *
+     * @throws InvalidSettings
+     */
+    private function refuseUnusableEncryptionKeys(Settings $settings): void
+    {
+        $references = array_values(array_filter(
+            [$settings->encryptionKeyRef, $settings->encryptionNextKeyRef, ...$settings->encryptionRetiredKeyRefs],
+            static fn (?string $reference): bool => $reference !== null,
+        ));
+        if ($references === []) {
+            return;
+        }
+        if ($settings->signingBackend === 'postgres') {
+            throw new InvalidSettings(
+                'CLAVIA_ENCRYPTION_KEY_REF and its next and retired keys are for a KMS signing backend; the postgres '
+                . 'backend makes its own encryption keys (`clavia encryption-keys:generate`).',
+            );
+        }
+        if (! in_array($settings->signingBackend, ['aws-kms', 'gcp-kms', 'azure-key-vault'], true)) {
+            throw new InvalidSettings(sprintf(
+                'CLAVIA_SIGNING_BACKEND=%s keeps no encryption key: CLAVIA_ENCRYPTION_KEY_REF is for aws-kms, '
+                . 'gcp-kms or azure-key-vault.',
+                $this->quote($settings->signingBackend),
+            ));
+        }
+        if ($settings->encryptionNextKeyRef !== null && $settings->encryptionKeyRef === null) {
+            throw new InvalidSettings(
+                'CLAVIA_ENCRYPTION_NEXT_KEY_REF takes over from CLAVIA_ENCRYPTION_KEY_REF: set both.',
+            );
+        }
+        if (count(array_unique($references)) !== count($references)) {
+            throw new InvalidSettings(
+                'CLAVIA_ENCRYPTION_KEY_REF, CLAVIA_ENCRYPTION_NEXT_KEY_REF and CLAVIA_ENCRYPTION_RETIRED_KEY_REFS name '
+                . 'each key once.',
+            );
+        }
+    }
+
     private function refuseUnknownLanguages(Settings $settings): void
     {
         $tag = '/^[A-Za-z]{2,3}(?:-(?:[A-Za-z]{2}|[0-9]{3}))?$/D';

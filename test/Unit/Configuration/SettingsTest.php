@@ -365,6 +365,43 @@ final class SettingsTest extends TestCase
         }
     }
 
+    /** docs/design/encrypted-request-objects.md §3: a built-in KMS's references, each once, a next beside an active. */
+    public function testEncryptionKeyReferencesAreAKmssAndEachNamesOneKey(): void
+    {
+        $arn = static fn (int $n): string
+            => 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-12345678900' . $n;
+        $aws = ['CLAVIA_SIGNING_BACKEND' => 'aws-kms', 'CLAVIA_SIGNING_KEY_REF' => $arn(1)];
+        $settings = Settings::fromEnvironment(self::MINIMAL + $aws + [
+            'CLAVIA_ENCRYPTION_KEY_REF' => $arn(2),
+            'CLAVIA_ENCRYPTION_NEXT_KEY_REF' => $arn(3),
+            'CLAVIA_ENCRYPTION_RETIRED_KEY_REFS' => $arn(4) . ',' . $arn(5),
+        ]);
+        self::assertSame($arn(2), $settings->encryptionKeyRef);
+        self::assertSame([$arn(4), $arn(5)], $settings->encryptionRetiredKeyRefs);
+
+        $refused = [
+            'with postgres' => ['CLAVIA_ENCRYPTION_KEY_REF' => $arn(2)],
+            'with a backend of the operator\'s own' => [
+                'CLAVIA_SIGNING_BACKEND' => \stdClass::class,
+                'CLAVIA_SIGNING_KEY_REF' => 'key',
+                'CLAVIA_ENCRYPTION_KEY_REF' => $arn(2),
+            ],
+            'a next key alone' => $aws + ['CLAVIA_ENCRYPTION_NEXT_KEY_REF' => $arn(3)],
+            'one key twice' => $aws + [
+                'CLAVIA_ENCRYPTION_KEY_REF' => $arn(2),
+                'CLAVIA_ENCRYPTION_RETIRED_KEY_REFS' => $arn(2),
+            ],
+        ];
+        foreach ($refused as $case => $variables) {
+            try {
+                Settings::fromEnvironment(self::MINIMAL + $variables);
+                self::fail($case . ' was accepted.');
+            } catch (InvalidSettings $refusal) {
+                self::assertStringContainsString('CLAVIA_ENCRYPTION_', $refusal->getMessage(), $case);
+            }
+        }
+    }
+
     public function testTheSamlKeyOverlapIsADayToNinetyDays(): void
     {
         foreach (['0', '91'] as $days) {

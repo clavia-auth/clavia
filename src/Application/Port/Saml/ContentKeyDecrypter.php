@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Port\Saml;
 
 use Clavia\Application\Port\DecryptionFailed;
+use Clavia\Application\Port\OaepDigest;
 use Closure;
 use Throwable;
 

@@ -25,7 +25,7 @@ use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\Saml\ContentKeyDecrypter;
 use Clavia\Application\Port\Saml\ExpectedResponse;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\SamlAssertionReplayCache;
 use Clavia\Application\Port\Saml\SamlIdentity;
 use Clavia\Application\Port\Saml\SamlResponseStore;

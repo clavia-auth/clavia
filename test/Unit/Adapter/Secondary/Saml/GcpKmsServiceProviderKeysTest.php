@@ -11,13 +11,13 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Secondary\Saml;
 
-use Clavia\Adapter\Secondary\Saml\Remote\GcpKmsDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\GcpKmsDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\Gcp\GcpKmsKey;
 use Clavia\Adapter\Secondary\Signing\Remote\JsonApi;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
 use Clavia\Application\Port\DecryptionFailed;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use ClaviaTest\Support\Contract\ServiceProviderKeysContract;
 use ClaviaTest\Support\Fake\FakeCloudKms;
 use ClaviaTest\Support\Fake\FakeHttpClient;

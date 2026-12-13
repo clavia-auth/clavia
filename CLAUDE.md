@@ -1459,7 +1459,14 @@ those are the ones worth having in production.
   (`CLAVIA_ENCRYPTION_KEY_GRACE_DAYS`, 7). The ports: `EncryptionKeyStore` (make, lock, save, list; `postgres` only)
   and `EncryptionKeys` (`publicKeys()`, `decryptKey(kid, encryptedKey)`, one `DecryptionFailed` whatever went wrong).
   `PostgresEncryptionKeys::decryptKey()` is the one place an encryption key's private half is opened (sealed under
-  `encryption-key:<kid>`); a remote backend has `NoEncryptionKeys` until #396. `GenerateEncryptionKeys` (the plural:
+  `encryption-key:<kid>`). **With a KMS** (#396) the keys never come here: `CLAVIA_ENCRYPTION_KEY_REF`,
+  `_NEXT_KEY_REF`, `_RETIRED_KEY_REFS` name them at the signing backend's provider (a built-in KMS only, refused with
+  `postgres`; held to the provider's form at boot, `Bootstrap\EncryptionKeyReferences`, an alias is exit 78), and
+  `Signing\Remote\RemoteEncryptionKeys` publishes the active and next keys from their public halves (cached by
+  reference, `PublicKeyCache::encryptionKey()`) and hands the provider one content key to decrypt with OAEP SHA-256
+  through `RemoteDecryptionKey` (AWS, GCP, Azure; generalised out of `Saml\Remote`, which uses the same ones);
+  rotation is the operator's, moving the references; none named is `NoEncryptionKeys`. A provider that cannot be read
+  takes the encryption keys out of the JWKS, never the signing keys (`JwksHandler` logs it). `GenerateEncryptionKeys` (the plural:
   `GenerateEncryptionKey` is `secrets:generate-key`'s), `PrepareNextEncryptionKey`, `RotateEncryptionKey`,
   `ListEncryptionKeys`; the console's `encryption-keys:*` and `GET /api/v1/encryption-keys`, `POST …/rotate`,
   `POST …/next` (`read:signing_keys`, `create:signing_keys`; `409` with a remote backend). Rotated apart from the
@@ -1503,7 +1510,8 @@ those are the ones worth having in production.
   `CLAVIA_SAML_ENCRYPTION_KEY_REF` name them (a `NEXT_` pair, `RETIRED_ENCRYPTION_KEY_REFS`), each
   checked for its provider's form when the settings load (`Bootstrap\SamlKeyReferences`, an alias
   is exit 78, no provider called); signing reuses the token signers' keys (a digest, the signature
-  verified before use), decrypting is `RemoteDecryptionKey` beside them; certificates are built once
+  verified before use), decrypting is `Signing\Remote\RemoteDecryptionKey` beside them (the encryption keys' too);
+  certificates are built once
   through the KMS and kept in `saml_remote_certificates`, so the metadata never calls it; there is no
   store, and `POST /api/v1/saml-keys/rotate` is `409`. Rotation (postgres) is a rollover in steps
   (`RotateServiceProviderKeys`, `saml-keys:rotate`, `POST /api/v1/saml-keys/rotate`): a next pair

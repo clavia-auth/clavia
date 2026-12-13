@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
+use Clavia\Domain\Oidc\EncryptionJwk;
 use Clavia\Domain\Oidc\PublicJwk;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 
@@ -19,6 +20,9 @@ final class InMemoryPublicKeyCache implements PublicKeyCache
 {
     /** @var array<string, PublicJwk> */
     public array $keys = [];
+
+    /** @var array<string, EncryptionJwk> */
+    public array $encryptionKeys = [];
 
     #[\Override]
     public function get(string $reference, SigningAlgorithm $algorithm): ?PublicJwk
@@ -30,5 +34,17 @@ final class InMemoryPublicKeyCache implements PublicKeyCache
     public function put(string $reference, PublicJwk $key): void
     {
         $this->keys[$key->algorithm->value . ' ' . $reference] = $key;
+    }
+
+    #[\Override]
+    public function encryptionKey(string $reference): ?EncryptionJwk
+    {
+        return $this->encryptionKeys[$reference] ?? null;
+    }
+
+    #[\Override]
+    public function putEncryptionKey(string $reference, EncryptionJwk $key): void
+    {
+        $this->encryptionKeys[$reference] = $key;
     }
 }

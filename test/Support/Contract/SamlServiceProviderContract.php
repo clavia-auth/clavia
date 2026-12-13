@@ -15,7 +15,7 @@ use Clavia\Application\Port\DecryptionFailed;
 use Clavia\Application\Port\Saml\AuthnRequestDetails;
 use Clavia\Application\Port\Saml\ContentKeyDecrypter;
 use Clavia\Application\Port\Saml\ExpectedResponse;
-use Clavia\Application\Port\Saml\OaepDigest;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\SamlIdentity;
 use Clavia\Application\Port\Saml\SamlRefusal;
 use Clavia\Application\Port\Saml\SamlRefused;

@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support;
 
-use Clavia\Adapter\Secondary\Saml\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;

@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Secondary\Saml;
 
-use Clavia\Adapter\Secondary\Saml\Remote\AzureKeyVaultDecryptionKey;
-use Clavia\Adapter\Secondary\Saml\Remote\RemoteDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\AzureKeyVaultDecryptionKey;
+use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\Azure\AzureKeyVaultKey;
 use Clavia\Adapter\Secondary\Signing\Remote\JsonApi;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
