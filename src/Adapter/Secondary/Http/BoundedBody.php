@@ -17,10 +17,10 @@ use Psr\Http\Message\ResponseInterface;
  * A response body read up to a bound, for what this server fetches from addresses an operator or a client
  * gave it: metadata, discovery, key sets, a provider's answers.
  *
- * The outbound client streams ({@see \Clavia\Bootstrap\Container\HttpClientFactory}), so the body comes off
- * the connection as it is read here: a body declared longer than the bound (`Content-Length`) is refused
- * unread, and one that is not declared is read no further than the bound. Either way, no more than that
- * reaches memory, however much the other end sends within the timeout.
+ * The outbound client downloads no answer past its own bound, the largest any caller needs
+ * ({@see \Clavia\Bootstrap\Container\HttpClientFactory::MAX_DOWNLOAD_BYTES}, cURL aborting past it); this applies
+ * each caller's own, smaller one: a body declared longer (`Content-Length`) is refused unread, and one that is
+ * not declared is read no further than the bound.
  */
 final class BoundedBody
 {

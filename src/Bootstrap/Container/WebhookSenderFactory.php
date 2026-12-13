@@ -13,18 +13,16 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Http\HttpWebhookSender;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
-use Clavia\Adapter\Secondary\Http\PinCheckedAddresses;
 use GuzzleHttp\Client;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\RequestOptions;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 
 /**
- * The webhook sender, on a client of its own: the shared one's timeouts, pinning and no redirects,
- * and `stream`, so a receiver's answer is never downloaded, only its status read
- * (docs/design/webhooks.md §2, "Timeouts").
+ * The webhook sender, on a client of its own: the shared one's cURL, pinning, timeouts, download bound and no
+ * redirects ({@see HttpClientFactory::pinnedOptions()}). A receiver's answer is not read, only its status; cURL
+ * downloads no more than the bound of it. Not streamed: Guzzle would hand a streaming request to its PHP-stream
+ * handler, which ignores the pinning (docs/design/webhooks.md §2, "Timeouts").
  */
 final class WebhookSenderFactory
 {
@@ -36,18 +34,9 @@ final class WebhookSenderFactory
         $requests = $container->get(RequestFactoryInterface::class);
         /** @var StreamFactoryInterface $streams */
         $streams = $container->get(StreamFactoryInterface::class);
-        $handlers = HandlerStack::create();
-        $handlers->push(new PinCheckedAddresses($policy), 'pin-checked-addresses');
 
         return new HttpWebhookSender(
-            new Client([
-                'handler' => $handlers,
-                RequestOptions::CONNECT_TIMEOUT => HttpClientFactory::CONNECT_TIMEOUT,
-                RequestOptions::TIMEOUT => HttpClientFactory::TIMEOUT,
-                RequestOptions::ALLOW_REDIRECTS => false,
-                RequestOptions::HTTP_ERRORS => false,
-                RequestOptions::STREAM => true,
-            ]),
+            new Client(HttpClientFactory::pinnedOptions($policy)),
             $requests,
             $streams,
             $policy,

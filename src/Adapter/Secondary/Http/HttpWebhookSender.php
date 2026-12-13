@@ -29,8 +29,9 @@ use Psr\Http\Message\StreamFactoryInterface;
  *   private is a `refused_url`, not a connection made; the client then connects to the addresses
  *   the policy checked ({@see PinCheckedAddresses});
  * - no redirect is followed, and a 3xx is a failure like any status but a 2xx;
- * - the client is built not to read the answer's body (`stream`), and the body is closed unread: a
- *   receiver cannot make this server download or keep anything but its status.
+ * - the answer's body is closed unread, and the client downloads no more than its bound of it
+ *   (`HttpClientFactory::MAX_DOWNLOAD_BYTES`, cURL aborting past it): a receiver cannot make this server
+ *   keep anything but its status, nor download more than that.
  */
 final readonly class HttpWebhookSender implements WebhookSender
 {

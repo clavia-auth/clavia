@@ -1233,7 +1233,7 @@ Management API's own), in a Standard Webhooks envelope (`{type, timestamp, data}
 `webhook-id` (the audit event's id), `webhook-timestamp` and `webhook-signature`
 (`StandardWebhookSignature`: both secrets during a rotation). `HttpWebhookSender` holds the URL to
 the policy again (`refused_url`), connects to the addresses checked, follows no redirect, and never
-downloads the answer (a client with `stream`). Failures retry on `RetrySchedule` (5 s … 10 h, ±10 %)
+downloads more than `HttpClientFactory::MAX_DOWNLOAD_BYTES` of the answer, which it closes unread (the shared client's options: cURL, pinned, never streamed). Failures retry on `RetrySchedule` (5 s … 10 h, ±10 %)
 and end `abandoned` after the eighth attempt; a switched-off endpoint's deliveries and those whose
 event was purged are abandoned at once; ended deliveries go after seven days, and a purged audit
 event takes its pending ones along (a cascade).
@@ -1707,10 +1707,13 @@ someone else's or names something deleted gives the same "expired" page.
 
 PSR-18 is the port: adapters receive `Psr\Http\Client\ClientInterface` and PSR-17 factories,
 never a concrete client. The composition root builds Guzzle (`HttpClientFactory`: 5 s to connect,
-10 s in all, no redirects followed, no exception on a status, streaming). What is fetched from an address
-someone gave this server is read through `BoundedBody` (#390): a declared `Content-Length` over the bound
-refused unread, a body read no further than it, so no more reaches memory: SAML metadata 1 MiB, a
-provider's answers and discovery 256 KiB (`ProviderHttp::MAX_BYTES`), a client's key set 64 KiB. Tests use `Fake\FakeHttpClient`,
+10 s in all, no redirects followed, no exception on a status). Its transport is **cURL, named**
+(`HttpClientFactory::pinnedOptions()`, the webhook sender's too), because pinning (`CURLOPT_RESOLVE`) is
+cURL's: **never `stream`**, which Guzzle serves with its PHP-stream handler, which cannot pin and refuses the
+pinning outright (`OutboundTransportTest`). A transfer is aborted past `MAX_DOWNLOAD_BYTES` (1 MiB, the
+`progress` option), and each caller reads its own bound through `BoundedBody` (#390), a declared
+`Content-Length` over it refused unread: SAML metadata 1 MiB, a provider's answers and discovery 256 KiB
+(`ProviderHttp::MAX_BYTES`), a client's key set 64 KiB. Tests use `Fake\FakeHttpClient`,
 so the suite never reaches a real provider. Providers' failures are logged by endpoint and
 status, never by body.
 
