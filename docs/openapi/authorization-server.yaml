@@ -196,6 +196,15 @@ paths:
         parameter is a string, but `max_age`, which may be an integer. Anything wrong with it is
         `invalid_request_object`, with one description whatever the reason. A client registered with
         `require_signed_request_object` is refused anything else (`invalid_request`, RFC 9126 §2.3).
+
+        The signed request may come encrypted to this server (RFC 9101 §6.1), so that only this server reads
+        it: a compact JWE whose payload is the signed request, encrypted to a key of the JWKS with `use:
+        enc`. Its protected header names `alg` `RSA-OAEP-256`, an `enc` of
+        `request_object_encryption_enc_values_supported`, that key's `kid`, and no `zip`; `cty: JWT` may be
+        added. A key the JWKS no longer lists is still read for a week after it left it
+        (`CLAVIA_ENCRYPTION_KEY_GRACE_DAYS`). Anything wrong with it, a payload that is not signed included, is
+        `invalid_request_object`, the one description; an address that keeps sending ones that do not decrypt
+        is refused them for a while, past the sign-in throttle's limit.
       security:
         - clientSecretBasic: []
         - {}
@@ -976,9 +985,9 @@ components:
       name: request
       in: query
       description: |
-        The whole request as a signed JWT (RFC 9101 §5.1), with `client_id` alone beside it: see
-        `/oauth2/par` for what it must be. Encrypted request objects are not read.
-      schema: {type: string, maxLength: 32768, pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'}
+        The whole request as a signed JWT (RFC 9101 §5.1), or that JWT encrypted to this server (§6.1), with
+        `client_id` alone beside it: see `/oauth2/par` for what it must be.
+      schema: {type: string, maxLength: 32768, pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$'}
     IdTokenHint:
       name: id_token_hint
       in: query
@@ -1498,10 +1507,11 @@ components:
             request:
               type: string
               maxLength: 32768
-              pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+              pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)?$'
               description: |
                 A compact JWS (RFC 7515) signed with one of the client's registered keys, whose claims are
-                the authorization request. Encrypted request objects are not read.
+                the authorization request; or that JWS encrypted to this server, a compact JWE (RFC 7516).
+                Encrypted, it is still signed inside.
 
     PushedAuthorizationResponse:
       type: object
@@ -1872,6 +1882,15 @@ components:
         require_signed_request_object:
           type: boolean
           description: Whether every client must sign its requests; false, since it is required per client.
+        request_object_encryption_alg_values_supported:
+          type: array
+          items: {type: string, enum: [RSA-OAEP-256]}
+          description: |
+            How a request object's content key may be encrypted to a `use: enc` key of the JWKS (RFC 9101 §6.1).
+        request_object_encryption_enc_values_supported:
+          type: array
+          items: {type: string, enum: [A256GCM, A128GCM, A256CBC-HS512, A128CBC-HS256]}
+          description: How a request object's content may be encrypted (RFC 7518 §5).
         request_uri_parameter_supported: {type: boolean}
         code_challenge_methods_supported: {type: array, items: {type: string, enum: [S256]}}
         authorization_response_iss_parameter_supported: {type: boolean}
@@ -2240,6 +2259,8 @@ components:
         dpop_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         request_object_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         require_signed_request_object: false
+        request_object_encryption_alg_values_supported: [RSA-OAEP-256]
+        request_object_encryption_enc_values_supported: [A256GCM, A128GCM, A256CBC-HS512, A128CBC-HS256]
         id_token_signing_alg_values_supported: [RS256]
         subject_types_supported: [public]
         authorization_response_iss_parameter_supported: true

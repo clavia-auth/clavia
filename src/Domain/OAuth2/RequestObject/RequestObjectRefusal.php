@@ -20,8 +20,16 @@ enum RequestObjectRefusal: string
 {
     /** Not a compact JWS, more than one signature, an unknown critical header, a payload that is no JSON object. */
     case Malformed = 'malformed';
-    /** A JWE (RFC 9101 §6.1): not read until encrypted request objects exist (#380). */
-    case Encrypted = 'encrypted';
+    /**
+     * A JWE (RFC 9101 §6.1) that does not decrypt: an algorithm or a content encryption not accepted, a `kid` of no
+     * encryption key this server holds (or one past its grace), a `zip`, a content key or a tag that does not hold.
+     * One reason for all of them, as the client is told one answer.
+     */
+    case Decryption = 'decryption';
+    /** A JWE that decrypts to anything but a signed object: encryption never stands in for a signature. */
+    case Unsigned = 'unsigned';
+    /** A JWE from an address past the sign-in throttle: not decrypted at all. */
+    case Throttled = 'throttled';
     /** The client registered no keys, or none the `kid` and the algorithm pick. */
     case UnknownKey = 'unknown_key';
     /** The client's `jwks_uri` could not be read, and no set read before is at hand. */

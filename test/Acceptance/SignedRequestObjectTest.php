@@ -93,7 +93,8 @@ final class SignedRequestObjectTest extends AcceptanceTestCase
             'lifetime' => $this->signer->sign($this->claims($challenge, ['nbf' => $now - 7200, 'exp' => $now - 3600])),
             'audience' => $this->signer->sign($this->claims($challenge, ['aud' => 'https://elsewhere.test'])),
             'issuer' => $this->signer->sign($this->claims($challenge, ['iss' => 'someone-else'])),
-            'encrypted' => 'eyJhbGciOiJSU0EtT0FFUCJ9.a.b.c.d',
+            // RSA-OAEP (SHA-1) is no algorithm this server decrypts with.
+            'decryption' => 'eyJhbGciOiJSU0EtT0FFUCJ9.a.b.c.d',
         ];
         foreach ($refusals as $reason => $object) {
             $response = $this->post('/oauth2/par', ['client_id' => self::TEST_CLIENT_ID, 'request' => $object]);

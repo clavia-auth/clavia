@@ -357,7 +357,7 @@ final readonly class Authorize
     private function readByValue(AuthorizationRequest $request): array
     {
         $client = $this->rules->client($request->parameters);
-        $parameters = ($this->requestObjects)($request->parameters, $client);
+        $parameters = ($this->requestObjects)($request->parameters, $client, $request->clientAddress);
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,

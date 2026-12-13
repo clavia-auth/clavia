@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Development;
 
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\EncryptionKeyStore;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Client;
@@ -59,6 +60,8 @@ final readonly class SeedDevelopmentData
         /** Null when the signing backend keeps its keys at a provider. */
         private ?SigningKeyStore $signingKeys,
         private SigningAlgorithm $signingAlgorithm,
+        /** Null when the keys are a provider's, as for the signing keys. */
+        private ?EncryptionKeyStore $encryptionKeys,
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
@@ -142,6 +145,17 @@ final readonly class SeedDevelopmentData
         if ($this->signingKeys !== null && $signingKey === null) {
             $signingKey = $this->signingKeys->create($this->signingAlgorithm, $now);
         }
+        // The keys a client encrypts a request object to (docs/design/encrypted-request-objects.md): an active
+        // one and a next one, as `encryption-keys:generate` makes them, so a development server reads a JWE.
+        $encryptionKeysCreated = false;
+        if ($this->encryptionKeys !== null && $this->encryptionKeys->lockActive() === null) {
+            $this->encryptionKeys->create($now);
+            $encryptionKeysCreated = true;
+        }
+        if ($this->encryptionKeys !== null && $this->encryptionKeys->lockNext() === null) {
+            $this->encryptionKeys->prepare($now);
+            $encryptionKeysCreated = true;
+        }
 
         return new SeededDevelopmentData(
             $email,
@@ -150,6 +164,7 @@ final readonly class SeedDevelopmentData
             $clientCreated,
             $signingKey?->kid(),
             $signingKeyCreated,
+            $encryptionKeysCreated,
         );
     }
 }

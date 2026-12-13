@@ -39,6 +39,8 @@ final class DiscoveryAgreesWithDocumentTest extends AcceptanceTestCase
                 'code_challenge_methods_supported',
                 'dpop_signing_alg_values_supported',
                 'request_object_signing_alg_values_supported',
+                'request_object_encryption_alg_values_supported',
+                'request_object_encryption_enc_values_supported',
                 'response_types_supported',
             ] as $member
         ) {

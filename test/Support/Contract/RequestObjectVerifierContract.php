@@ -240,12 +240,12 @@ trait RequestObjectVerifierContract
         );
     }
 
-    /** RFC 9101 §6.1: encrypted objects are not read until #380. */
+    /** RFC 9101 §6.1: a JWE is opened before it comes here; the verifier reads a JWS, and nothing else. */
     #[Test]
     public function anEncryptedObjectIsNotRead(): void
     {
         self::assertSame(
-            RequestObjectRefusal::Encrypted,
+            RequestObjectRefusal::Malformed,
             $this->verify('eyJhbGciOiJSU0EtT0FFUCJ9.a.b.c.d', RequestObjectSigner::es256()->jwks()),
         );
         self::assertSame(

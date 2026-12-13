@@ -26,7 +26,8 @@ interface RequestObjectVerifier
      * The claims of `$jws` when it is a compact JWS with one signature; its `typ` is `oauth-authz-req+jwt`
      * or absent; its `alg` is one of `$allowed`; the key {@see ClientJwks::keyFor()} picks by its `kid` and
      * that algorithm verifies the signature; and its payload is a JSON object naming no member twice.
-     * Otherwise why not. A JWE is {@see RequestObjectRefusal::Encrypted}: it is not read.
+     * Otherwise why not. A JWE is {@see RequestObjectRefusal::Malformed} here: {@see RequestObjectDecrypter} opens it
+     * first, and what it holds must be a JWS.
      *
      * @param non-empty-list<RequestObjectAlgorithm> $allowed
      */

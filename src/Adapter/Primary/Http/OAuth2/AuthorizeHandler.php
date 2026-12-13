@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\ConsentPages;
 use Clavia\Adapter\Primary\Http\Auth\MfaPages;
 use Clavia\Adapter\Primary\Http\Auth\PasskeyPages;
+use Clavia\Adapter\Primary\Http\Shared\ClientAddress;
 use Clavia\Adapter\Primary\Http\Shared\RequestCookies;
 use Clavia\Adapter\Primary\Http\Shared\RequestParameterReader;
 use Clavia\Application\Authentication\ResolveEndUser;
@@ -62,6 +63,7 @@ final readonly class AuthorizeHandler implements RequestHandlerInterface
                 RequestParameterReader::queryAndForm($request),
                 $request->getUri()->getPath(),
                 ($this->resolveEndUser)(RequestCookies::first($request, $this->cookies->sessionCookieName)),
+                ClientAddress::of($request),
             ));
         } catch (OAuth2Error $error) {
             if ($error->reason !== null) {

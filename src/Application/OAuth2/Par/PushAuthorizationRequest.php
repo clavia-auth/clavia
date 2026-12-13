@@ -97,7 +97,7 @@ final readonly class PushAuthorizationRequest
         // (RFC 9101 §6.3). A client required to sign sends nothing else (RFC 9126 §2.3).
         $signed = $parameters->get('request') !== null;
         if ($signed) {
-            $parameters = ($this->requestObjects)($parameters, $client);
+            $parameters = ($this->requestObjects)($parameters, $client, $request->clientAddress);
         } elseif ($client->requiresSignedRequestObject) {
             throw OAuth2Error::invalidRequest(
                 'This client must send its authorization requests as a signed request object.',

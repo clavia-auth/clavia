@@ -11,12 +11,16 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\RequestObject;
 
+use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\ClientKeySets;
+use Clavia\Application\Port\RequestObjectDecrypter;
 use Clavia\Application\Port\RequestObjectVerifier;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\OAuth2\OAuth2Error;
+use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
+use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectClaims;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
@@ -24,7 +28,13 @@ use Clavia\Domain\Shared\Clock;
 
 /**
  * The one door a signed authorization request goes through (RFC 9101; docs/design/signed-authorization-requests.md
- * §5.2), wherever it arrives: in a push to `/oauth2/par` (RFC 9126 §3).
+ * §5.2), wherever it arrives: in a push to `/oauth2/par` (RFC 9126 §3), or by value at the authorization endpoint.
+ *
+ * An object encrypted to this server (a JWE, RFC 9101 §6.1; docs/design/encrypted-request-objects.md §5.2) is opened
+ * first, and what it holds is the signed object from then on. Anybody can send one, and opening it costs a private-key
+ * operation, so the client is already known and the address not past the sign-in throttle ({@see LoginThrottle}) when
+ * it is opened, and a failure counts against the address: a forger gets a header check, or at most one key operation
+ * per failure the throttle allows.
  *
  * The object is verified with the keys of the client the request is sent under, by the algorithm the
  * client pinned or any accepted one, then its claims are held to {@see RequestObjectClaims}. The keys are
@@ -47,14 +57,18 @@ final readonly class ReadRequestObject
         private Clock $clock,
         private string $issuer,
         private ClientKeySets $keySets,
+        private RequestObjectDecrypter $decrypter,
+        private LoginThrottle $throttle,
     ) {
     }
 
     /**
+     * @param string $clientAddress Where the request came from, which a JWE that does not open counts against.
+     *
      * @throws OAuth2Error `invalid_request` for a request object sent twice or beside a `request_uri`;
      *                     `invalid_request_object` for an object that does not stand.
      */
-    public function __invoke(RequestParameters $request, Client $client): RequestParameters
+    public function __invoke(RequestParameters $request, Client $client, string $clientAddress): RequestParameters
     {
         $object = $request->get('request');
         if ($object === null || $request->isRepeated('request') || $request->get('request_uri') !== null) {
@@ -62,6 +76,9 @@ final readonly class ReadRequestObject
         }
         if (strlen($object) > self::MAX_BYTES) {
             throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Malformed->value);
+        }
+        if (substr_count($object, '.') === 4) {
+            $object = $this->opened($object, $clientAddress);
         }
         $allowed = $client->requestObjectAlgorithm === null
             ? RequestObjectAlgorithm::cases()
@@ -83,6 +100,26 @@ final readonly class ReadRequestObject
         }
 
         return RequestParameters::fromPairs($claims->parameters());
+    }
+
+    /**
+     * The signed object a JWE holds.
+     *
+     * @throws OAuth2Error `invalid_request_object` when the address is past the throttle, or the JWE does not open.
+     */
+    private function opened(string $jwe, string $clientAddress): string
+    {
+        if ($this->throttle->isAddressThrottled($clientAddress)) {
+            throw OAuth2Error::invalidRequestObject(RequestObjectRefusal::Throttled->value);
+        }
+        $opened = $this->decrypter->decrypt($jwe, EncryptionAlgorithm::cases(), ContentEncryption::cases());
+        if ($opened instanceof RequestObjectRefusal) {
+            $this->throttle->recordAddressFailure($clientAddress);
+
+            throw OAuth2Error::invalidRequestObject($opened->value);
+        }
+
+        return $opened;
     }
 
     /**

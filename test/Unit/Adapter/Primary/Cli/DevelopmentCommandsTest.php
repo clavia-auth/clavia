@@ -35,6 +35,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryEncryptionKeys;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
@@ -87,6 +88,7 @@ final class DevelopmentCommandsTest extends TestCase
             "Created user dev@clavia.test\n"
             . "Created public client {$client->id->value}\n"
             . "Created signing key {$this->signingKeys->activeKey()->kid}\n"
+            . "Created the encryption keys request objects are encrypted to\n"
             . "Registered the Management API as https://management.clavia.test/api/v1/\n"
             . "Created machine client {$machine->id->value}, granted every management scope\n"
             . "Gave dev@clavia.test the 'Administrator' role\n"
@@ -302,6 +304,7 @@ final class DevelopmentCommandsTest extends TestCase
                 new InMemoryTransactionManager(),
                 $this->signingKeys,
                 SigningAlgorithm::RS256,
+                new InMemoryEncryptionKeys(new FrozenClock()),
                 new SecretGenerator($random),
                 $random,
                 new FrozenClock(),

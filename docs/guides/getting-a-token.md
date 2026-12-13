@@ -176,6 +176,25 @@ instead, as `request` beside the `client_id`; it then travels through the browse
 stand is refused with `invalid_request_object`, whatever is wrong with it; the server's log says what.
 With `require_signed_request_object: true`, the application gets nothing without a signed request.
 
+#### Encrypting a signed request
+
+So that only the authorization server reads it, in the browser's address bar included, the application can
+encrypt the signed JWT to the server (RFC 9101 §6.1) and send the result as `request` instead, pushed or by
+value. The server's encryption keys are in its JWKS (`jwks_uri` in discovery), with `"use": "enc"`: take the
+first, the active one. The JWE's protected header names it and how the content is encrypted:
+
+```json
+{"alg": "RSA-OAEP-256", "enc": "A256GCM", "kid": "<kid of the use: enc key>", "cty": "JWT"}
+```
+
+`alg` is always `RSA-OAEP-256`; `enc` is one of `request_object_encryption_enc_values_supported` in
+discovery (`A256GCM`, `A128GCM`, `A256CBC-HS512`, `A128CBC-HS256`). What it encrypts is the signed JWT as it
+is, never its claims bare: an encrypted request that is not signed inside is refused. The server rotates its
+encryption keys apart from its signing keys, and still reads a request encrypted to a key a week after it
+left the JWKS, so an application that keeps the JWKS an hour, and reads it again on a refusal, never misses
+one. A JWE that does not decrypt is the same `invalid_request_object`; an address that keeps sending them is
+refused them for a while.
+
 ## Which applications may act for people
 
 By default any application that may name an API can ask for a token for it on a person's behalf, and the

@@ -28,6 +28,9 @@ final class FakeRequestObjectVerifier implements RequestObjectVerifier
     /** @var list<RequestObjectAlgorithm> */
     public array $allowed = [];
 
+    /** @var list<string> The objects it was handed, in order. */
+    public array $objects = [];
+
     /** @var list<ClientJwks> The key sets it was asked to verify with, in order. */
     public array $keys = [];
 
@@ -58,6 +61,7 @@ final class FakeRequestObjectVerifier implements RequestObjectVerifier
     public function verify(string $jws, ClientJwks $keys, array $allowed): RequestObjectClaims|RequestObjectRefusal
     {
         $this->allowed = $allowed;
+        $this->objects[] = $jws;
         $this->keys[] = $keys;
 
         return ($this->answer)($keys);

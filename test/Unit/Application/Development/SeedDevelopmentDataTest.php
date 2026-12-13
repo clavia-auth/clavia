@@ -21,6 +21,7 @@ use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryEncryptionKeys;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -35,11 +36,13 @@ final class SeedDevelopmentDataTest extends TestCase
     private InMemoryClientRepository $clients;
     private FakePasswordHasher $hasher;
     private InMemorySigningKeys $signingKeys;
+    private InMemoryEncryptionKeys $encryptionKeys;
 
     #[\Override]
     protected function setUp(): void
     {
         $this->signingKeys = new InMemorySigningKeys(new FrozenClock());
+        $this->encryptionKeys = new InMemoryEncryptionKeys(new FrozenClock());
         $this->users = new InMemoryUserRepository();
         $this->clients = new InMemoryClientRepository();
         $this->hasher = new FakePasswordHasher();
@@ -144,6 +147,18 @@ final class SeedDevelopmentDataTest extends TestCase
         self::assertCount(1, $this->signingKeys->all());
     }
 
+    /** A development server reads an encrypted request object: an active and a next key, made once. */
+    public function testItMakesTheEncryptionKeysOnce(): void
+    {
+        self::assertTrue($this->seeder()('dev@clavia.test', 'devpassword', 'http://localhost:3000/callback')
+            ->encryptionKeysCreated);
+        self::assertCount(2, $this->encryptionKeys->publicKeys());
+
+        self::assertFalse($this->seeder()('dev@clavia.test', 'devpassword', 'http://localhost:3000/callback')
+            ->encryptionKeysCreated);
+        self::assertCount(2, $this->encryptionKeys->all());
+    }
+
     public function testAnEmailThatIsNotAnAddressIsRefused(): void
     {
         $this->expectException(InvalidValue::class);
@@ -162,6 +177,7 @@ final class SeedDevelopmentDataTest extends TestCase
             new InMemoryTransactionManager(),
             $this->signingKeys,
             SigningAlgorithm::RS256,
+            $this->encryptionKeys,
             new SecretGenerator($random),
             $random,
             new FrozenClock(),

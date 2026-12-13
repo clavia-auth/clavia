@@ -104,6 +104,9 @@ final class SeedDevelopmentDataCommand extends Command
             $seeded->signingKeyCreated => "Created signing key {$seeded->signingKeyId}",
             default => "Signing key {$seeded->signingKeyId} is already active",
         });
+        if ($seeded->encryptionKeysCreated) {
+            $output->writeln('Created the encryption keys request objects are encrypted to');
+        }
         $output->writeln(
             "Registered the Management API as {$management->managementApi->value}",
             OutputInterface::OUTPUT_RAW,
