@@ -80,6 +80,7 @@ The console is `bin/clavia`:
 | `db:migrate`, `db:status` | Schema migrations |
 | `secrets:generate-key` | A value for `CLAVIA_SECRET_ENCRYPTION_KEY` |
 | `keys:generate`, `keys:rotate`, `keys:list` | Signing keys (the `postgres` backend only) |
+| `encryption-keys:generate [--next]`, `encryption-keys:rotate`, `encryption-keys:list` | The keys clients encrypt request objects to (`postgres`), apart from the signing keys |
 | `saml-keys:generate`, `saml-keys:rotate`, `saml-keys:list` | The SAML service provider's signing and encryption keys (`postgres`): rotation is next → current → retired |
 | `management-api:register`, `management-api:scopes` | Register the Management API; list its scopes |
 | `clients:create-m2m [--third-party]`, `clients:grant [--for-people]` | Machine clients and their grants on an API; with `--for-people`, an application's user grant |
@@ -345,7 +346,8 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`).
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`) and the encryption keys (`EncryptionKeys`,
+`EncryptionKeyStore`).
 
 ### Fine-grained authorization
 
@@ -1433,6 +1435,19 @@ those are the ones worth having in production.
   next key is named. The JWKS and discovery
   cache lifetimes (`PublishSigningKeys::CACHE_MAX_AGE`, `DiscoveryHandler::CACHE_MAX_AGE`) are
   part of that reasoning.
+- **Encryption keys** (#395, docs/design/encrypted-request-objects.md §4): the keys a client encrypts a request
+  object to, RSA 3072 for RSA-OAEP-256, in a table of their own (`oidc_encryption_keys`, never a `use` on the signing
+  keys: no query of one can reach the other). `EncryptionKey` goes **next → active → retired** like a signing key, at
+  most one active and one next (the database enforces both); the JWKS lists the active then the next key after the
+  signing keys (`use: enc`, no `x5c`); a retired key leaves it at once and decrypts until `decrypts_until`
+  (`CLAVIA_ENCRYPTION_KEY_GRACE_DAYS`, 7). The ports: `EncryptionKeyStore` (make, lock, save, list; `postgres` only)
+  and `EncryptionKeys` (`publicKeys()`, `decryptKey(kid, encryptedKey)`, one `DecryptionFailed` whatever went wrong).
+  `PostgresEncryptionKeys::decryptKey()` is the one place an encryption key's private half is opened (sealed under
+  `encryption-key:<kid>`); a remote backend has `NoEncryptionKeys` until #396. `GenerateEncryptionKeys` (the plural:
+  `GenerateEncryptionKey` is `secrets:generate-key`'s), `PrepareNextEncryptionKey`, `RotateEncryptionKey`,
+  `ListEncryptionKeys`; the console's `encryption-keys:*` and `GET /api/v1/encryption-keys`, `POST …/rotate`,
+  `POST …/next` (`read:signing_keys`, `create:signing_keys`; `409` with a remote backend). Rotated apart from the
+  signing keys. `encryption_key.created`, `encryption_key.rotated`.
 - **Revocation** (#371, docs/design/signing-key-rotation.md §5.2, §5.3): a key that may be compromised
   is **revoked**: out of the JWKS at once (`published_until` becomes `revoked_at`), never published,
   promoted nor signing again, its row kept. Clavia refuses what it recorded under it in the same

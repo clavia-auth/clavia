@@ -80,6 +80,12 @@ final readonly class AuditTarget
         return self::of(TargetType::SigningKey, $kid);
     }
 
+    /** @param non-empty-string $kid */
+    public static function encryptionKey(string $kid): self
+    {
+        return self::of(TargetType::EncryptionKey, $kid);
+    }
+
     /** A SAML service provider key, by its kid: the signing key of a pair names the pair. */
     public static function samlKey(string $kid): self
     {

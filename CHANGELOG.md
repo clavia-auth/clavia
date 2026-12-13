@@ -6,6 +6,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+**Upgrading from 0.12**:
+- **Migration `0065`** runs on start: the encryption keys' table, empty. Nothing is published until
+  `bin/clavia encryption-keys:generate` runs.
+
+### Added
+
+- **Encryption keys** (#395, `docs/design/encrypted-request-objects.md`), the first step towards encrypted request
+  objects (JWE, RFC 9101 §6.1, #380): RSA 3072 keys a client encrypts to with RSA-OAEP-256, published in the JWKS after
+  the signing keys with `use: enc` (the active key, then the next), rotated **next → active → retired** apart from the
+  signing keys, a retired key decrypting for `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` (1–90, 7) after it leaves the JWKS.
+  `bin/clavia encryption-keys:generate [--next]`, `encryption-keys:rotate`, `encryption-keys:list`, and the Management
+  API's `GET /api/v1/encryption-keys`, `POST …/rotate` and `POST …/next` (`read:signing_keys`, `create:signing_keys`;
+  `409` with a remote backend, which publishes none until #396). Recorded as `encryption_key.created` and
+  `encryption_key.rotated`. The `postgres` backend only, sealed with `CLAVIA_SECRET_ENCRYPTION_KEY`.
+
 ## [0.12.0] - 2026-12-13
 
 **Signed authorization requests (JAR, RFC 9101)**

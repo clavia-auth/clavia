@@ -352,6 +352,19 @@ final class SettingsTest extends TestCase
         }
     }
 
+    public function testAnEncryptionKeyDecryptsAWeekAfterItRetiresByDefaultADayToNinetyDays(): void
+    {
+        self::assertSame(7, Settings::fromEnvironment(self::MINIMAL)->encryptionKeyGraceDays);
+        foreach (['0', '91'] as $days) {
+            try {
+                Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ENCRYPTION_KEY_GRACE_DAYS' => $days]);
+                self::fail($days . ' days was accepted.');
+            } catch (InvalidSettings $refused) {
+                self::assertStringContainsString('CLAVIA_ENCRYPTION_KEY_GRACE_DAYS', $refused->getMessage());
+            }
+        }
+    }
+
     public function testTheSamlKeyOverlapIsADayToNinetyDays(): void
     {
         foreach (['0', '91'] as $days) {

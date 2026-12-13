@@ -138,6 +138,15 @@ listed by the Management API with its fingerprints, for relying parties that are
 certificate. It is signed by the key itself, once, while the key is active: with a KMS, that is one
 `kms:Sign` call more per key, the first time the JWKS is served after it becomes the reference.
 
+**Encryption keys** (`use: enc` in the JWKS) are the keys a client encrypts a request object to (RFC 9101
+§6.1, RSA-OAEP-256), apart from the signing keys and rotated apart from them. With postgres, create them once
+with `bin/clavia encryption-keys:generate` (an active key and a next one, both published), and rotate with
+`bin/clavia encryption-keys:rotate`: the next key takes over, the old one leaves the JWKS at once and still
+decrypts for `CLAVIA_ENCRYPTION_KEY_GRACE_DAYS` (seven by default), and a new next key is made.
+`encryption-keys:list` shows them; the Management API does the same at `/api/v1/encryption-keys`. A server
+upgraded from 0.12 has none until you generate them, and nothing needs them until a client encrypts. With a
+KMS none is published yet (#396).
+
 **SAML connections** have keys of their own, a signing key and an encryption key, behind
 `CLAVIA_SAML_KEY_BACKEND`.
 - `postgres`: create them once with `bin/clavia saml-keys:generate`, and roll them over with

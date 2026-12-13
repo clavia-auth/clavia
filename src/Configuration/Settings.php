@@ -106,6 +106,13 @@ final readonly class Settings
          * as the active key. Refused with `postgres`, which keeps its next key in its table.
          */
         public ?string $signingNextKeyRef = null,
+        /**
+         * How long a retired encryption key still decrypts the request objects clients encrypted to it
+         * (docs/design/encrypted-request-objects.md §3): past any client's cached JWKS (an hour), and past a request
+         * held behind a sign-in (a day at most). Days.
+         */
+        #[Range(min: 1, max: 90)]
+        public int $encryptionKeyGraceDays = 7,
         /** JWS algorithm for issued tokens. RS256 is mandatory-to-implement for OIDC. */
         public string $signingAlgorithm = 'RS256',
         /** Region for the AWS KMS backend. Falls through to the AWS resolution chain when unset. */

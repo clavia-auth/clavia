@@ -21,6 +21,7 @@ use Clavia\Adapter\Primary\Cli\DeliverWebhooksCommand;
 use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeyCommand;
 use Clavia\Adapter\Primary\Cli\GenerateServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\GenerateSigningKeyCommand;
+use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\GrantClientAccessCommand;
 use Clavia\Adapter\Primary\Cli\ImportUsersFromSqsCommand;
 use Clavia\Adapter\Primary\Cli\IssueRegistrationTokenCommand;
@@ -28,6 +29,7 @@ use Clavia\Adapter\Primary\Cli\ListManagementScopesCommand;
 use Clavia\Adapter\Primary\Cli\ListRolesCommand;
 use Clavia\Adapter\Primary\Cli\ListServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListSigningKeysCommand;
+use Clavia\Adapter\Primary\Cli\ListEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\MailOutboxCommand;
 use Clavia\Adapter\Primary\Cli\MigrateDatabaseCommand;
 use Clavia\Adapter\Primary\Cli\PurgeAuditEventsCommand;
@@ -37,6 +39,7 @@ use Clavia\Adapter\Primary\Cli\ResyncStoreCommand;
 use Clavia\Adapter\Primary\Cli\RevokeSigningKeyCommand;
 use Clavia\Adapter\Primary\Cli\RotateServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
+use Clavia\Adapter\Primary\Cli\RotateEncryptionKeyCommand;
 use Clavia\Adapter\Primary\Cli\RunJobsCommand;
 use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
 use Clavia\Adapter\Primary\Cli\ShowConfigCommand;
@@ -89,6 +92,8 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
+use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
+use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\ManagementApiMiddleware;
@@ -398,6 +403,11 @@ use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Oidc\Keys\GenerateEncryptionKeys;
+use Clavia\Application\Oidc\Keys\ListEncryptionKeys;
+use Clavia\Application\Oidc\Keys\PrepareNextEncryptionKey;
+use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
+use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
@@ -446,6 +456,8 @@ use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\SignatureVerifier;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
+use Clavia\Application\Port\EncryptionKeyStore;
+use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Port\WebAuthnChallengeStore;
@@ -538,6 +550,9 @@ final class ConfigProvider
         'saml-keys:rotate' => RotateServiceProviderKeysCommand::class,
         'saml-keys:list' => ListServiceProviderKeysCommand::class,
         'keys:list' => ListSigningKeysCommand::class,
+        'encryption-keys:generate' => GenerateEncryptionKeysCommand::class,
+        'encryption-keys:rotate' => RotateEncryptionKeyCommand::class,
+        'encryption-keys:list' => ListEncryptionKeysCommand::class,
         'clients:create-m2m' => CreateMachineClientCommand::class,
         'clients:grant' => GrantClientAccessCommand::class,
         'apis:user-access' => ChooseUserAccessCommand::class,
@@ -628,6 +643,8 @@ final class ConfigProvider
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,
+                    EncryptionKeysHandler::class => Container\EncryptionKeysHandlerFactory::class,
+                    PrepareNextEncryptionKeyHandler::class => Container\PrepareNextEncryptionKeyHandlerFactory::class,
                     PrepareNextSigningKeyHandler::class => Container\PrepareNextSigningKeyHandlerFactory::class,
                     RevokeSigningKeyHandler::class => Container\RevokeSigningKeyHandlerFactory::class,
                     SamlKeysHandler::class => Container\SamlKeysHandlerFactory::class,
@@ -714,6 +731,16 @@ final class ConfigProvider
                     ApplicationClaims::class => Container\ApplicationClaimsFactory::class,
                     ProviderMetadata::class => Container\ProviderMetadataFactory::class,
                     PublishSigningKeys::class => Container\PublishSigningKeysFactory::class,
+                    PublishEncryptionKeys::class => Container\PublishEncryptionKeysFactory::class,
+                    GenerateEncryptionKeys::class => Container\GenerateEncryptionKeysFactory::class,
+                    PrepareNextEncryptionKey::class => Container\PrepareNextEncryptionKeyFactory::class,
+                    RotateEncryptionKey::class => Container\RotateEncryptionKeyFactory::class,
+                    ListEncryptionKeys::class => Container\ListEncryptionKeysFactory::class,
+                    EncryptionKeyStore::class => Container\EncryptionKeyStoreFactory::class,
+                    EncryptionKeys::class => Container\EncryptionKeysFactory::class,
+                    GenerateEncryptionKeysCommand::class => Container\GenerateEncryptionKeysCommandFactory::class,
+                    RotateEncryptionKeyCommand::class => Container\RotateEncryptionKeyCommandFactory::class,
+                    ListEncryptionKeysCommand::class => Container\ListEncryptionKeysCommandFactory::class,
                     GenerateSigningKey::class => Container\GenerateSigningKeyFactory::class,
                     RotateSigningKey::class => Container\RotateSigningKeyFactory::class,
                     PrepareNextSigningKey::class => Container\PrepareNextSigningKeyFactory::class,

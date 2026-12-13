@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Oidc;
 
 use Clavia\Application\Oidc\Keys\PublishedSigningKey;
+use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response\JsonResponse;
@@ -28,12 +29,15 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * A key with a certificate carries it as `x5c` (RFC 7517 §4.7: a one-element chain, the certificate
  * holding this very key) and its SHA-256 thumbprint as `x5t#S256` (§4.9), for relying parties that
- * verify with a certificate. A key without one is published as it was.
+ * verify with a certificate. A key without one is published as it was. After them, the keys clients encrypt request
+ * objects to (`use: enc`, RSA-OAEP-256; docs/design/encrypted-request-objects.md), never with a certificate.
  */
 final readonly class JwksHandler implements RequestHandlerInterface
 {
-    public function __construct(private PublishSigningKeys $publish)
-    {
+    public function __construct(
+        private PublishSigningKeys $publish,
+        private PublishEncryptionKeys $encryption,
+    ) {
     }
 
     #[\Override]
@@ -48,6 +52,10 @@ final readonly class JwksHandler implements RequestHandlerInterface
                 'x5t#S256' => $certificate->thumbprintS256(),
             ];
         }, ($this->publish)());
+        // After the signing keys, the keys clients encrypt request objects to (`use: enc`, RFC 7517 §4.2).
+        foreach (($this->encryption)() as $key) {
+            $keys[] = $key->toArray();
+        }
 
         return new JsonResponse(
             ['keys' => $keys],

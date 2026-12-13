@@ -78,6 +78,10 @@ enum AuditEventType: string
     case SigningKeyRotated = 'signing_key.rotated';
     /** A signing key was withdrawn at once, alone or within a rotation that revoked it. */
     case SigningKeyRevoked = 'signing_key.revoked';
+    /** An encryption key for request objects was made, active or next (#395). */
+    case EncryptionKeyCreated = 'encryption_key.created';
+    /** The encryption keys rotated: the next one took over, the active one retired, a new next one was made. */
+    case EncryptionKeyRotated = 'encryption_key.rotated';
     /** The first pair of SAML service provider keys was made. */
     case SamlKeyGenerated = 'saml_key.generated';
     /** A SAML service provider key pair was introduced as next, or promoted to current. */

@@ -25,6 +25,8 @@ use Clavia\Application\Management\Users\DescribedConsent;
 use Clavia\Application\Management\Users\ManagedSession;
 use Clavia\Application\Management\Users\ManagedUser;
 use Clavia\Application\Management\Webhooks\WebhookWithSecret;
+use Clavia\Application\Oidc\Keys\EncryptionRotation;
+use Clavia\Application\Oidc\Keys\ListedEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListedSigningKey;
 use Clavia\Application\Oidc\Keys\Rotation;
 use Clavia\Domain\Audit\AuditEvent;
@@ -36,6 +38,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
+use Clavia\Domain\Oidc\EncryptionJwk;
 use Clavia\Domain\Oidc\SigningKey;
 use Clavia\Domain\Provisioning\ProvisioningToken;
 use Clavia\Domain\Client\ResponseType;
@@ -543,6 +546,50 @@ final class ManagementViews
                 static fn (SigningKey $key): array => self::signingKey(new ListedSigningKey($key, false)),
                 $rotation->revoked,
             ),
+        ];
+    }
+
+    /**
+     * An encryption key as an operator sees it (docs/design/encrypted-request-objects.md §6): its `kid`, its place in
+     * the rotation, whether it is published and still decrypts, never its private half.
+     *
+     * @return array<string, mixed>
+     */
+    public static function encryptionKey(ListedEncryptionKey $listed): array
+    {
+        $key = $listed->key;
+        $activatedAt = $key->activatedAt();
+        $retiredAt = $key->retiredAt();
+        $until = $key->decryptsUntil();
+
+        return [
+            'kid' => $key->kid(),
+            'algorithm' => EncryptionJwk::ALGORITHM,
+            'bits' => $key->publicJwk->bits(),
+            'status' => $key->status()->value,
+            'published' => $listed->published,
+            'decrypts' => $listed->decrypts,
+            'created_at' => self::instant($key->createdAt),
+            'activated_at' => $activatedAt === null ? null : self::instant($activatedAt),
+            'retired_at' => $retiredAt === null ? null : self::instant($retiredAt),
+            'decrypts_until' => $until === null ? null : self::instant($until),
+        ];
+    }
+
+    /**
+     * What an encryption key rotation did: the key clients encrypt to now, the one it replaced (which still decrypts
+     * for its grace), and the new next key.
+     *
+     * @return array<string, mixed>
+     */
+    public static function encryptionRotation(EncryptionRotation $rotation): array
+    {
+        return [
+            'active' => self::encryptionKey(new ListedEncryptionKey($rotation->active, true, true)),
+            'retired' => $rotation->retired === null
+                ? null
+                : self::encryptionKey(new ListedEncryptionKey($rotation->retired, false, true)),
+            'next' => self::encryptionKey(new ListedEncryptionKey($rotation->next, true, true)),
         ];
     }
 
