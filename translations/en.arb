@@ -510,7 +510,7 @@
   "@consent.scope.openid": {
     "description": "What the openid scope lets an application do, completing \"It will be able to\"."
   },
-  "consent.scope.profile": "See your profile: your name, picture and locale",
+  "consent.scope.profile": "See your profile: your name, picture and language",
   "consent.scope.email": "See your email address",
   "consent.scope.offline_access": "Stay connected when you are not using it",
   "@consent.scope.offline_access": {

@@ -20,6 +20,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
   are unchanged).
 - **Every sign-in page's footer names the sign-in host** (#425): "Secured by Clavia · auth.example.com", the host
   being `auth.` and `CLAVIA_ROOT_DOMAIN`, whatever host the request named.
+- **The consent and device pages word the `profile` scope as "See your profile: your name, picture and language"**
+  (#427), where they said "locale". What the scope releases is unchanged; a script matching the English text may need
+  a look.
 
 ### Fixed
 

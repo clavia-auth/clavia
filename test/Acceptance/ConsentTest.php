@@ -83,7 +83,7 @@ final class ConsentTest extends AcceptanceTestCase
         $this->loggedIn();
         $this->thirdPartyClient();
 
-        $state = $this->consentState($this->asThirdParty('openid email'));
+        $state = $this->consentState($this->asThirdParty('openid profile email'));
         $page = $this->get('/auth/consent', ['state' => $state]);
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
@@ -95,6 +95,8 @@ final class ConsentTest extends AcceptanceTestCase
         );
         self::assertStringContainsString('It will be able to', $body);
         self::assertStringContainsString('See your email address', $body);
+        // What profile releases (OIDC Core §5.4), in words a person reads: never "locale".
+        self::assertStringContainsString('See your profile: your name, picture and language', $body);
         // "Don't allow" first, then "Allow", the primary button, with the focus.
         self::assertLessThan((int) strpos($body, 'value="allow"'), (int) strpos($body, 'value="deny"'));
         self::assertStringContainsString('<button type="submit" name="decision" value="allow" autofocus>', $body);
