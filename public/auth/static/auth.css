@@ -798,6 +798,19 @@ button:focus-visible,
 
 .factors > .hint { margin: -8px 0 0; }
 
+/* Read by assistive technology, not shown: a field whose content already says what it is. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Passkeys, one row each: its name and facts, Rename (a <details>, so no script) and Remove. */
 
 .passkeys {
@@ -844,11 +857,29 @@ button:focus-visible,
   .passkey-text { flex-basis: 100%; }
 }
 
-/* Open, the field takes a line of its own under the passkey. */
+/*
+ * Renaming in place (#436): open, the field stands where the name was, Save beside it and the summary,
+ * now "Cancel", after them; the facts and Remove step aside until it closes. Where a browser cannot lay a
+ * <details> out, the field comes under the summary instead: the same form, one line lower.
+ */
+.passkeys li:has(> .rename[open]) > :is(.passkey-text, .remove) { display: none; }
+
 .rename[open] {
-  order: 1;
-  flex-basis: 100%;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
+
+.rename[open] > summary { order: 1; }
+
+.rename[open]::details-content { flex: 1 1 200px; min-width: 0; }
+
+.rename summary .when-open,
+.rename[open] summary .when-closed { display: none; }
+
+.rename[open] summary .when-open { display: inline; }
 
 .rename summary {
   display: inline-flex;
@@ -874,7 +905,7 @@ button:focus-visible,
 
 .card .passkeys form { margin: 0; }
 
-.card .passkeys .rename form { margin-top: 8px; }
+.card .passkeys .rename form { margin: 0; }
 
 .passkeys form.inline {
   display: grid;
@@ -883,7 +914,7 @@ button:focus-visible,
   align-items: end;
 }
 
-.passkeys form.inline label { grid-column: 1 / -1; }
+.passkeys form.inline label:not(.visually-hidden) { grid-column: 1 / -1; }
 
 .passkeys form.inline input { margin: 0; }
 

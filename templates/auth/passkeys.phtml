@@ -3,8 +3,11 @@
  * The passkeys of the signed-in account: each with its name, how it is kept, when it was added and last
  * used, and the way to rename or remove it; then the way to add one, and to sign in with passkeys only.
  *
- * Renaming needs no script: "Rename" is a `<details>`, which opens the field with its form beneath the
- * passkey. Removing is one POST, with no confirmation after it, so its button says "Remove" and no more.
+ * Renaming happens in the passkey's row, with no script (#436): "Rename" is a `<details>` whose field, opened,
+ * stands where the name was, holding it, with Save beside it, and its summary reads "Cancel"; the facts and
+ * Remove step aside until it closes (`auth.css`). The field's label is for assistive technology only: the
+ * name in it says what it is. Removing is one POST, with no confirmation after it, so its button says
+ * "Remove" and no more.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\PasskeyPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
@@ -30,10 +33,10 @@
           <span class="passkey-facts"><?= $this->escapeHtml($this->t($passkey['synced'] ? 'passkeys.synced' : 'passkeys.one_device')) ?> · <?= $this->escapeHtml($this->t('passkeys.added', ['added' => $passkey['createdAt']])) ?><?php if ($passkey['lastUsedAt'] !== null): ?> · <?= $this->escapeHtml($this->t('passkeys.last_used', ['used' => $passkey['lastUsedAt']])) ?><?php endif ?></span>
         </div>
         <details class="rename">
-          <summary><?= $this->escapeHtml($this->t('passkeys.rename')) ?></summary>
+          <summary><span class="when-closed"><?= $this->escapeHtml($this->t('passkeys.rename')) ?></span><span class="when-open"><?= $this->escapeHtml($this->t('passkeys.rename_cancel')) ?></span></summary>
           <form method="post" action="/auth/passkeys/<?= $this->escapeHtmlAttr(rawurlencode($passkey['id'])) ?>/name" class="inline">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-            <label for="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>"><?= $this->escapeHtml($this->t('passkeys.new_name')) ?></label>
+            <label for="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>" class="visually-hidden"><?= $this->escapeHtml($this->t('passkeys.new_name')) ?></label>
             <input id="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>" name="name" type="text" required maxlength="64" value="<?= $this->escapeHtmlAttr($passkey['name']) ?>">
             <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('passkeys.rename_save')) ?></button>
           </form>
