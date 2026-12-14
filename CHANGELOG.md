@@ -6,6 +6,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
+**When a password was set, and a sign-in page with one address field.** The Management API says when each
+account's password was last chosen. The sign-in page asks for the address once for every way in, names the
+application in its heading, and wears the same design as the dashboard.
+
+**Upgrading from 0.13**:
+- **Migration `0067`** runs on start: when each account's password was set, filled from the audit trail where it
+  says so (below).
+- **The dashboard defaults to 0.14.0** (`CLAVIA_DASHBOARD_VERSION`, the chart's `dashboard.image.tag` back to its
+  `appVersion`), released beside this one.
+- **A script that drives the sign-in page** may need a look: the emailed-code button reads "Email me a sign-in
+  code", the reset link "Forgot it?", and the code and link buttons submit the password form. The "Email" and
+  "Password" labels and the "Sign in" button are unchanged.
+
 ### Added
 
 - **When an account's password was set** (#416): a user in the Management API carries `password_changed_at`, the last
@@ -19,9 +34,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
-- **The deploy kits default to dashboard 0.13.1**, which shows Clavia 0.13.0's encrypted requests: the Compose kit
-  (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`). The dashboard may take a patch of its own between
-  Clavia's releases; the kits name a dashboard of Clavia's own minor version.
+- **One address field on the sign-in page** (#409): the password form's address is the one every way in uses. Below
+  it, "Sign in" is the one primary button; the passkey, "Email me a sign-in code", "Email me a sign-in link" and the
+  other providers follow as secondary buttons, and the emailed code and link submit the address already typed, with
+  no script. Without a password the emailed code is the form's own, and its primary button. "Forgot it?" sits on
+  the Password label's line. The emailed sign-in never reads a password typed beside the address.
+- **The application named in the sign-in heading** (#409): "Sign in to Acme Reports" ("Se connecter à …"), when the
+  page wears the application's branding, so an unvetted application is never named. Without one the heading stays
+  "Sign in".
+- **The sign-in pages on the Clavia design system** (#407): the dashboard's colours, type sizes, radii and
+  shadows, light and dark, a 400 px card, 44 px fields and buttons, and a full-width card under 420 px. An
+  application's accent still paints the primary button, and its links on a branded page. The danger button is now
+  white on #B42318 in both schemes. Markup, class names and wording are unchanged; system fonts only.
+- **The deploy kits default to dashboard 0.14.0**: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart
+  (`dashboard.image.tag`, empty for its `appVersion`). Between releases the kits named dashboard 0.13.1, which shows
+  Clavia 0.13.0's encrypted requests.
 
 ### Fixed
 
@@ -1205,7 +1232,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/clavia-auth/clavia/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/clavia-auth/clavia/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/clavia-auth/clavia/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/clavia-auth/clavia/compare/v0.10.0...v0.11.0
