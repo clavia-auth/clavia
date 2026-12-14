@@ -32,7 +32,7 @@
 <?php if ($stage === 'entry'): ?>
     <form method="post" action="/auth/device" autocomplete="off" novalidate>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-      <label for="user_code"><?= $this->escapeHtml($this->t('mfa.code')) ?></label>
+      <label for="user_code"><?= $this->escapeHtml($this->t('device.entry.code')) ?></label>
       <input id="user_code" name="user_code" type="text" class="code-input" required autofocus value="<?= $this->escapeHtmlAttr($userCode) ?>" placeholder="XXXX-XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
 
       <button type="submit"><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
