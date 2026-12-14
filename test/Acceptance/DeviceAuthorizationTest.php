@@ -301,10 +301,24 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
         $body = html_entity_decode((string) $page->getBody());
-        self::assertStringContainsString('Living-room TV', $body);
+        self::assertStringContainsString('<h1>Allow Living-room TV?</h1>', $body);
+        // The code and the account, both in bold: what the person checks against the device.
+        self::assertStringContainsString(
+            'The device showing <strong>' . $codes['user_code'] . '</strong> asks to sign in as <strong>'
+            . self::TEST_USER_EMAIL . '</strong>.',
+            $body,
+        );
+        // The warning before what it will be able to do, then "Don't allow" beside "Allow", the primary one.
+        self::assertLessThan(
+            (int) strpos($body, 'It will be able to'),
+            (int) strpos($body, 'Only if you are setting it up yourself'),
+        );
         self::assertStringContainsString('Sign you in and know who you are', $body);
-        self::assertStringContainsString('api:read', $body);
-        self::assertStringContainsString(self::TEST_USER_EMAIL, $body);
+        self::assertStringContainsString('<code>api:read</code> · ', $body);
+        self::assertLessThan(
+            (int) strpos($body, 'value="allow"'),
+            (int) strpos($body, 'value="deny"'),
+        );
         self::assertStringNotContainsString('<script', $body);
     }
 
@@ -330,7 +344,7 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
 
         $done = $this->approve($codes['user_code']);
         self::assertSame(StatusCodeInterface::STATUS_OK, $done->getStatusCode());
-        self::assertStringContainsString('Device connected', (string) $done->getBody());
+        self::assertStringContainsString('<h1>Living-room TV is connected</h1>', (string) $done->getBody());
 
         $token = $this->poll($codes['device_code']);
         self::assertSame(StatusCodeInterface::STATUS_OK, $token->getStatusCode(), (string) $token->getBody());
@@ -378,7 +392,7 @@ final class DeviceAuthorizationTest extends AcceptanceTestCase
 
         $done = $this->approve($codes['user_code'], 'deny');
 
-        self::assertStringContainsString('Device refused', (string) $done->getBody());
+        self::assertStringContainsString('<h1>Living-room TV was not connected</h1>', (string) $done->getBody());
         self::assertSame('access_denied', self::json($this->poll($codes['device_code']))['error']);
     }
 

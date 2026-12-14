@@ -107,7 +107,7 @@ final readonly class DeviceHandler implements RequestHandlerInterface
             return $this->strongerSignIn($request, $typed, $outcome);
         }
 
-        return $this->responder->page($request, DevicePages::done($outcome->approved, $outcome->noPermission));
+        return $this->responder->page($request, DevicePages::done($outcome));
     }
 
     private function review(ServerRequestInterface $request, string $typed, EndUser $endUser): ResponseInterface

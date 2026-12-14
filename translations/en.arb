@@ -482,51 +482,64 @@
   "passwordless.error.invalid_link": "This sign-in link is not valid or has expired.",
   "passwordless.error.account_disabled": "This account is disabled.",
   "consent.title": "Allow access",
-  "consent.heading": "Allow access?",
-  "consent.subtitle": "{application} wants to access your account, {email}.",
-  "@consent.subtitle": {
-    "description": "The application's name is shown in bold.",
+  "consent.heading": "Allow {application} to access your account?",
+  "@consent.heading": {
+    "description": "Heading of the consent screen, naming the application that asks.",
     "placeholders": {
       "application": {
         "type": "String",
         "example": "Acme Reports"
-      },
+      }
+    }
+  },
+  "consent.subtitle": "You are signed in as {email}.",
+  "@consent.subtitle": {
+    "description": "Below the consent screen's heading; the address is shown in bold.",
+    "placeholders": {
       "email": {
         "type": "String",
         "example": "ada@example.com"
       }
     }
   },
-  "consent.asking": "It is asking to:",
-  "@consent.asking": {
-    "description": "Followed by a list of what the application may do (feminine in French: l'application)."
-  },
-  "consent.api_intro": "On {api}, acting as you:",
-  "@consent.api_intro": {
-    "description": "Followed by an API's permissions; the API's name is shown in bold.",
-    "placeholders": {
-      "api": {
-        "type": "String",
-        "example": "Reports API"
-      }
-    }
+  "consent.able_to": "It will be able to",
+  "@consent.able_to": {
+    "description": "Above the list of what the application may do (feminine in French: l'application); each item completes it."
   },
   "consent.scope.openid": "Sign you in and know who you are",
   "@consent.scope.openid": {
-    "description": "What the openid scope lets an application do, completing \"It is asking to:\"."
+    "description": "What the openid scope lets an application do, completing \"It will be able to\"."
   },
   "consent.scope.profile": "See your profile: your name, picture and locale",
   "consent.scope.email": "See your email address",
   "consent.scope.offline_access": "Stay connected when you are not using it",
   "@consent.scope.offline_access": {
-    "description": "The offline_access scope: refresh tokens. Completes \"It is asking to:\" about the application."
+    "description": "The offline_access scope: refresh tokens. Completes \"It will be able to\" about the application."
   },
   "consent.allow": "Allow",
   "consent.deny": "Don't allow",
-  "consent.withdraw_later": "You can withdraw this later; the application will then have to ask again.",
-  "consent.unvetted.warning": "Nobody has checked this application. {application} is the name it gave itself. Allow it only if you started this sign-in yourself.",
-  "@consent.unvetted.warning": {
-    "description": "Above the scopes, for an application that registered itself with no operator vouching for it. The name is in bold.",
+  "consent.unvetted.title": "Nobody has checked this application",
+  "@consent.unvetted.title": {
+    "description": "Title of the warning on the consent screen of an application that registered itself, with no operator vouching for it."
+  },
+  "consent.withdraw_later": "You can withdraw this later; the application then has to ask again.",
+  "consent.unvetted.destination": "“{application}” is the name it gave itself. If you allow it, you are sent to {host}. Allow it only if you started this sign-in yourself.",
+  "@consent.unvetted.destination": {
+    "description": "Under \"Nobody has checked this application\", for an application that registered itself with no operator vouching for it: the name it gave itself, and the host the browser goes to after, in bold, as the address writes it.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Notes Sync"
+      },
+      "host": {
+        "type": "String",
+        "example": "notes.example.com"
+      }
+    }
+  },
+  "consent.unvetted.this_device": "“{application}” is the name it gave itself. It runs on this device, and any program on it could be the one asking. Allow it only if you started this sign-in yourself.",
+  "@consent.unvetted.this_device": {
+    "description": "As consent.unvetted.destination, for an application that answers on this device (a loopback address).",
     "placeholders": {
       "application": {
         "type": "String",
@@ -534,39 +547,72 @@
       }
     }
   },
-  "consent.unvetted.destination": "If you allow it, you will be sent to {host}.",
-  "@consent.unvetted.destination": {
-    "description": "The host the browser goes to after, in bold, as the address writes it.",
-    "placeholders": {
-      "host": {
-        "type": "String",
-        "example": "notes.example.com"
-      }
-    }
-  },
-  "consent.unvetted.this_device": "It runs on this device. Any program on this device could be the one asking.",
   "consent.expired.title": "Request expired",
   "consent.expired.hint": "Nothing was shared with the application. Go back to it and sign in again.",
   "consent.error.expired": "This request has expired. Please start again from the application.",
   "device.entry.title": "Connect a device",
-  "device.entry.subtitle": "Enter the code shown on the device.",
+  "device.entry.subtitle": "Type the code your TV, console or terminal shows.",
   "device.review.title": "Allow this device",
-  "device.review.heading": "Allow this device?",
-  "device.review.code": "Code {code}. It is asking to:",
-  "@device.review.code": {
-    "description": "The code the device shows; followed by what it may do (masculine in French: l'appareil).",
+  "device.review.heading": "Allow {application}?",
+  "@device.review.heading": {
+    "description": "Heading of the device review: the application the device runs.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Lobby TV"
+      }
+    }
+  },
+  "device.review.subtitle": "The device showing {code} asks to sign in as {email}.",
+  "@device.review.subtitle": {
+    "description": "Below the device review's heading; the code and the address are shown in bold.",
     "placeholders": {
       "code": {
         "type": "String",
         "example": "BCDF-GHJK"
+      },
+      "email": {
+        "type": "String",
+        "example": "ada@example.com"
       }
     }
   },
-  "device.review.warning": "Only allow a device you are setting up yourself: anyone who has this code could be asking.",
+  "device.review.able_to": "It will be able to",
+  "@device.review.able_to": {
+    "description": "Above the list of what the device may do (masculine in French: l'appareil); each item completes it."
+  },
+  "device.review.warning.title": "Only if you are setting it up yourself",
+  "@device.review.warning.title": {
+    "description": "Title of the warning on the device review: allow the device only if you are the one setting it up."
+  },
+  "device.review.warning": "Anyone who has this code could be the one asking.",
+  "@device.review.warning": {
+    "description": "Under device.review.warning.title, before what the device will be able to do."
+  },
   "device.done.connected": "Device connected",
   "device.done.refused": "Device refused",
-  "device.done.connected_hint": "You can go back to the device now.",
-  "device.done.refused_hint": "The device was not given access. You can close this page.",
+  "device.done.connected.heading": "{application} is connected",
+  "@device.done.connected.heading": {
+    "description": "Heading once the person allowed the device: the application it runs (masculine in French: l'appareil).",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Lobby TV"
+      }
+    }
+  },
+  "device.done.refused.heading": "{application} was not connected",
+  "@device.done.refused.heading": {
+    "description": "Heading once the device was refused, by the person or because they hold nothing on its API.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Lobby TV"
+      }
+    }
+  },
+  "device.done.connected_hint": "You can go back to the device now, and close this page.",
+  "device.done.refused_hint": "It was not given access to your account. You can close this page.",
   "device.error.invalid_code": "That code is not valid or has expired. Check the device and try again.",
   "device.error.too_many_codes": "Too many codes were not valid. Wait a few minutes before trying again.",
   "device.error.stronger_sign_in": "This application requires two-factor authentication, which this account cannot give yet. Set it up from your account, then try the code again.",

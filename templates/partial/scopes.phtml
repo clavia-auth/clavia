@@ -1,32 +1,37 @@
 <?php
 /**
- * What a consent or a device approval asks for: the OpenID Connect scopes, worded in the page's
- * language, then an API's permissions, in its operator's words. Each shows its value beside it, for
- * whoever reads scopes.
+ * What a consent or a device approval asks for, as one list under its label: the OpenID Connect scopes,
+ * worded in the page's language, then an API's permissions, in its operator's words. Each shows its value
+ * beneath it, for whoever reads scopes, and a permission the API it belongs to.
  *
- * Variables (from Clavia\Adapter\Primary\Http\Auth\ScopeWording):
+ * Variables (from Clavia\Adapter\Primary\Http\Auth\ScopeWording, and the page):
  * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var string $label What the list completes ("It will be able to"), already worded.
  * @var list<array{value: string, key: string|null, text: string}> $oidc
  * @var array{name: string, permissions: list<array{value: string, key: null, text: string}>}|null $api
  */
+$items = [];
+foreach ($oidc as $scope) {
+    $items[] = [
+        'text' => $scope['key'] === null ? $scope['text'] : $this->t($scope['key']),
+        'value' => $scope['value'],
+        'api' => null,
+    ];
+}
+foreach ($api['permissions'] ?? [] as $permission) {
+    $items[] = ['text' => $permission['text'], 'value' => $permission['value'], 'api' => $api['name'] ?? null];
+}
 ?>
-<?php if ($oidc !== []): ?>
+<?php if ($items !== []): ?>
+    <p class="list-label"><?= $this->escapeHtml($label) ?></p>
     <ul class="scopes">
-<?php foreach ($oidc as $scope): ?>
+<?php foreach ($items as $item): ?>
       <li>
-        <span class="scope-description"><?= $this->escapeHtml($scope['key'] === null ? $scope['text'] : $this->t($scope['key'])) ?></span>
-        <code class="scope-value"><?= $this->escapeHtml($scope['value']) ?></code>
-      </li>
-<?php endforeach ?>
-    </ul>
-<?php endif ?>
-<?php if ($api !== null): ?>
-    <p class="hint"><?= $this->emphasised('consent.api_intro', ['api' => $api['name']], 'api') ?></p>
-    <ul class="scopes">
-<?php foreach ($api['permissions'] as $permission): ?>
-      <li>
-        <span class="scope-description"><?= $this->escapeHtml($permission['text']) ?></span>
-        <code class="scope-value"><?= $this->escapeHtml($permission['value']) ?></code>
+        <svg class="scope-mark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>
+        <span class="scope-text">
+          <span class="scope-description"><?= $this->escapeHtml($item['text']) ?></span>
+          <span class="scope-value"><code><?= $this->escapeHtml($item['value']) ?></code><?php if ($item['api'] !== null): ?> · <?= $this->escapeHtml($item['api']) ?><?php endif ?></span>
+        </span>
       </li>
 <?php endforeach ?>
     </ul>

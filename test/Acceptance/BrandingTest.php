@@ -163,8 +163,40 @@ final class BrandingTest extends AcceptanceTestCase
             ['Accept' => 'text/html'],
         )->getBody();
 
-        self::assertStringContainsString('<p class="brand-name">Partner Analytics</p>', $screen);
+        // The heading names the application (#412), so its name is not said a second time above it.
+        self::assertStringContainsString('<h1>Allow Partner Analytics to access your account?</h1>', $screen);
+        self::assertStringNotContainsString('brand-name', $screen);
         self::assertStringContainsString('style.css&#x3F;v&#x3D;7c3aed', $screen);
+    }
+
+    /** An application registered without a name is named by its id, as everywhere else, never by nothing. */
+    public function testAnApplicationWithoutANameIsNamedByItsId(): void
+    {
+        $this->loggedIn();
+        $this->container()->get(ClientRepository::class)->save(Client::register(
+            ClientId::fromString('tpc_partner'),
+            '',
+            ClientType::Public,
+            ClientAuthMethod::None,
+            null,
+            [Url::fromString(self::TEST_REDIRECT_URI)],
+            [GrantType::AuthorizationCode],
+            [ResponseType::Code],
+            $this->container()->get(Clock::class)->now(),
+        )->withAccentColor(AccentColor::fromString('#7c3aed')));
+
+        $asked = $this->get(
+            '/oauth2/authorize',
+            $this->authorizeParams($this->makePkcePair()[1], ['client_id' => 'tpc_partner']),
+        );
+        $screen = (string) $this->request(
+            RequestMethodInterface::METHOD_GET,
+            $asked->getHeaderLine('Location'),
+            ['Accept' => 'text/html'],
+        )->getBody();
+
+        self::assertStringContainsString('<h1>Allow tpc_partner to access your account?</h1>', $screen);
+        self::assertStringContainsString('style.css&#x3F;v&#x3D;7c3aed', $screen, 'It still wears its look.');
     }
 
     public function testAPageForNoApplicationKeepsThisServersLook(): void

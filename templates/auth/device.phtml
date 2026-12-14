@@ -4,17 +4,17 @@
  *
  * Every word of the question comes from the server — the application's registered name,
  * the API's definitions — never from the device that asked. Two submit buttons on one
- * form: the decision is the value of the one pressed, with no script.
+ * form: the decision is the value of the one pressed, with no script. The warning comes
+ * before what the device asks for: anyone holding the code could be the one asking.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\DevicePages):
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string $csrfToken
  * @var 'entry'|'review'|'done' $stage
  * @var string $userCode   entry and review
- * @var string $clientName review
  * @var string $email      review
  * @var array{oidc: list<array<string, mixed>>, api: array<string, mixed>|null} $scopes What partial::scopes
- *      prints (Clavia\Adapter\Primary\Http\Auth\ScopeWording).
+ *      prints (Clavia\Adapter\Primary\Http\Auth\ScopeWording); review.
  * @var bool $approved     done
  */
 ?>
@@ -22,7 +22,7 @@
 <?php if ($stage === 'entry'): ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t('device.entry.subtitle')) ?></p>
 <?php elseif ($stage === 'review'): ?>
-      <p class="subtitle"><?= $this->emphasised('consent.subtitle', ['application' => $clientName, 'email' => $email], 'application') ?></p>
+      <p class="subtitle"><?= $this->emphasised('device.review.subtitle', ['code' => $userCode, 'email' => $email], 'code', 'email') ?></p>
 <?php elseif ($approved): ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t('device.done.connected_hint')) ?></p>
 <?php else: ?>
@@ -38,13 +38,15 @@
       <button type="submit"><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
     </form>
 <?php elseif ($stage === 'review'): ?>
-    <p class="hint"><?= $this->escapeHtml($this->t('device.review.code', ['code' => $userCode])) ?></p>
-<?= $this->partial('partial::scopes', $scopes) ?>
+<?= $this->partial('partial::notice', [
+    'title' => $this->t('device.review.warning.title'),
+    'body' => $this->escapeHtml($this->t('device.review.warning')),
+]) ?>
+<?= $this->partial('partial::scopes', [...$scopes, 'label' => $this->t('device.review.able_to')]) ?>
     <form method="post" action="/auth/device" class="decision">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
       <input type="hidden" name="user_code" value="<?= $this->escapeHtmlAttr($userCode) ?>">
-      <button type="submit" name="decision" value="allow" autofocus><?= $this->escapeHtml($this->t('consent.allow')) ?></button>
       <button type="submit" name="decision" value="deny" class="secondary"><?= $this->escapeHtml($this->t('consent.deny')) ?></button>
+      <button type="submit" name="decision" value="allow" autofocus><?= $this->escapeHtml($this->t('consent.allow')) ?></button>
     </form>
-    <p class="hint"><?= $this->escapeHtml($this->t('device.review.warning')) ?></p>
 <?php endif ?>

@@ -44,7 +44,10 @@ final class ConsentPages
         return new HtmlPage(
             template: 'auth::consent',
             title: Message::of('consent.title'),
-            heading: Message::of('consent.heading'),
+            // "Allow Acme Reports to access your account?": the name the server holds, even an unvetted
+            // application's, which says it named itself. When the page wears the application's look, the
+            // renderer names it from that look and leaves out the name line above the heading.
+            heading: Message::of('consent.heading', ['application' => $screen->clientName]),
             returnTo: self::address($consentState),
             variables: [
                 'consentState' => $consentState,
@@ -58,6 +61,7 @@ final class ConsentPages
             status: $status,
             // Allow or refuse, the browser ends up at the application.
             formOrigins: $screen->formOrigins,
+            brandedHeading: Message::of('consent.heading'),
         );
     }
 

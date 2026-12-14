@@ -501,7 +501,7 @@ final class ClientRegistrationTest extends AcceptanceTestCase
 
         self::assertStringStartsWith('/auth/consent?state=', $asked->getHeaderLine('Location'));
         self::assertStringContainsString(
-            'Nobody has checked this application.',
+            'Nobody has checked this application',
             (string) $this->get($asked->getHeaderLine('Location'))->getBody(),
         );
         self::assertSame('access_denied', self::locationQuery($refused)['error'] ?? null);

@@ -14,6 +14,7 @@ namespace ClaviaTest\Acceptance;
 use Clavia\Adapter\Primary\Http\Auth\AccountPages;
 use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
 use Clavia\Adapter\Primary\Http\Auth\ConsentPages;
+use Clavia\Adapter\Primary\Http\Auth\DevicePages;
 use Clavia\Adapter\Primary\Http\Auth\LoginPages;
 use Clavia\Adapter\Primary\Http\Auth\MfaPages;
 use Clavia\Adapter\Primary\Http\Auth\PasskeyPages;
@@ -36,6 +37,8 @@ use Clavia\Application\Authentication\Passwordless\PasswordlessPrompt;
 use Clavia\Application\OAuth2\Consent\ConsentedApi;
 use Clavia\Application\OAuth2\Consent\ConsentScreen;
 use Clavia\Application\OAuth2\Consent\ScopeLine;
+use Clavia\Application\OAuth2\Device\DeviceDecided;
+use Clavia\Application\OAuth2\Device\DeviceReview;
 use Clavia\Application\Oidc\Logout\SignOutConfirmationNeeded;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
@@ -285,6 +288,22 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
         ];
         yield 'the consent screen of an unvetted application on this device' => [
             ConsentPages::question(new ConsentScreen(self::HOSTILE, self::HOSTILE, [], null, [], false), self::HOSTILE),
+        ];
+        yield 'the device code: code typed and error' => [
+            DevicePages::entry(self::HOSTILE, self::message(), StatusCodeInterface::STATUS_BAD_REQUEST),
+        ];
+        yield 'the device review: application, code, account, scopes and API' => [DevicePages::review(
+            new DeviceReview(
+                self::HOSTILE,
+                self::HOSTILE,
+                self::HOSTILE,
+                [new ScopeLine(self::HOSTILE, self::HOSTILE)],
+                new ConsentedApi(self::HOSTILE, self::HOSTILE, [new ScopeLine(self::HOSTILE, self::HOSTILE)]),
+            ),
+        )];
+        yield 'the device connected: application' => [DevicePages::done(new DeviceDecided(self::HOSTILE, true))];
+        yield 'the device refused: application' => [
+            DevicePages::done(new DeviceDecided(self::HOSTILE, false, noPermission: true)),
         ];
         yield 'the expired consent screen' => [new HtmlPage(
             template: 'auth::consent-expired',
