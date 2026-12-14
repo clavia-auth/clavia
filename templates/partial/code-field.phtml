@@ -1,11 +1,18 @@
 <?php
 /**
  * The field a one-time code is typed into: numeric keyboard on phones, the browser's
- * one-time-code autofill, nothing remembered.
+ * one-time-code autofill, nothing remembered. A recovery code (`recovery`) holds letters, so it
+ * takes the usual keyboard and a smaller type that fits its fourteen characters on a phone.
  *
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string $label
+ * @var bool   $recovery Optional; false when left out.
  */
+$recovery = isset($recovery) && $recovery === true;
 ?>
       <label for="code"><?= $this->escapeHtml($label) ?></label>
+<?php if ($recovery): ?>
+      <input id="code" name="code" type="text" class="recovery-input" required autofocus autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
+<?php else: ?>
       <input id="code" name="code" type="text" class="code-input" required autofocus inputmode="numeric" autocomplete="one-time-code" spellcheck="false">
+<?php endif ?>

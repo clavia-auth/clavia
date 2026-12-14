@@ -23,6 +23,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **The consent and device pages word the `profile` scope as "See your profile: your name, picture and language"**
   (#427), where they said "locale". What the scope releases is unchanged; a script matching the English text may need
   a look.
+- **The two-factor and passkey pages wear the new design** (#411). The second step puts **Use my passkey** first and
+  the six-digit code after "or use your authenticator app"; the recovery screen is "Use a recovery code", with the way
+  back and what to do when no code is left. The two-factor settings show passkeys and the authenticator app as two
+  cards, each with its state, then the recovery codes left. Recovery codes shown once are "Save your recovery codes",
+  with **Copy all**, **Download as a file** and a box to tick ("I have saved them somewhere safe") before
+  **Continue to Acme Reports** or **Done**. The passkey list says "Your passkeys", renames behind **Rename** and removes
+  with **Remove**; a required passkey's page says "Acme Reports needs a passkey"; an offered one says when it is
+  offered again (`CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS`). A script that drives these pages may need a look: the headings
+  and button words changed, and the recovery codes' form now needs its box ticked in a browser (the forms, field
+  names, `state` and the server's checks are unchanged).
 
 ### Fixed
 

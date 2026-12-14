@@ -694,7 +694,11 @@ applies however the person signed in.
   with a confirmed authenticator app or a passkey. The challenge asks for the factor the person
   carries; a **recovery code is a recovery procedure, not a second way in** (#299), so it is reached
   on purpose at `/auth/mfa?recovery=1` — the same challenge with the recovery-code field, offered by
-  a link, and the screen itself only where nothing else can answer. The POST and the use case are
+  a link, and the screen itself only where nothing else can answer. The page (#411) puts the passkey
+  first and the app's six-digit code after "or use your authenticator app" (said only once the module
+  shows the passkey's button; without it, the code's Continue is the primary button); the recovery
+  screen is a page of its own ("Use a recovery code"), with the way back naming what the account holds
+  and a notice to ask the operators when no code is left. The POST and the use case are
   the same either way. The challenge lives in Redis behind the
   `clavia_mfa` cookie (`Path=/auth`). A TOTP code (RFC 6238: SHA-1, six digits, thirty seconds,
   one step either side) is checked with the factor row locked, and its step is recorded; a
@@ -843,7 +847,8 @@ applies however the person signed in.
   counted per account when decided (`AttemptCounter`, `passkey-offer:`). The held request
   (`PasskeySetup::Offered`) shows `/auth/passkeys/setup` with **Create a passkey**, revealed by
   `passkeys.js` only where a passkey can be made, and **Not now** (`POST /auth/mfa/enroll/continue`,
-  the request untouched), which reads **Continue** without it. A required passkey wins: it is
+  the request untouched), which reads **Continue** without it; beneath, revealed with the offer, when it
+  is made again (the interval, `PasskeysHandler` given it by its factory). A required passkey wins: it is
   decided at step 5. An accepted offer mails no notice: it is the account page's passkey.
 
 - **Passkeys only** (`docs/design/passkey-policies.md` §5.5): `/auth/passkeys` offers a pool
@@ -860,7 +865,11 @@ applies however the person signed in.
   whose form posts the browser's `toJSON()` to `POST /auth/passkeys`
   (`CompletePasskeyRegistration`): claimed, verified (`PasskeyVerifier`), saved and announced in one
   transaction. The first passkey of an account with no authenticator app and no recovery codes
-  brings a set, shown once. Rename and remove are `POST /auth/passkeys/{id}/name|remove`. With
+  brings a set, shown once ("Save your recovery codes", the two-factor page's, `partial::recovery-codes`:
+  Copy all, Download as a file, and a box the browser requires ticked, which is never sent). Rename and
+  remove are `POST /auth/passkeys/{id}/name|remove` (rename behind a `<details>`, so no script; remove
+  one POST, with no confirmation, so its button promises none). The two-factor settings are two cards,
+  passkeys and the authenticator app, each with its state, then the recovery codes left. With
   `CLAVIA_PASSKEYS_ENABLED=false`, or an issuer that is not https, the routes do not exist.
   Operators list a user's passkeys (`GET /api/v1/users/{id}/passkeys`, never a credential id or
   key) and remove them one by one (`DELETE …/passkeys/{passkey_id}`); a user's `mfa_enrolled`
@@ -1711,7 +1720,9 @@ someone else's or names something deleted gives the same "expired" page.
   the codes shown once on the clipboard or in a file: no build step, no dependency). A
   handler builds an `HtmlPage` view model; templates print and loop; a repeated block becomes a
   partial (`layout::page`, `auth::login`, `error::page`, `partial::field`, `partial::notice` for a warning
-  read before deciding, `partial::scopes` for what a consent or a device asks). `PageRenderer` adds
+  read before deciding (`kind: info` for the neutral Notice), `partial::scopes` for what a consent or a
+  device asks, `partial::recovery-codes` for the codes shown once, `partial::icon` for a sign beside a
+  button's words, drawn inline with presentation attributes only). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, `Permissions-Policy`, the per-page CSP); `AuthPageResponder` adds
   the CSRF token. The layout's footer names the sign-in host (`Settings::authHost()`, never the request's
@@ -1727,7 +1738,8 @@ someone else's or names something deleted gives the same "expired" page.
   scheme, the accent only where it reaches 4.5:1 on that scheme's card, `AccentColor::linkColor()`, #414),
   each named by a version. A page may name it in its heading
   (`HtmlPage::$brandedHeading`, the login page's "Sign in to {application}", #409, the consent screen's
-  "Allow {application} to access your account?", #412), only when it wears its look and the application
+  "Allow {application} to access your account?", #412, a required passkey's "{application} needs a
+  passkey", #411), only when it wears its look and the application
   has a name, so an unvetted application is never named from its look; its name is then not repeated
   above. The pages' policy is unchanged: no inline style, no image
   from anywhere else. Operators set them (`accent_color`, `PUT|DELETE /api/v1/clients/{id}/logo`,

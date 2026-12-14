@@ -1,18 +1,23 @@
 <?php
 /**
- * Two-factor settings of the signed-in account: whether it is on, and the way to change it.
+ * Two-factor settings of the signed-in account, as two cards: its passkeys, and its authenticator app,
+ * each with its state and the way to change it; then how many recovery codes are left. On the way to an
+ * application requiring a second factor, the cards are the ways to set one up, carrying the held request.
+ * A card's state is the "on" status (`status-on`, in the application's link colour where it brings one)
+ * or the muted "off" one.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\MfaPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string $csrfToken
  * @var string $email
- * @var bool   $enabled
+ * @var bool   $enabled       Whether the authenticator app is confirmed.
  * @var int    $recoveryCodesLeft
  * @var int|null $passkeys   How many passkeys the account holds; null when passkeys are off.
  * @var bool   $onTheWay      Whether a request requiring a second factor sent the person here.
  * @var string|null $application The application asking, when it is named.
  * @var string $loginState    The held request's handle, carried by the forms; empty when not on the way.
  */
+$passkeyCount = $passkeys ?? 0;
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
       <p class="subtitle"><?= $this->escapeHtml($email) ?></p>
@@ -22,49 +27,57 @@
           : $this->t('mfa.settings.required_application', ['application' => $application])) ?></p>
 <?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
-<?php if ($enabled): ?>
-    <p class="status status-on"><?= $this->escapeHtml($this->t('mfa.settings.on')) ?></p>
-    <p class="hint">
-      <?= $this->escapeHtml($this->t('mfa.settings.on_hint')) ?>
-      <?= $this->escapeHtml($this->t('mfa.settings.recovery_left', ['count' => $recoveryCodesLeft])) ?>
-    </p>
-    <form method="post" action="/auth/mfa/disable">
-<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-      <button type="submit" class="danger"><?= $this->escapeHtml($this->t('mfa.settings.turn_off')) ?></button>
-    </form>
-<?php else: ?>
-<?php if (($passkeys ?? 0) > 0): ?>
-    <p class="status status-on"><?= $this->escapeHtml($this->t('mfa.settings.on_with_passkey')) ?></p>
-    <p class="hint"><?= $this->escapeHtml($this->t('mfa.settings.also_app')) ?></p>
-<?php else: ?>
-    <p class="status status-off"><?= $this->escapeHtml($this->t('mfa.settings.off')) ?></p>
-    <p class="hint"><?= $this->escapeHtml($this->t('mfa.settings.off_hint')) ?></p>
-<?php endif ?>
-    <form method="post" action="/auth/mfa/enroll">
-<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
-      <button type="submit"><?= $this->escapeHtml($this->t($onTheWay ? 'mfa.settings.set_up_app' : 'mfa.settings.set_up')) ?></button>
-    </form>
-<?php endif ?>
+    <div class="factors">
 <?php if ($passkeys !== null): ?>
-    <h2 class="section"><?= $this->escapeHtml($this->t('mfa.settings.passkeys')) ?></h2>
-    <p class="hint">
-<?php if ($passkeys === 0): ?>
-      <?= $this->escapeHtml($this->t('mfa.settings.passkeys_none')) ?>
-<?php else: ?>
-      <?= $this->escapeHtml($this->t('mfa.settings.passkey_count', ['count' => $passkeys])) ?>
-<?php if (! $enabled): ?>
-      <?= $this->escapeHtml($this->t('mfa.settings.recovery_count', ['count' => $recoveryCodesLeft])) ?>
-<?php endif ?>
-<?php endif ?>
-    </p>
+      <section class="factor" aria-labelledby="factor-passkeys">
+        <div class="factor-head">
+          <h2 id="factor-passkeys" class="factor-title"><?= $this->escapeHtml($this->t('mfa.settings.passkeys')) ?></h2>
+          <span class="status <?= $passkeyCount > 0 ? 'status-on' : 'status-off' ?>"><?= $this->escapeHtml($this->t('mfa.settings.passkey_count', ['count' => $passkeyCount])) ?></span>
+        </div>
+        <p class="factor-text"><?= $this->escapeHtml($this->t('mfa.settings.passkeys_hint')) ?></p>
 <?php if ($onTheWay): ?>
-    <form method="post" action="/auth/passkeys/new">
+        <form method="post" action="/auth/passkeys/new">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
-      <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('mfa.settings.add_passkey_instead')) ?></button>
-    </form>
+          <button type="submit" class="secondary small"><?= $this->escapeHtml($this->t('passkeys.add.title')) ?></button>
+        </form>
 <?php else: ?>
-    <form method="get" action="/auth/passkeys">
-      <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('mfa.settings.manage_passkeys')) ?></button>
-    </form>
+        <form method="get" action="/auth/passkeys">
+          <button type="submit" class="secondary small"><?= $this->escapeHtml($this->t('mfa.settings.manage_passkeys')) ?></button>
+        </form>
+<?php endif ?>
+      </section>
+<?php endif ?>
+      <section class="factor" aria-labelledby="factor-app">
+        <div class="factor-head">
+          <h2 id="factor-app" class="factor-title"><?= $this->escapeHtml($this->t('mfa.settings.app')) ?></h2>
+          <span class="status <?= $enabled ? 'status-on' : 'status-off' ?>"><?= $this->escapeHtml($this->t($enabled ? 'mfa.settings.on' : 'mfa.settings.off')) ?></span>
+        </div>
+        <p class="factor-text">
+          <?= $this->escapeHtml($this->t('mfa.settings.app_hint')) ?>
+<?php if ($passkeyCount > 0): ?>
+          <?= $this->escapeHtml($this->t('mfa.settings.app_backup')) ?>
+<?php endif ?>
+        </p>
+<?php if ($enabled): ?>
+        <form method="post" action="/auth/mfa/disable">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
+          <button type="submit" class="danger-outline small"><?= $this->escapeHtml($this->t('mfa.settings.turn_off')) ?></button>
+        </form>
+<?php else: ?>
+        <form method="post" action="/auth/mfa/enroll">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+          <button type="submit" class="secondary small"><?= $this->escapeHtml($this->t('mfa.settings.set_up_app')) ?></button>
+        </form>
+<?php endif ?>
+      </section>
+<?php if ($enabled || $passkeyCount > 0): ?>
+      <!-- What is left of the codes that answer when every factor is out of reach. -->
+      <div class="recovery-left">
+        <span><?= $this->escapeHtml($this->t('mfa.codes.title')) ?></span>
+        <span class="recovery-count"><?= $this->escapeHtml($this->t('mfa.settings.recovery_left', ['count' => $recoveryCodesLeft])) ?></span>
+      </div>
+<?php if ($enabled && $recoveryCodesLeft === 0): ?>
+      <p class="hint"><?= $this->escapeHtml($this->t('mfa.settings.recovery_none_hint')) ?></p>
 <?php endif ?>
 <?php endif ?>
+    </div>

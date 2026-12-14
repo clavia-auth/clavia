@@ -181,7 +181,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
 
         self::assertSame('/auth/mfa', $asked->getHeaderLine('Location'));
         $page = $this->get('/auth/mfa');
-        self::assertStringContainsString('Use a passkey', (string) $page->getBody());
+        self::assertStringContainsString('Use my passkey', (string) $page->getBody());
         // Nothing but the passkey can answer: no code is asked for, and nobody signs in again.
         self::assertStringNotContainsString('action="/auth/mfa" ', (string) $page->getBody());
         self::assertStringNotContainsString('type="password"', (string) $page->getBody());
@@ -241,8 +241,10 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
         self::assertStringStartsWith('/auth/passkeys/setup?state=', $sent->getHeaderLine('Location'));
         $setup = $this->get($sent->getHeaderLine('Location'));
         self::assertSame(StatusCodeInterface::STATUS_OK, $setup->getStatusCode(), (string) $setup->getBody());
+        // #411: the heading names who asks, the subtitle why.
+        self::assertStringContainsString('<h1>Test public client needs a passkey</h1>', (string) $setup->getBody());
         self::assertStringContainsString(
-            'Test public client needs you to sign in with a passkey',
+            'It accepts only sign-ins that cannot be phished.',
             (string) $setup->getBody(),
         );
         // No script on the page that explains: only the page that makes the passkey runs one.
@@ -286,7 +288,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
 
         self::assertSame('/auth/mfa', $this->authorize()->getHeaderLine('Location'));
         $page = $this->get('/auth/mfa');
-        self::assertStringNotContainsString('Use a passkey', (string) $page->getBody());
+        self::assertStringNotContainsString('Use my passkey', (string) $page->getBody());
         $this->clock->advance(Totp::PERIOD);
         $answered = $this->post('/auth/mfa', [
             'code' => Totp::codeAt($secret, $this->clock->now()),
@@ -549,10 +551,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
 
         self::assertStringStartsWith('/auth/passkeys/setup?state=', $allowed->getHeaderLine('Location'));
         $setup = $this->get($allowed->getHeaderLine('Location'));
-        self::assertStringContainsString(
-            'Living room TV needs you to sign in with a passkey',
-            (string) $setup->getBody(),
-        );
+        self::assertStringContainsString('<h1>Living room TV needs a passkey</h1>', (string) $setup->getBody());
         $codes = $this->makePasskey($setup, $user, SoftwareAuthenticator::generate(CoseAlgorithm::ES256));
         $continued = $this->post('/auth/mfa/enroll/continue', [
             'csrf_token' => self::csrfTokenFrom($codes),

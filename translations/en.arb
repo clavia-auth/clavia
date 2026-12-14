@@ -258,6 +258,11 @@
   "mfa.recovery_code": "Recovery code",
   "mfa.challenge.heading_confirm": "Confirm it is you",
   "mfa.challenge.heading_app": "Check your authenticator",
+  "mfa.challenge.heading_recovery": "Use a recovery code",
+  "mfa.challenge.second_step": "Your account asks for a second step.",
+  "@mfa.challenge.second_step": {
+    "description": "Under the heading of the second step of a sign-in, where a passkey can answer."
+  },
   "mfa.challenge.step_up": "This sign-in needs one more step to confirm it is you.",
   "mfa.challenge.step_up_application": "{application} needs one more step to confirm it is you.",
   "@mfa.challenge.step_up_application": {
@@ -269,15 +274,31 @@
       }
     }
   },
-  "mfa.challenge.passkey_app": "Use your passkey, or enter the six-digit code from your app.",
-  "mfa.challenge.passkey": "Use your passkey.",
   "mfa.challenge.app": "Enter the six-digit code from your app.",
-  "mfa.challenge.recovery": "Enter one of your recovery codes.",
+  "mfa.challenge.or_app": "or use your authenticator app",
+  "@mfa.challenge.or_app": {
+    "description": "Between the passkey button and the code from the authenticator app, in the divider (lower case)."
+  },
+  "mfa.challenge.code": "Six-digit code",
+  "@mfa.challenge.code": {
+    "description": "Label of the field for the code from an authenticator app, at the second step of a sign-in."
+  },
+  "mfa.challenge.recovery": "Each code you saved when you set up two-factor authentication works once.",
   "mfa.challenge.lost": "Lost your device?",
-  "mfa.challenge.back": "Go back",
+  "mfa.challenge.back_both": "Use my passkey or app instead",
+  "@mfa.challenge.back_both": {
+    "description": "On the recovery-code screen: the way back to the usual second step, where a passkey and an authenticator app both answer."
+  },
+  "mfa.challenge.back_passkey": "Use my passkey instead",
+  "mfa.challenge.back_app": "Use my authenticator app instead",
+  "mfa.challenge.no_codes.title": "No codes left?",
+  "mfa.challenge.no_codes": "Ask the administrators of this service to reset your two-factor authentication.",
+  "@mfa.challenge.no_codes": {
+    "description": "Under \"No codes left?\" on the recovery-code screen: an operator can reset an account's second factors."
+  },
   "mfa.challenge.passkey_failed_code": "Your browser did not use the passkey. Try again, or use a code.",
   "mfa.challenge.passkey_failed": "Your browser did not use the passkey. Try again.",
-  "mfa.challenge.use_passkey": "Use a passkey",
+  "mfa.challenge.use_passkey": "Use my passkey",
   "mfa.challenge.passkey_lost": "Can't use your passkey?",
   "@mfa.challenge.passkey_lost": {
     "description": "Above the button that leads to making another passkey, where a passkey is the only thing asked for."
@@ -297,10 +318,21 @@
   "@mfa.settings.on": {
     "description": "Status of two-factor authentication (feminine in French: l'authentification)."
   },
-  "mfa.settings.off": "Off",
-  "mfa.settings.on_with_passkey": "On, with a passkey",
-  "mfa.settings.on_hint": "Signing in asks for a code from your authenticator app.",
-  "mfa.settings.recovery_left": "{count, plural, =0 {You have no recovery codes left — turn two-factor authentication off and on again to get new ones.} one {You have # unused recovery code.} other {You have # unused recovery codes.}}",
+  "mfa.settings.off": "Not set up",
+  "mfa.settings.app": "Authenticator app",
+  "@mfa.settings.app": {
+    "description": "Title of the card of the authenticator app, on the two-factor settings."
+  },
+  "mfa.settings.app_hint": "A six-digit code from an authenticator app such as Google Authenticator, 1Password or Aegis.",
+  "mfa.settings.app_backup": "It answers when your passkeys are out of reach.",
+  "@mfa.settings.app_backup": {
+    "description": "After mfa.settings.app_hint, for an account holding passkeys (\"it\": the code, masculine in French)."
+  },
+  "mfa.settings.recovery_none_hint": "Turn the authenticator app off and on again to get new ones.",
+  "@mfa.settings.recovery_none_hint": {
+    "description": "Under the recovery codes' count when none is left and the authenticator app is on."
+  },
+  "mfa.settings.recovery_left": "{count, plural, =0 {None left} other {# left}}",
   "@mfa.settings.recovery_left": {
     "placeholders": {
       "count": {
@@ -309,23 +341,14 @@
       }
     }
   },
-  "mfa.settings.recovery_count": "{count, plural, one {You have # unused recovery code.} other {You have # unused recovery codes.}}",
-  "@mfa.settings.recovery_count": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": 9
-      }
-    }
-  },
   "mfa.settings.turn_off": "Turn off",
-  "mfa.settings.also_app": "You can also use a code from an authenticator app such as Google Authenticator, 1Password or Aegis.",
-  "mfa.settings.off_hint": "Add a second step to your sign-in: a code from an authenticator app such as Google Authenticator, 1Password or Aegis, or a passkey.",
   "mfa.settings.set_up_app": "Set up an authenticator app",
-  "mfa.settings.set_up": "Set up",
   "mfa.settings.passkeys": "Passkeys",
-  "mfa.settings.passkeys_none": "Sign in with your fingerprint, your face or a security key instead of a code.",
-  "mfa.settings.passkey_count": "{count, plural, one {You have # passkey. Signing in asks for it.} other {You have # passkeys. Signing in asks for one.}}",
+  "mfa.settings.passkeys_hint": "Your fingerprint, face or screen lock confirms it is you. It cannot be phished.",
+  "@mfa.settings.passkeys_hint": {
+    "description": "Description of the passkeys' card on the two-factor settings (\"it\": a passkey, feminine in French)."
+  },
+  "mfa.settings.passkey_count": "{count, plural, =0 {None yet} one {# passkey} other {# passkeys}}",
   "@mfa.settings.passkey_count": {
     "placeholders": {
       "count": {
@@ -334,21 +357,34 @@
       }
     }
   },
-  "mfa.settings.add_passkey_instead": "Add a passkey instead",
   "mfa.settings.manage_passkeys": "Manage passkeys",
   "mfa.set_up.title": "Set up two-factor authentication",
   "mfa.set_up.heading": "Scan this code",
-  "mfa.set_up.subtitle": "Open your authenticator app and add an account by scanning.",
-  "mfa.set_up.cant_scan": "Can't scan? Enter this key instead:",
-  "mfa.set_up.code_label": "Then enter the code your app shows",
+  "mfa.set_up.subtitle": "With your authenticator app: add an account, then scan.",
+  "mfa.set_up.cant_scan": "Can't scan? Type this key",
+  "mfa.set_up.code_label": "Then the code your app shows",
   "mfa.set_up.turn_on": "Turn on",
   "mfa.codes.title": "Recovery codes",
-  "mfa.codes.heading": "Two-factor authentication is on",
-  "mfa.codes.subtitle": "Save these recovery codes somewhere safe. Each one signs you in once if you lose your authenticator — and this is the only time they are shown.",
+  "mfa.codes.heading": "Save your recovery codes",
+  "mfa.codes.subtitle": "Two-factor authentication is on. Each code works once, if you lose your devices. This is the only time they are shown.",
   "mfa.codes.done": "Done",
-  "mfa.codes.copy": "Copy",
+  "mfa.codes.copy": "Copy all",
   "mfa.codes.copied": "Copied",
-  "mfa.codes.download": "Download",
+  "mfa.codes.download": "Download as a file",
+  "mfa.codes.saved": "I have saved them somewhere safe",
+  "@mfa.codes.saved": {
+    "description": "A checkbox the person ticks before continuing from the recovery codes shown once."
+  },
+  "mfa.codes.continue_to": "Continue to {application}",
+  "@mfa.codes.continue_to": {
+    "description": "The button leaving the recovery codes for the application that asked for a second factor.",
+    "placeholders": {
+      "application": {
+        "type": "String",
+        "example": "Acme Reports"
+      }
+    }
+  },
   "mfa.error.invalid_code": "That code is not valid.",
   "mfa.error.invalid_passkey": "That passkey did not work. Try again, or use a code.",
   "mfa.error.invalid_setup_code": "That code is not valid. Check your device clock and try again.",
@@ -357,6 +393,7 @@
     "description": "Read by whoever deploys the server; the setting's name stays as it is."
   },
   "passkeys.title": "Passkeys",
+  "passkeys.heading": "Your passkeys",
   "passkeys.none": "A passkey lives on your phone, your computer or a security key, and proves it is you with your fingerprint, your face or your PIN. It works only on this site, so it cannot be phished.",
   "passkeys.synced": "Synced across your devices",
   "passkeys.one_device": "On one device",
@@ -381,9 +418,13 @@
   },
   "passkeys.new_name": "New name",
   "passkeys.rename": "Rename",
+  "passkeys.rename_save": "Save",
+  "@passkeys.rename_save": {
+    "description": "The button saving a passkey's new name."
+  },
   "passkeys.remove": "Remove",
   "passkeys.password.heading": "Sign in with passkeys only",
-  "passkeys.password.hint": "Your passkeys can sign you in without a password, and a password that does not exist cannot be stolen. Sign in with a passkey, then remove your password here. A password reset gives you one back.",
+  "passkeys.password.hint": "Remove your password, so nobody can phish it. You can set a new one later with “Forgot it?” on the sign-in page.",
   "passkeys.password.remove": "Remove my password",
   "passkeys.password.kept": "This account cannot do without its password.",
   "passkeys.at_limit": "This account has {limit} passkeys, as many as it may.",
@@ -396,6 +437,11 @@
     }
   },
   "passkeys.add.title": "Add a passkey",
+  "passkeys.add.subtitle": "Your device asks for your fingerprint, face or screen lock.",
+  "passkeys.add.help": "So you can tell your passkeys apart.",
+  "@passkeys.add.help": {
+    "description": "Under the field naming a new passkey."
+  },
   "passkeys.add.name": "Name it",
   "@passkeys.add.name": {
     "description": "Label of the field naming a new passkey (feminine in French: la clé)."
@@ -409,8 +455,7 @@
   "passkeys.add.failed": "Your browser did not make the passkey. Try again.",
   "passkeys.add.submit": "Create passkey",
   "passkeys.add.cancel": "Cancel",
-  "passkeys.codes.heading": "Your passkey is ready",
-  "passkeys.codes.subtitle": "Save these recovery codes somewhere safe. Each one signs you in once if you lose your passkey — and this is the only time they are shown.",
+  "passkeys.codes.subtitle": "Your passkey is ready. Each code works once, if you lose your devices. This is the only time they are shown.",
   "passkeys.error.start_again": "That did not work. Try adding the passkey again.",
   "passkeys.error.already_registered": "That passkey is already registered.",
   "passkeys.error.invalid_name": "A passkey needs a name of one to 64 characters.",
@@ -426,9 +471,9 @@
     }
   },
   "passkeys.setup.title": "Create a passkey",
-  "passkeys.setup.required": "This sign-in needs a passkey. Create one to continue.",
-  "passkeys.setup.required_application": "{application} needs you to sign in with a passkey. Create one to continue.",
-  "@passkeys.setup.required_application": {
+  "passkeys.setup.heading": "{application} needs a passkey",
+  "@passkeys.setup.heading": {
+    "description": "Heading of the page where somebody asked for a passkey makes one, naming the application that asks.",
     "placeholders": {
       "application": {
         "type": "String",
@@ -436,12 +481,27 @@
       }
     }
   },
-  "passkeys.setup.submit": "Continue",
+  "passkeys.setup.required": "This sign-in accepts only a passkey, which cannot be phished. Create one now to continue.",
+  "passkeys.setup.required_application": "It accepts only sign-ins that cannot be phished. Create a passkey now to continue.",
+  "@passkeys.setup.required_application": {
+    "description": "Under the heading \"Acme Reports needs a passkey\": why. \"It\" is the application (feminine in French)."
+  },
+  "passkeys.setup.submit": "Create a passkey",
   "passkeys.offer.title": "Sign in faster next time",
-  "passkeys.offer.subtitle": "Create a passkey, and sign in with your fingerprint, your face or your screen lock instead of a password.",
+  "passkeys.offer.subtitle": "Create a passkey, and sign in with your fingerprint, face or screen lock next time. It cannot be phished.",
   "passkeys.offer.create": "Create a passkey",
   "passkeys.offer.not_now": "Not now",
   "passkeys.offer.continue": "Continue",
+  "passkeys.offer.again": "{days, plural, one {We will not ask again for a day.} other {We will not ask again for # days.}}",
+  "@passkeys.offer.again": {
+    "description": "Under the offer of a passkey: how long until it may be offered again (CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS).",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": 30
+      }
+    }
+  },
   "passwordless.confirm.heading": "Sign in?",
   "passwordless.failed.title": "Sign-in failed",
   "passwordless.failed.heading": "Could not sign you in",

@@ -316,7 +316,10 @@ final class MfaTest extends AcceptanceTestCase
             StatusCodeInterface::STATUS_SEE_OTHER,
             $this->answer(str_replace('-', '', $codes[1]))->getStatusCode(),
         );
-        self::assertStringContainsString('8 unused recovery codes', (string) $this->get('/auth/mfa/enroll')->getBody());
+        self::assertStringContainsString(
+            '<span class="recovery-count">8 left</span>',
+            (string) $this->get('/auth/mfa/enroll')->getBody(),
+        );
     }
 
     /** #299: the challenge asks for the factor the person carries; a recovery code is a way out of trouble. */
@@ -330,6 +333,8 @@ final class MfaTest extends AcceptanceTestCase
         $page = self::text($this->get('/auth/mfa'));
 
         self::assertStringContainsString('Enter the six-digit code from your app.', $page);
+        self::assertStringContainsString('Six-digit code', $page);
+        self::assertStringNotContainsString('or use your authenticator app', $page, 'No passkey to put first.');
         self::assertStringNotContainsString('or one of your recovery codes', $page);
         self::assertStringNotContainsString('A recovery code works too', $page);
         self::assertStringContainsString('Lost your device?', $page);
@@ -352,9 +357,16 @@ final class MfaTest extends AcceptanceTestCase
         $screen = $this->get('/auth/mfa?recovery=1');
         $text = self::text($screen);
         self::assertSame(StatusCodeInterface::STATUS_OK, $screen->getStatusCode());
-        self::assertStringContainsString('Enter one of your recovery codes.', $text);
+        // #411: a page of its own, which says what a code is, the way back, and what to do with none left.
+        self::assertStringContainsString('<h1>Use a recovery code</h1>', $text);
+        self::assertStringContainsString(
+            'Each code you saved when you set up two-factor authentication works once.',
+            $text,
+        );
         self::assertStringContainsString('Recovery code', $text, 'The field says what it takes.');
-        self::assertStringContainsString('Go back', $text);
+        self::assertStringContainsString('class="recovery-input"', $text, 'Letters, not a numeric keyboard.');
+        self::assertStringContainsString('Use my authenticator app instead', $text);
+        self::assertStringContainsString('No codes left?', $text);
 
         $signedIn = $this->post('/auth/mfa', [
             'code' => $codes[0],
@@ -380,7 +392,7 @@ final class MfaTest extends AcceptanceTestCase
         ]);
 
         self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $refused->getStatusCode());
-        self::assertStringContainsString('Enter one of your recovery codes.', self::text($refused));
+        self::assertStringContainsString('<h1>Use a recovery code</h1>', self::text($refused));
     }
 
     /** The codes are shown once, so the page lets them be kept: both buttons wait for their module. */
@@ -474,7 +486,7 @@ final class MfaTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $response->getStatusCode());
         self::assertNull($this->factors()->find($user->id));
         self::assertSame(0, $this->recoveryCodes()->unusedCount($user->id));
-        self::assertStringContainsString('>Off<', (string) $this->get('/auth/mfa/enroll')->getBody());
+        self::assertStringContainsString('>Not set up<', (string) $this->get('/auth/mfa/enroll')->getBody());
         $this->post('/auth/logout');
         self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $this->submitLogin()->getStatusCode());
         self::assertNotNull($this->cookie(self::SESSION_COOKIE));
@@ -538,7 +550,8 @@ final class MfaTest extends AcceptanceTestCase
         $this->submitLogin();
         $settings = $this->get('/auth/mfa/enroll');
         self::assertSame(StatusCodeInterface::STATUS_OK, $settings->getStatusCode());
-        self::assertStringContainsString('>Off<', (string) $settings->getBody());
+        // #411: the authenticator app's card says it is not set up.
+        self::assertStringContainsString('>Not set up<', (string) $settings->getBody());
 
         $setUp = $this->beginEnrollment($settings);
         $secret = TotpSecret::fromBase32(self::secretFrom($setUp));
@@ -548,7 +561,7 @@ final class MfaTest extends AcceptanceTestCase
             'csrf_token' => self::csrfTokenFrom($setUp),
         ]);
         self::assertSame(StatusCodeInterface::STATUS_OK, $confirmed->getStatusCode(), (string) $confirmed->getBody());
-        self::assertStringContainsString('Recovery codes', (string) $confirmed->getBody());
+        self::assertStringContainsString('<h1>Save your recovery codes</h1>', (string) $confirmed->getBody());
 
         return $secret;
     }

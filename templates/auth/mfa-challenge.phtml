@@ -1,7 +1,11 @@
 <?php
 /**
- * The second factor: the one the person carries — a passkey, the app's six-digit code, or both — and,
- * behind a link, the recovery screen for whoever has lost it.
+ * The second factor: the one the person carries — a passkey first, then the app's six-digit code after
+ * "or use your authenticator app" — and, behind a link, the recovery screen for whoever has lost it.
+ *
+ * The recovery screen is a page of its own (#299): a recovery code is a recovery procedure, not a second
+ * way in. It is the same challenge with the recovery-code field, reached on purpose at `/auth/mfa?recovery=1`,
+ * and straight away only where nothing else can answer.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\MfaPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
@@ -10,7 +14,7 @@
  * @var bool        $codeField        Whether a code is asked for: the app's, or a recovery code.
  * @var bool        $recoveryScreen   Whether this is the recovery screen rather than the usual one.
  * @var bool        $lostDevice       Whether to offer the way to the recovery screen.
- * @var bool        $goBack           Whether the recovery screen has a usual way to go back to.
+ * @var 'both'|'passkey'|'app'|null $goBack What the recovery screen's way back leads to; null for none.
  * @var bool        $stepUp           Whether a request already signed in to asks for more.
  * @var string|null $application      Who asks, when the request names an application.
  * @var string|null $passkeyOptions   The ceremony's options as JSON, when a passkey can answer.
@@ -19,39 +23,48 @@
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
+<?php if ($recoveryScreen): ?>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('mfa.challenge.recovery')) ?></p>
+<?php else: ?>
 <?php if ($stepUp): ?>
       <p class="subtitle"><?= $this->escapeHtml($application === null
           ? $this->t('mfa.challenge.step_up')
           : $this->t('mfa.challenge.step_up_application', ['application' => $application])) ?></p>
+<?php elseif ($passkeyOptions !== null): ?>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('mfa.challenge.second_step')) ?></p>
 <?php endif ?>
-      <p class="subtitle"><?= $this->escapeHtml($this->t(match (true) {
-          $recoveryScreen => 'mfa.challenge.recovery',
-          $passkeyOptions !== null && $authenticatorApp => 'mfa.challenge.passkey_app',
-          $passkeyOptions !== null => 'mfa.challenge.passkey',
-          default => 'mfa.challenge.app',
-      })) ?></p>
+<?php if ($passkeyOptions === null && $authenticatorApp): ?>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('mfa.challenge.app')) ?></p>
+<?php endif ?>
+<?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
 <?php if ($passkeyOptions !== null): ?>
-    <form method="post" action="/auth/mfa/passkey" data-webauthn-get="<?= $this->escapeHtmlAttr($passkeyOptions) ?>">
+    <form method="post" action="/auth/mfa/passkey" class="passkey-first" data-webauthn-get="<?= $this->escapeHtmlAttr($passkeyOptions) ?>">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
       <input type="hidden" name="credential" value="">
       <p class="hint" data-webauthn-failed hidden><?= $this->escapeHtml($this->t($codeField ? 'mfa.challenge.passkey_failed_code' : 'mfa.challenge.passkey_failed')) ?></p>
-      <button type="submit" data-webauthn-start hidden><?= $this->escapeHtml($this->t('mfa.challenge.use_passkey')) ?></button>
+      <button type="submit" data-webauthn-start hidden><?= $this->partial('partial::icon', ['name' => 'key']) ?><?= $this->escapeHtml($this->t('mfa.challenge.use_passkey')) ?></button>
     </form>
+<?php if ($codeField): ?>
+    <!-- Said only once the browser shows the passkey's button (auth.css): without it, the code is the page. -->
+    <div class="divider divider-phrase passkey-divider"><span><?= $this->escapeHtml($this->t('mfa.challenge.or_app')) ?></span></div>
+<?php endif ?>
 <?php endif ?>
 <?php if ($codeField): ?>
-    <form method="post" action="/auth/mfa" autocomplete="off" novalidate>
+    <form method="post" action="/auth/mfa" class="code-form" autocomplete="off" novalidate>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
 <?php if ($recoveryScreen): ?>
       <input type="hidden" name="recovery" value="1">
+<?= $this->partial('partial::code-field', ['label' => $this->t('mfa.recovery_code'), 'recovery' => true]) ?>
+<?php else: ?>
+<?= $this->partial('partial::code-field', ['label' => $this->t('mfa.challenge.code')]) ?>
 <?php endif ?>
-<?= $this->partial('partial::code-field', ['label' => $this->t($recoveryScreen ? 'mfa.recovery_code' : 'mfa.code')]) ?>
 
       <button type="submit"<?php if ($passkeyOptions !== null): ?> class="secondary"<?php endif ?>><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
     </form>
 <?php endif ?>
 <?php if ($replacePasskey): ?>
-    <form method="post" action="/auth/mfa/passkey/new">
+    <form method="post" action="/auth/mfa/passkey/new" class="replace-passkey">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
       <p class="hint"><?= $this->escapeHtml($this->t('mfa.challenge.passkey_lost')) ?></p>
       <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('mfa.challenge.add_passkey')) ?></button>
@@ -59,6 +72,17 @@
 <?php endif ?>
 <?php if ($lostDevice): ?>
     <p class="hint aside"><a href="<?= $this->escapeHtmlAttr($recoveryPath) ?>"><?= $this->escapeHtml($this->t('mfa.challenge.lost')) ?></a></p>
-<?php elseif ($goBack): ?>
-    <p class="hint aside"><a href="/auth/mfa"><?= $this->escapeHtml($this->t('mfa.challenge.back')) ?></a></p>
+<?php elseif ($goBack !== null): ?>
+    <p class="hint aside"><a href="/auth/mfa"><?= $this->escapeHtml($this->t(match ($goBack) {
+        'both' => 'mfa.challenge.back_both',
+        'passkey' => 'mfa.challenge.back_passkey',
+        default => 'mfa.challenge.back_app',
+    })) ?></a></p>
+<?php endif ?>
+<?php if ($recoveryScreen): ?>
+<?= $this->partial('partial::notice', [
+    'kind' => 'info',
+    'title' => $this->t('mfa.challenge.no_codes.title'),
+    'body' => $this->escapeHtml($this->t('mfa.challenge.no_codes')),
+]) ?>
 <?php endif ?>

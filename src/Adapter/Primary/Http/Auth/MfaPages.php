@@ -78,9 +78,11 @@ final class MfaPages
         return new HtmlPage(
             template: 'auth::mfa-challenge',
             title: Message::of('mfa.title'),
-            heading: Message::of(
-                $passkey !== null || $page->stepUp ? 'mfa.challenge.heading_confirm' : 'mfa.challenge.heading_app',
-            ),
+            heading: Message::of(match (true) {
+                $recoveryScreen => 'mfa.challenge.heading_recovery',
+                $passkey !== null || $page->stepUp => 'mfa.challenge.heading_confirm',
+                default => 'mfa.challenge.heading_app',
+            }),
             // The theme and the language come back to the screen they were changed on.
             returnTo: $recoveryScreen ? self::RECOVERY_PATH : self::CHALLENGE_PATH,
             variables: [
@@ -88,10 +90,17 @@ final class MfaPages
                 'codeField' => $recoveryScreen || $page->authenticatorApp,
                 'recoveryScreen' => $recoveryScreen,
                 // The way to the recovery screen, and the way back from it: each shown only where there
-                // is somewhere to go.
+                // is somewhere to go, and the way back naming what is there.
                 'lostDevice' => ! $recoveryScreen && $page->recoveryCode,
                 'recoveryPath' => self::RECOVERY_PATH,
-                'goBack' => $recoveryScreen && ! $onlyWayLeft,
+                // The recovery screen opens no ceremony, so what the account can answer with is read from
+                // the page, not from the options.
+                'goBack' => ! $recoveryScreen ? null : match (true) {
+                    $page->passkey && $page->authenticatorApp => 'both',
+                    $page->passkey => 'passkey',
+                    $page->authenticatorApp => 'app',
+                    default => null,
+                },
                 // A step-up says who asks for more, and why the person signed in is asked again.
                 'stepUp' => $page->stepUp,
                 'application' => $page->application,
@@ -160,7 +169,8 @@ final class MfaPages
     }
 
     /**
-     * The recovery codes, shown this once — and, on the way to an application, the way back to it.
+     * "Save your recovery codes": shown this once, with the ways to keep them, and, on the way to an
+     * application, the way back to it.
      *
      * @param list<string> $codes
      */
@@ -170,7 +180,12 @@ final class MfaPages
             template: 'auth::mfa-codes',
             title: Message::of('mfa.codes.title'),
             heading: Message::of('mfa.codes.heading'),
-            variables: ['codes' => $codes, 'loginState' => $onTheWay->loginState ?? ''],
+            variables: [
+                'codes' => $codes,
+                'loginState' => $onTheWay->loginState ?? '',
+                // "Continue to Acme Reports": the application the held request goes back to.
+                'application' => $onTheWay?->application,
+            ],
             wide: true,
             // Continuing ends at the application's redirect URI (see the auth pages' CSP).
             formOrigins: $onTheWay === null ? [] : $onTheWay->formOrigins,

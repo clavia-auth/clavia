@@ -23,6 +23,7 @@ use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
 use Clavia\Application\Authentication\RequireSignIn;
 use Clavia\Application\Authentication\ResolveEndUser;
+use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
 final class PasskeysHandlerFactory
@@ -52,6 +53,10 @@ final class PasskeysHandlerFactory
 
         /** @var DescribeEnrolmentOnTheWay $onTheWay */
         $onTheWay = $container->get(DescribeEnrolmentOnTheWay::class);
+        /** @var Settings $settings */
+        $settings = $container->get(Settings::class);
+        $offerInterval = $settings->passkeyOfferIntervalDays;
+        assert($offerInterval > 0);
 
         return new PasskeysHandler(
             $resolveEndUser,
@@ -65,6 +70,7 @@ final class PasskeysHandlerFactory
             $onTheWay,
             $responder,
             $cookies,
+            $offerInterval,
         );
     }
 }
