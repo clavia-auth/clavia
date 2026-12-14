@@ -64,7 +64,7 @@ final class BrandingTest extends AcceptanceTestCase
         self::assertSame('nosniff', $style->getHeaderLine('X-Content-Type-Options'));
         self::assertSame(
             ":root {\n  --accent: #0f766e;\n  --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
-            . "  --accent-text: #ffffff;\n}\n",
+            . "  --accent-text: #ffffff;\n  --accent-link: light-dark(#0f766e, #8fd9b3);\n}\n",
             (string) $style->getBody(),
         );
     }
@@ -76,6 +76,33 @@ final class BrandingTest extends AcceptanceTestCase
         $style = (string) $this->get('/auth/branding/' . self::TEST_CLIENT_ID . '/style.css')->getBody();
 
         self::assertStringContainsString('--accent-text: #12211a;', $style);
+    }
+
+    /**
+     * Links are text on the card (#414): the accent in the scheme where it reaches 4.5:1 against the card,
+     * the pages' own link colour in the other, so neither a dark nor a pale brand colour hides them.
+     */
+    public function testTheLinksTakeTheAccentOnlyWhereItReads(): void
+    {
+        $this->patch(['accent_color' => '#1f2a44']);
+        $dark = (string) $this->get('/auth/branding/' . self::TEST_CLIENT_ID . '/style.css')->getBody();
+        $this->patch(['accent_color' => '#ffd166']);
+        $pale = (string) $this->get('/auth/branding/' . self::TEST_CLIENT_ID . '/style.css')->getBody();
+
+        self::assertStringContainsString('--accent-link: light-dark(#1f2a44, #8fd9b3);', $dark);
+        self::assertStringContainsString('--accent-link: light-dark(#1e5a3f, #ffd166);', $pale);
+    }
+
+    /** The pages read the links' colour from the branding stylesheet, never the accent as it is. */
+    public function testThePagesDrawLinksInTheWorkedOutColour(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 2) . '/public/auth/static/auth.css');
+
+        self::assertStringContainsString(
+            ':root:has(link[href^="/auth/branding/"]) { --link: var(--accent-link); }',
+            $css,
+        );
+        self::assertStringContainsString('.status-on { color: var(--accent-link); }', $css);
     }
 
     public function testTheSignInPagesWearTheApplicationsLook(): void
