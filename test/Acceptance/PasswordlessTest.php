@@ -208,8 +208,11 @@ final class PasswordlessTest extends AcceptanceTestCase
         self::assertNotNull($this->cookie(self::CODE_COOKIE, '/auth'));
         $page = $this->get('/auth/passwordless/code');
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
-        self::assertStringContainsString('Check your email', (string) $page->getBody());
-        self::assertStringContainsString(self::EMAIL, (string) $page->getBody());
+        self::assertStringContainsString('<h1>Enter the code we emailed</h1>', (string) $page->getBody());
+        self::assertStringContainsString(
+            'To <strong>' . self::EMAIL . '</strong>. It works only in this browser.',
+            (string) $page->getBody(),
+        );
         $mail = $this->lastMail();
         self::assertSame(self::EMAIL, $mail->to);
         self::assertStringContainsString('sign-in code', $mail->subject);
@@ -323,6 +326,53 @@ final class PasswordlessTest extends AcceptanceTestCase
         self::assertNull($this->cookie(self::SESSION_COOKIE));
     }
 
+    /**
+     * "Email me a sign-in link instead": one primary button, Sign in; the link is a second form, posting the
+     * address the code went to and the request's handle, so nothing is typed again and the request goes on.
+     */
+    public function testTheCodePageOffersALinkInsteadToTheSameAddressForTheSameRequest(): void
+    {
+        $this->publicClient();
+        $state = $this->loginStateForTheClient();
+        $this->start(state: $state);
+
+        $page = (string) $this->get('/auth/passwordless/code')->getBody();
+
+        self::assertSame(
+            1,
+            preg_match_all('/<button (?![^>]*class=)[^>]*>/', self::card($page)),
+            'One primary button: Sign in.',
+        );
+        self::assertStringContainsString(
+            '<form method="post" action="/auth/passwordless/start" class="hint aside">',
+            $page,
+        );
+        self::assertStringContainsString(
+            '<input type="hidden" name="email" value="' . self::EMAIL . '">',
+            html_entity_decode($page),
+        );
+        self::assertStringContainsString(
+            'Rather open a link? <button type="submit" name="mode" value="link" class="link">'
+            . 'Email me a sign-in link instead</button>',
+            $page,
+        );
+        preg_match('~action="/auth/passwordless/start".*?name="state" value="([^"]*)"~s', $page, $carried);
+        self::assertSame($state, $carried[1] ?? null);
+        self::assertStringContainsString('<a href="&#x2F;auth&#x2F;login&#x3F;state&#x3D;' . $state . '">', $page);
+
+        $sent = $this->post('/auth/passwordless/start', [
+            'csrf_token' => self::csrfTokenFrom($this->get('/auth/passwordless/code')),
+            'state' => $state,
+            'email' => self::EMAIL,
+            'mode' => 'link',
+        ]);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $sent->getStatusCode(), (string) $sent->getBody());
+        self::assertStringContainsString('<h1>Check your email</h1>', (string) $sent->getBody());
+        $signedIn = $this->confirmLink(self::tokenIn($this->lastMail()));
+        self::assertStringStartsWith('/oauth2/authorize?', $signedIn->getHeaderLine('Location'), 'The same request.');
+    }
+
     public function testTheCodePageWithoutAChallengeSendsBackToTheLoginPage(): void
     {
         $response = $this->get('/auth/passwordless/code');
@@ -337,9 +387,15 @@ final class PasswordlessTest extends AcceptanceTestCase
     {
         $sent = $this->start(mode: 'link');
         self::assertSame(StatusCodeInterface::STATUS_OK, $sent->getStatusCode(), (string) $sent->getBody());
-        self::assertStringContainsString('Check your email', (string) $sent->getBody());
+        self::assertStringContainsString('<h1>Check your email</h1>', (string) $sent->getBody());
+        // How long it works, as the mail says.
+        self::assertStringContainsString(
+            'We sent a sign-in link to <strong>' . self::EMAIL . '</strong>. Open it on any device within 15 minutes.',
+            (string) $sent->getBody(),
+        );
         $mail = $this->lastMail();
         self::assertStringContainsString('Sign in to', $mail->subject);
+        self::assertStringContainsString('expires in 15 minutes', $mail->text);
         $token = self::tokenIn($mail);
 
         $this->clearCookies();
@@ -364,13 +420,32 @@ final class PasswordlessTest extends AcceptanceTestCase
         $openedAgain = $this->get('/auth/passwordless/verify', ['token' => $token]);
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $opened->getStatusCode());
-        self::assertStringContainsString(self::EMAIL, (string) $openedAgain->getBody());
+        self::assertStringContainsString('<h1>Sign in as ' . self::EMAIL . '?</h1>', (string) $openedAgain->getBody());
+        // Nothing to name: the sign-in serves no application.
+        self::assertStringContainsString('This signs you in on this device.', (string) $openedAgain->getBody());
         self::assertStringContainsString('>Sign in</button>', (string) $openedAgain->getBody());
         self::assertNull($this->cookie(self::SESSION_COOKIE));
         self::assertSame(
             StatusCodeInterface::STATUS_SEE_OTHER,
             $this->confirmLink($token)->getStatusCode(),
             'A preview spent nothing.',
+        );
+    }
+
+    /** The page a link opens on names the application it signs in to, which an operator registered. */
+    public function testTheLinksPageNamesTheApplicationItSignsInTo(): void
+    {
+        $this->publicClient();
+        $this->start(mode: 'link', state: $this->loginStateForTheClient());
+
+        $page = (string) $this->get('/auth/passwordless/verify', ['token' => self::tokenIn($this->lastMail())])
+            ->getBody();
+
+        self::assertStringContainsString('<h1>Sign in as ' . self::EMAIL . '?</h1>', $page);
+        self::assertStringContainsString('To <strong>Test public client</strong>, on this device.', $page);
+        self::assertStringContainsString(
+            'If you did not ask for this link, close this page: nobody is signed in.',
+            $page,
         );
     }
 
@@ -387,7 +462,8 @@ final class PasswordlessTest extends AcceptanceTestCase
         ]);
 
         self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $again->getStatusCode());
-        self::assertStringContainsString('not valid or has expired', (string) $again->getBody());
+        self::assertStringContainsString('<h1>This link no longer works</h1>', (string) $again->getBody());
+        self::assertStringContainsString('It was used already, or it expired.', (string) $again->getBody());
         self::assertSame(
             StatusCodeInterface::STATUS_BAD_REQUEST,
             $this->get('/auth/passwordless/verify', ['token' => $token])->getStatusCode(),
@@ -399,7 +475,11 @@ final class PasswordlessTest extends AcceptanceTestCase
         $response = $this->get('/auth/passwordless/verify', ['token' => 'no-such-link']);
 
         self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
-        self::assertStringContainsString('not valid or has expired', (string) $response->getBody());
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('<h1>This link no longer works</h1>', $body);
+        // One way on: start again, the page's one button.
+        self::assertStringContainsString('<a class="button" href="/auth/login">Start again</a>', $body);
+        self::assertStringNotContainsString('role="alert"', $body);
         self::assertSame(
             StatusCodeInterface::STATUS_BAD_REQUEST,
             $this->get('/auth/passwordless/verify')->getStatusCode(),

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Passwordless;
 
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Port\PasswordlessChallengeStore;
 use Clavia\Domain\Authentication\PasswordlessChallenge;
 use Clavia\Domain\Authentication\PasswordlessMode;
@@ -24,6 +25,7 @@ final readonly class DescribePasswordlessChallenge
     public function __construct(
         private PasswordlessChallengeStore $challenges,
         private ClientRepository $clients,
+        private VettedClients $vetted,
     ) {
     }
 
@@ -42,7 +44,15 @@ final readonly class DescribePasswordlessChallenge
     public function prompt(PasswordlessChallenge $challenge): PasswordlessPrompt
     {
         $client = $challenge->clientId === null ? null : $this->clients->find($challenge->clientId);
+        // Named only when an operator, or an initial access token, vouched for it: a link's page is where a
+        // person decides to sign in, and a name nobody checked there would be a phishing page's.
+        $named = $client !== null && $client->name !== '' && $this->vetted->isVetted($client->id);
 
-        return new PasswordlessPrompt($challenge->email, $client?->redirectOrigins() ?? []);
+        return new PasswordlessPrompt(
+            $challenge->email,
+            $client?->redirectOrigins() ?? [],
+            $named ? $client->name : null,
+            $challenge->loginState,
+        );
     }
 }

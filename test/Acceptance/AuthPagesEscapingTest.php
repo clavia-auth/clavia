@@ -154,6 +154,9 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 StatusCodeInterface::STATUS_BAD_REQUEST,
             ),
         ];
+        yield 'the sign-up form of a pool that signs in at once: state and address' => [
+            AccountPages::signUp(self::HOSTILE, [], false, self::HOSTILE),
+        ];
         yield 'check your inbox: address and handle' => [
             AccountPages::checkInbox(self::HOSTILE, 'sign-up', self::HOSTILE),
         ];
@@ -172,6 +175,12 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
         yield 'the confirmed address: address and handle' => [
             AccountPages::emailVerified(self::HOSTILE, self::HOSTILE),
         ];
+        yield 'an account link that no longer works: title and heading' => [new HtmlPage(
+            template: 'auth::verify-email',
+            title: self::message(),
+            heading: self::message(),
+            variables: ['stage' => 'failed', 'email' => '', 'token' => '', 'loginHref' => self::HOSTILE],
+        )];
         yield 'the forgot form: state, address and error' => [
             AccountPages::forgot(
                 self::HOSTILE,
@@ -272,22 +281,54 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 self::message(),
             ),
         ];
-        yield 'the code page: address and error' => [
+        yield 'the code page: address, the handle a link instead carries, and error' => [
             PasswordlessPages::code(
-                new PasswordlessPrompt(self::HOSTILE, []),
+                new PasswordlessPrompt(self::HOSTILE, [], self::HOSTILE, self::HOSTILE),
                 self::message(),
                 StatusCodeInterface::STATUS_UNAUTHORIZED,
             ),
         ];
-        yield 'the link sent: address' => [PasswordlessPages::linkSent(self::HOSTILE)];
-        yield 'the link confirmation: address, token and error' => [
+        yield 'the link sent: address and handle' => [PasswordlessPages::linkSent(self::HOSTILE, 900, self::HOSTILE)];
+        yield 'the link confirmation: address, application, token and error' => [
             PasswordlessPages::linkConfirm(
-                new PasswordlessPrompt(self::HOSTILE, []),
+                new PasswordlessPrompt(self::HOSTILE, [], self::HOSTILE),
                 self::HOSTILE,
                 self::message(),
                 StatusCodeInterface::STATUS_BAD_REQUEST,
             ),
         ];
+        yield 'the link confirmation for no application named: address and token' => [
+            PasswordlessPages::linkConfirm(new PasswordlessPrompt(self::HOSTILE, []), self::HOSTILE),
+        ];
+        yield 'a sign-in link that no longer works: title and heading' => [new HtmlPage(
+            template: 'auth::passwordless-link',
+            title: self::message(),
+            heading: self::message(),
+            variables: [
+                'stage' => 'failed',
+                'email' => '',
+                'token' => '',
+                'minutes' => 0,
+                'loginHref' => '/auth/login',
+                'application' => null,
+                'deadLink' => true,
+            ],
+        )];
+        yield 'a sign-in that cannot go on: error' => [new HtmlPage(
+            template: 'auth::passwordless-link',
+            title: self::message(),
+            heading: self::message(),
+            variables: [
+                'stage' => 'failed',
+                'email' => '',
+                'token' => '',
+                'minutes' => 0,
+                'loginHref' => '/auth/login',
+                'application' => null,
+                'deadLink' => false,
+            ],
+            error: self::message(),
+        )];
         yield 'the consent screen: application, account, scopes, API and handle' => [ConsentPages::question(
             new ConsentScreen(
                 self::HOSTILE,
@@ -419,6 +460,18 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 'https://app.example/' . self::HOSTILE,
                 self::HOSTILE,
             )),
+        ];
+        yield 'the sign-out confirmation for no application named: carried fields' => [
+            EndSessionHandler::confirmation(new SignOutConfirmationNeeded(null, null, null, self::HOSTILE)),
+        ];
+        yield 'a refused sign-in: message, advice, code and the developers\' detail' => [
+            new ErrorPage(
+                self::message(),
+                self::message(),
+                self::message(),
+                self::HOSTILE,
+                self::HOSTILE,
+            )->toHtmlPage(StatusCodeInterface::STATUS_BAD_REQUEST),
         ];
         yield 'an error page: message, advice and reference' => [
             new ErrorPage(

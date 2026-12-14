@@ -33,6 +33,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
   offered again (`CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS`). A script that drives these pages may need a look: the headings
   and button words changed, and the recovery codes' form now needs its box ticked in a browser (the forms, field
   names, `state` and the server's checks are unchanged).
+- **The account, emailed-sign-in, sign-out and error pages wear the new design** (#410), each one decision with one
+  primary button. Choosing a new password says first, in a notice, that it signs the person out everywhere; the
+  address confirmation asks "Is ada@example.com yours?" (**Yes, confirm my address**); a dead link says "This link
+  no longer works" and leads back to sign in, with no error box. The code page is headed "Enter the code we emailed"
+  and offers **Email me a sign-in link instead**, which mails a link to the same address for the same request; the
+  page a link opens on asks "Sign in as ada@example.com?" and names the application when an operator registered it;
+  "Check your email" says how long a link works. A refused sign-in sets the developers' detail apart, under "For the
+  application's developers", as `error: description`; the internal error is "Something went wrong on our side", its
+  reference under what to do with it. A script that drives these pages may need a look: the headings and buttons'
+  words changed (the forms, field names, `csrf_token`, `state` and `token` are unchanged).
 
 ### Fixed
 

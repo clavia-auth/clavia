@@ -6,23 +6,36 @@
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string      $message What happened, worded in the page's language.
  * @var string      $advice  What to do now.
- * @var string|null $code    A reference to quote, or null.
+ * @var string|null $code    A reference to quote, or null: the OAuth error code beside a detail, else a log
+ *                           reference.
  * @var string|null $detail  The server's technical description, for an application's developer, or null:
  *                           English, as an OAuth error_description is, and marked so (lang="en").
+ *
+ * One page, one decision, and none of it a button: what happened and what to do, in a sentence or two.
+ * A refusal meant for an application's developers says what to do in a notice, then sets their detail
+ * apart, under its own label, in the protocol's words; a failure of this server's gives the reference it
+ * was logged under, to quote to whoever runs it.
  *
  * Deliberately no link onwards: the only addresses the request offered are the ones that
  * could not be trusted.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
-      <p class="subtitle"><?= $this->escapeHtml($message) ?></p>
-<?php $this->placeholder('subtitle')->captureEnd() ?>
-    <p class="advice"><?= $this->escapeHtml($advice) ?></p>
 <?php if ($detail !== null): ?>
-    <p class="hint"><?= $this->escapeHtml($this->t('error.detail_label')) ?></p>
-    <p class="hint" lang="en"><?= $this->escapeHtml($detail) ?></p>
+      <p class="subtitle"><?= $this->escapeHtml($message) ?></p>
+<?php else: ?>
+      <p class="subtitle"><?= $this->escapeHtml($message) ?> <?= $this->escapeHtml($advice) ?></p>
 <?php endif ?>
-<?php if ($code !== null): ?>
-    <p class="hint"><?= $this->escapeHtml($this->t('error.reference_label')) ?></p>
-    <p class="secret"><?= $this->escapeHtml($code) ?></p>
+<?php $this->placeholder('subtitle')->captureEnd() ?>
+<?php if ($detail !== null): ?>
+<?= $this->partial('partial::notice', [
+    'title' => $this->t('error.what_to_do'),
+    'body' => $this->escapeHtml($advice),
+    'kind' => 'info',
+]) ?>
+    <p class="list-label"><?= $this->escapeHtml($this->t('error.detail_label')) ?></p>
+    <p class="protocol" lang="en"><?php if ($code !== null): ?><?= $this->escapeHtml($code) ?>: <?php endif ?><?= $this->escapeHtml($detail) ?></p>
+<?php elseif ($code !== null): ?>
+    <p class="list-label"><?= $this->escapeHtml($this->t('error.reference_label')) ?></p>
+    <p class="reference"><code><?= $this->escapeHtml($code) ?></code></p>
 <?php endif ?>

@@ -19,7 +19,8 @@ use Fig\Http\Message\StatusCodeInterface;
 
 /**
  * The pages of a passwordless sign-in: where the code is typed, and the link's three
- * stages — sent, confirm, failed — and the words for each way it can go wrong.
+ * stages — sent, confirm, failed — and the words for each way it can go wrong. Each is
+ * one decision with one primary button.
  */
 final class PasswordlessPages
 {
@@ -27,14 +28,16 @@ final class PasswordlessPages
 
     public const string INVALID_CODE = 'passwordless.error.invalid_code';
 
-    public const string INVALID_LINK = 'passwordless.error.invalid_link';
-
     public const string ACCOUNT_DISABLED = 'passwordless.error.account_disabled';
 
     private function __construct()
     {
     }
 
+    /**
+     * Where the code is typed, with a way to a link instead: the same address and the same login handle,
+     * posted to the start, so nobody types their address again and the request is not lost.
+     */
     public static function code(
         PasswordlessPrompt $prompt,
         ?Message $error = null,
@@ -42,10 +45,14 @@ final class PasswordlessPages
     ): HtmlPage {
         return new HtmlPage(
             template: 'auth::passwordless-code',
-            title: Message::of('account.check_inbox.title'),
-            heading: Message::of('account.check_inbox.title'),
+            title: Message::of('passwordless.code.heading'),
+            heading: Message::of('passwordless.code.heading'),
             returnTo: self::CODE_PATH,
-            variables: ['email' => $prompt->email],
+            variables: [
+                'email' => $prompt->email,
+                'loginState' => $prompt->loginState ?? '',
+                'loginHref' => AccountPages::withState('/auth/login', $prompt->loginState),
+            ],
             error: $error,
             status: $status,
             formOrigins: $prompt->formOrigins,
@@ -53,16 +60,28 @@ final class PasswordlessPages
     }
 
     /**
+     * A link is on its way: where it went, and for how long it works, as the mail says.
+     *
      * @param non-empty-string $email
+     * @param positive-int     $lifetimeSeconds
      */
-    public static function linkSent(string $email): HtmlPage
+    public static function linkSent(string $email, int $lifetimeSeconds, ?string $loginState = null): HtmlPage
     {
         return new HtmlPage(
             template: 'auth::passwordless-link',
             title: Message::of('account.check_inbox.title'),
             heading: Message::of('account.check_inbox.title'),
-            returnTo: '/auth/login',
-            variables: ['stage' => 'sent', 'email' => $email, 'token' => ''],
+            returnTo: AccountPages::withState('/auth/login', $loginState),
+            variables: [
+                'stage' => 'sent',
+                'email' => $email,
+                'token' => '',
+                // As the mail words it: whole minutes, rounded up (the setting is at most an hour).
+                'minutes' => intdiv($lifetimeSeconds + 59, 60),
+                'loginHref' => AccountPages::withState('/auth/login', $loginState),
+                'application' => null,
+                'deadLink' => false,
+            ],
         );
     }
 
@@ -80,9 +99,17 @@ final class PasswordlessPages
         return new HtmlPage(
             template: 'auth::passwordless-link',
             title: Message::of('login.title'),
-            heading: Message::of('passwordless.confirm.heading'),
+            heading: Message::of('passwordless.confirm.heading', ['email' => $prompt->email]),
             returnTo: self::linkAddress($token),
-            variables: ['stage' => 'confirm', 'email' => $prompt->email, 'token' => $token],
+            variables: [
+                'stage' => 'confirm',
+                'email' => $prompt->email,
+                'token' => $token,
+                'minutes' => 0,
+                'loginHref' => '/auth/login',
+                'application' => $prompt->application,
+                'deadLink' => false,
+            ],
             error: $error,
             status: $status,
             formOrigins: $prompt->formOrigins,
@@ -90,19 +117,30 @@ final class PasswordlessPages
     }
 
     /**
-     * A sign-in that cannot go on from here: the person asks for a new code or link.
+     * A sign-in that cannot go on from here, and the way back to the sign-in page. A link that no longer
+     * works says so in its own words, as an account's link does; anything else is the reason, as an error.
      */
     public static function failed(PasswordlessFailure $reason): HtmlPage
     {
+        $deadLink = $reason === PasswordlessFailure::InvalidLink || $reason === PasswordlessFailure::Expired;
+
         return new HtmlPage(
             template: 'auth::passwordless-link',
             title: Message::of('passwordless.failed.title'),
-            heading: $reason === PasswordlessFailure::InvalidLink
+            heading: $deadLink
                 ? Message::of('account.invalid_link.title')
                 : Message::of('passwordless.failed.heading'),
             returnTo: '/auth/login',
-            variables: ['stage' => 'failed', 'email' => '', 'token' => ''],
-            error: self::message($reason),
+            variables: [
+                'stage' => 'failed',
+                'email' => '',
+                'token' => '',
+                'minutes' => 0,
+                'loginHref' => '/auth/login',
+                'application' => null,
+                'deadLink' => $deadLink,
+            ],
+            error: $deadLink ? null : self::message($reason),
             status: self::status($reason),
         );
     }
@@ -115,7 +153,8 @@ final class PasswordlessPages
             PasswordlessFailure::NotAvailable => Message::of(LoginPages::EMAIL_UNAVAILABLE),
             PasswordlessFailure::TooManyEmails => Message::of(LoginPages::TOO_MANY_EMAILS),
             PasswordlessFailure::MailUnavailable => Message::of(LoginPages::MAIL_UNAVAILABLE),
-            PasswordlessFailure::Expired, PasswordlessFailure::InvalidLink => Message::of(self::INVALID_LINK),
+            PasswordlessFailure::Expired,
+            PasswordlessFailure::InvalidLink => Message::of(AccountPages::LINK_NO_LONGER_WORKS),
             PasswordlessFailure::AccountDisabled => Message::of(self::ACCOUNT_DISABLED),
         };
     }

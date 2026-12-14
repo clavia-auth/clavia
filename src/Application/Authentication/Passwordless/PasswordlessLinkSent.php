@@ -19,8 +19,9 @@ final readonly class PasswordlessLinkSent
 {
     /**
      * @param non-empty-string $email
+     * @param positive-int     $lifetimeSeconds How long the link works from now: the page says so, as the mail does.
      */
-    public function __construct(public string $email)
+    public function __construct(public string $email, public int $lifetimeSeconds)
     {
     }
 }

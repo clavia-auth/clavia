@@ -766,8 +766,11 @@ applies however the person signed in.
   `amr` is `ext`.
 - **Passwordless** (`Passwordless\*`): the built-in `email` connection. A six-digit code
   answers the browser whose `clavia_passwordless` cookie names the challenge, within
-  `CLAVIA_PASSWORDLESS_MAX_ATTEMPTS`. A link answers whoever opens it, and only on a POST, so a
-  mail scanner's GET spends nothing. Sends are limited per address and client address. Mail is
+  `CLAVIA_PASSWORDLESS_MAX_ATTEMPTS`. The code page offers a link instead (#410): a second form posting
+  the same address and the challenge's login handle to `/auth/passwordless/start`, so nothing is typed
+  again and the request goes on. A link answers whoever opens it, and only on a POST, so a
+  mail scanner's GET spends nothing; its page names the application only when somebody vetted it
+  (`PasswordlessPrompt::$application`). Sends are limited per address and client address. Mail is
   sent synchronously; a failure is a 503, and the `none` backend makes the connection
   unusable. `amr` is `otp`.
 - **Self-service accounts** (`Account\*`, design in `docs/design/self-service-accounts.md`).
@@ -1720,7 +1723,8 @@ someone else's or names something deleted gives the same "expired" page.
   the codes shown once on the clipboard or in a file: no build step, no dependency). A
   handler builds an `HtmlPage` view model; templates print and loop; a repeated block becomes a
   partial (`layout::page`, `auth::login`, `error::page`, `partial::field`, `partial::notice` for a warning
-  read before deciding (`kind: info` for the neutral Notice), `partial::scopes` for what a consent or a
+  read before deciding (`kind: info` for the neutral Notice: what to do when the page cannot help, a
+  reset's sign-out everywhere), `partial::scopes` for what a consent or a
   device asks, `partial::recovery-codes` for the codes shown once, `partial::icon` for a sign beside a
   button's words, drawn inline with presentation attributes only). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,
@@ -1765,7 +1769,10 @@ someone else's or names something deleted gives the same "expired" page.
 - **Errors are a page for a person and data for a program.** `ClientPreference::prefersHtml()`
   decides from `Accept` (HTML only when `text/html` weighs at least as much as JSON; `*/*` alone
   is a program). `ErrorResponder` sends the same status either way. Error text never comes from
-  the request, an error page links nowhere onwards and sets no cookie. Endpoints whose format a
+  the request, an error page links nowhere onwards and sets no cookie. Its one decision is in words, never
+  a button: a refused authorization says what to do in a notice, then sets the developers' detail apart
+  (`code: description`, `lang="en"`); a failure of this server gives the reference it was logged under,
+  as the log has it. Endpoints whose format a
   specification fixes (token, introspection, revocation, userinfo) always answer JSON.
 - **The QR code** for TOTP enrolment is drawn by the HTTP adapter (`QrCodeSvg`), sanitised for the
   page's CSP; the provisioning URI never appears in the markup.

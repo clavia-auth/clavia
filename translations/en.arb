@@ -20,23 +20,27 @@
   },
   "error.not_found.title": "Page not found",
   "error.not_found.message": "There is nothing at this address.",
-  "error.not_found.advice": "Check the link, or go back to the application that sent you here.",
+  "error.not_found.advice": "Go back to the application you came from.",
   "error.method_not_allowed.title": "This page cannot be opened this way",
   "error.method_not_allowed.message": "This address exists, but not for the kind of request your browser made.",
   "error.method_not_allowed.advice": "Go back to the application that sent you here and start again from there.",
-  "error.internal.title": "Something went wrong",
-  "error.internal.message": "The server could not complete this request. Nothing you did caused it.",
-  "error.internal.advice": "Try again in a moment. If it keeps happening, contact whoever runs this service and quote the reference below.",
+  "error.internal.title": "Something went wrong on our side",
+  "error.internal.message": "The server could not finish this request.",
+  "error.internal.advice": "Try again in a moment.",
   "error.authorization_refused.title": "This sign-in cannot continue",
-  "error.authorization_refused.message": "The application that sent you here made a request this server cannot accept.",
-  "error.authorization_refused.advice": "Close this page and go back to the application; if it keeps happening, tell whoever runs it.",
-  "error.detail_label": "Details for the application's developer",
+  "error.authorization_refused.message": "The application sent a request this server refuses, so nothing was shared with it.",
+  "error.authorization_refused.advice": "Go back to the application and try again. If it keeps happening, tell its developers what is below.",
+  "error.detail_label": "For the application's developers",
   "@error.detail_label": {
-    "description": "Label above a technical description that stays in English, for developers."
+    "description": "Label above a technical description that stays in English, set apart for the application's developers."
   },
-  "error.reference_label": "Reference",
+  "error.what_to_do": "What to do",
+  "@error.what_to_do": {
+    "description": "Title of the notice on a refused sign-in, above what the person can do."
+  },
+  "error.reference_label": "If it keeps happening, give this reference to whoever runs this service",
   "@error.reference_label": {
-    "description": "Label above a code to quote to support: an error code or a log reference."
+    "description": "Label above the reference a failure of the server was logged under, to quote to its operators."
   },
   "login.title": "Sign in",
   "@login.title": {
@@ -142,14 +146,14 @@
   },
   "account.sign_up.title": "Create an account",
   "account.sign_up.subtitle": "Then continue to the application that sent you here.",
-  "account.sign_up.subtitle_verify": "We will send you a link to confirm your address before you sign in.",
+  "account.sign_up.subtitle_verify": "We send a link to confirm your address before you sign in.",
   "account.sign_up.submit": "Create account",
   "@account.sign_up.submit": {
     "description": "Button that submits the sign-up form."
   },
-  "account.sign_up.have_account": "Already have an account?",
+  "account.sign_up.have_account": "Already have one?",
   "@account.sign_up.have_account": {
-    "description": "Followed by a link to sign in."
+    "description": "Below the sign-up form, about an account; followed by a link to sign in."
   },
   "account.check_inbox.title": "Check your email",
   "account.check_inbox.sign_up": "We sent a link to {email}. Open it to confirm your address, then sign in.",
@@ -180,10 +184,14 @@
       }
     }
   },
-  "account.check_inbox.nothing_arrived": "Nothing arrived? Check your spam folder.",
+  "account.check_inbox.nothing_arrived": "Nothing after a few minutes? Check your spam folder.",
+  "@account.check_inbox.nothing_arrived": {
+    "description": "Below a page saying a mail was sent; followed by a link to start again."
+  },
   "account.verify.title": "Confirm your email address",
-  "account.verify.subtitle": "Confirm that {email} is your address.",
+  "account.verify.subtitle": "Is {email} yours?",
   "@account.verify.subtitle": {
+    "description": "The address is shown in bold.",
     "placeholders": {
       "email": {
         "type": "String",
@@ -191,8 +199,8 @@
       }
     }
   },
-  "account.verify.submit": "Confirm my address",
-  "account.verify.not_you": "If you did not create an account, close this page.",
+  "account.verify.submit": "Yes, confirm my address",
+  "account.verify.not_you": "If you did not create an account, close this page: nothing happens.",
   "account.verified.title": "Email address confirmed",
   "account.verified.subtitle": "{email} is confirmed. You can sign in now.",
   "@account.verified.subtitle": {
@@ -203,20 +211,35 @@
       }
     }
   },
-  "account.invalid_link.title": "Link not valid",
-  "account.invalid_link.subtitle": "Sign in to get a new one.",
+  "account.invalid_link.title": "This link no longer works",
+  "account.invalid_link.subtitle": "It was used already, or it expired.",
+  "@account.invalid_link.subtitle": {
+    "description": "Why an emailed link no longer works, whatever it was for: a verification, a password reset or a sign-in."
+  },
   "account.forgot.title": "Reset your password",
-  "account.forgot.subtitle": "Enter your address and we will email you a link to choose a new password.",
+  "account.forgot.subtitle": "Enter your address. If it has an account here, we email it a link to choose a new password.",
+  "@account.forgot.subtitle": {
+    "description": "It must not say whether the address has an account."
+  },
   "account.forgot.submit": "Email me a link",
   "account.reset.title": "Choose a new password",
-  "account.reset.subtitle": "For {email}. Choosing a new password signs you out everywhere.",
+  "account.reset.subtitle": "For {email}.",
   "@account.reset.subtitle": {
+    "description": "Below the heading \"Choose a new password\"; the address is shown in bold.",
     "placeholders": {
       "email": {
         "type": "String",
         "example": "ada@example.com"
       }
     }
+  },
+  "account.reset.notice.title": "Changing it signs you out everywhere",
+  "@account.reset.notice.title": {
+    "description": "Title of the notice above the new password field."
+  },
+  "account.reset.notice": "Every browser signed in as you will have to sign in again.",
+  "@account.reset.notice": {
+    "description": "Under account.reset.notice.title: a reset ends every session of the account."
   },
   "account.reset.new_password": "New password",
   "account.reset.submit": "Change password",
@@ -230,7 +253,6 @@
       }
     }
   },
-  "account.error.invalid_link": "This link is not valid any more. It may have been used already, or have expired.",
   "account.error.sign_up_unavailable": "Creating an account is not available for this application.",
   "account.error.too_many_sign_ups": "Too many accounts were created from here. Try again in an hour.",
   "account.error.address_taken": "This address already has an account. Sign in, or reset your password.",
@@ -502,12 +524,26 @@
       }
     }
   },
-  "passwordless.confirm.heading": "Sign in?",
+  "passwordless.confirm.heading": "Sign in as {email}?",
+  "@passwordless.confirm.heading": {
+    "description": "Heading of the page a sign-in link opens on.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "ada@example.com"
+      }
+    }
+  },
   "passwordless.failed.title": "Sign-in failed",
   "passwordless.failed.heading": "Could not sign you in",
   "passwordless.start_again": "Start again",
-  "passwordless.code.subtitle": "We sent a six-digit code to {email}. Type it here — it only works in this browser.",
+  "passwordless.code.heading": "Enter the code we emailed",
+  "@passwordless.code.heading": {
+    "description": "Title and heading of the page where the emailed sign-in code is typed."
+  },
+  "passwordless.code.subtitle": "To {email}. It works only in this browser.",
   "@passwordless.code.subtitle": {
+    "description": "Below \"Enter the code we emailed\"; the address is shown in bold.",
     "placeholders": {
       "email": {
         "type": "String",
@@ -515,31 +551,45 @@
       }
     }
   },
-  "passwordless.link.sent": "We sent a sign-in link to {email}. Open it on any device.",
+  "passwordless.code.rather_link": "Rather open a link?",
+  "@passwordless.code.rather_link": {
+    "description": "On the code page; followed by a button that emails a sign-in link to the same address."
+  },
+  "passwordless.code.send_link": "Email me a sign-in link instead",
+  "passwordless.link.sent": "We sent a sign-in link to {email}. Open it on any device within {minutes, plural, one {# minute} other {# minutes}}.",
   "@passwordless.link.sent": {
+    "description": "The address is shown in bold; how long the link works, as the mail says.",
     "placeholders": {
       "email": {
         "type": "String",
         "example": "ada@example.com"
+      },
+      "minutes": {
+        "type": "int",
+        "example": 15
       }
     }
   },
-  "passwordless.link.confirm": "This link signs you in as {email}.",
+  "passwordless.link.wrong_address": "Wrong address?",
+  "@passwordless.link.wrong_address": {
+    "description": "Below \"Check your email\"; followed by a link to start again."
+  },
+  "passwordless.link.confirm": "To {application}, on this device.",
   "@passwordless.link.confirm": {
+    "description": "Below \"Sign in as {email}?\": the application signed in to, shown in bold.",
     "placeholders": {
-      "email": {
+      "application": {
         "type": "String",
-        "example": "ada@example.com"
+        "example": "Acme Reports"
       }
     }
   },
-  "passwordless.link.ask_again": "Ask for a new one from the sign-in page.",
-  "@passwordless.link.ask_again": {
-    "description": "Followed by a link to start again."
+  "passwordless.link.confirm_here": "This signs you in on this device.",
+  "@passwordless.link.confirm_here": {
+    "description": "As passwordless.link.confirm, when no application can be named."
   },
-  "passwordless.link.not_you": "If you did not ask for this link, close this page.",
+  "passwordless.link.not_you": "If you did not ask for this link, close this page: nobody is signed in.",
   "passwordless.error.invalid_code": "That code is not valid.",
-  "passwordless.error.invalid_link": "This sign-in link is not valid or has expired.",
   "passwordless.error.account_disabled": "This account is disabled.",
   "consent.title": "Allow access",
   "consent.heading": "Allow {application} to access your account?",
@@ -679,7 +729,7 @@
   "device.error.no_permission": "You do not have permission to use this API, so the device was refused.",
   "logout.title": "Sign out",
   "logout.heading": "Sign out?",
-  "logout.asks": "{application} asks to sign you out of this server.",
+  "logout.asks": "{application} asks to sign you out in this browser.",
   "@logout.asks": {
     "description": "The application's name is shown in bold.",
     "placeholders": {
@@ -689,8 +739,8 @@
       }
     }
   },
-  "logout.about_to": "You are about to sign out of this server.",
-  "logout.not_meant": "If you did not mean to sign out, close this page: nothing has changed.",
+  "logout.about_to": "You are about to sign out in this browser.",
+  "logout.not_meant": "If you did not mean to sign out, close this page: nothing changes.",
   "saml.unreadable.title": "This sign-in could not be read",
   "saml.unreadable.message": "Your identity provider sent something that is not a sign-in response.",
   "saml.unreadable.advice": "Go back to the application and sign in again.",

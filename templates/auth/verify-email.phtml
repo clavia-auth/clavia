@@ -30,7 +30,9 @@
       <input type="hidden" name="token" value="<?= $this->escapeHtmlAttr($token) ?>">
       <button type="submit" autofocus><?= $this->escapeHtml($this->t('account.verify.submit')) ?></button>
     </form>
-    <p class="hint"><?= $this->escapeHtml($this->t('account.verify.not_you')) ?></p>
+    <p class="hint centred after-buttons"><?= $this->escapeHtml($this->t('account.verify.not_you')) ?></p>
+<?php elseif ($stage === 'verified'): ?>
+    <a class="button" href="<?= $this->escapeHtmlAttr($loginHref) ?>"><?= $this->escapeHtml($this->t('account.sign_in')) ?></a>
 <?php else: ?>
-    <p><a class="button" href="<?= $this->escapeHtmlAttr($loginHref) ?>"><?= $this->escapeHtml($this->t('account.sign_in')) ?></a></p>
+    <a class="button" href="<?= $this->escapeHtmlAttr($loginHref) ?>"><?= $this->escapeHtml($this->t('account.back_to_sign_in')) ?></a>
 <?php endif ?>

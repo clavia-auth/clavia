@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Passwordless\DescribePasswordlessChallenge;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Port\PasswordlessChallengeStore;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -25,6 +26,9 @@ final class DescribePasswordlessChallengeFactory
         /** @var ClientRepository $clients */
         $clients = $container->get(ClientRepository::class);
 
-        return new DescribePasswordlessChallenge($challenges, $clients);
+        /** @var VettedClients $vetted */
+        $vetted = $container->get(VettedClients::class);
+
+        return new DescribePasswordlessChallenge($challenges, $clients, $vetted);
     }
 }
