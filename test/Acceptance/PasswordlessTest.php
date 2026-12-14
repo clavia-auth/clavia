@@ -24,10 +24,14 @@ use Clavia\Domain\Authentication\Mfa\Totp;
 use Clavia\Domain\Authentication\Mfa\TotpSecret;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\Client\Registration\ClientRegistration;
+use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
+use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\RandomSource;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\RecordingMailer;
@@ -36,6 +40,7 @@ use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\OidcFixtures;
+use DateTimeImmutable;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -58,6 +63,8 @@ final class PasswordlessTest extends AcceptanceTestCase
     private const string EMAIL = 'ada@clavia.dev';
     private const string SESSION_COOKIE = 'clavia_session';
     private const string CODE_COOKIE = 'clavia_passwordless';
+    private const string BRANDED_STYLE = '<link rel="stylesheet" href="&#x2F;auth&#x2F;branding&#x2F;'
+        . self::TEST_CLIENT_ID . '&#x2F;style.css&#x3F;v&#x3D;0f766e">';
 
     // ── What the login page offers ──────────────────────────────────────────────
 
@@ -449,6 +456,77 @@ final class PasswordlessTest extends AcceptanceTestCase
         );
     }
 
+    // ── The application's look and languages on the passwordless pages (#438) ──
+
+    public function testTheCodePageWearsTheApplicationsLookAndItsLanguages(): void
+    {
+        $this->brandedClient();
+        $this->start(state: $this->loginStateForTheClient(['ui_locales' => 'fr']));
+
+        $page = $this->codePage();
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode(), (string) $page->getBody());
+        self::assertStringContainsString(self::BRANDED_STYLE, (string) $page->getBody());
+        self::assertStringContainsString('<p class="brand-name">Acme Reports</p>', (string) $page->getBody());
+        self::assertSame('fr', $page->getHeaderLine('Content-Language'));
+    }
+
+    public function testTheLinksPageWearsItInAnyBrowserUntilTheLinkIsSpent(): void
+    {
+        $this->brandedClient();
+        $this->start(mode: 'link', state: $this->loginStateForTheClient(['ui_locales' => 'fr']));
+        $token = self::tokenIn($this->lastMail());
+        $this->clearCookies();
+
+        $page = $this->get(PasswordlessPages::VERIFY_PATH, ['token' => $token]);
+
+        self::assertStringContainsString(self::BRANDED_STYLE, (string) $page->getBody());
+        self::assertSame('fr', $page->getHeaderLine('Content-Language'));
+
+        $this->confirmLink($token);
+        $this->clearCookies();
+        $spent = $this->get(PasswordlessPages::VERIFY_PATH, ['token' => $token]);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $spent->getStatusCode());
+        self::assertStringNotContainsString('/auth/branding/', (string) $spent->getBody());
+        self::assertStringNotContainsString('Acme Reports', (string) $spent->getBody());
+    }
+
+    public function testAnUnvettedApplicationsLookNeverReachesThem(): void
+    {
+        $this->brandedClient();
+        $this->container()->get(ClientRegistrationRepository::class)->add(new ClientRegistration(
+            ClientId::fromString(self::TEST_CLIENT_ID),
+            Digest::of('a registration access token'),
+            null,
+            new DateTimeImmutable(),
+            access: RegistrationAccess::Open,
+        ));
+        $state = $this->loginStateForTheClient();
+
+        $this->start(state: $state);
+        $code = (string) $this->codePage()->getBody();
+        $this->start(mode: 'link', state: $state);
+        $token = self::tokenIn($this->lastMail());
+        $link = (string) $this->get(PasswordlessPages::VERIFY_PATH, ['token' => $token])->getBody();
+
+        foreach ([$code, $link] as $page) {
+            self::assertStringNotContainsString('/auth/branding/', $page);
+            self::assertStringNotContainsString('Acme Reports', $page);
+        }
+    }
+
+    public function testALeftoverChallengeDressesNoOtherPage(): void
+    {
+        $this->brandedClient();
+        $this->start(state: $this->loginStateForTheClient());
+        self::assertNotNull($this->cookie(self::CODE_COOKIE));
+
+        $other = $this->request(RequestMethodInterface::METHOD_GET, '/auth/password/forgot', ['Accept' => 'text/html']);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $other->getStatusCode());
+        self::assertStringNotContainsString('/auth/branding/', (string) $other->getBody());
+    }
+
     public function testALinkIsSingleUse(): void
     {
         $this->start(mode: 'link');
@@ -670,6 +748,29 @@ final class PasswordlessTest extends AcceptanceTestCase
     // ── Helpers ─────────────────────────────────────────────────────────────────
 
     /** Fill in the login page's email form and press one of its two buttons. */
+    /** The test application, named and coloured by an operator, so its pages wear its look. */
+    private function brandedClient(): void
+    {
+        $this->publicClient();
+        $this->adminToken();
+        $changed = $this->api(
+            RequestMethodInterface::METHOD_PATCH,
+            '/api/v1/clients/' . self::TEST_CLIENT_ID,
+            ['name' => 'Acme Reports', 'accent_color' => '#0f766e'],
+        );
+        self::assertSame(StatusCodeInterface::STATUS_OK, $changed->getStatusCode(), (string) $changed->getBody());
+    }
+
+    /** The code page, as the browser holding the challenge's cookie asks for it. */
+    private function codePage(): ResponseInterface
+    {
+        return $this->request(
+            RequestMethodInterface::METHOD_GET,
+            PasswordlessPages::CODE_PATH,
+            ['Accept' => 'text/html'],
+        );
+    }
+
     private function start(string $email = self::EMAIL, string $mode = 'code', ?string $state = null): ResponseInterface
     {
         $page = $this->get('/auth/login', $state === null ? [] : ['state' => $state]);
@@ -752,10 +853,11 @@ final class PasswordlessTest extends AcceptanceTestCase
     }
 
     /** Start an authorization request with nobody signed in; the login page's handle. */
-    private function loginStateForTheClient(): string
+    /** @param array<string, string> $overrides */
+    private function loginStateForTheClient(array $overrides = []): string
     {
         [, $challenge] = $this->makePkcePair();
-        $response = $this->get('/oauth2/authorize', $this->authorizeParams($challenge));
+        $response = $this->get('/oauth2/authorize', $this->authorizeParams($challenge, $overrides));
         self::assertSame(
             StatusCodeInterface::STATUS_SEE_OTHER,
             $response->getStatusCode(),

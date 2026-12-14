@@ -46,6 +46,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **The emailed-code page and the page a sign-in link opens on wear the application's look** (#438): its name, logo
+  and colour, as the login page does, and the languages the application asked for (`ui_locales`). An application
+  nobody vetted still shows none of its look, and a spent link shows nothing of the application.
 - **The authenticator app's QR code scans in dark mode too** (#434). It followed the page's colours, so a dark page drew
   it light on dark, which some authenticator apps cannot read. It is now black on white in both schemes, with the quiet
   zone the QR standard asks for, and screen readers name it in the page's language rather than always in English.
