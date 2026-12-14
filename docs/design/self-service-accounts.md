@@ -2,6 +2,9 @@
 
 **Status:** built · **Date:** 2026-11-22
 
+This document records the design as agreed. The words its pages show are the catalogue's (`translations/*.arb`), which
+has changed since, and wins where the two differ.
+
 ## 1. Summary
 
 People can create their own account, prove their address, and set a new password when they have
