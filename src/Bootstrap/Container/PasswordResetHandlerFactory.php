@@ -16,6 +16,7 @@ use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
 use Clavia\Adapter\Primary\Http\Auth\PasswordResetHandler;
 use Clavia\Application\Authentication\Account\DescribeAccountLink;
 use Clavia\Application\Authentication\Account\ResetPassword;
+use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
 final class PasswordResetHandlerFactory
@@ -31,6 +32,9 @@ final class PasswordResetHandlerFactory
         /** @var AuthCookies $cookies */
         $cookies = $container->get(AuthCookies::class);
 
-        return new PasswordResetHandler($describe, $reset, $responder, $cookies);
+        /** @var Settings $settings */
+        $settings = $container->get(Settings::class);
+
+        return new PasswordResetHandler($describe, $reset, $responder, $cookies, $settings->breachedPasswordCheck);
     }
 }

@@ -34,11 +34,15 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class PasswordResetHandler implements RequestHandlerInterface
 {
+    /**
+     * @param bool $breachedPasswordsRefused `CLAVIA_BREACHED_PASSWORD_CHECK`, which the password's hint states.
+     */
     public function __construct(
         private DescribeAccountLink $describe,
         private ResetPassword $reset,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
+        private bool $breachedPasswordsRefused,
     ) {
     }
 
@@ -51,7 +55,9 @@ final readonly class PasswordResetHandler implements RequestHandlerInterface
 
             return $this->responder->page(
                 $request,
-                $email === null ? AccountPages::invalidLink() : AccountPages::resetForm($email, $token),
+                $email === null
+                    ? AccountPages::invalidLink()
+                    : AccountPages::resetForm($email, $token, $this->breachedPasswordsRefused),
             );
         }
 
@@ -88,6 +94,7 @@ final readonly class PasswordResetHandler implements RequestHandlerInterface
             $email === null ? AccountPages::invalidLink() : AccountPages::resetForm(
                 $email,
                 $token,
+                $this->breachedPasswordsRefused,
                 $error,
                 StatusCodeInterface::STATUS_BAD_REQUEST,
             ),

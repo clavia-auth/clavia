@@ -11,11 +11,13 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Primary\Http\Auth\AccountPages;
 use Clavia\Adapter\Secondary\BreachedPasswords\PwnedPasswordsRange;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Application\Port\MailOutbox;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Connection\ConnectionRepository;
+use Clavia\Domain\Identity\PasswordPolicy;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 use ClaviaTest\Support\AcceptanceTestCase;
@@ -52,6 +54,8 @@ final class BreachedPasswordsTest extends AcceptanceTestCase
     private const string BREACHED = 'password123';
 
     private const string GOOD = 'correct horse battery';
+
+    private const string HINT = 'Passwords found in known data breaches are refused.';
 
     private FakeHttpClient $service;
 
@@ -181,6 +185,55 @@ final class BreachedPasswordsTest extends AcceptanceTestCase
         self::assertStringNotContainsString(self::BREACHED, (string) $patched->getBody());
     }
 
+    public function testWithTheCheckOffTheSignUpAndResetPagesSayNothingOfBreaches(): void
+    {
+        $this->install();
+        $this->openSignUp();
+
+        $signUp = $this->get(AccountPages::SIGN_UP_PATH);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $signUp->getStatusCode(), (string) $signUp->getBody());
+        self::assertStringContainsString(self::hint(''), (string) $signUp->getBody());
+        self::assertStringNotContainsString(self::HINT, (string) $signUp->getBody());
+
+        $reset = $this->resetForm();
+        self::assertStringContainsString(self::hint(''), (string) $reset->getBody());
+        self::assertStringNotContainsString(self::HINT, (string) $reset->getBody());
+    }
+
+    public function testWithTheCheckOnTheSignUpAndResetPagesSayBreachedPasswordsAreRefused(): void
+    {
+        $this->checkOn();
+        $this->openSignUp();
+
+        $signUp = $this->get(AccountPages::SIGN_UP_PATH);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $signUp->getStatusCode(), (string) $signUp->getBody());
+        self::assertStringContainsString(self::hint(' ' . self::HINT), (string) $signUp->getBody());
+
+        $reset = $this->resetForm();
+        self::assertStringContainsString(self::hint(' ' . self::HINT), (string) $reset->getBody());
+
+        $refused = $this->signUp(self::BREACHED);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
+        self::assertStringContainsString(self::HINT, (string) $refused->getBody(), 'A refused form says it again.');
+    }
+
+    public function testTheHintIsInThePagesLanguage(): void
+    {
+        $this->checkOn();
+        $this->openSignUp();
+
+        $signUp = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            AccountPages::SIGN_UP_PATH,
+            ['Accept-Language' => 'fr'],
+        );
+
+        self::assertStringContainsString(
+            'Les mots de passe qui figurent dans des fuites de données connues sont refusés.',
+            html_entity_decode((string) $signUp->getBody(), ENT_QUOTES | ENT_HTML5),
+        );
+    }
+
     private function checkOn(): void
     {
         $this->boot(['CLAVIA_BREACHED_PASSWORD_CHECK' => 'true']);
@@ -221,6 +274,22 @@ final class BreachedPasswordsTest extends AcceptanceTestCase
     }
 
     /** The reset link of the last message, as the browser would request it. */
+    /** The new-password form of a reset link mailed to an account signed up for the purpose. */
+    private function resetForm(): ResponseInterface
+    {
+        self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $this->signUp(self::GOOD)->getStatusCode());
+        $this->clearCookies();
+        $this->post('/auth/password/forgot', [
+            'email' => self::EMAIL,
+            'csrf_token' => self::csrfTokenFrom($this->get('/auth/password/forgot')),
+            'state' => '',
+        ]);
+        $form = $this->get($this->resetLink());
+        self::assertSame(StatusCodeInterface::STATUS_OK, $form->getStatusCode(), (string) $form->getBody());
+
+        return $form;
+    }
+
     private function resetLink(): string
     {
         $mail = $this->container()->get(MailOutbox::class)->recent(1)[0] ?? null;
@@ -231,6 +300,12 @@ final class BreachedPasswordsTest extends AcceptanceTestCase
         );
 
         return $match[1];
+    }
+
+    /** The hint under the new password field: the policy's length, then what follows it. */
+    private static function hint(string $after): string
+    {
+        return '<p class="field-help">At least ' . PasswordPolicy::MIN_LENGTH . ' characters.' . $after . '</p>';
     }
 
     private static function tokenOf(string $link): string

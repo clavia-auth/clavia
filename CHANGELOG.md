@@ -8,6 +8,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **With `CLAVIA_BREACHED_PASSWORD_CHECK` on, the sign-up and password reset pages say so** (#439): under the new
+  password field, "At least 8 characters." is followed by "Passwords found in known data breaches are refused." (in
+  French too). With the check off, as by default, the hint is unchanged.
 - **The deploy kits default to dashboard 0.14.2**, which shows when an account's password was set, and how an account
   outside a password pool signs in: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 - **The consent and device pages wear the new design** (#412). The consent screen asks "Allow Acme Reports to access

@@ -802,7 +802,9 @@ applies however the person signed in.
   password is refused like one the policy refuses. An unreachable service lets the password
   through and logs a warning: NIST SP 800-63B §5.1.1.2 asks for the check, and somebody else's
   outage must not lock people out. At sign-up it runs after the limit per client address, which
-  bounds how often a client can make this server ask.
+  bounds how often a client can make this server ask. The sign-up and reset pages say breached passwords are refused
+  only while the check is on (`account.password_hint_breached`; `SignUpHandler` and `PasswordResetHandler` given
+  the setting by their factories).
 
 - **MFA policies** (`MfaPolicy`, `optional`, `required` or `phishing_resistant`, on `Client` and
   `ResourceServer`, `mfa_policy` in the Management API): `required` is the MFA level and

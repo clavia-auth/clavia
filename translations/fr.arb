@@ -54,6 +54,7 @@
   "account.sign_in": "Se connecter",
   "account.back_to_sign_in": "Retour à la connexion",
   "account.password_hint": "Au moins {min, plural, one {# caractère} other {# caractères}}.",
+  "account.password_hint_breached": "Les mots de passe qui figurent dans des fuites de données connues sont refusés.",
   "account.sign_up.title": "Créer un compte",
   "account.sign_up.subtitle": "Puis continuez vers l'application qui vous a envoyé ici.",
   "account.sign_up.subtitle_verify": "Nous vous envoyons un lien pour confirmer votre adresse avant que vous vous connectiez.",
