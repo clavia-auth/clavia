@@ -132,6 +132,7 @@
   "mfa.set_up.title": "Configurer l'authentification à deux facteurs",
   "mfa.set_up.heading": "Scannez ce code",
   "mfa.set_up.subtitle": "Avec votre application d'authentification : ajoutez un compte, puis scannez.",
+  "mfa.set_up.qr_label": "QR code à scanner avec votre application d'authentification",
   "mfa.set_up.cant_scan": "Impossible de scanner ? Saisissez cette clé",
   "mfa.set_up.code_label": "Puis le code affiché par votre application",
   "mfa.set_up.turn_on": "Activer",

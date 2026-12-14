@@ -383,6 +383,7 @@
   "mfa.set_up.title": "Set up two-factor authentication",
   "mfa.set_up.heading": "Scan this code",
   "mfa.set_up.subtitle": "With your authenticator app: add an account, then scan.",
+  "mfa.set_up.qr_label": "QR code to scan with your authenticator app",
   "mfa.set_up.cant_scan": "Can't scan? Type this key",
   "mfa.set_up.code_label": "Then the code your app shows",
   "mfa.set_up.turn_on": "Turn on",

@@ -46,6 +46,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **The authenticator app's QR code scans in dark mode too** (#434). It followed the page's colours, so a dark page drew
+  it light on dark, which some authenticator apps cannot read. It is now black on white in both schemes, with the quiet
+  zone the QR standard asks for, and screen readers name it in the page's language rather than always in English.
 - **An application's accent colour no longer makes unreadable links** on its sign-in pages. The links and the "on"
   status took the accent as it was, whatever the scheme, so a dark brand colour gave dark links on the dark card
   (`#1f2a44`: 1.2:1) and a pale one pale links on the white card (`#ffd166`: 1.4:1). They now take the accent only

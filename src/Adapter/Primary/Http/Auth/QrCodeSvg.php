@@ -25,15 +25,25 @@ use LogicException;
  * The auth origin runs no script, so the code is drawn here and embedded as markup —
  * which the page's `default-src 'none'` allows: inline SVG is neither a script nor a
  * style. The library's output is rewritten through the DOM rather than with patterns:
- * the XML declaration, the background rectangle and every colour go, the image draws in
- * `currentColor` so it follows the page's light or dark theme, and it is labelled for
- * assistive technology. No `style` attribute is ever produced.
+ * the XML declaration and every colour go, then the code is drawn **dark on light in every
+ * colour scheme** (black modules on a white ground of its own, presentation attributes only),
+ * because that is the symbol ISO/IEC 18004 defines and some authenticator apps read no other;
+ * a dark page's light-on-dark code was one they could not scan (#434). The quiet zone is the
+ * four modules the standard asks for. No `style` attribute is ever produced.
+ *
+ * The image is decorative to assistive technology (`aria-hidden`): the page names it, in its
+ * own language, on the element around it (`mfa.set_up.qr_label`), and offers the key to type.
  */
 final class QrCodeSvg
 {
     private const int SIZE = 240;
 
-    private const int MARGIN = 2;
+    /** The quiet zone around the symbol, in modules (ISO/IEC 18004). */
+    private const int MARGIN = 4;
+
+    private const string DARK = '#000000';
+
+    private const string LIGHT = '#ffffff';
 
     private function __construct()
     {
@@ -62,9 +72,15 @@ final class QrCodeSvg
             $element->removeAttribute('fill');
             $element->removeAttribute('style');
         }
-        $root->setAttribute('fill', 'currentColor');
-        $root->setAttribute('role', 'img');
-        $root->setAttribute('aria-label', 'QR code to scan with an authenticator app');
+        // The light ground first, under the modules, which take the root's dark fill.
+        $ground = $document->createElementNS('http://www.w3.org/2000/svg', 'rect');
+        $ground->setAttribute('width', '100%');
+        $ground->setAttribute('height', '100%');
+        $ground->setAttribute('fill', self::LIGHT);
+        $root->insertBefore($ground, $root->firstChild);
+        $root->setAttribute('fill', self::DARK);
+        $root->setAttribute('aria-hidden', 'true');
+        $root->setAttribute('focusable', 'false');
 
         $markup = $document->saveXML($root);
 

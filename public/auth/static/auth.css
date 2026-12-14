@@ -650,13 +650,12 @@ button:focus-visible,
   font-size: 13px;
 }
 
+/* The QR code is dark on light in both schemes (QrCodeSvg draws its own ground and quiet zone). */
 .qr {
   width: 216px;
   max-width: 100%;
   margin: 0 auto 20px;
-  padding: 8px;
-  color: var(--ink);
-  background: var(--surface);
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
