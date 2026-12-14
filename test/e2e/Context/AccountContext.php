@@ -83,7 +83,7 @@ final class AccountContext implements Context
     public function thePageStillAsksThemToConfirm(): void
     {
         $page = $this->browser->request(RequestMethodInterface::METHOD_GET, $this->mail->link());
-        Check::includes('Confirm my address', (string) $page->getBody());
+        Check::includes('Yes, confirm my address', (string) $page->getBody());
     }
 
     #[When('they confirm their address')]

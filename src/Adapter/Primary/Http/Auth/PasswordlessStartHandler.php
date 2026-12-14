@@ -35,6 +35,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * application that does not sign people in by email, `429` past the send limit, `503` when mail
  * cannot go out.
  *
+ * The code page asks for a link instead here too (#410), with the same address and handle.
+ *
  * The page's buttons submit the password form here (`formaction`, #409), so the body may carry what
  * was typed in its `password` field too: this handler reads `email`, `mode`, `state` and `csrf_token`
  * alone, and never reads, keeps or logs anything else.
@@ -84,7 +86,11 @@ final readonly class PasswordlessStartHandler implements RequestHandlerInterface
             );
         }
         if ($outcome instanceof PasswordlessLinkSent) {
-            return $this->responder->page($request, PasswordlessPages::linkSent($outcome->email));
+            return $this->responder->page($request, PasswordlessPages::linkSent(
+                $outcome->email,
+                $outcome->lifetimeSeconds,
+                $loginState,
+            ));
         }
 
         return $this->refuse(

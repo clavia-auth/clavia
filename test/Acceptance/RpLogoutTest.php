@@ -88,8 +88,19 @@ final class RpLogoutTest extends AcceptanceTestCase
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
         $body = (string) $page->getBody();
-        self::assertStringContainsString('Test public client', $body);
+        self::assertStringContainsString('<h1>Sign out?</h1>', $body);
+        self::assertStringContainsString(
+            '<strong>Test public client</strong> asks to sign you out in this browser.',
+            $body,
+        );
         self::assertStringContainsString('action="/oidc/logout"', $body);
+        // One button, Sign out, then what closing the page does: nothing.
+        self::assertStringContainsString('<button type="submit">Sign out</button>', $body);
+        self::assertStringContainsString(
+            '<p class="hint centred after-buttons">'
+            . 'If you did not mean to sign out, close this page: nothing changes.</p>',
+            $body,
+        );
         self::assertStringContainsString(
             "form-action 'self' https://client.test",
             $page->getHeaderLine('Content-Security-Policy'),

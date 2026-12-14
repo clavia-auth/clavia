@@ -155,7 +155,7 @@ final class ManagementPasswordLinkTest extends AcceptanceTestCase
 
         $again = $this->get($link);
 
-        self::assertStringContainsString('not valid any more', (string) $again->getBody());
+        self::assertStringContainsString('<h1>This link no longer works</h1>', (string) $again->getBody());
     }
 
     public function testTheOperatorIsTheActorAndNoLinkIsRecorded(): void

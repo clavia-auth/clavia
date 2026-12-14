@@ -1,7 +1,7 @@
 <?php
 /**
  * The sign-up form: an address and a password, in the pool the application opens to
- * sign-ups.
+ * sign-ups. One primary button; signing in instead is a link below.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\AccountPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
@@ -23,7 +23,7 @@
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
 <?= $this->partial('partial::field', ['name' => 'email', 'label' => $this->t('login.email'), 'type' => 'email', 'autocomplete' => 'email', 'value' => $email, 'autofocus' => true]) ?>
 <?= $this->partial('partial::field', ['name' => 'password', 'label' => $this->t('login.password'), 'type' => 'password', 'autocomplete' => 'new-password', 'value' => '', 'autofocus' => false]) ?>
-      <p class="hint"><?= $this->escapeHtml($this->t('account.password_hint', ['min' => $passwordMinLength])) ?></p>
+      <p class="field-help"><?= $this->escapeHtml($this->t('account.password_hint', ['min' => $passwordMinLength])) ?></p>
 
       <button type="submit"><?= $this->escapeHtml($this->t('account.sign_up.submit')) ?></button>
     </form>

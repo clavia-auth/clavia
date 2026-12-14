@@ -125,6 +125,6 @@ final readonly class StartPasswordlessSignIn
 
         return $mode === PasswordlessMode::Code
             ? new PasswordlessCodeSent($handle, $this->describe->prompt($challenge))
-            : new PasswordlessLinkSent($email);
+            : new PasswordlessLinkSent($email, $this->linkLifetimeSeconds);
     }
 }

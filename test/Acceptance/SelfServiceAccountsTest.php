@@ -66,10 +66,24 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         $this->openSignUp(requireVerifiedEmail: true);
         self::assertStringContainsString('Create an account', (string) $this->get('/auth/login')->getBody());
 
+        $form = (string) $this->get('/auth/signup')->getBody();
+        self::assertStringContainsString('<h1>Create an account</h1>', $form);
+        self::assertStringContainsString('We send a link to confirm your address before you sign in.', $form);
+        // The length under the password field, then one primary button; signing in instead is a link.
+        self::assertStringContainsString('<p class="field-help">At least 8 characters.</p>', $form);
+        self::assertSame(1, substr_count($form, '<button type="submit">'), 'One primary button.');
+        self::assertStringContainsString('<button type="submit">Create account</button>', $form);
+        self::assertStringContainsString('Already have one? <a href="&#x2F;auth&#x2F;login">Sign in</a>', $form);
+
         $response = $this->signUp();
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode(), (string) $response->getBody());
-        self::assertStringContainsString('Check your email', (string) $response->getBody());
+        self::assertStringContainsString('<h1>Check your email</h1>', (string) $response->getBody());
+        // Nothing arrived: back to the sign-up form, never the login page.
+        self::assertStringContainsString(
+            'Nothing after a few minutes? Check your spam folder. <a href="&#x2F;auth&#x2F;signup">Start again</a>',
+            (string) $response->getBody(),
+        );
         self::assertNull($this->cookie(self::SESSION_COOKIE));
         $account = $this->account();
         self::assertNotNull($account);
@@ -223,7 +237,18 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_OK, $this->get($link)->getStatusCode());
         self::assertSame(StatusCodeInterface::STATUS_OK, $this->get($link)->getStatusCode());
         $page = $this->get($link);
-        self::assertStringContainsString('Confirm my address', (string) $page->getBody());
+        self::assertStringContainsString(
+            'Is <strong>' . self::EMAIL . '</strong> yours?',
+            (string) $page->getBody(),
+        );
+        self::assertStringContainsString(
+            '<button type="submit" autofocus>Yes, confirm my address</button>',
+            (string) $page->getBody(),
+        );
+        self::assertStringContainsString(
+            'If you did not create an account, close this page: nothing happens.',
+            (string) $page->getBody(),
+        );
 
         $form = ['token' => self::tokenOf($link), 'csrf_token' => self::csrfTokenFrom($page)];
         self::assertSame(StatusCodeInterface::STATUS_OK, $this->post('/auth/verify-email', $form)->getStatusCode());
@@ -238,7 +263,12 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         $response = $this->get('/auth/verify-email', ['token' => 'not-a-token']);
 
         self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $response->getStatusCode());
-        self::assertStringContainsString('not valid any more', (string) $response->getBody());
+        $body = (string) $response->getBody();
+        // Why a link dies, in its own words, and the one way on: the sign-in page.
+        self::assertStringContainsString('<h1>This link no longer works</h1>', $body);
+        self::assertStringContainsString('<p class="subtitle">It was used already, or it expired.</p>', $body);
+        self::assertStringContainsString('<a class="button" href="&#x2F;auth&#x2F;login">Back to sign in</a>', $body);
+        self::assertStringNotContainsString('role="alert"', $body);
     }
 
     // ── Password reset ──────────────────────────────────────────────────────────
@@ -270,6 +300,11 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_OK, $known->getStatusCode());
         self::assertSame(StatusCodeInterface::STATUS_OK, $unknown->getStatusCode());
         self::assertStringContainsString('If ', (string) $unknown->getBody());
+        // The same page, but for the address it names.
+        self::assertSame(
+            str_replace(self::EMAIL, 'nobody@clavia.dev', (string) $known->getBody()),
+            (string) $unknown->getBody(),
+        );
         self::assertCount(
             $before + 1,
             $this->outbox()->recent(50),
@@ -288,7 +323,12 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         $link = self::linkIn($this->lastMail());
 
         $form = $this->get($link);
-        self::assertStringContainsString('Choose a new password', (string) $form->getBody());
+        self::assertStringContainsString('<h1>Choose a new password</h1>', (string) $form->getBody());
+        // Before anything is typed: changing it signs the person out everywhere.
+        self::assertLessThan(
+            (int) strpos((string) $form->getBody(), 'name="password"'),
+            (int) strpos((string) $form->getBody(), '<p class="notice-title">Changing it signs you out everywhere</p>'),
+        );
         $changed = $this->post('/auth/password/reset', [
             'token' => self::tokenOf($link),
             'password' => 'a brand new passphrase',
@@ -296,7 +336,11 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         ]);
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $changed->getStatusCode(), (string) $changed->getBody());
-        self::assertStringContainsString('Password changed', (string) $changed->getBody());
+        self::assertStringContainsString('<h1>Password changed</h1>', (string) $changed->getBody());
+        self::assertStringContainsString(
+            '<a class="button" href="&#x2F;auth&#x2F;login">Sign in</a>',
+            (string) $changed->getBody(),
+        );
         self::assertNull($this->session($sessionId), 'Every session ended.');
         self::assertTrue($this->account()?->isEmailVerified());
         self::assertSame(1, $this->audited(AuditEventType::UserPasswordReset));
@@ -425,7 +469,7 @@ final class SelfServiceAccountsTest extends AcceptanceTestCase
         ]);
     }
 
-    /** Open the link, then press "Confirm my address" on the page it opens on. */
+    /** Open the link, then press "Yes, confirm my address" on the page it opens on. */
     private function followVerificationLink(RenderedMail $mail): ResponseInterface
     {
         $link = self::linkIn($mail);

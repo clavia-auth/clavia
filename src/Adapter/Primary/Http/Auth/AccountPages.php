@@ -21,7 +21,8 @@ use Fig\Http\Message\StatusCodeInterface;
 
 /**
  * The self-service account pages: sign-up, "check your inbox", the verification link's
- * confirmation, and the two halves of a password reset.
+ * confirmation, and the two halves of a password reset. Each is one decision with one primary
+ * button.
  *
  * Every page that comes from a login page keeps its handle, so the person returns to the
  * same authorization request; every page a link opens on rebuilds its own address, which
@@ -33,7 +34,8 @@ final class AccountPages
 
     public const string FORGOT_PATH = '/auth/password/forgot';
 
-    public const string INVALID_LINK = 'account.error.invalid_link';
+    /** Why a link no longer works, an account's or a sign-in's: used already, or expired. */
+    public const string LINK_NO_LONGER_WORKS = 'account.invalid_link.subtitle';
 
     public const string SIGN_UP_UNAVAILABLE = 'account.error.sign_up_unavailable';
 
@@ -127,7 +129,12 @@ final class AccountPages
             variables: [
                 'email' => $email,
                 'why' => $why,
-                'loginHref' => self::withState('/auth/login', $loginState),
+                // Nothing arrived: back to the form that sent it, for the same request.
+                'againHref' => self::withState(match ($why) {
+                    'sign-up' => self::SIGN_UP_PATH,
+                    'reset' => self::FORGOT_PATH,
+                    'unverified' => '/auth/login',
+                }, $loginState),
             ],
         );
     }
@@ -166,7 +173,10 @@ final class AccountPages
         );
     }
 
-    /** A dead link, for either purpose. */
+    /**
+     * A dead link, for either purpose, the same whatever made it so: its words say why a link dies, and the
+     * one way on is the sign-in page.
+     */
     public static function invalidLink(): HtmlPage
     {
         return new HtmlPage(
@@ -175,7 +185,6 @@ final class AccountPages
             heading: Message::of('account.invalid_link.title'),
             returnTo: '/auth/login',
             variables: ['stage' => 'failed', 'email' => '', 'token' => '', 'loginHref' => '/auth/login'],
-            error: Message::of(self::INVALID_LINK),
             status: StatusCodeInterface::STATUS_BAD_REQUEST,
         );
     }

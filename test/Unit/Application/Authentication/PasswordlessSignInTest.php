@@ -28,18 +28,23 @@ use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Authentication\SignIn\CompleteFirstFactor;
 use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\Registration\ClientRegistration;
+use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -54,6 +59,7 @@ use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\RecordingMailer;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\TestMail;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,6 +73,7 @@ final class PasswordlessSignInTest extends TestCase
     private InMemoryPasswordlessChallengeStore $challenges;
     private InMemoryLoginStateStore $loginStates;
     private InMemoryClientRepository $clients;
+    private InMemoryClientRegistrationRepository $registrations;
     private InMemoryUserRepository $users;
     private Sessions $sessions;
     private StartPasswordlessSignIn $start;
@@ -82,6 +89,7 @@ final class PasswordlessSignInTest extends TestCase
         $this->loginStates = new InMemoryLoginStateStore($this->clock);
         $this->clients = new InMemoryClientRepository();
         $this->clients->save(Clients::public('spa'));
+        $this->registrations = new InMemoryClientRegistrationRepository();
         $this->users = new InMemoryUserRepository();
         $secrets = new SecretGenerator(new SeededRandomSource(1));
         $this->sessions = new Sessions(
@@ -97,7 +105,11 @@ final class PasswordlessSignInTest extends TestCase
             new FakeIdentityProviders(),
             $this->mailer,
         );
-        $describe = new DescribePasswordlessChallenge($this->challenges, $this->clients);
+        $describe = new DescribePasswordlessChallenge(
+            $this->challenges,
+            $this->clients,
+            new VettedClients($this->registrations),
+        );
         $finish = new FinishPasswordlessSignIn(
             $access,
             $this->clients,
@@ -149,6 +161,9 @@ final class PasswordlessSignInTest extends TestCase
         self::assertInstanceOf(PasswordlessCodeSent::class, $sent);
         self::assertSame('jane@example.com', $sent->prompt->email);
         self::assertSame(['https://app.example'], $sent->prompt->formOrigins);
+        // The application, named since an operator registered it; the handle, for a link instead.
+        self::assertSame('A public client', $sent->prompt->application);
+        self::assertSame('login', $sent->prompt->loginState);
         $mail = $this->mailer->lastRendered();
         self::assertSame('jane@example.com', $mail?->to);
         self::assertSame('Your sign-in code for acme.com', $mail?->subject);
@@ -174,6 +189,25 @@ final class PasswordlessSignInTest extends TestCase
         );
     }
 
+    /** A name nobody checked is never printed on the page where a person decides to sign in. */
+    public function testAnApplicationNobodyVettedIsNotNamed(): void
+    {
+        $this->registrations->add(new ClientRegistration(
+            ClientId::fromString('spa'),
+            Digest::of('a registration access token'),
+            null,
+            new DateTimeImmutable(),
+            access: RegistrationAccess::Open,
+        ));
+        $this->loginStates->put('login', new LoginState('/oauth2/authorize?x=y', ClientId::fromString('spa')));
+
+        $sent = $this->startWith('jane@example.com', 'code', 'login');
+
+        self::assertInstanceOf(PasswordlessCodeSent::class, $sent);
+        self::assertNull($sent->prompt->application);
+        self::assertSame('login', $sent->prompt->loginState);
+    }
+
     public function testWrongCodesSpendTheBudgetAndTheLastOneEndsTheChallenge(): void
     {
         $sent = $this->startWith('jane@example.com', 'code');
@@ -196,6 +230,7 @@ final class PasswordlessSignInTest extends TestCase
     {
         $link = $this->startWith('jane@example.com', 'link');
         self::assertInstanceOf(PasswordlessLinkSent::class, $link);
+        self::assertSame(900, $link->lifetimeSeconds, 'What the page says, as the mail does.');
         $token = $this->token();
 
         $code = $this->startWith('ada@example.com', 'code');

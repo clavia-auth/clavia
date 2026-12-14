@@ -41,7 +41,15 @@ final class ErrorPagesTest extends AcceptanceTestCase
 
         self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $response->getStatusCode());
         $this->assertIsAPage($response);
-        self::assertStringContainsString('<h1>Page not found</h1>', (string) $response->getBody());
+        $body = (string) $response->getBody();
+        self::assertStringContainsString('<h1>Page not found</h1>', $body);
+        // What happened and what to do, in one sentence or two, and nothing to press: no link onwards.
+        self::assertStringContainsString(
+            '<p class="subtitle">There is nothing at this address. Go back to the application you came from.</p>',
+            $body,
+        );
+        self::assertStringNotContainsString('<a ', $body);
+        self::assertStringNotContainsString('<button', $body);
     }
 
     public function testAProgramMeetingAnUnknownAddressGetsJson(): void
@@ -101,7 +109,14 @@ final class ErrorPagesTest extends AcceptanceTestCase
         self::assertFalse($response->hasHeader('WWW-Authenticate'));
         $this->assertIsAPage($response);
         self::assertStringContainsString('<h1>This sign-in cannot continue</h1>', $body);
-        self::assertStringContainsString('invalid_request', $body);
+        // What to do, then the developers' detail set apart: the code and the server's own description, in
+        // English whatever the page's language.
+        self::assertStringContainsString('<p class="notice-title">What to do</p>', $body);
+        self::assertLessThan(
+            (int) strpos($body, 'For the application&#039;s developers'),
+            (int) strpos($body, 'What to do'),
+        );
+        self::assertMatchesRegularExpression('~<p class="protocol" lang="en">invalid_request: [^<]+</p>~', $body);
         self::assertStringNotContainsString('attacker.test', $body);
         self::assertStringNotContainsString('<a ', $body);
         self::assertStringNotContainsString('<form', $body);
@@ -154,9 +169,15 @@ final class ErrorPagesTest extends AcceptanceTestCase
         $reference = $response->getHeaderLine('X-Error-Reference');
         self::assertSame(StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR, $response->getStatusCode());
         $this->assertIsAPage($response);
-        self::assertStringContainsString('<h1>Something went wrong</h1>', $body);
+        self::assertStringContainsString('<h1>Something went wrong on our side</h1>', $body);
         self::assertMatchesRegularExpression('/^[A-Za-z0-9]{12}$/D', $reference);
-        self::assertStringContainsString($reference, $body);
+        // The reference under what to do with it, as the log has it.
+        self::assertStringContainsString(
+            'If it keeps happening, give this reference to whoever runs this service</p>'
+            . "\n" . '    <p class="reference"><code>' . $reference . '</code></p>',
+            $body,
+        );
+        self::assertStringNotContainsString('<a ', $body);
         self::assertStringNotContainsString('signing_keys', $body);
         self::assertSame($reference, $this->logger->records[0]['context']['reference'] ?? null);
     }

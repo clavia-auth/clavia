@@ -94,8 +94,8 @@ final class TranslatedPagesTest extends AcceptanceTestCase
         self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
         $body = html_entity_decode((string) $refused->getBody());
         self::assertStringContainsString('Cette connexion ne peut pas continuer', $body);
-        self::assertStringContainsString('Détails pour le développeur', $body);
-        self::assertStringContainsString('<p class="hint" lang="en">', $body);
+        self::assertStringContainsString('Pour les développeurs de l\'application', $body);
+        self::assertStringContainsString('<p class="protocol" lang="en">invalid_client: ', $body);
     }
 
     /**

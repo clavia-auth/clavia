@@ -177,12 +177,6 @@ h1 {
 
 /* Text */
 
-.advice {
-  margin: 0 0 20px;
-  font-size: 14.5px;
-  line-height: 22px;
-}
-
 .hint {
   margin: 0 0 8px;
   color: var(--ink-muted);
@@ -275,6 +269,34 @@ label .hint { font-weight: 400; }
 
 .hint.aside + .notice { margin: 20px 0 0; }
 
+/* What an error sets apart for an application's developers, in the protocol's own words (English). */
+
+.protocol {
+  margin: 0;
+  padding: 12px;
+  font: 400 11.5px/16px var(--font-mono);
+  color: var(--ink);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+/* The reference a failure was logged under, to quote. */
+
+.reference { margin: 0; }
+
+.reference code {
+  display: inline-block;
+  padding: 3px 8px;
+  font: 400 12.5px/18px var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
 /* Fields */
 
 label {
@@ -338,7 +360,7 @@ input.recovery-input {
   letter-spacing: .04em;
 }
 
-/* What a field is for, under it (the passkey's name). */
+/* What a field is for, under it (the passkey's name, a new password's length). */
 .field-help {
   margin: -10px 0 16px;
   color: var(--ink-muted);
@@ -440,6 +462,30 @@ button:focus-visible,
 .button-mark {
   flex: 0 0 auto;
   margin-inline-end: 8px;
+}
+
+/* A button that reads as a link, inside a sentence: a POST the page offers in passing (the code page's
+   "Email me a sign-in link instead"). */
+
+.card button.link {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  color: var(--link);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+
+.card button.link:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .card form:not(.decision) button + button { margin-top: 8px; }
