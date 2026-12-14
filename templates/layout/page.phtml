@@ -19,6 +19,8 @@
  * @var array{name: string, logo: string|null, style: string|null}|null $brand
  *                              The look of the application the page serves (its name, and its logo's and
  *                              stylesheet's addresses on this origin); null for this server's own.
+ * @var string      $host     The sign-in host, from the settings (never the request's Host header), which
+ *                            the footer names after the wordmark.
  * @var string      $content  The page itself, already rendered.
  *
  * A page puts the line under the heading in the `subtitle` placeholder; it is rendered
@@ -67,7 +69,7 @@
 
 <?= $content ?>
 
-    <footer class="footer"><?= $this->escapeHtml($this->t('layout.secured_by')) ?> <span class="wordmark">Clavia</span></footer>
+    <footer class="footer"><?= $this->escapeHtml($this->t('layout.secured_by')) ?> <span class="wordmark">Clavia</span> <span class="footer-host"><span aria-hidden="true">·</span> <?= $this->escapeHtml($host) ?></span></footer>
   </main>
 
 <?php if ($returnTo !== null): ?>

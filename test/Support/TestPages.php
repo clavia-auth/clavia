@@ -40,6 +40,7 @@ final class TestPages
             new LanguageChoice($languages),
             new PageLanguage(),
             new IcuMessages(LanguageCatalogues::DIRECTORY, $languages, new NullLogger()),
+            'auth.' . TestEnvironment::ROOT_DOMAIN,
         );
     }
 }

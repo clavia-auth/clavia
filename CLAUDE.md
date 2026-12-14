@@ -1714,7 +1714,8 @@ someone else's or names something deleted gives the same "expired" page.
   read before deciding, `partial::scopes` for what a consent or a device asks). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, `Permissions-Policy`, the per-page CSP); `AuthPageResponder` adds
-  the CSRF token.
+  the CSRF token. The layout's footer names the sign-in host (`Settings::authHost()`, never the request's
+  `Host`, #425).
   One stylesheet (`public/auth/static/auth.css`), light and dark through custom properties; the
   theme toggle is a POST setting a cookie. Static files are named with a digest of their content
   (`StaticAssets`, `auth.css?v=…`), so new markup never meets a stylesheet cached before it.
