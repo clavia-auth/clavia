@@ -23,6 +23,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`). The dashboard may take a patch of its own between
   Clavia's releases; the kits name a dashboard of Clavia's own minor version.
 
+### Fixed
+
+- **The Management API's document names the encryption keys' audit events** (#418): `encryption_key.created` and
+  `encryption_key.rotated` among an audit event's types, and `encryption_key` among its target types. Clavia has
+  recorded them since 0.13.0, but the document left them out, so `GET /api/v1/audit-events` answered events its own
+  contract refused, and `?target_type=encryption_key` was a `400`.
+
 ## [0.13.0] - 2026-12-13
 
 **Encrypted authorization requests (JWE, RFC 9101 §6.1)**

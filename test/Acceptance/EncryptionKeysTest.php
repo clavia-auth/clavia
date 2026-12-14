@@ -103,6 +103,31 @@ final class EncryptionKeysTest extends AcceptanceTestCase
         );
     }
 
+    public function testTheirEventsAreReadThroughTheAuditTrail(): void
+    {
+        // Read back through the Management API, every answer checked against its document (#418).
+        $this->command(GenerateEncryptionKeysCommand::class)->execute([]);
+        $this->adminToken();
+        $rotated = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/encryption-keys/rotate'));
+        self::assertIsArray($rotated['active']);
+        $promoted = $rotated['active']['kid'];
+        self::assertIsString($promoted);
+
+        $events = $this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/audit-events?target_type=encryption_key&target_id=' . rawurlencode($promoted),
+        );
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $events->getStatusCode(), (string) $events->getBody());
+        $items = self::document($events)['items'] ?? null;
+        self::assertIsArray($items);
+        self::assertSame(
+            ['encryption_key.rotated', 'encryption_key.created'],
+            array_map(static fn (mixed $event): mixed => is_array($event) ? $event['type'] : null, $items),
+            'Made as the next key, then promoted; newest first.',
+        );
+    }
+
     public function testANextKeyIsPreparedOnAServerWithoutOne(): void
     {
         $this->adminToken();

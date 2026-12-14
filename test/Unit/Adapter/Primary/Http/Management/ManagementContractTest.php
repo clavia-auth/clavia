@@ -18,6 +18,8 @@ use Clavia\Adapter\Primary\Http\OpenApi\Validation\RequestRejected;
 use Clavia\Adapter\Primary\Http\OpenApi\Validation\ResponseDoesNotMatch;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Bootstrap\Container\ManagementContractFactory;
+use Clavia\Domain\Audit\AuditEventType;
+use Clavia\Domain\Audit\TargetType;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response;
@@ -26,12 +28,15 @@ use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * `docs/openapi/management-api.yaml`, read as the contract it is.
  */
 final class ManagementContractTest extends TestCase
 {
+    private const string DOCUMENT = __DIR__ . '/../../../../../../docs/openapi/management-api.yaml';
+
     private static ?ManagementContract $contract = null;
 
     public function testTheDocumentRequiresExactlyTheManagementPermissions(): void
@@ -54,7 +59,7 @@ final class ManagementContractTest extends TestCase
             ),
             self::contract()->requiredPermissions(),
         );
-        $document = (string) file_get_contents(__DIR__ . '/../../../../../../docs/openapi/management-api.yaml');
+        $document = (string) file_get_contents(self::DOCUMENT);
         foreach ($byField as $permission) {
             self::assertStringContainsString(
                 '`' . $permission->value . '`',
@@ -62,6 +67,21 @@ final class ManagementContractTest extends TestCase
                 $permission->value . ' is checked by a field: the document must say where.',
             );
         }
+    }
+
+    public function testTheAuditTrailsTypesAreTheDomainsOwn(): void
+    {
+        // Every answer of `GET /api/v1/audit-events` is checked against these enums: a type the
+        // trail records and the document leaves out is an answer the document refuses, and a
+        // target type it leaves out a filter it refuses (#418).
+        self::assertEqualsCanonicalizing(
+            array_map(static fn (AuditEventType $type): string => $type->value, AuditEventType::cases()),
+            self::schema('AuditEvent', 'properties', 'type', 'enum'),
+        );
+        self::assertEqualsCanonicalizing(
+            array_map(static fn (TargetType $type): string => $type->value, TargetType::cases()),
+            self::schema('AuditTargetType', 'enum'),
+        );
     }
 
     public function testTheMostSpecificPathIsTheOperation(): void
@@ -231,6 +251,24 @@ final class ManagementContractTest extends TestCase
                 self::assertNotSame([], $mismatch->violations);
             }
         }
+    }
+
+    /** The value at a path of one of the document's schemas, failing where the path leads nowhere. */
+    private static function schema(string $name, string ...$path): mixed
+    {
+        return self::at(Yaml::parseFile(self::DOCUMENT), 'components', 'schemas', $name, ...$path);
+    }
+
+    private static function at(mixed $node, string ...$path): mixed
+    {
+        if ($path === []) {
+            return $node;
+        }
+        $key = array_shift($path);
+        self::assertIsArray($node);
+        self::assertArrayHasKey($key, $node);
+
+        return self::at($node[$key], ...$path);
     }
 
     private static function problem(ServerRequest $request): Problem
