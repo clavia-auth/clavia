@@ -149,7 +149,7 @@ final readonly class SignInWithPassword
                 if ($this->hasher->needsRehash((string) $candidate->passwordHash())) {
                     // A hash at another cost (an imported one, or today's count raised): the password
                     // is at hand only now, so it is hashed again at today's.
-                    $candidate->changePassword($this->hasher->hash($attempt->password), $this->clock->now());
+                    $candidate->rehashPassword($this->hasher->hash($attempt->password), $this->clock->now());
                     $this->users->save($candidate);
                 }
 
