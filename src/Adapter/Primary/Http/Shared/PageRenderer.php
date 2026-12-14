@@ -42,6 +42,8 @@ use Psr\Http\Message\ServerRequestInterface;
  *   application's redirect origins, already trusted for exactly this by the
  *   authorization endpoint; any other page lists `'self'` alone.
  * - **Framed by nobody**, `nosniff`, and a referrer that never leaves this origin.
+ * - **The footer names the sign-in host** (`$host`, `auth.{CLAVIA_ROOT_DOMAIN}`), from the settings and
+ *   never from the request's `Host` header, so no request makes a page print a host somebody chose.
  */
 final readonly class PageRenderer
 {
@@ -64,6 +66,7 @@ final readonly class PageRenderer
         private LanguageChoice $choice,
         private PageLanguage $language,
         private Messages $messages,
+        private string $host,
         private StaticAssets $assets = new StaticAssets(),
         private ?BrandingChoice $branding = null,
     ) {
@@ -104,6 +107,7 @@ final readonly class PageRenderer
                 'stylesheet' => $this->assets->url('/auth/static/auth.css'),
                 'icon' => $this->assets->url('/auth/static/clavia-icon.svg'),
                 'brand' => $brand,
+                'host' => $this->host,
             ], 'layout::page'),
             // A variable that is a message reaches its template worded.
             ...array_map(

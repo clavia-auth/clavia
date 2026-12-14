@@ -18,6 +18,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   asking; the answer names the application ("Lobby TV is connected"). A script that drives these pages may need a
   look: the headings changed, and "Don't allow" now precedes "Allow" (the forms, field names and `decision` values
   are unchanged).
+- **Every sign-in page's footer names the sign-in host** (#425): "Secured by Clavia · auth.example.com", the host
+  being `auth.` and `CLAVIA_ROOT_DOMAIN`, whatever host the request named.
 
 ### Fixed
 

@@ -173,6 +173,9 @@ h1 {
   font-weight: 600;
 }
 
+/* The sign-in host after the wordmark: kept on one line with its dot, so a narrow card breaks before it. */
+.footer-host { white-space: nowrap; }
+
 /* Text */
 
 .advice {
