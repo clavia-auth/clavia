@@ -193,7 +193,9 @@ final class MfaPoliciesTest extends AcceptanceTestCase
         $this->submitLogin();
         $sent = $this->authorize();
         $settings = $this->get($sent->getHeaderLine('Location'));
-        self::assertStringContainsString('Add a passkey instead', (string) $settings->getBody());
+        // #411: the passkeys' card, on the way, makes one for the held request.
+        self::assertStringContainsString('action="/auth/passkeys/new"', (string) $settings->getBody());
+        self::assertStringContainsString('Add a passkey', (string) $settings->getBody());
 
         $page = $this->post('/auth/passkeys/new', [
             'csrf_token' => self::csrfTokenFrom($settings),

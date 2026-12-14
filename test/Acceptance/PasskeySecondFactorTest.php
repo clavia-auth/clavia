@@ -78,7 +78,9 @@ final class PasskeySecondFactorTest extends AcceptanceTestCase
         self::assertNull($this->cookie(self::SESSION_COOKIE), 'No session before the second factor.');
         $page = $this->get('/auth/mfa');
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
-        self::assertStringContainsString('Use a passkey', (string) $page->getBody());
+        // #411: the passkey comes first, behind the button the module reveals.
+        self::assertStringContainsString('Use my passkey', (string) $page->getBody());
+        self::assertStringContainsString('Your account asks for a second step.', (string) $page->getBody());
         // The passkey is the factor; a recovery code is behind a link, not a field beside it (#299).
         self::assertStringNotContainsString('Recovery code', (string) $page->getBody());
         self::assertStringContainsString('Lost your device?', (string) $page->getBody());
@@ -282,8 +284,9 @@ final class PasskeySecondFactorTest extends AcceptanceTestCase
 
         $settings = (string) $this->get('/auth/mfa/enroll')->getBody();
 
-        self::assertStringContainsString('On, with a passkey', $settings);
-        self::assertStringContainsString('You have 1 passkey.', $settings);
+        // #411: two cards, the passkeys' and the app's, each with its state.
+        self::assertStringContainsString('<span class="status status-on">1 passkey</span>', $settings);
+        self::assertStringContainsString('<span class="status status-off">Not set up</span>', $settings);
         self::assertStringContainsString('action="/auth/passkeys"', $settings);
     }
 

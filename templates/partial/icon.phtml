@@ -1,0 +1,14 @@
+<?php
+/**
+ * A sign beside a button's words, drawn inline as the design system draws it: presentation attributes only
+ * (no `style`, which the pages' policy forbids), hidden from assistive technology, since the words say it.
+ *
+ * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var 'key'|'download' $name
+ */
+$paths = [
+    'key' => 'M2.6 18.4A2 2 0 0 0 2 19.8V21a1 1 0 0 0 1 1h3v-2h2v-2h2l1.4-1.4a6.5 6.5 0 1 0-4-4zM16.5 7.5h.01',
+    'download' => 'M12 3v12M7 10l5 5 5-5M5 21h14',
+];
+?>
+<svg class="button-mark" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="<?= $this->escapeHtmlAttr($paths[$name]) ?>"/></svg>

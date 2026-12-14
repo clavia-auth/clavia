@@ -28,7 +28,7 @@ final class MfaChallengePageTest extends TestCase
         self::assertFalse($page['recoveryScreen']);
         self::assertTrue($page['codeField'], 'The app answers with a code.');
         self::assertTrue($page['lostDevice'], 'A recovery code is reached from here.');
-        self::assertFalse($page['goBack']);
+        self::assertNull($page['goBack']);
     }
 
     public function testTheRecoveryScreenIsTheOneAskedFor(): void
@@ -37,7 +37,20 @@ final class MfaChallengePageTest extends TestCase
 
         self::assertTrue($page['recoveryScreen']);
         self::assertFalse($page['lostDevice'], 'It is already here.');
-        self::assertTrue($page['goBack'], 'The app is still there to go back to.');
+        self::assertSame('app', $page['goBack'], 'The app is still there to go back to.');
+    }
+
+    /**
+     * #411: the way back names what the account holds, read from the page: the recovery screen opens no
+     * passkey ceremony, so an account holding only a passkey still has one to go back to.
+     */
+    public function testTheWayBackNamesWhatTheAccountHolds(): void
+    {
+        $passkey = new SecondFactorPage([], false, true);
+        $both = new SecondFactorPage([], true, true);
+
+        self::assertSame('passkey', MfaPages::challenge($passkey, recovery: true)->variables['goBack']);
+        self::assertSame('both', MfaPages::challenge($both, recovery: true)->variables['goBack']);
     }
 
     /** A recovery code is not offered where it cannot answer: a step-up asking for a passkey, say. */
@@ -64,7 +77,7 @@ final class MfaChallengePageTest extends TestCase
         self::assertTrue($page['recoveryScreen']);
         self::assertTrue($page['codeField']);
         self::assertFalse($page['lostDevice']);
-        self::assertFalse($page['goBack'], 'There is nowhere to go back to.');
+        self::assertNull($page['goBack'], 'There is nowhere to go back to.');
     }
 
     /** docs/design/passkey-policies.md §5.3: the way to another passkey is the page's to say, as told. */

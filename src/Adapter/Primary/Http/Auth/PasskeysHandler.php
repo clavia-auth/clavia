@@ -69,6 +69,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class PasskeysHandler implements RequestHandlerInterface
 {
+    /**
+     * @param positive-int $offerIntervalDays `CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS`, which the offer's page states.
+     */
     public function __construct(
         private ResolveEndUser $resolveEndUser,
         private RequireSignIn $requireSignIn,
@@ -81,6 +84,7 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
         private DescribeEnrolmentOnTheWay $onTheWay,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
+        private int $offerIntervalDays,
     ) {
     }
 
@@ -112,7 +116,7 @@ final readonly class PasskeysHandler implements RequestHandlerInterface
 
         if ($form === null) {
             return $onTheWay !== null && $path === PasskeyPages::SETUP_PATH
-                ? $this->responder->page($request, PasskeyPages::setup($onTheWay))
+                ? $this->responder->page($request, PasskeyPages::setup($onTheWay, $this->offerIntervalDays))
                 : $this->list($request, $session);
         }
         if (! CsrfToken::isValid($request, $form->get('csrf_token'))) {

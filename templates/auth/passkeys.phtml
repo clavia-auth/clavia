@@ -1,7 +1,10 @@
 <?php
 /**
- * The passkeys of the signed-in account: each with its name, and the way to add, rename or remove
- * one.
+ * The passkeys of the signed-in account: each with its name, how it is kept, when it was added and last
+ * used, and the way to rename or remove it; then the way to add one, and to sign in with passkeys only.
+ *
+ * Renaming needs no script: "Rename" is a `<details>`, which opens the field with its form beneath the
+ * passkey. Removing is one POST, with no confirmation after it, so its button says "Remove" and no more.
  *
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\PasskeyPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
@@ -22,17 +25,22 @@
     <ul class="passkeys">
 <?php foreach ($passkeys as $passkey): ?>
       <li>
-        <strong><?= $this->escapeHtml($passkey['name']) ?></strong>
-        <span class="hint"><?= $this->escapeHtml($this->t($passkey['synced'] ? 'passkeys.synced' : 'passkeys.one_device')) ?> · <?= $this->escapeHtml($this->t('passkeys.added', ['added' => $passkey['createdAt']])) ?><?php if ($passkey['lastUsedAt'] !== null): ?> · <?= $this->escapeHtml($this->t('passkeys.last_used', ['used' => $passkey['lastUsedAt']])) ?><?php endif ?></span>
-        <form method="post" action="/auth/passkeys/<?= $this->escapeHtmlAttr(rawurlencode($passkey['id'])) ?>/name" class="inline">
+        <div class="passkey-text">
+          <strong class="passkey-name"><?= $this->escapeHtml($passkey['name']) ?></strong>
+          <span class="passkey-facts"><?= $this->escapeHtml($this->t($passkey['synced'] ? 'passkeys.synced' : 'passkeys.one_device')) ?> · <?= $this->escapeHtml($this->t('passkeys.added', ['added' => $passkey['createdAt']])) ?><?php if ($passkey['lastUsedAt'] !== null): ?> · <?= $this->escapeHtml($this->t('passkeys.last_used', ['used' => $passkey['lastUsedAt']])) ?><?php endif ?></span>
+        </div>
+        <details class="rename">
+          <summary><?= $this->escapeHtml($this->t('passkeys.rename')) ?></summary>
+          <form method="post" action="/auth/passkeys/<?= $this->escapeHtmlAttr(rawurlencode($passkey['id'])) ?>/name" class="inline">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-          <label for="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>"><?= $this->escapeHtml($this->t('passkeys.new_name')) ?></label>
-          <input id="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>" name="name" type="text" required maxlength="64" value="<?= $this->escapeHtmlAttr($passkey['name']) ?>">
-          <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('passkeys.rename')) ?></button>
-        </form>
-        <form method="post" action="/auth/passkeys/<?= $this->escapeHtmlAttr(rawurlencode($passkey['id'])) ?>/remove">
+            <label for="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>"><?= $this->escapeHtml($this->t('passkeys.new_name')) ?></label>
+            <input id="name-<?= $this->escapeHtmlAttr($passkey['id']) ?>" name="name" type="text" required maxlength="64" value="<?= $this->escapeHtmlAttr($passkey['name']) ?>">
+            <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('passkeys.rename_save')) ?></button>
+          </form>
+        </details>
+        <form method="post" action="/auth/passkeys/<?= $this->escapeHtmlAttr(rawurlencode($passkey['id'])) ?>/remove" class="remove">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-          <button type="submit" class="danger"><?= $this->escapeHtml($this->t('passkeys.remove')) ?></button>
+          <button type="submit" class="danger-outline small"><?= $this->escapeHtml($this->t('passkeys.remove')) ?></button>
         </form>
       </li>
 <?php endforeach ?>
@@ -41,16 +49,18 @@
 <?php if ($canAddAnother): ?>
     <form method="post" action="/auth/passkeys/new">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-      <button type="submit"><?= $this->escapeHtml($this->t('passkeys.add.title')) ?></button>
+      <button type="submit" class="secondary"><?= $this->partial('partial::icon', ['name' => 'key']) ?><?= $this->escapeHtml($this->t('passkeys.add.title')) ?></button>
     </form>
 <?php else: ?>
     <p class="hint"><?= $this->escapeHtml($this->t('passkeys.at_limit', ['limit' => $limit])) ?></p>
 <?php endif ?>
 <?php if ($mayRemovePassword): ?>
-    <h2 class="section"><?= $this->escapeHtml($this->t('passkeys.password.heading')) ?></h2>
-    <p class="hint"><?= $this->escapeHtml($this->t('passkeys.password.hint')) ?></p>
-    <form method="post" action="/auth/password/remove">
+    <section class="passkeys-only" aria-labelledby="passkeys-only">
+      <h2 id="passkeys-only" class="factor-title"><?= $this->escapeHtml($this->t('passkeys.password.heading')) ?></h2>
+      <p class="factor-text"><?= $this->escapeHtml($this->t('passkeys.password.hint')) ?></p>
+      <form method="post" action="/auth/password/remove">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
-      <button type="submit" class="danger"><?= $this->escapeHtml($this->t('passkeys.password.remove')) ?></button>
-    </form>
+        <button type="submit" class="danger-outline small"><?= $this->escapeHtml($this->t('passkeys.password.remove')) ?></button>
+      </form>
+    </section>
 <?php endif ?>

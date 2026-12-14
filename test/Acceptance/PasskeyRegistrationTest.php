@@ -80,8 +80,14 @@ final class PasskeyRegistrationTest extends AcceptanceTestCase
         $created = $this->registerPasskey(SoftwareAuthenticator::generate(CoseAlgorithm::ES256), 'Work laptop');
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $created->getStatusCode(), (string) $created->getBody());
+        self::assertStringContainsString('<h1>Save your recovery codes</h1>', (string) $created->getBody());
         self::assertStringContainsString('Your passkey is ready', (string) $created->getBody());
         self::assertSame(10, preg_match_all('#<li>[^<]+</li>#', (string) $created->getBody()));
+        // #411: ticked before going on, which the browser asks for; nothing of it is sent.
+        self::assertStringContainsString(
+            '<label class="check"><input type="checkbox" required>I have saved them somewhere safe</label>',
+            (string) $created->getBody(),
+        );
         self::assertSame(10, $this->container()->get(RecoveryCodeRepository::class)->unusedCount($user->id));
         $passkeys = $this->passkeysOf($user);
         self::assertCount(1, $passkeys);
@@ -92,8 +98,15 @@ final class PasskeyRegistrationTest extends AcceptanceTestCase
         self::assertSame('Work laptop', $registered[0]->details['name'] ?? null);
 
         $list = $this->get('/auth/passkeys');
+        self::assertStringContainsString('<h1>Your passkeys</h1>', (string) $list->getBody());
         self::assertStringContainsString('Work laptop', (string) $list->getBody());
         self::assertStringContainsString('On one device', (string) $list->getBody());
+        // #411: renaming opens without script, and removing is one POST, so it promises no confirmation.
+        self::assertStringContainsString('<details class="rename">', (string) $list->getBody());
+        self::assertStringContainsString(
+            '<button type="submit" class="danger-outline small">Remove</button>',
+            (string) $list->getBody(),
+        );
     }
 
     public function testASecondPasskeyBringsNoNewCodesAndAnUnnamedOneIsNamedForItsDate(): void

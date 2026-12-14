@@ -1,0 +1,45 @@
+<?php
+/**
+ * Recovery codes shown once (two-factor turned on, or an account's first passkey): the codes, Copy all and
+ * Download as a file, "I have saved them somewhere safe", and the way on — back to the application that
+ * asked for a second factor, or to the page the person came from.
+ *
+ * `recovery-codes.js` reads the `<li>` of `[data-codes]` (each a code and nothing else) and reveals
+ * `[data-codes-copy]` and `[data-codes-download]`; without it the codes are there to copy by hand. The box
+ * is ticked before going on, which the browser itself asks for (`required`): it is not sent, and the server
+ * reads nothing of it.
+ *
+ * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var string       $csrfToken
+ * @var list<string> $codes
+ * @var string       $loginState  The held request's handle, on the way to an application; empty otherwise.
+ * @var string|null  $application The application gone back to, when it is named.
+ * @var string       $done        Where "Done" goes back to when not on the way.
+ */
+?>
+    <ul class="codes" data-codes>
+<?php foreach ($codes as $code): ?>
+      <li><?= $this->escapeHtml($code) ?></li>
+<?php endforeach ?>
+    </ul>
+    <div class="code-actions">
+      <button type="button" class="secondary" data-codes-copy
+        data-copied="<?= $this->escapeHtmlAttr($this->t('mfa.codes.copied')) ?>" hidden><?= $this->escapeHtml($this->t('mfa.codes.copy')) ?></button>
+      <button type="button" class="secondary" data-codes-download data-filename="recovery-codes.txt" hidden><?= $this->partial('partial::icon', ['name' => 'download']) ?><?= $this->escapeHtml($this->t('mfa.codes.download')) ?></button>
+    </div>
+
+<?php if ($loginState !== ''): ?>
+    <form method="post" action="/auth/mfa/enroll/continue" class="codes-saved">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+<?php else: ?>
+    <form method="get" action="<?= $this->escapeHtmlAttr($done) ?>" class="codes-saved">
+<?php endif ?>
+      <label class="check"><input type="checkbox" required><?= $this->escapeHtml($this->t('mfa.codes.saved')) ?></label>
+<?php if ($loginState === ''): ?>
+      <button type="submit"><?= $this->escapeHtml($this->t('mfa.codes.done')) ?></button>
+<?php elseif ($application !== null): ?>
+      <button type="submit"><?= $this->escapeHtml($this->t('mfa.codes.continue_to', ['application' => $application])) ?></button>
+<?php else: ?>
+      <button type="submit"><?= $this->escapeHtml($this->t('mfa.continue')) ?></button>
+<?php endif ?>
+    </form>

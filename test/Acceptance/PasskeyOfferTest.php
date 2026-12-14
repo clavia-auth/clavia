@@ -111,6 +111,11 @@ final class PasskeyOfferTest extends AcceptanceTestCase
         // The module reveals the button where a passkey can be made; without it, "Continue".
         self::assertStringContainsString("script-src 'self'", $page->getHeaderLine('Content-Security-Policy'));
         self::assertStringContainsString('Not now', (string) $page->getBody());
+        // #411: when it would be offered again, from CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS, revealed with the offer.
+        self::assertStringContainsString(
+            '<p class="hint centred after-buttons" data-webauthn-offer hidden>We will not ask again for 30 days.</p>',
+            (string) $page->getBody(),
+        );
 
         $declined = $this->post('/auth/mfa/enroll/continue', [
             'csrf_token' => self::csrfTokenFrom($page),
@@ -231,7 +236,7 @@ final class PasskeyOfferTest extends AcceptanceTestCase
 
         $page = $this->get($this->authorize()->getHeaderLine('Location'));
 
-        self::assertStringContainsString('needs you to sign in with a passkey', (string) $page->getBody());
+        self::assertStringContainsString('needs a passkey</h1>', (string) $page->getBody());
         self::assertStringNotContainsString('Not now', (string) $page->getBody());
     }
 

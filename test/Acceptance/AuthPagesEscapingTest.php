@@ -233,6 +233,26 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             self::message(),
             StatusCodeInterface::STATUS_UNAUTHORIZED,
         )];
+        yield 'the second step with a passkey and an app: the divider, and the code' => [MfaPages::challenge(
+            new SecondFactorPage([], true, true),
+            new AssertionOptions(
+                self::HOSTILE,
+                RelyingParty::of('auth.clavia.test', 'Clavia', 'https://auth.clavia.test'),
+                WebAuthnChallenge::forSecondFactor(
+                    new SeededRandomSource(1),
+                    UserId::generate(new SeededRandomSource(2)),
+                    self::HOSTILE,
+                    new DateTimeImmutable('2026-01-15T10:00:00Z'),
+                    300,
+                ),
+                [],
+                300,
+            ),
+            self::message(),
+        )];
+        yield 'the recovery screen of a passkey and an app: error, the way back and the notice' => [
+            MfaPages::challenge(new SecondFactorPage([], true, true), null, self::message(), recovery: true),
+        ];
         yield 'a step-up only a passkey answers: the application, and the way to another passkey' => [
             MfaPages::challenge(
                 new SecondFactorPage([], false, true, false, true, self::HOSTILE, true),
@@ -319,6 +339,9 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
         )];
         yield 'the two-factor settings: email' => [MfaPages::settings(new MfaStatus(self::HOSTILE, true, 3, 2))];
         yield 'the two-factor settings, off: email' => [MfaPages::settings(new MfaStatus(self::HOSTILE, false, 0))];
+        yield 'the two-factor settings, both on and no codes left: email' => [
+            MfaPages::settings(new MfaStatus(self::HOSTILE, true, 0, 3)),
+        ];
         yield 'the set-up page: seed and error' => [
             MfaPages::setUp(
                 new TotpEnrollment(self::HOSTILE, 'otpauth://totp/' . rawurlencode(self::HOSTILE)),
@@ -375,7 +398,7 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             self::message(),
         )];
         yield 'the passkey a request asks for: the application and the carried state' => [
-            PasskeyPages::setup(self::onTheWay()),
+            PasskeyPages::setup(self::onTheWay(), 30),
         ];
         yield 'a passkey offered: the carried state' => [
             PasskeyPages::setup(new EnrolmentOnTheWay(
@@ -383,10 +406,10 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 self::HOSTILE,
                 ['https://client.test'],
                 PasskeySetup::Offered,
-            )),
+            ), 30),
         ];
         yield 'the passkey a request asks for, by no application: the carried state' => [
-            PasskeyPages::setup(new EnrolmentOnTheWay(self::HOSTILE, null, [])),
+            PasskeyPages::setup(new EnrolmentOnTheWay(self::HOSTILE, null, []), 30),
         ];
         yield 'the recovery codes of a first passkey' => [PasskeyPages::recoveryCodes([self::HOSTILE, 'abcd-efgh'])];
         yield 'the sign-out confirmation: client name and carried fields' => [

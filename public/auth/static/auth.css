@@ -263,6 +263,18 @@ label .hint { font-weight: 400; }
 
 .notice-title { font-weight: 600; }
 
+/* The neutral Notice (`kind: info`): what to do when the page cannot help. */
+
+.notice-info {
+  color: var(--ink-secondary);
+  background: var(--surface-sunken);
+  border-color: var(--line);
+}
+
+.notice-info .notice-title { color: var(--ink); }
+
+.hint.aside + .notice { margin: 20px 0 0; }
+
 /* Fields */
 
 label {
@@ -320,6 +332,38 @@ input.code-input {
   text-align: center;
 }
 
+/* A recovery code holds letters and dashes, fourteen characters: monospace, at a size a phone fits. */
+input.recovery-input {
+  font: 500 15px var(--font-mono);
+  letter-spacing: .04em;
+}
+
+/* What a field is for, under it (the passkey's name). */
+.field-help {
+  margin: -10px 0 16px;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+/* A box ticked before going on ("I have saved them somewhere safe"). */
+.card label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.check input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 input:focus-visible,
 button:focus-visible,
 .card a.button:focus-visible,
@@ -370,12 +414,66 @@ button:focus-visible,
 
 .card button.danger:hover { background: var(--danger-hover); }
 
+/* What removes or turns off, beside other things on a card: red words on the card, red when pressed. */
+
+.card button.danger-outline {
+  color: var(--danger-ink);
+  background: var(--surface);
+  border-color: var(--danger-line);
+}
+
+.card button.danger-outline:hover { background: var(--danger-bg); }
+
+/* A card's own action: as wide as its words. */
+
+.card button.small {
+  display: inline-flex;
+  width: auto;
+  min-height: 30px;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  line-height: 20px;
+}
+
+/* A sign beside a button's words (partial::icon). */
+.button-mark {
+  flex: 0 0 auto;
+  margin-inline-end: 8px;
+}
+
 .card form:not(.decision) button + button { margin-top: 8px; }
 
 .card form + form { margin-top: 8px; }
 
-/* A passkey offered above a form (the second factor's page). */
-form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom: 24px; }
+/* The second factor's passkey, first: "or use your authenticator app" follows it only once the browser shows
+   its button; without it, the code's Continue is the page's primary button. */
+.card form.passkey-first { margin: 0; }
+
+.passkey-first:has([data-webauthn-start][hidden]) + .passkey-divider { display: none; }
+
+/* A divider that is a phrase ("or use your authenticator app") reads as one, in sentence case. */
+.divider.divider-phrase {
+  margin: 20px 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* On a narrow card the phrase may take two lines; the rules either side keep some length. */
+.divider.divider-phrase::before,
+.divider.divider-phrase::after { min-width: 24px; }
+
+.passkey-first:has([data-webauthn-start][hidden]) ~ .code-form button.secondary {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.passkey-first:has([data-webauthn-start]:not([hidden])) + .replace-passkey { margin-top: 24px; }
 
 .decision {
   display: grid;
@@ -475,13 +573,13 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 }
 
 .codes {
-  margin: 0 0 20px;
-  padding: 12px 14px;
+  margin: 0 0 16px;
+  padding: 16px;
   list-style: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 16px;
-  font: 500 13.5px/20px var(--font-mono);
+  gap: 8px 24px;
+  font: 500 14px/20px var(--font-mono);
   color: var(--ink);
   background: var(--surface-sunken);
   border: 1px solid var(--line);
@@ -492,8 +590,11 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: -8px 0 20px;
+  margin: 0 0 16px;
 }
+
+/* The buttons the module reveals take no room before it does. */
+.code-actions:not(:has(button:not([hidden]))) { display: none; }
 
 .card .code-actions button {
   width: auto;
@@ -504,8 +605,10 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 }
 
 .qr {
-  margin: 0 0 20px;
-  padding: 16px;
+  width: 216px;
+  max-width: 100%;
+  margin: 0 auto 20px;
+  padding: 8px;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -513,6 +616,14 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 }
 
 .qr svg { display: block; width: 100%; height: auto; }
+
+/* "Can't scan? Type this key": a field's label above the key. */
+.key-label {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+}
 
 /* What an application asks for: one list under its label, each line its words and, beneath, its value. */
 
@@ -587,7 +698,62 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 .status-on { color: var(--accent-link); }
 .status-off { color: var(--ink-muted); }
 
-/* Passkeys, one item each */
+/* The two-factor settings: a card per factor, its title and state, what it is, and its one action. */
+
+.factors {
+  display: grid;
+  gap: 16px;
+}
+
+.factor {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.factor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.factor-head .status { margin: 0; }
+
+.factor-title {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.factor-text {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.card .factor form,
+.card .passkeys-only form { margin: 0; }
+
+.recovery-left {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.recovery-count { color: var(--ink-muted); }
+
+.factors > .hint { margin: -8px 0 0; }
+
+/* Passkeys, one row each: its name and facts, Rename (a <details>, so no script) and Remove. */
 
 .passkeys {
   margin: 0 0 16px;
@@ -598,18 +764,72 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 }
 
 .passkeys li {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 12px 14px;
-  background: var(--surface-sunken);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 
-.passkeys .hint { margin: 0; }
+.passkey-text {
+  flex: 1 1 160px;
+  display: grid;
+  min-width: 0;
+}
+
+.passkey-name {
+  font-size: 14.5px;
+  line-height: 21px;
+  font-weight: 600;
+}
+
+.passkey-facts {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.rename { flex: 0 0 auto; }
+
+/* A narrow card: the name and facts take the row, Rename and Remove go together beneath. */
+@media (max-width: 420px) {
+  .passkey-text { flex-basis: 100%; }
+}
+
+/* Open, the field takes a line of its own under the passkey. */
+.rename[open] {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.rename summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 6px;
+  color: var(--link);
+  font-size: 12.5px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.rename summary::-webkit-details-marker { display: none; }
+
+.rename summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.rename summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 .card .passkeys form { margin: 0; }
+
+.card .passkeys .rename form { margin-top: 8px; }
 
 .passkeys form.inline {
   display: grid;
@@ -625,6 +845,19 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 .card .passkeys form.inline button { width: auto; margin: 0; }
 
 .card .passkeys button { margin: 0; }
+
+/* Sign in with passkeys only: apart from the list, under a line. */
+
+.passkeys-only {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A line under the buttons: what happens next, or when it is asked again. */
+.hint.centred.after-buttons { margin-top: 16px; }
 
 /* The language and the colour scheme: segmented controls below the card */
 

@@ -69,7 +69,7 @@ final class PasskeyPages
         return new HtmlPage(
             template: 'auth::passkeys',
             title: Message::of('passkeys.title'),
-            heading: Message::of('passkeys.title'),
+            heading: Message::of('passkeys.heading'),
             returnTo: self::PATH,
             variables: [
                 'email' => $passkeys->email,
@@ -80,6 +80,8 @@ final class PasskeyPages
             ],
             error: $error,
             status: $status,
+            // A row holds a passkey's name and facts, Rename and Remove.
+            wide: true,
         );
     }
 
@@ -96,10 +98,13 @@ final class PasskeyPages
 
     /**
      * What somebody asked for a passkey reads before making one (docs/design/passkey-policies.md §5.2):
-     * who asks, what a passkey is, and one button. There is no way round it: the request cannot go on
-     * without one.
+     * who asks ("Acme Reports needs a passkey"), why, and one button. There is no way round it: the request
+     * cannot go on without one. Or a passkey offered (§5.4): "Not now", and when it will be offered again.
+     *
+     * @param positive-int $offerIntervalDays `CLAVIA_PASSKEY_OFFER_INTERVAL_DAYS`: an offer is not made again
+     *                                        before then, whatever the answer.
      */
-    public static function setup(EnrolmentOnTheWay $onTheWay): HtmlPage
+    public static function setup(EnrolmentOnTheWay $onTheWay, int $offerIntervalDays): HtmlPage
     {
         // An offer (§5.4) may be declined, and its button shows only where a passkey can be made: the
         // module reveals it. A requirement has no way round it, and needs no script to say so.
@@ -108,15 +113,22 @@ final class PasskeyPages
         return new HtmlPage(
             template: 'auth::passkey-setup',
             title: Message::of($offered ? 'passkeys.offer.title' : 'passkeys.setup.title'),
-            heading: Message::of($offered ? 'passkeys.offer.title' : 'passkeys.setup.title'),
+            heading: match (true) {
+                $offered => Message::of('passkeys.offer.title'),
+                $onTheWay->application === null => Message::of('passkeys.setup.title'),
+                default => Message::of('passkeys.setup.heading', ['application' => $onTheWay->application]),
+            },
             returnTo: self::setupAddress($onTheWay->loginState),
             variables: [
                 'application' => $onTheWay->application,
                 'loginState' => $onTheWay->loginState,
                 'offered' => $offered,
+                'offerIntervalDays' => $offerIntervalDays,
             ],
             formOrigins: $onTheWay->formOrigins,
             script: $offered ? self::SCRIPT : null,
+            // "Acme Reports needs a passkey", named from the look the page wears, as the login page is.
+            brandedHeading: $offered ? null : Message::of('passkeys.setup.heading'),
         );
     }
 
@@ -156,8 +168,13 @@ final class PasskeyPages
         return new HtmlPage(
             template: 'auth::passkey-codes',
             title: Message::of('mfa.codes.title'),
-            heading: Message::of('passkeys.codes.heading'),
-            variables: ['codes' => $codes, 'loginState' => $onTheWay->loginState ?? ''],
+            // The same page as two-factor's, saying the passkey is ready beneath the heading.
+            heading: Message::of('mfa.codes.heading'),
+            variables: [
+                'codes' => $codes,
+                'loginState' => $onTheWay->loginState ?? '',
+                'application' => $onTheWay?->application,
+            ],
             wide: true,
             formOrigins: $onTheWay === null ? [] : $onTheWay->formOrigins,
             script: MfaPages::CODES_SCRIPT,

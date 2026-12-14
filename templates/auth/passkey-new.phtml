@@ -9,22 +9,23 @@
  * Variables (set by Clavia\Adapter\Primary\Http\Auth\PasskeyPages):
  * @var Laminas\View\Renderer\PhpRenderer $this
  * @var string $csrfToken
- * @var string $email
+ * @var string $email   The account, which the browser names the passkey after.
  * @var string $options The creation options, as JSON.
  * @var string $loginState The held request's handle, on the way to an application; empty otherwise.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
-      <p class="subtitle"><?= $this->escapeHtml($email) ?></p>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('passkeys.add.subtitle')) ?></p>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
     <form method="post" action="/auth/passkeys" data-webauthn-create="<?= $this->escapeHtmlAttr($options) ?>">
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
       <input type="hidden" name="credential" value="">
       <label for="name"><?= $this->escapeHtml($this->t('passkeys.add.name')) ?> <span class="hint"><?= $this->escapeHtml($this->t('passkeys.add.optional')) ?></span></label>
-      <input id="name" name="name" type="text" maxlength="64" autocomplete="off" placeholder="<?= $this->escapeHtmlAttr($this->t('passkeys.add.name_example')) ?>">
+      <input id="name" name="name" type="text" maxlength="64" autocomplete="off" aria-describedby="name-help" placeholder="<?= $this->escapeHtmlAttr($this->t('passkeys.add.name_example')) ?>">
+      <p class="field-help" id="name-help"><?= $this->escapeHtml($this->t('passkeys.add.help')) ?></p>
       <p class="hint" data-webauthn-unsupported><?= $this->escapeHtml($this->t('passkeys.add.unsupported')) ?></p>
       <p class="hint" data-webauthn-failed hidden><?= $this->escapeHtml($this->t('passkeys.add.failed')) ?></p>
-      <button type="submit" data-webauthn-start hidden><?= $this->escapeHtml($this->t('passkeys.add.submit')) ?></button>
+      <button type="submit" data-webauthn-start hidden><?= $this->partial('partial::icon', ['name' => 'key']) ?><?= $this->escapeHtml($this->t('passkeys.add.submit')) ?></button>
     </form>
     <form method="get" action="/auth/passkeys">
       <button type="submit" class="secondary"><?= $this->escapeHtml($this->t('passkeys.add.cancel')) ?></button>
