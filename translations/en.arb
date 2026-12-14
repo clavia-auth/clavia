@@ -273,10 +273,6 @@
   "account.error.password_breached": "This password has appeared in a data breach. Choose another one.",
   "mfa.title": "Two-factor authentication",
   "mfa.continue": "Continue",
-  "mfa.code": "Code",
-  "@mfa.code": {
-    "description": "Label of the field for the six-digit code from an authenticator app."
-  },
   "mfa.recovery_code": "Recovery code",
   "mfa.challenge.heading_confirm": "Confirm it is you",
   "mfa.challenge.heading_app": "Check your authenticator",
@@ -556,6 +552,10 @@
   "@passwordless.code.rather_link": {
     "description": "On the code page; followed by a button that emails a sign-in link to the same address."
   },
+  "passwordless.code.label": "Code",
+  "@passwordless.code.label": {
+    "description": "Label of the field for the six-digit sign-in code emailed to the person."
+  },
   "passwordless.code.send_link": "Email me a sign-in link instead",
   "passwordless.link.sent": "We sent a sign-in link to {email}. Open it on any device within {minutes, plural, one {# minute} other {# minutes}}.",
   "@passwordless.link.sent": {
@@ -663,6 +663,10 @@
   "consent.error.expired": "This request has expired. Please start again from the application.",
   "device.entry.title": "Connect a device",
   "device.entry.subtitle": "Type the code your TV, console or terminal shows.",
+  "device.entry.code": "Code",
+  "@device.entry.code": {
+    "description": "Label of the field for the code a device shows, eight letters written XXXX-XXXX."
+  },
   "device.review.title": "Allow this device",
   "device.review.heading": "Allow {application}?",
   "@device.review.heading": {
