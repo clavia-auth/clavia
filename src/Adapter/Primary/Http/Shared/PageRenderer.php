@@ -80,9 +80,10 @@ final readonly class PageRenderer
         $this->language->set($language);
         $brand = self::brand($this->branding, $request);
         // A page that serves an application's request may name it in its heading (#409): only when the page
-        // wears its look, so an application this server does not describe (an unvetted one) is never named.
-        $named = $brand !== null && $page->brandedHeading !== null;
-        $heading = $brand !== null && $page->brandedHeading !== null
+        // wears its look, so an application this server does not describe (an unvetted one) is never named; and
+        // only by a name, so an application registered without one keeps the page's own heading.
+        $named = $brand !== null && $brand['name'] !== '' && $page->brandedHeading !== null;
+        $heading = $named
             ? Message::of(
                 $page->brandedHeading->key,
                 [...$page->brandedHeading->values, 'application' => $brand['name']],

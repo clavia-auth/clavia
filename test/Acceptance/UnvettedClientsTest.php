@@ -152,11 +152,15 @@ final class UnvettedClientsTest extends AcceptanceTestCase
         $page = $this->get($this->authorize()->getHeaderLine('Location'));
 
         $body = html_entity_decode((string) $page->getBody(), ENT_QUOTES | ENT_HTML5);
-        self::assertStringContainsString('Nobody has checked this application.', $body);
-        self::assertStringContainsString(self::NAME, $body, 'The name it gave itself, under the warning.');
-        self::assertStringContainsString('notes.example', $body);
-        // Neither button has the focus: Enter does not decide for the person.
+        self::assertStringContainsString('<p class="notice-title">Nobody has checked this application</p>', $body);
+        self::assertStringContainsString('“' . self::NAME . '” is the name it gave itself', $body);
+        self::assertStringContainsString('<strong>notes.example', $body);
+        // Neither button has the focus, nor looks like the one to press: Enter does not decide for the person.
         self::assertStringNotContainsString('autofocus', $body);
+        self::assertStringContainsString(
+            '<button type="submit" name="decision" value="allow" class="secondary">',
+            $body,
+        );
     }
 
     public function testAVettedApplicationsConsentScreenIsUnchanged(): void

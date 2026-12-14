@@ -71,6 +71,7 @@ final readonly class DecideDeviceRequest
             return null;
         }
         [$request, $client] = $found;
+        $clientName = $client->name === '' ? $client->id->value : $client->name;
 
         $session = $endUser->session;
         if ($session !== null && ! $this->connections->allows($client, $session->connection)) {
@@ -107,7 +108,7 @@ final readonly class DecideDeviceRequest
                 $noPermission,
             ));
 
-            return new DeviceDecided(false, $noPermission);
+            return new DeviceDecided($clientName, false, $noPermission);
         }
 
         $given = $this->consents->find($endUser->userId, $client->id, $api?->id);
@@ -128,6 +129,6 @@ final readonly class DecideDeviceRequest
             $request->audience,
         ));
 
-        return new DeviceDecided(true);
+        return new DeviceDecided($clientName, true);
     }
 }

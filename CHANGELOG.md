@@ -10,6 +10,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 - **The deploy kits default to dashboard 0.14.2**, which shows when an account's password was set, and how an account
   outside a password pool signs in: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
+- **The consent and device pages wear the new design** (#412). The consent screen asks "Allow Acme Reports to access
+  your account?", says who is signed in, and lists what the application will be able to do, each permission's value
+  and API beneath its words; **Don't allow** comes first and **Allow** last, side by side. For an application nobody
+  vetted, the warning is a notice above the list and **Allow** is no longer the primary button. The device review asks
+  "Allow Lobby TV?", names the code and the account, and warns before the list that anyone holding the code could be
+  asking; the answer names the application ("Lobby TV is connected"). A script that drives these pages may need a
+  look: the headings changed, and "Don't allow" now precedes "Allow" (the forms, field names and `decision` values
+  are unchanged).
 
 ### Fixed
 

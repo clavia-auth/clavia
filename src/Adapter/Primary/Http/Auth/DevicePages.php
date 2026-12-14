@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Adapter\Primary\Http\Shared\HtmlPage;
 use Clavia\Adapter\Primary\Http\Shared\Message;
+use Clavia\Application\OAuth2\Device\DeviceDecided;
 use Clavia\Application\OAuth2\Device\DeviceReview;
 use Fig\Http\Message\StatusCodeInterface;
 
@@ -56,27 +57,31 @@ final class DevicePages
         return new HtmlPage(
             template: 'auth::device',
             title: Message::of('device.review.title'),
-            heading: Message::of('device.review.heading'),
+            // "Allow Lobby TV?": the application the device runs, as this server names it.
+            heading: Message::of('device.review.heading', ['application' => $review->clientName]),
             returnTo: self::address($review->userCode),
             variables: [
                 'stage' => 'review',
                 'userCode' => $review->userCode,
-                'clientName' => $review->clientName,
                 'email' => $review->email,
                 'scopes' => ScopeWording::of($review->oidcScopes, $review->api),
             ],
         );
     }
 
-    public static function done(bool $approved, bool $noPermission = false): HtmlPage
+    /** The answer recorded, naming the application: connected, or not, and why when it was not the person. */
+    public static function done(DeviceDecided $decided): HtmlPage
     {
         return new HtmlPage(
             template: 'auth::device',
-            title: Message::of($approved ? 'device.done.connected' : 'device.done.refused'),
-            heading: Message::of($approved ? 'device.done.connected' : 'device.done.refused'),
+            title: Message::of($decided->approved ? 'device.done.connected' : 'device.done.refused'),
+            heading: Message::of(
+                $decided->approved ? 'device.done.connected.heading' : 'device.done.refused.heading',
+                ['application' => $decided->clientName],
+            ),
             returnTo: self::PATH,
-            variables: ['stage' => 'done', 'approved' => $approved],
-            error: $noPermission ? Message::of(self::NO_PERMISSION) : null,
+            variables: ['stage' => 'done', 'approved' => $decided->approved],
+            error: $decided->noPermission ? Message::of(self::NO_PERMISSION) : null,
         );
     }
 

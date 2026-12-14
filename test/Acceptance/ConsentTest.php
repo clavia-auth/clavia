@@ -88,9 +88,16 @@ final class ConsentTest extends AcceptanceTestCase
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $page->getStatusCode());
         $body = (string) $page->getBody();
-        self::assertStringContainsString('Partner Analytics', $body);
-        self::assertStringContainsString(self::TEST_USER_EMAIL, $body);
+        self::assertStringContainsString('<h1>Allow Partner Analytics to access your account?</h1>', $body);
+        self::assertStringContainsString(
+            'You are signed in as <strong>' . self::TEST_USER_EMAIL . '</strong>.',
+            $body,
+        );
+        self::assertStringContainsString('It will be able to', $body);
         self::assertStringContainsString('See your email address', $body);
+        // "Don't allow" first, then "Allow", the primary button, with the focus.
+        self::assertLessThan((int) strpos($body, 'value="allow"'), (int) strpos($body, 'value="deny"'));
+        self::assertStringContainsString('<button type="submit" name="decision" value="allow" autofocus>', $body);
         self::assertStringContainsString('Sign you in and know who you are', $body);
         // No script anywhere on this origin's pages, and the response says so; the
         // decision ends at the application, so its origin may be reached.
@@ -114,9 +121,9 @@ final class ConsentTest extends AcceptanceTestCase
         );
         $body = (string) $this->get('/auth/consent', ['state' => $state])->getBody();
 
-        self::assertStringContainsString('Invoices', $body);
+        // A permission's value beneath its words, with the API it belongs to.
         self::assertStringContainsString('Read your invoices', $body);
-        self::assertStringContainsString('invoices:read', $body);
+        self::assertStringContainsString('<code>invoices:read</code> · Invoices', $body);
     }
 
     public function testAFirstPartyApplicationSkipsWhenTheApiAllowsIt(): void

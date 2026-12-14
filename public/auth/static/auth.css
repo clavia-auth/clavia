@@ -197,6 +197,11 @@ h1 {
 
 .hint.aside + .hint.aside { margin-top: 8px; }
 
+.hint.centred {
+  margin: 0;
+  text-align: center;
+}
+
 label .hint { font-weight: 400; }
 
 .card a:not(.button):not(.provider) {
@@ -216,32 +221,45 @@ label .hint { font-weight: 400; }
 
 /* Notices: an error, and the warning a person reads before they decide. */
 
-.error,
-.warning {
+.error {
   margin: 0 0 16px;
   padding: 12px 14px;
   font-size: 13.5px;
   line-height: 20px;
-  border: 1px solid;
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-line);
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 
-.error {
-  color: var(--danger-ink);
-  background: var(--danger-bg);
-  border-color: var(--danger-line);
-}
+/* The design system's Notice, attention: a sign, a title, then what it says (partial::notice). */
 
-.warning {
+.notice {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+  line-height: 20px;
   color: var(--attention-ink);
   background: var(--attention-bg);
-  border-color: var(--attention-line);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
 
-.warning p { margin: 0; }
+.notice-mark { flex: 0 0 auto; margin-top: 2px; }
 
-.warning p + p { margin-top: 6px; }
+.notice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notice p { margin: 0; }
+
+.notice-title { font-weight: 600; }
 
 /* Fields */
 
@@ -494,23 +512,39 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
 
 .qr svg { display: block; width: 100%; height: auto; }
 
-/* What an application asks for */
+/* What an application asks for: one list under its label, each line its words and, beneath, its value. */
+
+.list-label {
+  margin: 0 0 16px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
 
 .scopes {
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .scopes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.scope-mark {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--ok-ink);
+}
+
+.scope-text {
   display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  min-width: 0;
 }
 
 .scope-description {
@@ -524,6 +558,8 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
+
+.scope-value code { font: inherit; }
 
 /* A factor's state */
 

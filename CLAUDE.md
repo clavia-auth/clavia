@@ -996,7 +996,8 @@ system API, `409`, and by a check): `ReadRequestedAccess` refuses others before 
 (`access_denied`), `UserScope` at every code, refresh and device token (`invalid_grant`, nothing
 spent). `DescribeBranding`, the second-factor and enrolment pages print nothing of an unvetted
 client; the consent screen says nobody checked it, names it as it named itself, names the redirect
-URI's host (or says it runs on this device, for a loopback), and focuses neither button. An RFC 7592
+URI's host (or says it runs on this device, for a loopback), and neither focuses nor makes primary
+either button. An RFC 7592
 update changing `client_name` or the redirect URIs withdraws every consent given to the client
 (`ConsentRepository::withdrawAllFor()`), in its transaction. `clients:purge-unused` also deletes an
 unvetted client never used after `CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME` days (1) and one not
@@ -1021,7 +1022,9 @@ shows `registration.access` and filters `GET /api/v1/clients?registration=open`.
 `POST /oauth2/device/code` validates like an authorization request (`ReadRequestedAccess` is
 shared) and stores the request in Redis: the device code as its digest, the user code as what a
 person types. The person approves at `/auth/device`, where the session must come through a
-connection the application enables, and roles are checked. An approval is a consent on record.
+connection the application enables, and roles are checked. The page (`DevicePages`) takes the code,
+then names the application, the code and the account, warns that anyone holding the code could be
+asking before it lists what the device would get, and names the application again in the answer. An approval is a consent on record.
 Polling follows §3.5: `authorization_pending`; `slow_down` adds five seconds for good;
 `expired_token` for a minute past expiry. The device code is consumed before any token exists.
 User-code guesses are throttled (`UserCodeThrottle`, §5.1).
@@ -1707,7 +1710,8 @@ someone else's or names something deleted gives the same "expired" page.
   own module where it needs one (`public/auth/static/passkeys.js` and `recovery-codes.js`, which puts
   the codes shown once on the clipboard or in a file: no build step, no dependency). A
   handler builds an `HtmlPage` view model; templates print and loop; a repeated block becomes a
-  partial (`layout::page`, `auth::login`, `error::page`, `partial::field`). `PageRenderer` adds
+  partial (`layout::page`, `auth::login`, `error::page`, `partial::field`, `partial::notice` for a warning
+  read before deciding, `partial::scopes` for what a consent or a device asks). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, `Permissions-Policy`, the per-page CSP); `AuthPageResponder` adds
   the CSRF token.
@@ -1721,13 +1725,15 @@ someone else's or names something deleted gives the same "expired" page.
   custom properties: the button's colours, and `--accent-link`, the links' and the "on" status's colour per
   scheme, the accent only where it reaches 4.5:1 on that scheme's card, `AccentColor::linkColor()`, #414),
   each named by a version. A page may name it in its heading
-  (`HtmlPage::$brandedHeading`, the login page's "Sign in to {application}", #409), only when it wears
-  its look, so an unvetted application is never named; its name is then not repeated above. The pages' policy is unchanged: no inline style, no image
+  (`HtmlPage::$brandedHeading`, the login page's "Sign in to {application}", #409, the consent screen's
+  "Allow {application} to access your account?", #412), only when it wears its look and the application
+  has a name, so an unvetted application is never named from its look; its name is then not repeated
+  above. The pages' policy is unchanged: no inline style, no image
   from anywhere else. Operators set them (`accent_color`, `PUT|DELETE /api/v1/clients/{id}/logo`,
   `update:clients`); dynamic registration never does.
 - **Words come from the catalogue** (`translations/*.arb`, docs/design/translated-sign-in-pages.md):
   `$this->t('login.submit')` in a template, `$this->emphasised('key', $values, 'email')` for a sentence
-  with one value in bold, `Message::of('key', $values)` in a page class (an `HtmlPage`'s title, heading,
+  with a value in bold (or several: `…, 'code', 'email')`), `Message::of('key', $values)` in a page class (an `HtmlPage`'s title, heading,
   error, or a variable: they take a `Message`, never text), worded by `PageRenderer` in the page's language
   (`LanguageChoice`: the person's choice, `clavia_language`, set by the footer's switcher, `POST
   /auth/language`, `Path=/` so the pages outside `/auth` follow it; then the held request's `ui_locales`;

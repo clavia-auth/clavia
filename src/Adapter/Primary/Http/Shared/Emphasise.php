@@ -16,12 +16,13 @@ use Laminas\View\Helper\HelperInterface;
 
 /**
  * The templates' `$this->emphasised('check_inbox.reset', ['email' => $email], 'email')`: a whole sentence
- * of the catalogue with one of its values in `<strong>`, so a translator places the value where their
- * language wants it (`{email}`) instead of translating fragments around it.
+ * of the catalogue with one of its values in `<strong>`, or several (`…, 'code', 'email')`), so a translator
+ * places each value where their language wants it (`{email}`) instead of translating fragments around it.
  *
- * The message holds no markup, as every message: the sentence is worded with a random marker for the
- * value, escaped whole, and only then is the marker replaced by the value, escaped, in `<strong>`. What it
- * returns is HTML, safe to print as it is; nothing in a message or a value can add markup.
+ * The message holds no markup, as every message: the sentence is worded with a random marker for each
+ * value emphasised, escaped whole, and only then is each marker replaced by its value, escaped, in
+ * `<strong>`. What it returns is HTML, safe to print as it is; nothing in a message or a value can add
+ * markup.
  */
 final readonly class Emphasise implements HelperInterface
 {
@@ -35,21 +36,21 @@ final readonly class Emphasise implements HelperInterface
      * @param non-empty-string                    $key
      * @param array<non-empty-string, string|int> $values
      * @param non-empty-string                    $emphasised The value shown in bold.
+     * @param non-empty-string                    ...$more    Other values shown in bold.
      */
-    public function __invoke(string $key, array $values, string $emphasised): string
+    public function __invoke(string $key, array $values, string $emphasised, string ...$more): string
     {
-        $marker = 'EMPHASIS' . bin2hex(random_bytes(8));
-        $text = $this->messages->text(
-            $this->language->current(),
-            $key,
-            [...$values, $emphasised => $marker],
-        );
+        $markers = [];
+        $strong = [];
+        foreach ([$emphasised, ...$more] as $name) {
+            $marker = 'EMPHASIS' . bin2hex(random_bytes(8));
+            $markers[$name] = $marker;
+            $strong[$marker] = '<strong>' . self::escape((string) ($values[$name] ?? '')) . '</strong>';
+        }
+        $text = $this->messages->text($this->language->current(), $key, [...$values, ...$markers]);
 
-        return str_replace(
-            $marker,
-            '<strong>' . self::escape((string) ($values[$emphasised] ?? '')) . '</strong>',
-            self::escape($text),
-        );
+        // strtr() replaces each marker once, in one pass: a value can never be read as another's marker.
+        return strtr(self::escape($text), $strong);
     }
 
     /** As laminas-view's `escapeHtml()`: quotes too, invalid UTF-8 replaced, never passed through. */

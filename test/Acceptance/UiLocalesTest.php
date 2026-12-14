@@ -154,7 +154,7 @@ final class UiLocalesTest extends AcceptanceTestCase
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $screen->getStatusCode());
         self::assertSame('fr', $screen->getHeaderLine('Content-Language'));
-        self::assertStringContainsString("Autoriser l'accès ?", html_entity_decode((string) $screen->getBody()));
+        self::assertStringContainsString('à accéder à votre compte ?', html_entity_decode((string) $screen->getBody()));
     }
 
     /** @param array<string, string|null> $overrides */

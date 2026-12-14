@@ -17,11 +17,14 @@ namespace Clavia\Application\OAuth2\Device;
 final readonly class DeviceDecided
 {
     /**
-     * @param bool $approved False for a refusal — the person's, or the server's on their behalf.
-     * @param bool $noPermission The person allowed it, but holds nothing on the API it is for, so
-     *                           it was refused all the same.
+     * @param string $clientName   The application the device runs, as the review named it: its name, or
+     *                             its id when it has none.
+     * @param bool   $approved     False for a refusal — the person's, or the server's on their behalf.
+     * @param bool   $noPermission The person allowed it, but holds nothing on the API it is for, so
+     *                             it was refused all the same.
      */
     public function __construct(
+        public string $clientName,
         public bool $approved,
         public bool $noPermission = false,
     ) {
