@@ -144,6 +144,10 @@
       }
     }
   },
+  "account.password_hint_breached": "Passwords found in known data breaches are refused.",
+  "@account.password_hint_breached": {
+    "description": "Added after account.password_hint, under a new password field, when the server checks new passwords against Have I Been Pwned's Pwned Passwords (CLAVIA_BREACHED_PASSWORD_CHECK)."
+  },
   "account.sign_up.title": "Create an account",
   "account.sign_up.subtitle": "Then continue to the application that sent you here.",
   "account.sign_up.subtitle_verify": "We send a link to confirm your address before you sign in.",

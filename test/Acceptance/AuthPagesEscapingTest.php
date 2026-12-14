@@ -149,13 +149,17 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
                 self::HOSTILE,
                 [],
                 true,
+                false,
                 self::HOSTILE,
                 self::message(),
                 StatusCodeInterface::STATUS_BAD_REQUEST,
             ),
         ];
         yield 'the sign-up form of a pool that signs in at once: state and address' => [
-            AccountPages::signUp(self::HOSTILE, [], false, self::HOSTILE),
+            AccountPages::signUp(self::HOSTILE, [], false, false, self::HOSTILE),
+        ];
+        yield 'the sign-up form saying breached passwords are refused: state and address' => [
+            AccountPages::signUp(self::HOSTILE, [], false, true, self::HOSTILE),
         ];
         yield 'check your inbox: address and handle' => [
             AccountPages::checkInbox(self::HOSTILE, 'sign-up', self::HOSTILE),
@@ -193,9 +197,13 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
             AccountPages::resetForm(
                 self::HOSTILE,
                 self::HOSTILE,
+                false,
                 self::message(),
                 StatusCodeInterface::STATUS_BAD_REQUEST,
             ),
+        ];
+        yield 'the reset form saying breached passwords are refused: address and token' => [
+            AccountPages::resetForm(self::HOSTILE, self::HOSTILE, true),
         ];
         yield 'the changed password: address and handle' => [
             AccountPages::passwordChanged(self::HOSTILE, self::HOSTILE),

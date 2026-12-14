@@ -16,6 +16,7 @@ use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
 use Clavia\Adapter\Primary\Http\Auth\SignUpHandler;
 use Clavia\Application\Authentication\Account\DescribeSignUpPage;
 use Clavia\Application\Authentication\Account\SignUp;
+use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
 final class SignUpHandlerFactory
@@ -31,6 +32,9 @@ final class SignUpHandlerFactory
         /** @var AuthCookies $cookies */
         $cookies = $container->get(AuthCookies::class);
 
-        return new SignUpHandler($describe, $signUp, $responder, $cookies);
+        /** @var Settings $settings */
+        $settings = $container->get(Settings::class);
+
+        return new SignUpHandler($describe, $signUp, $responder, $cookies, $settings->breachedPasswordCheck);
     }
 }

@@ -39,11 +39,15 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class SignUpHandler implements RequestHandlerInterface
 {
+    /**
+     * @param bool $breachedPasswordsRefused `CLAVIA_BREACHED_PASSWORD_CHECK`, which the password's hint states.
+     */
     public function __construct(
         private DescribeSignUpPage $describe,
         private SignUp $signUp,
         private AuthPageResponder $responder,
         private AuthCookies $cookies,
+        private bool $breachedPasswordsRefused,
     ) {
     }
 
@@ -130,6 +134,7 @@ final readonly class SignUpHandler implements RequestHandlerInterface
                     $loginState,
                     [],
                     false,
+                    $this->breachedPasswordsRefused,
                     $filled,
                     Message::of(AccountPages::SIGN_UP_UNAVAILABLE),
                     StatusCodeInterface::STATUS_NOT_FOUND,
@@ -143,6 +148,7 @@ final readonly class SignUpHandler implements RequestHandlerInterface
                 $loginState,
                 $page->formOrigins,
                 $page->requiresVerification,
+                $this->breachedPasswordsRefused,
                 $filled,
                 $error,
                 $status,

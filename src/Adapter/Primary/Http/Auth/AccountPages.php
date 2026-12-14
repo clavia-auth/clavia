@@ -51,11 +51,14 @@ final class AccountPages
 
     /**
      * @param list<string> $formOrigins
+     * @param bool         $breachedPasswordsRefused Whether the hint says breached passwords are refused
+     *                                               (`CLAVIA_BREACHED_PASSWORD_CHECK`).
      */
     public static function signUp(
         ?string $loginState,
         array $formOrigins,
         bool $requiresVerification,
+        bool $breachedPasswordsRefused,
         string $email = '',
         ?Message $error = null,
         int $status = StatusCodeInterface::STATUS_OK,
@@ -70,6 +73,7 @@ final class AccountPages
                 'email' => $email,
                 'requiresVerification' => $requiresVerification,
                 'passwordMinLength' => PasswordPolicy::MIN_LENGTH,
+                'breachedPasswordsRefused' => $breachedPasswordsRefused,
                 'loginHref' => self::withState('/auth/login', $loginState),
             ],
             error: $error,
@@ -210,10 +214,16 @@ final class AccountPages
         );
     }
 
-    /** The new-password form a reset link opens on. */
+    /**
+     * The new-password form a reset link opens on.
+     *
+     * @param bool $breachedPasswordsRefused Whether the hint says breached passwords are refused
+     *                                       (`CLAVIA_BREACHED_PASSWORD_CHECK`).
+     */
     public static function resetForm(
         string $email,
         #[\SensitiveParameter] string $token,
+        bool $breachedPasswordsRefused,
         ?Message $error = null,
         int $status = StatusCodeInterface::STATUS_OK,
     ): HtmlPage {
@@ -228,6 +238,7 @@ final class AccountPages
                 'token' => $token,
                 'loginHref' => '/auth/login',
                 'passwordMinLength' => PasswordPolicy::MIN_LENGTH,
+                'breachedPasswordsRefused' => $breachedPasswordsRefused,
             ],
             error: $error,
             status: $status,
