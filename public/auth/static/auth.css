@@ -28,7 +28,6 @@
   --ok-ink: light-dark(#14432f, #8fd9b3);
   --attention-bg: light-dark(#fbf3df, #3a3018);
   --attention-ink: light-dark(#6b4e0a, #e9c46a);
-  --attention-line: light-dark(#ecd7a1, #5c4a1e);
   /* The danger fill is the same red in both schemes, with white text (6.6:1). */
   --danger: #b42318;
   --danger-hover: #971d14;
