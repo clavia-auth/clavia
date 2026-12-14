@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Shared;
 
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
+use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
 use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Domain\Shared\Language;
 use Clavia\Domain\Shared\Languages;
@@ -50,6 +51,7 @@ final readonly class LanguageChoice
         $asked = $this->held === null ? [] : ($this->held)(
             RequestParameterReader::queryAndForm($request)->get('state'),
             RequestCookies::first($request, AuthCookies::MFA_CHALLENGE),
+            PasswordlessPages::heldChallenge($request),
         )->uiLocales->tags;
         foreach ([...$asked, ...self::ranges($request->getHeaderLine('Accept-Language'))] as $range) {
             $language = $this->languages->lookup($range);

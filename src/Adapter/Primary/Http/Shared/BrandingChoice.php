@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Shared;
 
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
+use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
 use Clavia\Application\Authentication\Branding\Branding;
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Application\Authentication\HeldRequests;
@@ -46,6 +47,7 @@ final readonly class BrandingChoice
         $held = ($this->held)(
             RequestParameterReader::queryAndForm($request)->get('state'),
             RequestCookies::first($request, AuthCookies::MFA_CHALLENGE),
+            PasswordlessPages::heldChallenge($request),
         );
         if ($held->clientId === null) {
             return null;

@@ -13,9 +13,13 @@ namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Adapter\Primary\Http\Shared\HtmlPage;
 use Clavia\Adapter\Primary\Http\Shared\Message;
+use Clavia\Adapter\Primary\Http\Shared\RequestCookies;
+use Clavia\Adapter\Primary\Http\Shared\RequestParameterReader;
 use Clavia\Application\Authentication\Passwordless\PasswordlessFailure;
 use Clavia\Application\Authentication\Passwordless\PasswordlessPrompt;
+use Clavia\Application\Authentication\Passwordless\SignInMail;
 use Fig\Http\Message\StatusCodeInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * The pages of a passwordless sign-in: where the code is typed, and the link's three
@@ -25,6 +29,9 @@ use Fig\Http\Message\StatusCodeInterface;
 final class PasswordlessPages
 {
     public const string CODE_PATH = '/auth/passwordless/code';
+
+    /** Where a sign-in link lands (the address the mail carries). */
+    public const string VERIFY_PATH = SignInMail::LINK_PATH;
 
     public const string INVALID_CODE = 'passwordless.error.invalid_code';
 
@@ -174,6 +181,20 @@ final class PasswordlessPages
 
     public static function linkAddress(#[\SensitiveParameter] string $token): string
     {
-        return '/auth/passwordless/verify?' . http_build_query(['token' => $token], '', '&', PHP_QUERY_RFC3986);
+        return self::VERIFY_PATH . '?' . http_build_query(['token' => $token], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * The passwordless challenge a page serves, for its look and its language (#438): the code page's
+     * cookie, or the token of the link the page opens on. Only on those two pages: the cookie's path is all
+     * of `/auth`, and a challenge left behind must not dress another page in its application's look.
+     */
+    public static function heldChallenge(ServerRequestInterface $request): ?string
+    {
+        return match ($request->getUri()->getPath()) {
+            self::CODE_PATH => RequestCookies::first($request, AuthCookies::PASSWORDLESS),
+            self::VERIFY_PATH => RequestParameterReader::queryAndForm($request)->get('token'),
+            default => null,
+        };
     }
 }

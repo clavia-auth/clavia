@@ -1735,7 +1735,9 @@ someone else's or names something deleted gives the same "expired" page.
   theme toggle is a POST setting a cookie. Static files are named with a digest of their content
   (`StaticAssets`, `auth.css?v=…`), so new markup never meets a stylesheet cached before it.
 - **Branding per application** (#25): a page serving an authorization request wears its application's
-  look, found as its language is (`HeldRequests`, then `BrandingChoice`): its name above the heading,
+  look, found as its language is (`HeldRequests`, then `BrandingChoice`; on the passwordless code page and the
+  page a link opens on, the challenge's own application and login state, `PasswordlessPages::heldChallenge()`,
+  #438): its name above the heading,
   its logo for this server's, and its colour, through two files of the sign-in origin,
   `GET /auth/branding/{client_id}/logo` (`nosniff`, a policy allowing nothing) and `…/style.css` (four
   custom properties: the button's colours, and `--accent-link`, the links' and the "on" status's colour per

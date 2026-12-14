@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\MfaChallengeStore;
+use Clavia\Application\Port\PasswordlessChallengeStore;
 use Psr\Container\ContainerInterface;
 
 final class HeldRequestsFactory
@@ -27,7 +28,9 @@ final class HeldRequestsFactory
         $consentStates = $container->get(ConsentStateStore::class);
         /** @var MfaChallengeStore $challenges */
         $challenges = $container->get(MfaChallengeStore::class);
+        /** @var PasswordlessChallengeStore $passwordless */
+        $passwordless = $container->get(PasswordlessChallengeStore::class);
 
-        return new HeldRequests($loginStates, $consentStates, $challenges);
+        return new HeldRequests($loginStates, $consentStates, $challenges, $passwordless);
     }
 }

@@ -14,6 +14,8 @@ namespace ClaviaTest\Unit\Adapter\Primary\Http\Shared;
 use Clavia\Adapter\Primary\Http\Shared\LanguageChoice;
 use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\PasswordlessChallenge;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\OAuth2\UiLocales;
 use Clavia\Domain\Shared\Language;
 use Clavia\Domain\Shared\Languages;
@@ -21,6 +23,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryConsentStateStore;
 use ClaviaTest\Support\Fake\InMemoryLoginStateStore;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
+use ClaviaTest\Support\Fake\InMemoryPasswordlessChallengeStore;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +71,12 @@ final class LanguageChoiceTest extends TestCase
         $loginStates->put('unasked', new LoginState('/oauth2/authorize'));
         $choice = new LanguageChoice(
             Languages::of([Language::fromString('en'), Language::fromString('fr')], Language::fromString('en')),
-            new HeldRequests($loginStates, new InMemoryConsentStateStore($clock), $challenges),
+            new HeldRequests(
+                $loginStates,
+                new InMemoryConsentStateStore($clock),
+                $challenges,
+                new InMemoryPasswordlessChallengeStore($clock),
+            ),
         );
         $english = ['Accept-Language' => 'en'];
 
@@ -89,6 +97,7 @@ final class LanguageChoiceTest extends TestCase
                 $loginStates,
                 new InMemoryConsentStateStore($clock),
                 new InMemoryMfaChallengeStore($clock),
+                new InMemoryPasswordlessChallengeStore($clock),
             ),
         );
         $request = static fn (string $cookie): ServerRequest => new ServerRequest(
@@ -98,5 +107,43 @@ final class LanguageChoiceTest extends TestCase
 
         self::assertSame('en', $choice($request('clavia_language=en'))->tag);
         self::assertSame('fr', $choice($request('clavia_language=de'))->tag, 'Not offered: the request decides.');
+    }
+
+    /**
+     * #438: the code page and the page a link opens on take the languages of the request the sign-in was
+     * started from, through the passwordless challenge; no other page does, whatever cookie is left behind.
+     */
+    public function testAPasswordlessChallengeCarriesItsRequestsLanguagesToItsOwnPagesAlone(): void
+    {
+        $clock = new FrozenClock();
+        $loginStates = new InMemoryLoginStateStore($clock);
+        $loginStates->put('held', new LoginState('/oauth2/authorize', null, UiLocales::fromString('fr')));
+        $passwordless = new InMemoryPasswordlessChallengeStore($clock);
+        $client = ClientId::fromString('acme-reports');
+        $passwordless->open('link-token', PasswordlessChallenge::forLink('ada@example.com', '/', $client, 'held'), 900);
+        $passwordless->open('no-state', PasswordlessChallenge::forLink('ada@example.com', '/', $client, null), 900);
+        $choice = new LanguageChoice(
+            Languages::of([Language::fromString('en'), Language::fromString('fr')], Language::fromString('en')),
+            new HeldRequests(
+                $loginStates,
+                new InMemoryConsentStateStore($clock),
+                new InMemoryMfaChallengeStore($clock),
+                $passwordless,
+            ),
+        );
+        $english = ['Accept-Language' => 'en'];
+        /** @param array<non-empty-string, string> $headers */
+        $page = static fn (string $uri, array $headers = []): ServerRequest => new ServerRequest(
+            uri: $uri,
+            headers: $headers + $english,
+        );
+
+        self::assertSame('fr', $choice($page('/auth/passwordless/verify?token=link-token'))->tag);
+        $cookie = ['Cookie' => 'clavia_passwordless=link-token'];
+        self::assertSame('fr', $choice($page('/auth/passwordless/code', $cookie))->tag);
+        // Started from no request, or not this challenge's page: the browser decides.
+        self::assertSame('en', $choice($page('/auth/passwordless/verify?token=no-state'))->tag);
+        self::assertSame('en', $choice($page('/auth/passwordless/verify?token=unknown'))->tag);
+        self::assertSame('en', $choice($page('/auth/passkeys', $cookie))->tag);
     }
 }
