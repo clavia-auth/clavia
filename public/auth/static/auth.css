@@ -3,9 +3,10 @@
  *
  * Light and dark come from `color-scheme`: every colour below is a `light-dark()` pair, and
  * `data-theme` on <html> (the theme toggle's cookie) forces one scheme. The names are the design
- * system's, but for the three an application's branding overrides
+ * system's, but for the four an application's branding overrides
  * (`/auth/branding/{client}/style.css`): `--accent`, `--accent-hover` and `--accent-text` paint
- * the primary button, the links and the "on" status, and nothing else reads `--action`.
+ * the primary button, and `--accent-link` the links and the "on" status, and nothing else reads
+ * `--action`.
  *
  * System fonts only: the pages load nothing from another origin.
  */
@@ -41,6 +42,9 @@
   --accent: light-dark(#2d6a4f, #52b788);
   --accent-hover: light-dark(#245741, #6cc79b);
   --accent-text: light-dark(#ffffff, #0d1411);
+  /* The accent as text on the card. An application's is worked out per scheme (AccentColor::linkColor()):
+     its colour where it reaches 4.5:1 on that scheme's card, the design's link colour where it does not. */
+  --accent-link: var(--accent);
 
   --shadow-control: 0 1px 2px light-dark(rgba(15, 26, 21, .12), rgba(0, 0, 0, .4));
   --shadow-emphasis: 0 6px 20px light-dark(rgba(45, 106, 79, .12), rgba(0, 0, 0, .35));
@@ -57,8 +61,9 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
 
-/* An application's colour drives the links too; without one, links take the design's link colour. */
-:root:has(link[href^="/auth/branding/"]) { --link: var(--accent); }
+/* An application's colour drives the links too, where it reads as text; without one, links take the
+   design's link colour. */
+:root:has(link[href^="/auth/branding/"]) { --link: var(--accent-link); }
 
 * { box-sizing: border-box; }
 
@@ -541,7 +546,7 @@ form[data-webauthn-get]:has([data-webauthn-start]:not([hidden])) { margin-bottom
   background: currentColor;
 }
 
-.status-on { color: var(--accent); }
+.status-on { color: var(--accent-link); }
 .status-off { color: var(--ink-muted); }
 
 /* Passkeys, one item each */

@@ -20,11 +20,16 @@ use Clavia\Domain\Shared\InvalidValue;
  *
  * The text drawn on it is worked out, not chosen: white or the pages' dark ink, whichever contrasts
  * more (WCAG 2.2, relative luminance and contrast ratio), so a pale brand colour never carries white text.
+ * So is the colour of the links drawn on the card, per scheme: the accent where it reads as text there, the
+ * pages' own link colour where it does not, so a dark brand colour never makes dark links on a dark card.
  */
 final readonly class AccentColor
 {
     public const string DARK_TEXT = '#12211a';
     public const string LIGHT_TEXT = '#ffffff';
+
+    /** WCAG 2.2 AA's contrast for text of a normal size (success criterion 1.4.3). */
+    public const float TEXT_CONTRAST = 4.5;
 
     /** @param non-empty-string $hex */
     private function __construct(public string $hex)
@@ -47,16 +52,35 @@ final readonly class AccentColor
     /** White or the dark ink, whichever reads better on this colour. */
     public function textColor(): string
     {
-        $luminance = self::luminance($this->hex);
-        $onWhite = 1.05 / ($luminance + 0.05);
-        $onDark = ($luminance + 0.05) / (self::luminance(self::DARK_TEXT) + 0.05);
+        return self::contrast($this->hex, self::LIGHT_TEXT) >= self::contrast($this->hex, self::DARK_TEXT)
+            ? self::LIGHT_TEXT
+            : self::DARK_TEXT;
+    }
 
-        return $onWhite >= $onDark ? self::LIGHT_TEXT : self::DARK_TEXT;
+    /**
+     * The colour of a link, or of the "on" status, on the card in the scheme given: this colour where it
+     * reaches 4.5:1 against the card, the pages' own link colour otherwise. Worked out for each scheme on
+     * its own, since a colour that reads on a white card can vanish on a dark one, and the reverse: no colour
+     * reaches 4.5:1 on both cards (it would need a relative luminance of at most 0.18 for the white one and
+     * at least 0.22 for the dark one), so one scheme at least always takes the pages' own link colour.
+     */
+    public function linkColor(ColorScheme $scheme): string
+    {
+        return self::contrast($this->hex, $scheme->card()) >= self::TEXT_CONTRAST ? $this->hex : $scheme->link();
     }
 
     public function equals(self $other): bool
     {
         return $this->hex === $other->hex;
+    }
+
+    /** WCAG 2.2's contrast ratio of two sRGB colours, from 1 to 21, whichever is lighter. */
+    private static function contrast(string $one, string $other): float
+    {
+        $lighter = max(self::luminance($one), self::luminance($other));
+        $darker = min(self::luminance($one), self::luminance($other));
+
+        return ($lighter + 0.05) / ($darker + 0.05);
     }
 
     /** WCAG 2.2's relative luminance of an sRGB colour. */

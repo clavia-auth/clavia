@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ColorScheme;
 use Clavia\Domain\Shared\InvalidValue;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response;
@@ -28,8 +29,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * style). Public, like a client id: they show what any sign-in page of the application shows.
  *
  * The logo goes out with the media type its content was recognised as, `nosniff`, and a policy of its own
- * that allows nothing, so it is only ever an image. The stylesheet is three custom properties built from
- * a colour already checked to be six hexadecimal digits. Anything unknown is a bare `404`.
+ * that allows nothing, so it is only ever an image. The stylesheet is four custom properties built from
+ * a colour already checked to be six hexadecimal digits: the button's colours, and the links' colour per
+ * scheme (`light-dark()`, #414), which is the accent only where it reads as text on that scheme's card.
+ * Anything unknown is a bare `404`.
  */
 final readonly class BrandingHandler implements RequestHandlerInterface
 {
@@ -81,9 +84,11 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         }
         $css = sprintf(
             ":root {\n  --accent: %1\$s;\n  --accent-hover: color-mix(in srgb, %1\$s 85%%, #000);\n"
-            . "  --accent-text: %2\$s;\n}\n",
+            . "  --accent-text: %2\$s;\n  --accent-link: light-dark(%3\$s, %4\$s);\n}\n",
             $color->hex,
             $color->textColor(),
+            $color->linkColor(ColorScheme::Light),
+            $color->linkColor(ColorScheme::Dark),
         );
 
         return new TextResponse($css, StatusCodeInterface::STATUS_OK, self::HEADERS + [

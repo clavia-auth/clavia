@@ -11,6 +11,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **The deploy kits default to dashboard 0.14.2**, which shows when an account's password was set, and how an account
   outside a password pool signs in: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 
+### Fixed
+
+- **An application's accent colour no longer makes unreadable links** on its sign-in pages. The links and the "on"
+  status took the accent as it was, whatever the scheme, so a dark brand colour gave dark links on the dark card
+  (`#1f2a44`: 1.2:1) and a pale one pale links on the white card (`#ffd166`: 1.4:1). They now take the accent only
+  in the scheme where it reaches WCAG's 4.5:1 against the card, and the pages' own link colour in the other. The
+  buttons keep the accent. No colour reaches 4.5:1 on both cards, so one scheme always shows the pages' link colour.
+
 ## [0.14.0] - 2026-12-14
 
 **When a password was set, and a sign-in page with one address field.** The Management API says when each
