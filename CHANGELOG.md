@@ -8,8 +8,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
-- **The deploy kits default to dashboard 0.14.1**, which shows when an account's password was set: the Compose kit
-  (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
+- **The deploy kits default to dashboard 0.14.2**, which shows when an account's password was set, and how an account
+  outside a password pool signs in: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 
 ## [0.14.0] - 2026-12-14
 
