@@ -1775,7 +1775,9 @@ someone else's or names something deleted gives the same "expired" page.
   as the log has it. Endpoints whose format a
   specification fixes (token, introspection, revocation, userinfo) always answer JSON.
 - **The QR code** for TOTP enrolment is drawn by the HTTP adapter (`QrCodeSvg`), sanitised for the
-  page's CSP; the provisioning URI never appears in the markup.
+  page's CSP; the provisioning URI never appears in the markup. It is dark on light in every colour scheme, on a
+  ground and quiet zone of its own, and hidden from assistive technology: the page names it, from the catalogue
+  (`mfa.set_up.qr_label`, #434).
 
 ### Outbound HTTP
 

@@ -129,12 +129,41 @@ final class MfaTest extends AcceptanceTestCase
 
         self::assertStringNotContainsString('<script', strtolower($body));
         self::assertStringContainsString('<svg', $body);
-        self::assertStringContainsString('fill="currentColor"', $body);
         self::assertStringNotContainsString('style=', $body);
+        // Dark on light whatever the scheme, named for assistive technology by the page (#434).
+        self::assertStringContainsString('fill="#000000"', $body);
+        self::assertSame('QR code to scan with your authenticator app', self::qrLabel($body));
         // The provisioning URI, issuer and account included, travels in the QR code only.
         self::assertStringNotContainsString('otpauth', $body);
         self::assertStringContainsString("default-src 'none'", $setUp->getHeaderLine('Content-Security-Policy'));
         self::assertSame('no-store', $setUp->getHeaderLine('Cache-Control'));
+    }
+
+    public function testTheQrCodeIsNamedInThePagesLanguage(): void
+    {
+        $this->user();
+        $this->submitLogin();
+        $settings = $this->get('/auth/mfa/enroll');
+
+        $setUp = $this->post(
+            '/auth/mfa/enroll',
+            ['csrf_token' => self::csrfTokenFrom($settings)],
+            headers: ['Accept-Language' => 'fr'],
+        );
+
+        self::assertSame('fr', $setUp->getHeaderLine('Content-Language'));
+        self::assertSame(
+            "QR code à scanner avec votre application d'authentification",
+            self::qrLabel((string) $setUp->getBody()),
+        );
+    }
+
+    /** What the element around the QR code names it, as assistive technology reads it. */
+    private static function qrLabel(string $body): string
+    {
+        self::assertSame(1, preg_match('/<div class="qr" role="img" aria-label="([^"]*)">/D', $body, $match));
+
+        return html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     public function testWithoutAnEncryptionKeyTheSetUpSaysSoAndStoresNothing(): void
