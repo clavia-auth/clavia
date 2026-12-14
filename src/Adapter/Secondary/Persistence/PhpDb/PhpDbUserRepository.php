@@ -28,7 +28,8 @@ use Throwable;
 final readonly class PhpDbUserRepository implements UserRepository
 {
     private const string COLUMNS = 'id, connection, email, password_hash, email_verified, is_active, name, '
-        . 'given_name, family_name, nickname, picture, locale, created_at, updated_at, app_metadata';
+        . 'given_name, family_name, nickname, picture, locale, created_at, updated_at, app_metadata, '
+        . 'password_changed_at';
 
     public function __construct(private Database $database)
     {
@@ -142,15 +143,17 @@ final readonly class PhpDbUserRepository implements UserRepository
 
     private function write(User $user): void
     {
+        $passwordChangedAt = $user->passwordChangedAt();
         $this->database->execute(
             <<<'SQL'
                 INSERT INTO users (
                     id, connection, email, password_hash, email_verified, is_active, name, given_name,
-                    family_name, nickname, picture, locale, created_at, updated_at, app_metadata
+                    family_name, nickname, picture, locale, created_at, updated_at, app_metadata,
+                    password_changed_at
                 ) VALUES (
                     :id, :connection, :email, :password_hash, :email_verified, :is_active, :name, :given_name,
                     :family_name, :nickname, :picture, :locale, :created_at, :updated_at,
-                    CAST(:app_metadata AS jsonb)
+                    CAST(:app_metadata AS jsonb), :password_changed_at
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     email = EXCLUDED.email,
@@ -164,7 +167,8 @@ final readonly class PhpDbUserRepository implements UserRepository
                     picture = EXCLUDED.picture,
                     locale = EXCLUDED.locale,
                     updated_at = EXCLUDED.updated_at,
-                    app_metadata = EXCLUDED.app_metadata
+                    app_metadata = EXCLUDED.app_metadata,
+                    password_changed_at = EXCLUDED.password_changed_at
                 SQL,
             [
                 'id' => $user->id->value,
@@ -182,6 +186,7 @@ final readonly class PhpDbUserRepository implements UserRepository
                 'created_at' => Timestamp::toDatabase($user->createdAt),
                 'updated_at' => Timestamp::toDatabase($user->updatedAt()),
                 'app_metadata' => $user->appMetadata()->toJson(),
+                'password_changed_at' => $passwordChangedAt === null ? null : Timestamp::toDatabase($passwordChangedAt),
             ],
         );
     }
@@ -196,7 +201,7 @@ final readonly class PhpDbUserRepository implements UserRepository
          *            email_verified: bool,
          *            is_active: bool, name: string|null, given_name: string|null, family_name: string|null,
          *            nickname: string|null, picture: string|null, locale: string|null, created_at: string,
-         *            updated_at: string, app_metadata: string} $row
+         *            updated_at: string, app_metadata: string, password_changed_at: string|null} $row
          */
         return User::reconstitute(
             UserId::fromString($row['id']),
@@ -217,6 +222,7 @@ final readonly class PhpDbUserRepository implements UserRepository
             ConnectionName::fromString($row['connection']),
             // PostgreSQL's jsonb text, read through the same rules it was written under.
             AppMetadata::fromJson($row['app_metadata']),
+            $row['password_changed_at'] === null ? null : Timestamp::fromDatabase($row['password_changed_at']),
         );
     }
 }

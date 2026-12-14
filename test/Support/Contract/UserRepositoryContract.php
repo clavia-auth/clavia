@@ -142,6 +142,29 @@ trait UserRepositoryContract
         $this->users()->save($user);
 
         self::assertNull($this->users()->find($user->id)?->passwordHash());
+        self::assertNull($this->users()->find($user->id)?->passwordChangedAt());
+    }
+
+    #[Test]
+    public function whenThePasswordWasSetIsStoredAndForgottenWithIt(): void
+    {
+        $user = $this->aUser('jane@example.com');
+        $this->users()->save($user);
+        self::assertEquals(
+            new DateTimeImmutable('2026-01-15T10:00:00.123456Z'),
+            $this->users()->find($user->id)?->passwordChangedAt(),
+        );
+
+        $user->changePassword('$changed$', new DateTimeImmutable('2026-03-01T12:00:00.654321Z'));
+        $this->users()->save($user);
+        self::assertEquals(
+            new DateTimeImmutable('2026-03-01T12:00:00.654321Z'),
+            $this->users()->find($user->id)?->passwordChangedAt(),
+        );
+
+        $user->removePassword(new DateTimeImmutable('2026-04-01T12:00:00Z'));
+        $this->users()->save($user);
+        self::assertNull($this->users()->find($user->id)?->passwordChangedAt());
     }
 
     #[Test]

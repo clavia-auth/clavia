@@ -31,7 +31,8 @@ use DateTimeZone;
  *
  * **Never a password hash**, nor anything of a second factor, a passkey, a linked identity or a
  * session: an export is a copy of the directory, not of anybody's means of signing in. An account
- * moved by an export chooses its password again (a reset link) where it lands.
+ * moved by an export chooses its password again (a reset link) where it lands, so when its password
+ * was set here (`password_changed_at`) is left out too: it would describe a password the copy lacks.
  *
  * The accounts are read a page at a time by id ({@see UserRepository::inConnection()}): one made or
  * deleted meanwhile is in it or not, and no account is written twice.

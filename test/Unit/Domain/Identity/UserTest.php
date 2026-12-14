@@ -18,6 +18,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\InvalidValue;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -176,6 +177,71 @@ final class UserTest extends TestCase
 
         self::assertSame('$2y$12$hash', $user->passwordHash());
         self::assertEquals(new DateTimeImmutable('2026-01-02T00:00:00Z'), $user->updatedAt());
+        self::assertEquals(new DateTimeImmutable('2026-01-02T00:00:00Z'), $user->passwordChangedAt());
+    }
+
+    public function testAPasswordGivenAtCreationIsSetThen(): void
+    {
+        $now = new DateTimeImmutable('2026-01-15T10:00:00Z');
+
+        self::assertSame($now, User::register($this->id(), 'ada@example.com', '$hash$', $now)->passwordChangedAt());
+        self::assertNull(User::register($this->id(), 'sso@example.com', null, $now)->passwordChangedAt());
+        self::assertNull(User::register($this->id(), 'sso@example.com', '', $now)->passwordChangedAt());
+        self::assertNull(
+            User::registerFromProvider($this->id(), 'ada@example.com', ConnectionName::defaultPool(), $now)
+                ->passwordChangedAt(),
+        );
+    }
+
+    public function testHashingTheSamePasswordAgainKeepsWhenItWasSet(): void
+    {
+        $set = new DateTimeImmutable('2026-01-01T00:00:00Z');
+        $user = User::register($this->id(), 'ada@example.com', '$old$', $set);
+
+        $user->rehashPassword('$new$', new DateTimeImmutable('2026-06-01T00:00:00Z'));
+
+        self::assertSame('$new$', $user->passwordHash());
+        self::assertSame($set, $user->passwordChangedAt());
+    }
+
+    public function testThereIsNoPasswordToHashAgainWithoutOne(): void
+    {
+        $user = User::register($this->id(), 'sso@example.com', null, new DateTimeImmutable('2026-01-01T00:00:00Z'));
+
+        $this->expectException(LogicException::class);
+        $user->rehashPassword('$new$', new DateTimeImmutable('2026-06-01T00:00:00Z'));
+    }
+
+    public function testRemovingThePasswordForgetsWhenItWasSet(): void
+    {
+        $user = User::register($this->id(), 'ada@example.com', '$hash$', new DateTimeImmutable('2026-01-01T00:00:00Z'));
+
+        $user->removePassword(new DateTimeImmutable('2026-02-01T00:00:00Z'));
+
+        self::assertNull($user->passwordHash());
+        self::assertNull($user->passwordChangedAt());
+    }
+
+    public function testWhenThePasswordWasSetIsReadBackOnlyBesideAPassword(): void
+    {
+        $at = new DateTimeImmutable('2026-01-02T00:00:00Z');
+        $rebuild = fn (?string $hash, ?DateTimeImmutable $changedAt): User => User::reconstitute(
+            $this->id(),
+            'ada@example.com',
+            $hash,
+            true,
+            true,
+            Profile::empty(),
+            $at,
+            $at,
+            ConnectionName::defaultPool(),
+            null,
+            $changedAt,
+        );
+
+        self::assertSame($at, $rebuild('$hash$', $at)->passwordChangedAt());
+        self::assertNull($rebuild('$hash$', null)->passwordChangedAt());
+        self::assertNull($rebuild(null, $at)->passwordChangedAt());
     }
 
     private function id(): UserId

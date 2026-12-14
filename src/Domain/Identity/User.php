@@ -43,6 +43,7 @@ final class User
         private DateTimeImmutable $updatedAt,
         public readonly ConnectionName $connection,
         private AppMetadata $appMetadata,
+        private ?DateTimeImmutable $passwordChangedAt,
     ) {
     }
 
@@ -63,10 +64,12 @@ final class User
         DateTimeImmutable $now,
         ?ConnectionName $pool = null,
     ): self {
+        $passwordHash = $passwordHash === null || $passwordHash === '' ? null : $passwordHash;
+
         return new self(
             $id,
             self::email($email),
-            $passwordHash === null || $passwordHash === '' ? null : $passwordHash,
+            $passwordHash,
             false,
             true,
             Profile::empty(),
@@ -74,6 +77,7 @@ final class User
             $now,
             $pool ?? ConnectionName::defaultPool(),
             AppMetadata::empty(),
+            $passwordHash === null ? null : $now,
         );
     }
 
@@ -103,6 +107,7 @@ final class User
             $now,
             $connection,
             AppMetadata::empty(),
+            null,
         );
     }
 
@@ -134,6 +139,7 @@ final class User
             $now,
             $connection,
             AppMetadata::empty(),
+            null,
         );
     }
 
@@ -162,11 +168,16 @@ final class User
             $now,
             $connection,
             AppMetadata::empty(),
+            null,
         );
     }
 
     /**
      * Rebuild an account from storage.
+     *
+     * @param DateTimeImmutable|null $passwordChangedAt When the password was last set; null when that is not
+     *                                                  known (an account from before it was kept), and always
+     *                                                  null without a password.
      *
      * @throws InvalidValue
      */
@@ -181,11 +192,14 @@ final class User
         DateTimeImmutable $updatedAt,
         ConnectionName $connection,
         ?AppMetadata $appMetadata = null,
+        ?DateTimeImmutable $passwordChangedAt = null,
     ): self {
+        $passwordHash = $passwordHash === null || $passwordHash === '' ? null : $passwordHash;
+
         return new self(
             $id,
             self::email($email),
-            $passwordHash === null || $passwordHash === '' ? null : $passwordHash,
+            $passwordHash,
             $emailVerified,
             $active,
             $profile,
@@ -193,6 +207,7 @@ final class User
             $updatedAt,
             $connection,
             $appMetadata ?? AppMetadata::empty(),
+            $passwordHash === null ? null : $passwordChangedAt,
         );
     }
 
@@ -236,12 +251,31 @@ final class User
     }
 
     /**
-     * Replace the password.
+     * Replace the password: a new one is set, and {@see passwordChangedAt()} says when.
      *
      * @param non-empty-string $passwordHash A hash from the password hasher, never a password.
      */
     public function changePassword(#[\SensitiveParameter] string $passwordHash, DateTimeImmutable $now): void
     {
+        $this->passwordHash = $passwordHash;
+        $this->passwordChangedAt = $now;
+        $this->updatedAt = $now;
+    }
+
+    /**
+     * Keep the same password under a new hash (an imported one, or one at a count since raised), made
+     * while it is at hand at sign-in. The password did not change, so neither does
+     * {@see passwordChangedAt()}.
+     *
+     * @param non-empty-string $passwordHash A hash of the password the account already has.
+     *
+     * @throws LogicException When there is no password to hash again.
+     */
+    public function rehashPassword(#[\SensitiveParameter] string $passwordHash, DateTimeImmutable $now): void
+    {
+        if ($this->passwordHash === null) {
+            throw new LogicException('This account has no password to hash again.');
+        }
         $this->passwordHash = $passwordHash;
         $this->updatedAt = $now;
     }
@@ -258,6 +292,7 @@ final class User
             throw new LogicException('This account has no password to remove.');
         }
         $this->passwordHash = null;
+        $this->passwordChangedAt = null;
         $this->updatedAt = $now;
     }
 
@@ -287,6 +322,16 @@ final class User
     public function passwordHash(): ?string
     {
         return $this->passwordHash;
+    }
+
+    /**
+     * When the password was last set: chosen at sign-up, given by an operator, reset by a link, or
+     * brought by an import. Null without a password, and for an account whose password was set before
+     * this was kept, when nothing recorded it.
+     */
+    public function passwordChangedAt(): ?DateTimeImmutable
+    {
+        return $this->passwordChangedAt;
     }
 
     /** Whether the address was confirmed to belong to this person — the OIDC `email_verified` claim. */

@@ -6,6 +6,17 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **When an account's password was set** (#416): a user in the Management API carries `password_changed_at`, the last
+  time its password was chosen at sign-up, given by an operator, reset through a link, or brought by an import (the
+  import's own time). Hashing the same password again at sign-in does not move it, and removing the password clears
+  it. `null` without a password, and when it is not known.
+  - **Migration `0067`** runs on start: the column, filled for existing accounts from the audit trail where it says
+    when their password was last set (a sign-up, an operator's change with a password, a reset). An account created
+    with a password by an operator or an import, or whose events were purged, stays `null`: unknown, never guessed.
+  - A user export does not carry it: an exported account has no password where it lands.
+
 ### Changed
 
 - **The deploy kits default to dashboard 0.13.1**, which shows Clavia 0.13.0's encrypted requests: the Compose kit

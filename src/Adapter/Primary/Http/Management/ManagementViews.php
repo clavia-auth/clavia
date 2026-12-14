@@ -99,6 +99,7 @@ final class ManagementViews
     {
         $user = $managed->user;
         $profile = $user->profile();
+        $passwordChangedAt = $user->passwordChangedAt();
 
         return [
             'id' => $user->id->value,
@@ -107,6 +108,7 @@ final class ManagementViews
             'email_verified' => $user->isEmailVerified(),
             'is_active' => $user->isActive(),
             'has_password' => $user->passwordHash() !== null,
+            'password_changed_at' => $passwordChangedAt === null ? null : self::instant($passwordChangedAt),
             'mfa_enrolled' => $managed->mfaEnrolled,
             'passkey_count' => $managed->passkeyCount,
             'name' => $profile->name,

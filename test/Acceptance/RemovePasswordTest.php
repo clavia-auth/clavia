@@ -69,11 +69,13 @@ final class RemovePasswordTest extends AcceptanceTestCase
         $this->signInWithPasskey($user);
         $page = $this->get('/auth/passkeys');
         self::assertStringContainsString('Sign in with passkeys only', (string) $page->getBody());
+        self::assertNotNull($this->account()->passwordChangedAt());
 
         $removed = $this->post('/auth/password/remove', ['csrf_token' => self::csrfTokenFrom($page)]);
 
         self::assertSame('/auth/passkeys', $removed->getHeaderLine('Location'));
         self::assertNull($this->account()->passwordHash());
+        self::assertNull($this->account()->passwordChangedAt(), 'When it was set goes with it.');
         self::assertSame(1, $this->audited(AuditEventType::UserPasswordRemoved));
         // The session that did it stays, and the page no longer offers it.
         self::assertNotNull($this->session($this->cookie(self::SESSION_COOKIE)));
