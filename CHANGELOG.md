@@ -6,6 +6,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Changed
+
+- **The deploy kits default to dashboard 0.15.1**, which names a webhook switched on and says the day Clavia switched
+  one off: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
+
 ## [0.15.0] - 2026-12-15
 
 **Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,
