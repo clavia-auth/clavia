@@ -203,12 +203,14 @@ final class ManagementUserGrantsTest extends AcceptanceTestCase
         $grant = new CommandTester($this->container()->get(GrantClientAccessCommand::class));
         $choose = new CommandTester($this->container()->get(ChooseUserAccessCommand::class));
 
-        self::assertSame(Command::SUCCESS, $grant->execute([
+        // As `bin/clavia` runs it with no `--tenant`: in the system tenant's scope.
+        $granted = $this->inSystemTenant(static fn (): int => $grant->execute([
             'client_id' => self::TEST_CLIENT_ID,
             '--audience' => self::MANAGEMENT_API,
             '--scope' => 'read:users',
             '--for-people' => true,
-        ]), $grant->getDisplay());
+        ]));
+        self::assertSame(Command::SUCCESS, $granted, $grant->getDisplay());
         self::assertStringContainsString('for people', $grant->getDisplay(true));
         self::assertSame(Command::SUCCESS, $choose->execute([
             'identifier' => self::MANAGEMENT_API,

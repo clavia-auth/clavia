@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\AuthPageResponder;
 use Clavia\Adapter\Primary\Http\Shared\PageRenderer;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
@@ -34,7 +35,9 @@ final class AuthPageResponderFactory
 
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new AuthPageResponder($pages, $responses, $secrets, $cookies, $settings->issuer());
+        return new AuthPageResponder($pages, $responses, $secrets, $cookies, $tenant);
     }
 }

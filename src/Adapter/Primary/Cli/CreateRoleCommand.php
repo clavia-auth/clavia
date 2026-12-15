@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\Provisioning\EnsureRole;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Audience;
@@ -37,11 +38,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class CreateRoleCommand extends Command
 {
     /**
-     * @param string $managementApi The Management API's identifier, the default `--audience`.
+     * @param CurrentHosts $tenant Whose Management API's identifier is the default `--audience`.
      */
     public function __construct(
         private readonly EnsureRole $ensureRole,
-        private readonly string $managementApi,
+        private readonly CurrentHosts $tenant,
     ) {
         parent::__construct();
     }
@@ -75,7 +76,8 @@ final class CreateRoleCommand extends Command
         $description = $input->getOption('description');
         /** @var mixed $audience */
         $audience = $input->getOption('audience');
-        $identifier = is_string($audience) && $audience !== '' ? $audience : $this->managementApi;
+        $managementApi = $this->tenant->hosts()->managementApiAudience;
+        $identifier = is_string($audience) && $audience !== '' ? $audience : $managementApi;
         /** @var mixed $scope */
         $scope = $input->getOption('scope');
 
@@ -88,7 +90,7 @@ final class CreateRoleCommand extends Command
             );
         } catch (NotFound | InvalidValue | AlreadyExists $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
-            if ($refusal instanceof NotFound && $identifier === $this->managementApi) {
+            if ($refusal instanceof NotFound && $identifier === $managementApi) {
                 $output->writeln('Run `clavia management-api:register` first.');
             }
 

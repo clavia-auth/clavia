@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Shared;
 
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\BearerErrorCode;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Clavia\Domain\OAuth2\Dpop\DpopAlgorithm;
@@ -32,11 +33,14 @@ final readonly class BearerChallenger
     private const array NO_STORE = ['Cache-Control' => 'no-store'];
 
     /**
-     * @param string $realm The protection space named in every challenge: the issuer for the
-     *                      OIDC endpoints, the Management API's identifier for `/api/v1/*`.
+     * @param ChallengeRealm $realm The protection space named in every challenge, the tenant in scope's: the
+     *                              issuer for the OIDC endpoints, the Management API's identifier for
+     *                              `/api/v1/*`.
      */
-    public function __construct(private string $realm)
-    {
+    public function __construct(
+        private CurrentHosts $tenant,
+        private ChallengeRealm $realm = ChallengeRealm::Issuer,
+    ) {
     }
 
     /**
@@ -47,10 +51,12 @@ final readonly class BearerChallenger
      */
     public function missing(): ResponseInterface
     {
+        $realm = $this->realm->of($this->tenant->hosts());
+
         return new JsonResponse(
             new \stdClass(),
             StatusCodeInterface::STATUS_UNAUTHORIZED,
-            self::NO_STORE + ['WWW-Authenticate' => 'Bearer ' . self::parameters(['realm' => $this->realm])],
+            self::NO_STORE + ['WWW-Authenticate' => 'Bearer ' . self::parameters(['realm' => $realm])],
         );
     }
 
@@ -62,7 +68,7 @@ final readonly class BearerChallenger
     public function refuse(BearerTokenError $error, TokenScheme $scheme = TokenScheme::Bearer): ResponseInterface
     {
         $parameters = [
-            'realm' => $this->realm,
+            'realm' => $this->realm->of($this->tenant->hosts()),
             'error' => $error->error->value,
             'error_description' => $error->description,
         ];

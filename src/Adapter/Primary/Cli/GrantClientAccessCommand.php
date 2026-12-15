@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
@@ -42,13 +43,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class GrantClientAccessCommand extends Command
 {
     /**
-     * @param string $managementApi The Management API's identifier, the default `--audience`.
-     * @param string $issuer        The issuer, for the token request printed at the end.
+     * @param CurrentHosts $tenant Whose Management API's identifier is the default `--audience`, and whose issuer
+     *                            the token request printed at the end goes to.
      */
     public function __construct(
         private readonly GrantClientAccess $grant,
-        private readonly string $managementApi,
-        private readonly string $issuer,
+        private readonly CurrentHosts $tenant,
     ) {
         parent::__construct();
     }
@@ -85,7 +85,8 @@ final class GrantClientAccessCommand extends Command
         $clientId = $input->getArgument('client_id');
         /** @var mixed $audience */
         $audience = $input->getOption('audience');
-        $identifier = is_string($audience) && $audience !== '' ? $audience : $this->managementApi;
+        $managementApi = $this->tenant->hosts()->managementApiAudience;
+        $identifier = is_string($audience) && $audience !== '' ? $audience : $managementApi;
         /** @var mixed $scope */
         $scope = $input->getOption('scope');
         $forPeople = $input->getOption('for-people') === true;
@@ -99,7 +100,7 @@ final class GrantClientAccessCommand extends Command
             );
         } catch (NotFound | InvalidValue $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
-            if ($refusal instanceof NotFound && $identifier === $this->managementApi) {
+            if ($refusal instanceof NotFound && $identifier === $managementApi) {
                 $output->writeln('If the API is the one missing, run `clavia management-api:register` first.');
             }
 
@@ -122,7 +123,7 @@ final class GrantClientAccessCommand extends Command
         }
         $output->writeln('Request a token for it with:');
         $output->writeln('');
-        $output->writeln("  curl -s {$this->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
+        $output->writeln("  curl -s {$this->tenant->hosts()->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
         $output->writeln("    -u '{$clientId}:<client_secret>' \\", OutputInterface::OUTPUT_RAW);
         $output->writeln('    -d grant_type=client_credentials \\', OutputInterface::OUTPUT_RAW);
         $output->writeln("    -d audience={$identifier}", OutputInterface::OUTPUT_RAW);

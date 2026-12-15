@@ -18,6 +18,7 @@ use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -40,6 +41,8 @@ final class CompleteExternalSignInFactory
         $completeFirstFactor = $container->get(CompleteFirstFactor::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
@@ -50,7 +53,7 @@ final class CompleteExternalSignInFactory
             $resolveAccount,
             $loginStates,
             $completeFirstFactor,
-            $settings->issuer(),
+            $tenant,
             $events,
         );
     }

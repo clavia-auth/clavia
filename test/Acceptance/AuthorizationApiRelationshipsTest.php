@@ -76,7 +76,7 @@ final class AuthorizationApiRelationshipsTest extends AcceptanceTestCase
         $this->boot(['CLAVIA_FGA_URL' => 'http://openfga.invalid:8080', 'CLAVIA_FGA_API_KEY' => str_repeat('k', 16)]);
         $this->engine = new FakeDecisionEngine();
         $this->container()->setService(DecisionEngine::class, $this->engine);
-        $this->container()->get(RegisterAuthorizationApi::class)();
+        $this->inSystemTenant($this->container()->get(RegisterAuthorizationApi::class));
     }
 
     public function testAnApisRelationshipsAreWrittenAndReadBackAPageAtATime(): void

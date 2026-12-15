@@ -288,7 +288,7 @@ final class AudienceTest extends AcceptanceTestCase
         // everybody who can sign in. The rest of that story is RbacTest's.
         $this->loggedIn();
         $this->publicClient();
-        $api = $this->container()->get(RegisterManagementApi::class)();
+        $api = $this->inSystemTenant($this->container()->get(RegisterManagementApi::class));
         [, $challenge] = $this->makePkcePair();
 
         $response = $this->get('/oauth2/authorize', $this->authorizeParams(

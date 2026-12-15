@@ -16,6 +16,7 @@ use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\LocalPath;
 use Clavia\Domain\Authentication\PendingExternalSignIn;
 use Clavia\Domain\Client\ClientRepository;
@@ -46,7 +47,7 @@ final readonly class BeginExternalSignIn
         private LoginStateStore $loginStates,
         private SecretGenerator $secrets,
         private RandomSource $random,
-        private string $issuer,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -97,7 +98,7 @@ final readonly class BeginExternalSignIn
 
         return new ExternalSignInStarted(
             $usable->provider->authorizationUrl(
-                ExternalCallbackUrl::for($this->issuer, $usable->connection->name),
+                ExternalCallbackUrl::for($this->tenant->hosts()->issuer, $usable->connection->name),
                 $handle,
                 CodeChallenge::forVerifier($verifier),
                 $nonce,

@@ -13,10 +13,10 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authorization\Caller\AuthenticateAuthorizationCaller;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -34,12 +34,14 @@ final class AuthenticateAuthorizationCallerFactory
         $senderConstraint = $container->get(CheckSenderConstraint::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new AuthenticateAuthorizationCaller(
             $tokens,
             $users,
             $clock,
-            Audience::fromString($settings->authorizationApiAudience()),
+            $tenant,
             $senderConstraint,
         );
     }

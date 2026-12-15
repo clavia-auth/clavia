@@ -13,8 +13,8 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
 use Clavia\Application\Oidc\ApplicationClaims;
-use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Oidc\UserInfo\ReadUserInfo;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
@@ -36,6 +36,8 @@ final class ReadUserInfoFactory
         $senderConstraint = $container->get(CheckSenderConstraint::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var ApplicationClaims $claims */
         $claims = $container->get(ApplicationClaims::class);
 
@@ -44,7 +46,7 @@ final class ReadUserInfoFactory
             $users,
             $clock,
             $senderConstraint,
-            $settings->issuer() . ProviderMetadata::USERINFO_ENDPOINT,
+            $tenant,
             $claims,
         );
     }

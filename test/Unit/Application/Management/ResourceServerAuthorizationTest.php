@@ -43,6 +43,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\Contract\DecisionEngineContract;
 use ClaviaTest\Support\Fake\FakeDecisionEngine;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
@@ -311,7 +312,7 @@ final class ResourceServerAuthorizationTest extends TestCase
                 new FrozenClock(),
                 $this->events,
             ),
-            Audience::fromString('https://management.clavia.test/access'),
+            FixedHosts::system(),
         );
 
         $api = $register();

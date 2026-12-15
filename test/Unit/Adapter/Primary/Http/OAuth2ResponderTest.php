@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Adapter\Primary\Http;
 use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
 use Clavia\Domain\OAuth2\OAuth2Error;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\RecordingTemplateRenderer;
 use ClaviaTest\Support\TestPages;
 use Fig\Http\Message\StatusCodeInterface;
@@ -24,8 +25,6 @@ use PHPUnit\Framework\TestCase;
 
 final class OAuth2ResponderTest extends TestCase
 {
-    private const string ISSUER = 'https://auth.clavia.test';
-
     private OAuth2Responder $responder;
     private RecordingTemplateRenderer $templates;
 
@@ -36,7 +35,7 @@ final class OAuth2ResponderTest extends TestCase
         $this->responder = new OAuth2Responder(
             new ResponseFactory(),
             new ErrorResponder(TestPages::renderer($this->templates)),
-            self::ISSUER,
+            FixedHosts::system(),
         );
     }
 

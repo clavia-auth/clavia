@@ -17,6 +17,7 @@ use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\SecretCipher;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Bootstrap\RemoteSigningKeys;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
@@ -34,6 +35,8 @@ final class ServiceProviderKeysFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         if (! $settings->samlKeyBackend->isRemote()) {
             /** @var Database $database */
             $database = $container->get(Database::class);
@@ -71,7 +74,7 @@ final class ServiceProviderKeysFactory
             $cache,
             $clock,
             $random,
-            IssuerHost::of($settings),
+            $tenant,
         );
     }
 }

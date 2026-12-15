@@ -16,7 +16,6 @@ use Clavia\Domain\Authentication\Mfa\Totp;
 use Clavia\Domain\Authentication\Mfa\TotpSecret;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Authentication\Passkey\CoseAlgorithm;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Client\Client;
@@ -214,7 +213,7 @@ final class MfaPoliciesTest extends AcceptanceTestCase
                     null,
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
             ),
             'name' => 'Laptop',
             'csrf_token' => self::csrfTokenFrom($page),

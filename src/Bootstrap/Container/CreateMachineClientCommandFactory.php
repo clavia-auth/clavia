@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\CreateMachineClientCommand;
 use Clavia\Application\Clients\RegisterMachineClient;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class CreateMachineClientCommandFactory
         $register = $container->get(RegisterMachineClient::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new CreateMachineClientCommand($register, $settings->issuer());
+        return new CreateMachineClientCommand($register, $tenant);
     }
 }

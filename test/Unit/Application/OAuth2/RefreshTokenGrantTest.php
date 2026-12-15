@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\DelegatedAccess;
@@ -84,7 +85,7 @@ final class RefreshTokenGrantTest extends TestCase
                 new CompactJws(new InMemorySigningKeys($this->clock)),
                 new SecretGenerator($random),
                 $random,
-                'https://auth.clavia.test',
+                FixedHosts::system(),
                 new ApiClaims(new InMemoryUserRepository(), new InMemoryRoleRepository()),
             ),
             $this->users,

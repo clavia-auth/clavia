@@ -13,8 +13,8 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
 use Clavia\Application\Management\Provisioning\SystemApiRegistration;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
-use Clavia\Domain\Shared\Audience;
 use Psr\Container\ContainerInterface;
 
 final class RegisterAuthorizationApiFactory
@@ -25,7 +25,9 @@ final class RegisterAuthorizationApiFactory
         $registration = $container->get(SystemApiRegistration::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new RegisterAuthorizationApi($registration, Audience::fromString($settings->authorizationApiAudience()));
+        return new RegisterAuthorizationApi($registration, $tenant);
     }
 }

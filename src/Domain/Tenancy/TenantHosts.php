@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Tenancy;
 
+use Clavia\Domain\Shared\Audience;
+
 /**
  * Every address a tenant's surfaces are built from (docs/design/multi-tenancy.md §2, §4): its two
  * hosts, its issuer, its WebAuthn origin and relying party id, its system APIs' identifiers and its
@@ -26,6 +28,7 @@ final readonly class TenantHosts
      * @param non-empty-string $authHost
      * @param non-empty-string $managementHost
      * @param non-empty-string $issuer
+     * @param non-empty-string $issuerHost
      * @param non-empty-string $webauthnOrigin
      * @param non-empty-string $relyingPartyId
      * @param non-empty-string $managementApiAudience
@@ -36,6 +39,7 @@ final readonly class TenantHosts
         public string $authHost,
         public string $managementHost,
         public string $issuer,
+        public string $issuerHost,
         public string $webauthnOrigin,
         public string $relyingPartyId,
         public string $managementApiAudience,
@@ -55,6 +59,7 @@ final readonly class TenantHosts
                 authHost: 'auth.' . $instance->rootDomain,
                 managementHost: $managementHost,
                 issuer: $instance->systemIssuer,
+                issuerHost: $instance->issuerHost,
                 webauthnOrigin: $instance->issuerScheme . '://' . $instance->issuerHost . $port,
                 relyingPartyId: $instance->systemRelyingPartyId,
                 managementApiAudience: $instance->systemManagementApiIdentifier
@@ -72,11 +77,35 @@ final readonly class TenantHosts
             authHost: $authHost,
             managementHost: $managementHost,
             issuer: $origin,
+            issuerHost: $authHost,
             webauthnOrigin: $origin,
             relyingPartyId: $authHost,
             managementApiAudience: 'https://' . $managementHost . '/api/v1/',
             authorizationApiAudience: 'https://' . $managementHost . '/access',
             scimBaseUrl: 'https://' . $managementHost . '/scim/v2',
         );
+    }
+
+    /**
+     * The management host's origin: what a DPoP proof's `htu` names on the Management, SCIM and
+     * Authorization APIs, and the AuthZEN decision point's identifier.
+     *
+     * @return non-empty-string
+     */
+    public function managementOrigin(): string
+    {
+        return 'https://' . $this->managementHost;
+    }
+
+    /** The Management API's identifier, as the audience its tokens carry. */
+    public function managementApi(): Audience
+    {
+        return Audience::fromString($this->managementApiAudience);
+    }
+
+    /** The Authorization API's identifier, as the audience its tokens carry. */
+    public function authorizationApi(): Audience
+    {
+        return Audience::fromString($this->authorizationApiAudience);
     }
 }

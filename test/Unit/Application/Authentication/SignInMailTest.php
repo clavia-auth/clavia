@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\Passwordless\SignInMail;
 use Clavia\Application\Port\MailKind;
 use Clavia\Domain\Authentication\OneTimeCode;
 use Clavia\Domain\Shared\Language;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\TestMail;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +24,7 @@ final class SignInMailTest extends TestCase
 {
     public function testTheCodeMessageSaysWhatTheCodeIsGoodForAndForHowLong(): void
     {
-        $outgoing = new SignInMail('acme.com', 'https://auth.acme.com', 600, 90)
+        $outgoing = new SignInMail('acme.com', FixedHosts::under('acme.com'), 600, 90)
             ->code('jane@example.com', OneTimeCode::fromTyped('012345'), Language::fromString('en'));
         $mail = TestMail::render($outgoing);
 
@@ -39,13 +40,14 @@ final class SignInMailTest extends TestCase
     {
         $english = Language::fromString('en');
         $mail = TestMail::render(
-            new SignInMail('acme.com', 'https://auth.acme.com/', 600, 90)->link('jane@example.com', 'a-b_c', $english),
+            new SignInMail('acme.com', FixedHosts::under('acme.com', 'https://auth.acme.com/'), 600, 90)
+                ->link('jane@example.com', 'a-b_c', $english),
         );
 
         self::assertSame('Sign in to acme.com', $mail->subject);
         self::assertStringContainsString("https://auth.acme.com/auth/passwordless/verify?token=a-b_c\n", $mail->text);
         self::assertStringContainsString('expires in 2 minutes', $mail->text);
-        $oneMinute = new SignInMail('acme.com', 'https://auth.acme.com', 600, 60)
+        $oneMinute = new SignInMail('acme.com', FixedHosts::under('acme.com'), 600, 60)
             ->link('jane@example.com', 't', $english);
         self::assertStringContainsString('expires in 1 minute.', TestMail::render($oneMinute)->text);
     }
@@ -53,7 +55,7 @@ final class SignInMailTest extends TestCase
     public function testTheMailIsInTheLanguageItWasComposedFor(): void
     {
         $mail = TestMail::render(
-            new SignInMail('acme.com', 'https://auth.acme.com', 600, 90)
+            new SignInMail('acme.com', FixedHosts::under('acme.com'), 600, 90)
                 ->code('jane@example.com', OneTimeCode::fromTyped('012345'), Language::fromString('fr')),
         );
 

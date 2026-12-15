@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\OAuth2\Token\IssueToken;
 use Clavia\Application\Oidc\Discovery\ProviderMetadata;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\ClientRegistration;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Oidc\SigningAlgorithm;
@@ -25,16 +26,16 @@ final class ProviderMetadataFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var IssueToken $issueToken */
         $issueToken = $container->get(IssueToken::class);
         /** @var SigningAlgorithm $algorithm */
         $algorithm = $container->get(SigningAlgorithm::class);
 
-        $issuer = $settings->issuer();
-        assert($issuer !== '');
 
         return new ProviderMetadata(
-            $issuer,
+            $tenant,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
             $issueToken->supportedGrantTypes(),
             $issueToken->supportedAuthMethods(),

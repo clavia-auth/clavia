@@ -66,14 +66,13 @@ final class SettingsTest extends TestCase
         self::assertSame([], $settings->warnings());
     }
 
-    public function testEveryHostIsDerivedFromTheRootDomain(): void
+    public function testTheIssuerIsDerivedFromTheRootDomain(): void
     {
         $settings = Settings::fromEnvironment(self::MINIMAL);
 
-        self::assertSame('auth.acme.com', $settings->authHost());
-        self::assertSame('management.acme.com', $settings->managementHost());
-        self::assertSame('https://auth.acme.com', $settings->issuer());
-        self::assertSame('https://management.acme.com/api/v1/', $settings->managementApiAudience());
+        // Every other address is the system tenant's, derived from these (TenantHostsTest).
+        self::assertSame('https://auth.acme.com', $settings->issuerUrl);
+        self::assertNull($settings->managementApiIdentifier);
     }
 
     public function testTheRootDomainIsNormalised(): void
@@ -81,7 +80,7 @@ final class SettingsTest extends TestCase
         $settings = Settings::fromEnvironment(['CLAVIA_ROOT_DOMAIN' => '  ACME.com. ']);
 
         self::assertSame('acme.com', $settings->rootDomain);
-        self::assertSame('https://auth.acme.com', $settings->issuer());
+        self::assertSame('https://auth.acme.com', $settings->issuerUrl);
     }
 
     /**
@@ -110,7 +109,7 @@ final class SettingsTest extends TestCase
     {
         $settings = Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ISSUER_URL' => 'https://login.acme.com/']);
 
-        self::assertSame('https://login.acme.com', $settings->issuer());
+        self::assertSame('https://login.acme.com', $settings->issuerUrl);
     }
 
     /**
@@ -155,7 +154,7 @@ final class SettingsTest extends TestCase
     {
         $settings = Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ISSUER_URL' => $issuer]);
 
-        self::assertSame($issuer, $settings->issuer());
+        self::assertSame($issuer, $settings->issuerUrl);
     }
 
     #[DataProvider('loopbackIssuers')]
@@ -691,7 +690,6 @@ final class SettingsTest extends TestCase
         self::assertTrue($settings->passkeysEnabled);
         self::assertSame('auth.acme.com', $settings->webauthnRpId);
         self::assertSame('acme.com', $settings->webauthnRpName);
-        self::assertSame('https://auth.acme.com', $settings->webauthnOrigin());
         self::assertSame(300, $settings->webauthnCeremonyLifetime);
         self::assertSame(10, $settings->passkeyMaxPerUser);
         self::assertSame(600, $settings->passkeyReauthWindow);
@@ -706,7 +704,7 @@ final class SettingsTest extends TestCase
         $settings = Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ISSUER_URL' => 'https://login.acme.com:8443']);
 
         self::assertSame('login.acme.com', $settings->webauthnRpId);
-        self::assertSame('https://login.acme.com:8443', $settings->webauthnOrigin());
+        self::assertSame('https://login.acme.com:8443', $settings->issuerUrl);
     }
 
     public function testTheRelyingPartyMayBeTheRootDomainAndKeepsItsName(): void

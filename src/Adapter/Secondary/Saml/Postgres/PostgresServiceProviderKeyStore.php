@@ -17,6 +17,7 @@ use Clavia\Adapter\Secondary\Signing\X509\KeyUsage;
 use Clavia\Adapter\Secondary\Signing\X509\SelfSignedCertificate;
 use Clavia\Application\Port\Saml\ServiceProviderKeyStore;
 use Clavia\Application\Port\SecretCipher;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Connection\Saml\ServiceProviderKey;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeySet;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeyStatus;
@@ -44,14 +45,14 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
     public const int VALIDITY_YEARS = 10;
 
     /**
-     * @param non-empty-string $host The sign-in host, named in the certificates.
+     * @param CurrentHosts     $tenant Whose sign-in host the certificates name: its issuer's.
      * @param positive-int     $bits Tests make smaller keys, faster.
      */
     public function __construct(
         private Database $database,
         private SecretCipher $cipher,
         private RandomSource $random,
-        private string $host,
+        private CurrentHosts $tenant,
         private int $bits = self::RSA_BITS,
     ) {
     }
@@ -68,7 +69,7 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
         [$signingKey, $signingPem, $signingKid] = $this->keyPair();
         [$encryptionKey, $encryptionPem, $encryptionKid] = $this->keyPair();
         $until = $now->modify(sprintf('+%d years', self::VALIDITY_YEARS));
-        $issuer = $this->host . ' SAML SP';
+        $issuer = $this->tenant->hosts()->issuerHost . ' SAML SP';
         $sign = static function (string $tbs) use ($signingKey): string {
             if (! openssl_sign($tbs, $signature, $signingKey, OPENSSL_ALGO_SHA256) || $signature === '') {
                 throw new RuntimeException('OpenSSL could not sign a certificate.');

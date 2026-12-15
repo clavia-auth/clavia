@@ -26,7 +26,6 @@ use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Authentication\Session;
 use Clavia\Domain\Identity\UserRepository;
@@ -67,7 +66,7 @@ final readonly class CompletePasskeyRegistration
         private DomainEvents $events,
         private RandomSource $random,
         private Clock $clock,
-        private RelyingParty $relyingParty,
+        private RelyingParties $relyingParties,
         private RecentSignIn $recentSignIn,
         private EnrolmentNotice $notice,
         private int $maxPerUser,
@@ -114,7 +113,8 @@ final readonly class CompletePasskeyRegistration
         }
 
         try {
-            $verified = $this->verifier->verifyRegistration($responseJson, $challenge, $this->relyingParty);
+            $relyingParty = $this->relyingParties->current();
+            $verified = $this->verifier->verifyRegistration($responseJson, $challenge, $relyingParty);
         } catch (PasskeyRejected) {
             return PasskeyNotAdded::Rejected;
         }

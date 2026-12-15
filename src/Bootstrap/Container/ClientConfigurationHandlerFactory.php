@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Application\Clients\Registration\DeleteClientConfiguration;
 use Clavia\Application\Clients\Registration\ReadClientConfiguration;
 use Clavia\Application\Clients\Registration\UpdateClientConfiguration;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -39,8 +40,8 @@ final class ClientConfigurationHandlerFactory
         $responses = $container->get(ResponseFactoryInterface::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        $issuer = $settings->issuer();
-        assert($issuer !== '');
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new ClientConfigurationHandler(
             $read,
@@ -49,7 +50,7 @@ final class ClientConfigurationHandlerFactory
             $responder,
             $challenger,
             $responses,
-            $issuer,
+            $tenant,
         );
     }
 }

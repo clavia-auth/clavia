@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Account\AccountMail;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -21,16 +22,17 @@ final class AccountMailFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         $site = $settings->rootDomain;
-        $issuer = $settings->issuer();
         $verification = $settings->verificationLinkLifetime;
         $reset = $settings->resetLinkLifetime;
-        assert($site !== '' && $issuer !== '' && $verification > 0 && $reset > 0);
+        assert($site !== '' && $verification > 0 && $reset > 0);
 
         return new AccountMail(
             $site,
-            $issuer,
+            $tenant,
             $verification,
             $reset,
         );

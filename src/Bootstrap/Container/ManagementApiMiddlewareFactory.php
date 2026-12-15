@@ -15,8 +15,10 @@ use Clavia\Adapter\Primary\Http\Management\ManagementApiMiddleware;
 use Clavia\Adapter\Primary\Http\Management\ManagementContract;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
+use Clavia\Adapter\Primary\Http\Shared\ChallengeRealm;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -30,6 +32,8 @@ final class ManagementApiMiddlewareFactory
         $authenticate = $container->get(AuthenticateManagementCaller::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
         /** @var AuditContext $audit */
@@ -40,11 +44,11 @@ final class ManagementApiMiddlewareFactory
             $authenticate,
             // The protection space is this API, not the issuer: a token for any other
             // audience is refused here.
-            new BearerChallenger($settings->managementApiAudience()),
+            new BearerChallenger($tenant, ChallengeRealm::ManagementApi),
             $responder,
             $audit,
-            // The origin a DPoP proof's `htu` names: this API's host, never the request's.
-            'https://' . $settings->managementHost(),
+            // Whose management origin a DPoP proof's `htu` names, never the request's.
+            $tenant,
         );
     }
 }

@@ -72,7 +72,9 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
 
         foreach (['en', 'fr'] as $language) {
             $request = new ServerRequest(headers: ['Accept-Language' => $language]);
-            $html = (string) $responder->page($request, $page)->getBody();
+            $html = $this->inSystemTenant(
+                static fn (): string => (string) $responder->page($request, $page)->getBody(),
+            );
 
             self::assertStringContainsString('<html lang="' . $language . '"', $html);
             // A page may load this server's own module; it never prints the hostile one.

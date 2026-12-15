@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Connection\Saml;
 
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Connection\ConnectionName;
 
 /**
@@ -21,15 +22,15 @@ use Clavia\Domain\Connection\ConnectionName;
  */
 final readonly class SamlServiceProviderEndpoints
 {
-    /** @param non-empty-string $issuer This server's issuer: the sign-in origin. */
-    public function __construct(private string $issuer)
+    /** @param CurrentHosts $tenant Whose service provider this is: its issuer is the sign-in origin. */
+    public function __construct(private CurrentHosts $tenant)
     {
     }
 
     /** @return non-empty-string */
     public function entityId(ConnectionName $connection): string
     {
-        return rtrim($this->issuer, '/') . '/auth/saml/' . $connection->value;
+        return rtrim($this->tenant->hosts()->issuer, '/') . '/auth/saml/' . $connection->value;
     }
 
     /** @return non-empty-string */

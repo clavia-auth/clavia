@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
 use Clavia\Application\Port\Metrics;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -28,10 +29,12 @@ final class OAuth2ResponderFactory
         $errors = $container->get(ErrorResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         /** @var Metrics $metrics */
         $metrics = $container->get(Metrics::class);
 
-        return new OAuth2Responder($responses, $errors, $settings->issuer(), $metrics);
+        return new OAuth2Responder($responses, $errors, $tenant, $metrics);
     }
 }

@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Http\Scim\ScimGroupsHandler;
 use Clavia\Adapter\Primary\Http\Scim\ScimResponder;
 use Clavia\Application\Provisioning\Groups\CreateScimGroup;
 use Clavia\Application\Provisioning\Groups\ReadScimGroups;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -30,7 +31,9 @@ final class ScimGroupsHandlerFactory
         $responder = $container->get(ScimResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ScimGroupsHandler($create, $read, $responder, $settings->scimBaseUrl());
+        return new ScimGroupsHandler($create, $read, $responder, $tenant);
     }
 }

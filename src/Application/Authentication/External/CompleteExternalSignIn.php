@@ -19,6 +19,7 @@ use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\IdentityProviderFailed;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Event\SignInRefused;
 use Clavia\Domain\Client\ClientRepository;
@@ -50,7 +51,7 @@ final readonly class CompleteExternalSignIn
         private ResolveExternalAccount $resolveAccount,
         private LoginStateStore $loginStates,
         private CompleteFirstFactor $completeFirstFactor,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private DomainEvents $events,
     ) {
     }
@@ -101,7 +102,7 @@ final readonly class CompleteExternalSignIn
         try {
             $asserted = $provider->identify(
                 $callback->code,
-                ExternalCallbackUrl::for($this->issuer, $connection->name),
+                ExternalCallbackUrl::for($this->tenant->hosts()->issuer, $connection->name),
                 $pending->codeVerifier,
                 $pending->nonce,
             );

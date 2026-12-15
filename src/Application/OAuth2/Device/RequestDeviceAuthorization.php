@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\OAuth2\Token\TokenRequest;
 use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\OAuth2\DeviceAuthorization;
@@ -49,7 +50,8 @@ final readonly class RequestDeviceAuthorization
     private const int ATTEMPTS = 5;
 
     /**
-     * @param non-empty-string $verificationUri Where a person approves: `https://auth.{domain}/auth/device`.
+     * @param CurrentHosts     $tenant           Whose sign-in pages the person approves on.
+     * @param non-empty-string $verificationPath Where on them: `/auth/device`.
      * @param positive-int     $lifetimeSeconds `CLAVIA_DEVICE_CODE_LIFETIME`.
      * @param positive-int     $interval        `CLAVIA_DEVICE_POLL_INTERVAL`.
      */
@@ -60,7 +62,8 @@ final readonly class RequestDeviceAuthorization
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
-        private string $verificationUri,
+        private CurrentHosts $tenant,
+        private string $verificationPath,
         private int $lifetimeSeconds,
         private int $interval,
     ) {
@@ -101,11 +104,13 @@ final readonly class RequestDeviceAuthorization
                 $this->interval,
             ));
             if ($opened) {
+                $verificationUri = $this->tenant->hosts()->issuer . $this->verificationPath;
+
                 return new DeviceAuthorizationStarted(
                     $deviceCode,
                     $userCode->value,
-                    $this->verificationUri,
-                    $this->verificationUri . '?' . http_build_query(
+                    $verificationUri,
+                    $verificationUri . '?' . http_build_query(
                         ['user_code' => $userCode->value],
                         '',
                         '&',

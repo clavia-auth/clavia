@@ -32,6 +32,7 @@ use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\BackChannelLogouts;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -75,7 +76,7 @@ final class EndSessionTest extends TestCase
             $this->clients,
             $this->keys,
             new JoseSignatureVerifier(),
-            self::ISSUER,
+            FixedHosts::system(),
             new InMemoryDomainEvents($backChannel),
         );
         $this->userId = UserId::generate(new SeededRandomSource(2));

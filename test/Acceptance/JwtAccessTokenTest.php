@@ -179,7 +179,7 @@ final class JwtAccessTokenTest extends AcceptanceTestCase
         $revokedKid = $this->verifiedJwt($signed)['header']['kid'] ?? null;
         self::assertIsString($revokedKid);
 
-        $this->container()->get(RotateAndRevokeSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateAndRevokeSigningKey::class));
 
         self::assertSame(['active' => false], self::json($this->introspect($signed)));
         self::assertSame(['active' => false], self::json($this->introspect($older)));
@@ -208,7 +208,7 @@ final class JwtAccessTokenTest extends AcceptanceTestCase
         if (! is_string($kid) || $kid === '') {
             self::fail('The JWT names no key.');
         }
-        $this->container()->get(RotateSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateSigningKey::class));
         self::assertTrue(self::json($this->introspect($signed))['active'], 'Retired: it still verifies.');
 
         $this->container()->get(RevokeSigningKey::class)($kid);

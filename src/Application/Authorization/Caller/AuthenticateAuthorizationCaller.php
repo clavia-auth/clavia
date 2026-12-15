@@ -13,10 +13,10 @@ namespace Clavia\Application\Authorization\Caller;
 
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
 use Clavia\Application\OAuth2\ProtectedResource\PresentedCredentials;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\BearerTokenError;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 
@@ -29,13 +29,13 @@ use Clavia\Domain\Shared\Digest;
 final readonly class AuthenticateAuthorizationCaller
 {
     /**
-     * @param Audience $authorizationApi The Authorization API's identifier: the `aud` a token must carry.
+     * @param CurrentHosts $tenant Whose Authorization API this is: its identifier is the `aud` a token must carry.
      */
     public function __construct(
         private AccessTokenRepository $tokens,
         private UserRepository $users,
         private Clock $clock,
-        private Audience $authorizationApi,
+        private CurrentHosts $tenant,
         private CheckSenderConstraint $senderConstraint,
     ) {
     }
@@ -54,7 +54,7 @@ final readonly class AuthenticateAuthorizationCaller
             $token === null
             || ! $token->isActiveAt($this->clock->now())
             || $token->audience === null
-            || ! $token->audience->equals($this->authorizationApi)
+            || ! $token->audience->equals($this->tenant->hosts()->authorizationApi())
         ) {
             throw self::refused();
         }

@@ -36,6 +36,7 @@ use Clavia\Adapter\Primary\Http\Auth\Saml\SamlAcsHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlCompleteHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlMetadataHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlSignInHandler;
+use Clavia\Adapter\Primary\Http\Auth\SameOriginForm;
 use Clavia\Adapter\Primary\Http\Auth\SignUpHandler;
 use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
@@ -182,9 +183,11 @@ return static function (Application $app, ContainerInterface $container): void {
     $app->get('/auth/saml/{connection:[a-z][a-z0-9-]*}/complete', SamlCompleteHandler::class, 'auth.saml.complete');
     $app->get('/auth/saml/{connection}/metadata', SamlMetadataHandler::class, 'auth.saml.metadata');
     $app->post('/auth/login', LoginHandler::class, 'auth.login.submit');
-    $app->post('/auth/logout', LogoutHandler::class, 'auth.logout');
-    $app->post('/auth/theme', ThemeHandler::class, 'auth.theme');
-    $app->post('/auth/language', LanguageHandler::class, 'auth.language');
+    // The POSTs without a CSRF token take a form of this origin only: tenants share a site, so a
+    // `Lax` cookie rides another tenant's form (docs/design/multi-tenancy.md §2).
+    $app->post('/auth/logout', [SameOriginForm::class, LogoutHandler::class], 'auth.logout');
+    $app->post('/auth/theme', [SameOriginForm::class, ThemeHandler::class], 'auth.theme');
+    $app->post('/auth/language', [SameOriginForm::class, LanguageHandler::class], 'auth.language');
     // An application's logo and colour on its sign-in pages (#25), from this origin.
     $app->get('/auth/branding/{client_id}/{file:logo|style\.css}', BrandingHandler::class, 'auth.branding');
     // The second step of a sign-in, and the account holder's own two-factor settings.

@@ -16,6 +16,7 @@ use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Application\Clients\Registration\RegisterClientDynamically;
 use Clavia\Application\Port\Metrics;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -32,14 +33,14 @@ final class ClientRegistrationHandlerFactory
         $challenger = $container->get(BearerChallenger::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        $issuer = $settings->issuer();
-        assert($issuer !== '');
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         /** @var LoggerInterface $logger */
         $logger = $container->get(LoggerInterface::class);
         /** @var Metrics $metrics */
         $metrics = $container->get(Metrics::class);
 
-        return new ClientRegistrationHandler($register, $responder, $challenger, $issuer, $logger, $metrics);
+        return new ClientRegistrationHandler($register, $responder, $challenger, $tenant, $logger, $metrics);
     }
 }

@@ -16,6 +16,7 @@ use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\Device\RequestDeviceAuthorization;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
@@ -40,6 +41,8 @@ final class RequestDeviceAuthorizationFactory
         $clock = $container->get(Clock::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         $lifetime = $settings->deviceCodeLifetime;
         assert($lifetime > 0);
         $interval = $settings->devicePollInterval;
@@ -52,7 +55,8 @@ final class RequestDeviceAuthorizationFactory
             $secrets,
             $random,
             $clock,
-            $settings->issuer() . DevicePages::PATH,
+            $tenant,
+            DevicePages::PATH,
             $lifetime,
             $interval,
         );

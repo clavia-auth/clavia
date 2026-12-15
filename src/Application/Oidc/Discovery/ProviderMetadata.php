@@ -13,6 +13,7 @@ namespace Clavia\Application\Oidc\Discovery;
 
 use Clavia\Application\OAuth2\TokenManagement\IntrospectToken;
 use Clavia\Application\OAuth2\TokenManagement\RevokeToken;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationLevel;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
@@ -60,7 +61,7 @@ final readonly class ProviderMetadata
     ];
 
     /**
-     * @param non-empty-string       $issuer
+     * @param CurrentHosts           $tenant Whose document this is: every URL in it is below its issuer.
      * @param list<GrantType>        $grantTypes        What the token endpoint answers.
      * @param list<ClientAuthMethod> $tokenAuthMethods  How a client may authenticate there.
      * @param list<SigningAlgorithm> $signingAlgorithms What ID tokens are signed with.
@@ -68,7 +69,7 @@ final readonly class ProviderMetadata
      * @param list<string>           $uiLocales         The languages the sign-in pages are offered in.
      */
     public function __construct(
-        private string $issuer,
+        private CurrentHosts $tenant,
         private ScopeSet $scopes,
         private array $grantTypes,
         private array $tokenAuthMethods,
@@ -85,16 +86,18 @@ final readonly class ProviderMetadata
      */
     public function toArray(): array
     {
+        $issuer = $this->tenant->hosts()->issuer;
+
         return [
-            'issuer' => $this->issuer,
-            'authorization_endpoint' => $this->issuer . self::AUTHORIZATION_ENDPOINT,
-            'token_endpoint' => $this->issuer . self::TOKEN_ENDPOINT,
-            'userinfo_endpoint' => $this->issuer . self::USERINFO_ENDPOINT,
-            'jwks_uri' => $this->issuer . self::JWKS_URI,
+            'issuer' => $issuer,
+            'authorization_endpoint' => $issuer . self::AUTHORIZATION_ENDPOINT,
+            'token_endpoint' => $issuer . self::TOKEN_ENDPOINT,
+            'userinfo_endpoint' => $issuer . self::USERINFO_ENDPOINT,
+            'jwks_uri' => $issuer . self::JWKS_URI,
             // RFC 8414 §2, OIDC Discovery §3: named only when software may register itself.
-            ...($this->registration ? ['registration_endpoint' => $this->issuer . self::REGISTRATION_ENDPOINT] : []),
+            ...($this->registration ? ['registration_endpoint' => $issuer . self::REGISTRATION_ENDPOINT] : []),
             // OpenID Connect RP-Initiated Logout 1.0 §2.1.
-            'end_session_endpoint' => $this->issuer . self::END_SESSION_ENDPOINT,
+            'end_session_endpoint' => $issuer . self::END_SESSION_ENDPOINT,
             'scopes_supported' => $this->scopes->toList(),
             'response_types_supported' => array_map(
                 static fn (ResponseType $type): string => $type->value,
@@ -120,17 +123,17 @@ final readonly class ProviderMetadata
             ),
             // RFC 8414 §2: introspection (RFC 7662) takes a secret; revocation (RFC 7009) a public
             // client's id too.
-            'introspection_endpoint' => $this->issuer . self::INTROSPECTION_ENDPOINT,
+            'introspection_endpoint' => $issuer . self::INTROSPECTION_ENDPOINT,
             // RFC 9126 §5. Whether a client must use it is its own registration's to say (§6).
-            'pushed_authorization_request_endpoint' => $this->issuer . self::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT,
+            'pushed_authorization_request_endpoint' => $issuer . self::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT,
             'require_pushed_authorization_requests' => false,
             // RFC 9449 §5.1: the algorithms a DPoP proof may be signed with.
             'dpop_signing_alg_values_supported' => DpopAlgorithm::supported(),
             'introspection_endpoint_auth_methods_supported' => self::methods(IntrospectToken::AUTH_METHODS),
-            'revocation_endpoint' => $this->issuer . self::REVOCATION_ENDPOINT,
+            'revocation_endpoint' => $issuer . self::REVOCATION_ENDPOINT,
             'revocation_endpoint_auth_methods_supported' => self::methods(RevokeToken::AUTH_METHODS),
             // RFC 8628 §4.
-            'device_authorization_endpoint' => $this->issuer . self::DEVICE_AUTHORIZATION_ENDPOINT,
+            'device_authorization_endpoint' => $issuer . self::DEVICE_AUTHORIZATION_ENDPOINT,
             'claim_types_supported' => ['normal'],
             'claims_supported' => self::CLAIMS,
             // Discovery §3: what `ui_locales` may ask for, the languages offered (CLAVIA_LANGUAGES).

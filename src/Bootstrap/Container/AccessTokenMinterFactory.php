@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\ApiClaims;
 use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -40,13 +41,13 @@ final class AccessTokenMinterFactory
         $random = $container->get(RandomSource::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        $issuer = $settings->issuer();
-        assert($issuer !== '');
 
         /** @var ApiClaims $claims */
         $claims = $container->get(ApiClaims::class);
 
-        return new AccessTokenMinter($tokens, $resourceServers, $signer, $jws, $secrets, $random, $issuer, $claims);
+        return new AccessTokenMinter($tokens, $resourceServers, $signer, $jws, $secrets, $random, $tenant, $claims);
     }
 }

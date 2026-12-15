@@ -26,6 +26,7 @@ use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\FakeKms;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryCertificateCache;
 use ClaviaTest\Support\Fake\LocalHsm;
 use ClaviaTest\Support\LoginFixtures;
@@ -63,7 +64,7 @@ final class SamlEncryptedSignInTest extends AcceptanceTestCase
             $this->container()->get(Database::class),
             $this->container()->get(SecretCipher::class),
             $this->container()->get(RandomSource::class),
-            'auth.clavia.test',
+            FixedHosts::system(),
             2048,
         ));
         $this->adminToken();
@@ -71,7 +72,7 @@ final class SamlEncryptedSignInTest extends AcceptanceTestCase
 
     public function testWithKeysInPostgresTheRequestIsSignedAndTheAssertionDecrypted(): void
     {
-        $this->container()->get(GenerateServiceProviderKeys::class)();
+        $this->inSystemTenant($this->container()->get(GenerateServiceProviderKeys::class));
 
         $this->signsInEncrypted();
     }
@@ -90,7 +91,7 @@ final class SamlEncryptedSignInTest extends AcceptanceTestCase
             new InMemoryCertificateCache(),
             $this->container()->get(Clock::class),
             $this->container()->get(RandomSource::class),
-            'auth.clavia.test',
+            FixedHosts::system(),
         ));
 
         $this->signsInEncrypted();
@@ -100,7 +101,7 @@ final class SamlEncryptedSignInTest extends AcceptanceTestCase
 
     public function testAesCbcIsRefusedUnlessTheConnectionTurnsRequireGcmOff(): void
     {
-        $this->container()->get(GenerateServiceProviderKeys::class)();
+        $this->inSystemTenant($this->container()->get(GenerateServiceProviderKeys::class));
         $this->registerSaml([]);
         $encryption = $this->container()->get(ServiceProviderKeys::class)->certificates()
             ->current(ServiceProviderKeyUsage::Encryption);
@@ -128,7 +129,7 @@ final class SamlEncryptedSignInTest extends AcceptanceTestCase
 
     public function testAPlainAssertionIsRefusedWhenTheConnectionRequiresEncryption(): void
     {
-        $this->container()->get(GenerateServiceProviderKeys::class)();
+        $this->inSystemTenant($this->container()->get(GenerateServiceProviderKeys::class));
         $this->registerSaml(['require_encryption' => true]);
         [$requestId, $relayState] = $this->start();
 

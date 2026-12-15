@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Shared;
 
+use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Shared\SecretGenerator;
 use Fig\Http\Message\StatusCodeInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -30,6 +32,11 @@ use Throwable;
  * A browser gets a page; anything else a bare `Internal Server Error` in plain text and
  * the reference in `X-Error-Reference`. If even the page fails to render, the plain text
  * is sent instead: the error path must not have errors of its own.
+ *
+ * The page is the tenant's the request's host names (docs/design/multi-tenancy.md §5.1): the error
+ * handler sits outside the tenant's scope, so that a failure to find the tenant is caught too, and
+ * by the time an error reaches it that scope has ended. A host naming no tenant (the internal
+ * listener's) gets the plain text.
  */
 final readonly class ErrorResponseGenerator
 {
@@ -38,6 +45,8 @@ final readonly class ErrorResponseGenerator
         private LoggerInterface $logger,
         private PageRenderer $pages,
         private SecretGenerator $secrets,
+        private ResolveTenant $resolve,
+        private TenantScope $scope,
     ) {
     }
 
@@ -58,14 +67,16 @@ final readonly class ErrorResponseGenerator
 
         if (ClientPreference::prefersHtml($request)) {
             try {
-                return $this->pages
-                    ->render(
-                        $request,
-                        ErrorPage::internalError($reference)->toHtmlPage(
-                            StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR,
-                        ),
-                    )
-                    ->withHeader('X-Error-Reference', $reference);
+                $tenant = $this->scope->entered() ?? $this->resolve->byHost($request->getUri()->getHost());
+                if ($tenant !== null) {
+                    $page = ErrorPage::internalError($reference)->toHtmlPage(
+                        StatusCodeInterface::STATUS_INTERNAL_SERVER_ERROR,
+                    );
+
+                    return $this->scope
+                        ->within($tenant, fn (): ResponseInterface => $this->pages->render($request, $page))
+                        ->withHeader('X-Error-Reference', $reference);
+                }
             } catch (Throwable $renderingFailure) {
                 $this->logger->error('The error page for {reference} could not be rendered: {message}', [
                     'reference' => $reference,

@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
-use Clavia\Adapter\Primary\Http\Scim\ScimCatalogue;
 use Clavia\Adapter\Primary\Http\Scim\ScimCatalogueHandler;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Adapter\Primary\Http\Scim\ScimResponder;
 use Psr\Container\ContainerInterface;
@@ -26,7 +26,9 @@ final class ScimCatalogueHandlerFactory
 
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ScimCatalogueHandler($responder, ScimCatalogue::of($settings->scimBaseUrl()));
+        return new ScimCatalogueHandler($responder, $tenant);
     }
 }

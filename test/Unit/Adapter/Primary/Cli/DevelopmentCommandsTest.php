@@ -28,11 +28,11 @@ use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\OAuth2\CodeChallenge;
 use Clavia\Domain\OAuth2\CodeVerifier;
 use Clavia\Domain\Oidc\SigningAlgorithm;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
@@ -52,8 +52,6 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class DevelopmentCommandsTest extends TestCase
 {
-    private const string ISSUER = 'https://auth.clavia.test';
-
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private FakePasswordHasher $hasher;
@@ -313,8 +311,7 @@ final class DevelopmentCommandsTest extends TestCase
             $this->seedManagementAccess($random, $isDevelopment),
             new SeedDashboardClient($this->clients, $this->hasher, new FrozenClock(), $isDevelopment),
             'clavia.test',
-            self::ISSUER,
-            'management.clavia.test',
+            FixedHosts::system(),
         ));
     }
 
@@ -334,7 +331,7 @@ final class DevelopmentCommandsTest extends TestCase
                 new InMemoryTransactionManager(),
                 $secrets,
                 $clock,
-                Audience::fromString('https://management.clavia.test/api/v1/'),
+                FixedHosts::system(),
                 new InMemoryDomainEvents(),
             ),
             null,
@@ -375,7 +372,7 @@ final class DevelopmentCommandsTest extends TestCase
                 $random,
                 ScopeSet::fromString('openid profile email'),
             ),
-            self::ISSUER,
+            FixedHosts::system(),
             $devAutologinEmail,
         ));
     }

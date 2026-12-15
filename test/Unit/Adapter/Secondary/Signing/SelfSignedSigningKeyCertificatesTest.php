@@ -19,6 +19,7 @@ use Clavia\Application\Port\SigningKeyReference;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use ClaviaTest\Support\Contract\SigningKeyCertificatesContract;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemorySigningKeyCertificateStore;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
@@ -158,7 +159,7 @@ final class SelfSignedSigningKeyCertificatesTest extends TestCase
             $this->store,
             $this->clock,
             new SeededRandomSource(),
-            'auth.clavia.test',
+            FixedHosts::system(),
             $this->logger,
         );
     }

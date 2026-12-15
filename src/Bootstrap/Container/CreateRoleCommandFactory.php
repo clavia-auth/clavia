@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\CreateRoleCommand;
 use Clavia\Application\Management\Provisioning\EnsureRole;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class CreateRoleCommandFactory
         $ensureRole = $container->get(EnsureRole::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new CreateRoleCommand($ensureRole, $settings->managementApiAudience());
+        return new CreateRoleCommand($ensureRole, $tenant);
     }
 }

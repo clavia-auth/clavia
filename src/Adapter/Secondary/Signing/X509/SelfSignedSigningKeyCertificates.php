@@ -16,6 +16,7 @@ use Clavia\Application\Port\SigningFailed;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyReference;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Oidc\PublicJwk;
 use Clavia\Domain\Oidc\SigningKeyCertificate;
 use Clavia\Domain\Shared\Clock;
@@ -44,14 +45,14 @@ final readonly class SelfSignedSigningKeyCertificates implements SigningKeyCerti
     private const int VALIDITY_YEARS = 10;
 
     /**
-     * @param non-empty-string $subject The common name of the certificates: the issuer's host.
+     * @param CurrentHosts $tenant Whose certificates these are: their common name is its issuer's host.
      */
     public function __construct(
         private TokenSigner $signer,
         private SigningKeyCertificateStore $store,
         private Clock $clock,
         private RandomSource $random,
-        private string $subject,
+        private CurrentHosts $tenant,
         private LoggerInterface $logger,
     ) {
     }
@@ -113,11 +114,12 @@ final readonly class SelfSignedSigningKeyCertificates implements SigningKeyCerti
         $now = new DateTimeImmutable('@' . $this->clock->now()->getTimestamp());
         $until = $now->modify(sprintf('+%d years', self::VALIDITY_YEARS));
         $publicKey = RsaPublicKey::fromJwk($key);
+        $subject = $this->tenant->hosts()->issuerHost;
 
         return SigningKeyCertificate::of(
             SelfSignedCertificate::build(
-                $this->subject,
-                $this->subject,
+                $subject,
+                $subject,
                 $publicKey,
                 $publicKey,
                 KeyUsage::Signing,

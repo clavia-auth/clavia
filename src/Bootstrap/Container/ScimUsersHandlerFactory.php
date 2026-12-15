@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Http\Scim\ScimResponder;
 use Clavia\Adapter\Primary\Http\Scim\ScimUsersHandler;
 use Clavia\Application\Provisioning\Users\CreateScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -30,7 +31,9 @@ final class ScimUsersHandlerFactory
         $responder = $container->get(ScimResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ScimUsersHandler($create, $read, $responder, $settings->scimBaseUrl());
+        return new ScimUsersHandler($create, $read, $responder, $tenant);
     }
 }

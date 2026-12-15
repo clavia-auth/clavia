@@ -15,6 +15,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Saml\Postgres\PostgresServiceProviderKeyStore;
 use Clavia\Application\Port\Saml\ServiceProviderKeyStore;
 use Clavia\Application\Port\SecretCipher;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\InvalidSettings;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\RandomSource;
@@ -26,6 +27,8 @@ final class ServiceProviderKeyStoreFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         if ($settings->samlKeyBackend->isRemote()) {
             // An operator who put the keys in a KMS must never end up with keys in PostgreSQL unawares.
             throw new InvalidSettings(sprintf(
@@ -41,6 +44,6 @@ final class ServiceProviderKeyStoreFactory
         /** @var RandomSource $random */
         $random = $container->get(RandomSource::class);
 
-        return new PostgresServiceProviderKeyStore($database, $cipher, $random, IssuerHost::of($settings));
+        return new PostgresServiceProviderKeyStore($database, $cipher, $random, $tenant);
     }
 }

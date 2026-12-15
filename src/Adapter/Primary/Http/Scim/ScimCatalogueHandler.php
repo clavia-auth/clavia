@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Scim;
 
+use Clavia\Application\Tenancy\CurrentHosts;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,22 +27,20 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class ScimCatalogueHandler implements RequestHandlerInterface
 {
-    /**
-     * @param array{ResourceTypes: list<array<string, mixed>>, Schemas: list<array<string, mixed>>} $catalogues
-     *        Each catalogue's resources, every one with its `id`.
-     */
+    /** @param CurrentHosts $tenant Whose service provider this is: every `location` is below its base URL. */
     public function __construct(
         private ScimResponder $responder,
-        private array $catalogues,
+        private CurrentHosts $tenant,
     ) {
     }
 
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $catalogues = ScimCatalogue::of($this->tenant->hosts()->scimBaseUrl);
         $resources = match ($request->getAttribute('catalogue')) {
-            'ResourceTypes' => $this->catalogues['ResourceTypes'],
-            'Schemas' => $this->catalogues['Schemas'],
+            'ResourceTypes' => $catalogues['ResourceTypes'],
+            'Schemas' => $catalogues['Schemas'],
             default => throw new LogicException('Routed without a catalogue the handler serves.'),
         };
         /** @var mixed $id */

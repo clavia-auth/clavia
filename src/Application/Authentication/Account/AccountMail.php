@@ -14,6 +14,7 @@ namespace Clavia\Application\Authentication\Account;
 use Clavia\Application\Port\MailContent;
 use Clavia\Application\Port\MailKind;
 use Clavia\Application\Port\OutgoingMail;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Shared\Language;
 
 /**
@@ -39,13 +40,13 @@ final readonly class AccountMail
 
     /**
      * @param non-empty-string $site                      What the person knows this server as: the root domain.
-     * @param non-empty-string $issuer                    The base URL links are built on.
+     * @param CurrentHosts     $tenant                    Whose issuer the links are built on.
      * @param positive-int     $verificationLifetimeSeconds
      * @param positive-int     $resetLifetimeSeconds
      */
     public function __construct(
         private string $site,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private int $verificationLifetimeSeconds,
         private int $resetLifetimeSeconds,
     ) {
@@ -96,7 +97,7 @@ final readonly class AccountMail
     public function addressTaken(string $email, Language $language): OutgoingMail
     {
         return $this->mail($email, $language, MailKind::AddressTaken, [
-            'link' => rtrim($this->issuer, '/') . self::FORGOT_PATH,
+            'link' => rtrim($this->tenant->hosts()->issuer, '/') . self::FORGOT_PATH,
         ]);
     }
 
@@ -109,7 +110,7 @@ final readonly class AccountMail
     public function secondFactorEnrolled(string $email, Language $language): OutgoingMail
     {
         return $this->mail($email, $language, MailKind::SecondFactorEnrolled, [
-            'link' => rtrim($this->issuer, '/') . self::FORGOT_PATH,
+            'link' => rtrim($this->tenant->hosts()->issuer, '/') . self::FORGOT_PATH,
         ]);
     }
 
@@ -123,7 +124,7 @@ final readonly class AccountMail
     public function passkeyAdded(string $email, Language $language): OutgoingMail
     {
         return $this->mail($email, $language, MailKind::PasskeyAdded, [
-            'link' => rtrim($this->issuer, '/') . self::FORGOT_PATH,
+            'link' => rtrim($this->tenant->hosts()->issuer, '/') . self::FORGOT_PATH,
         ]);
     }
 
@@ -133,7 +134,7 @@ final readonly class AccountMail
      */
     public function url(string $path, #[\SensitiveParameter] string $token): string
     {
-        return rtrim($this->issuer, '/') . $path . '?'
+        return rtrim($this->tenant->hosts()->issuer, '/') . $path . '?'
             . http_build_query(['token' => $token], '', '&', PHP_QUERY_RFC3986);
     }
 

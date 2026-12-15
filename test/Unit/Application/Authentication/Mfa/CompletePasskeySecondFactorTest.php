@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\LoginThrottle;
 use Clavia\Application\Authentication\Mfa\CompletePasskeySecondFactor;
 use Clavia\Application\Authentication\Mfa\PasskeySecondFactorAttempt;
 use Clavia\Application\Authentication\Mfa\SecondFactorRejected;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Application\Authentication\Passkey\UsePasskey;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Authentication\SignIn\SignedIn;
@@ -27,13 +28,13 @@ use Clavia\Domain\Authentication\Passkey\CredentialId;
 use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasskeyVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -98,7 +99,7 @@ final class CompletePasskeySecondFactorTest extends TestCase
             new UsePasskey(
                 $passkeys,
                 $verifier,
-                RelyingParty::of('auth.clavia.test', 'Clavia', 'https://auth.clavia.test'),
+                new RelyingParties(FixedHosts::system(), 'Clavia'),
                 $this->clock,
                 $events,
             ),

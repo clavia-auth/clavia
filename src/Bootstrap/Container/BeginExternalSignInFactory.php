@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\External\BeginExternalSignIn;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Shared\RandomSource;
@@ -39,6 +40,8 @@ final class BeginExternalSignInFactory
         $random = $container->get(RandomSource::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new BeginExternalSignIn(
             $access,
@@ -47,7 +50,7 @@ final class BeginExternalSignInFactory
             $loginStates,
             $secrets,
             $random,
-            $settings->issuer(),
+            $tenant,
         );
     }
 }

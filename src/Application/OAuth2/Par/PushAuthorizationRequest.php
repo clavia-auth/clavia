@@ -17,7 +17,9 @@ use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\Token\TokenRequest;
+use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\OAuth2\Dpop\DpopRefusal;
 use Clavia\Domain\OAuth2\Dpop\ProofRequirement;
@@ -61,7 +63,8 @@ final readonly class PushAuthorizationRequest
 
     /**
      * @param positive-int     $lifetimeSeconds How long a `request_uri` is good for (`CLAVIA_PAR_LIFETIME`).
-     * @param non-empty-string $endpoint        This endpoint's URL, as discovery names it: a DPoP proof's `htu`.
+     * @param CurrentHosts     $tenant          Whose endpoint this is: its URL, as discovery names it, is a DPoP
+     *                                          proof's `htu`.
      */
     public function __construct(
         private ClientAuthenticator $authenticator,
@@ -70,7 +73,7 @@ final readonly class PushAuthorizationRequest
         private SecretGenerator $secrets,
         private int $lifetimeSeconds,
         private ReadDpopProof $dpop,
-        private string $endpoint,
+        private CurrentHosts $tenant,
         private ReadRequestObject $requestObjects,
     ) {
     }
@@ -104,7 +107,8 @@ final readonly class PushAuthorizationRequest
             );
         }
 
-        $proof = ($this->dpop)($request->dpopProofs, new ProofRequirement('POST', $this->endpoint), true);
+        $endpoint = $this->tenant->hosts()->issuer . ProviderMetadata::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT;
+        $proof = ($this->dpop)($request->dpopProofs, new ProofRequirement('POST', $endpoint), true);
         $requestedKey = AuthorizationRequestRules::dpopKey($parameters);
         if ($proof !== null) {
             if ($requestedKey !== null && ! $requestedKey->equals($proof->thumbprint)) {

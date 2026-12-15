@@ -25,6 +25,7 @@ use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccountLinkStore;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
@@ -184,7 +185,7 @@ final class SendPasswordLinkTest extends TestCase
                 $this->links,
                 new EmailSendLimit(new InMemoryAttemptCounter($this->clock), $limit, 'account'),
                 $mailer,
-                new AccountMail('clavia.test', 'https://auth.clavia.test', 86400, 1800),
+                new AccountMail('clavia.test', FixedHosts::system(), 86400, 1800),
                 new SecretGenerator(new SeededRandomSource(7)),
                 86400,
                 1800,

@@ -21,8 +21,8 @@ use Clavia\Application\Management\Roles\ReadRoles;
 use Clavia\Application\Management\Roles\RolePermissions;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
@@ -36,8 +36,6 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class RoleCommandsTest extends TestCase
 {
-    private const string MANAGEMENT_API = 'https://management.clavia.test/api/v1/';
-
     private InMemoryResourceServerRepository $apis;
     private InMemoryUserRepository $users;
     private InMemoryRoleRepository $roles;
@@ -152,7 +150,7 @@ final class RoleCommandsTest extends TestCase
                 $this->clock,
                 new InMemoryDomainEvents(),
             ),
-            self::MANAGEMENT_API,
+            FixedHosts::system(),
         ));
     }
 
@@ -163,7 +161,7 @@ final class RoleCommandsTest extends TestCase
             new InMemoryTransactionManager(),
             $this->secrets,
             $this->clock,
-            Audience::fromString(self::MANAGEMENT_API),
+            FixedHosts::system(),
             new InMemoryDomainEvents(),
         ))();
     }

@@ -20,6 +20,7 @@ use Clavia\Domain\Client\Ownership;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -119,7 +120,7 @@ final class RegisterMachineClientTest extends TestCase
 
     public function testTheCommandPrintsTheIdAndTheSecretAndHowToUseThem(): void
     {
-        $tester = new CommandTester(new CreateMachineClientCommand($this->register, 'https://auth.clavia.test'));
+        $tester = new CommandTester(new CreateMachineClientCommand($this->register, FixedHosts::system()));
 
         self::assertSame(Command::SUCCESS, $tester->execute(['name' => 'Billing worker']));
 
@@ -136,7 +137,7 @@ final class RegisterMachineClientTest extends TestCase
 
     public function testTheCommandRegistersSomebodyElsesMachineAsThirdParty(): void
     {
-        $tester = new CommandTester(new CreateMachineClientCommand($this->register, 'https://auth.clavia.test'));
+        $tester = new CommandTester(new CreateMachineClientCommand($this->register, FixedHosts::system()));
 
         self::assertSame(Command::SUCCESS, $tester->execute(['name' => 'Partner', '--third-party' => true]));
 
@@ -151,7 +152,7 @@ final class RegisterMachineClientTest extends TestCase
 
     public function testTheCommandReportsARefusedSecretInsteadOfATrace(): void
     {
-        $tester = new CommandTester(new CreateMachineClientCommand($this->register, 'https://auth.clavia.test'));
+        $tester = new CommandTester(new CreateMachineClientCommand($this->register, FixedHosts::system()));
 
         self::assertSame(Command::FAILURE, $tester->execute(['name' => 'Worker', '--secret' => 'short']));
         self::assertStringContainsString('at least 32 characters', $tester->getDisplay(true));

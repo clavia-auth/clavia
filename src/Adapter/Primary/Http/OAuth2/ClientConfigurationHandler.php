@@ -20,6 +20,7 @@ use Clavia\Application\Clients\Registration\RegistrationAccessTokenRejected;
 use Clavia\Application\Clients\Registration\RegistrationRefused;
 use Clavia\Application\Clients\Registration\UpdateClientConfiguration;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
@@ -37,7 +38,6 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class ClientConfigurationHandler implements RequestHandlerInterface
 {
-    /** @param non-empty-string $issuer */
     public function __construct(
         private ReadClientConfiguration $read,
         private UpdateClientConfiguration $update,
@@ -45,7 +45,7 @@ final readonly class ClientConfigurationHandler implements RequestHandlerInterfa
         private OAuth2Responder $responder,
         private BearerChallenger $challenger,
         private ResponseFactoryInterface $responses,
-        private string $issuer,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -87,7 +87,7 @@ final readonly class ClientConfigurationHandler implements RequestHandlerInterfa
         return $this->responder->success(ClientInformation::of(
             $configuration->client,
             $configuration->registration,
-            $this->issuer,
+            $this->tenant->hosts()->issuer,
             registrationAccessToken: $configuration->registrationAccessToken,
         ));
     }

@@ -15,7 +15,7 @@ use Clavia\Application\Authentication\Passkey\UsePasskey;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasskeyVerifier;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -27,13 +27,13 @@ final class UsePasskeyFactory
         $passkeys = $container->get(PasskeyRepository::class);
         /** @var PasskeyVerifier $verifier */
         $verifier = $container->get(PasskeyVerifier::class);
-        /** @var RelyingParty $relyingParty */
-        $relyingParty = $container->get(RelyingParty::class);
+        /** @var RelyingParties $relyingParties */
+        $relyingParties = $container->get(RelyingParties::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new UsePasskey($passkeys, $verifier, $relyingParty, $clock, $events);
+        return new UsePasskey($passkeys, $verifier, $relyingParties, $clock, $events);
     }
 }

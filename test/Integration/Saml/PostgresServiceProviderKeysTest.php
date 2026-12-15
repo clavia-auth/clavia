@@ -21,6 +21,7 @@ use Clavia\Application\Port\SigningFailed;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeyStatus;
 use ClaviaTest\Support\Contract\ServiceProviderKeysContract;
 use ClaviaTest\Support\Contract\ServiceProviderKeyStoreContract;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
 use ClaviaTest\Support\TestStorage;
@@ -49,7 +50,7 @@ final class PostgresServiceProviderKeysTest extends IntegrationTestCase
             TestStorage::database(),
             $this->cipher,
             new SystemRandomSource(),
-            'auth.clavia.test',
+            FixedHosts::system(),
             2048,
         );
     }
@@ -83,7 +84,7 @@ final class PostgresServiceProviderKeysTest extends IntegrationTestCase
             TestStorage::database(),
             $this->cipher,
             new SystemRandomSource(),
-            'auth.clavia.test',
+            FixedHosts::system(),
         );
         $pair = $store->createPair(ServiceProviderKeyStatus::Current, new DateTimeImmutable('2026-03-04T09:00:00Z'));
 

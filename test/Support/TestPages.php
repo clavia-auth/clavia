@@ -18,6 +18,7 @@ use Clavia\Adapter\Secondary\Messages\IcuMessages;
 use Clavia\Bootstrap\LanguageCatalogues;
 use Clavia\Domain\Shared\Language;
 use Clavia\Domain\Shared\Languages;
+use ClaviaTest\Support\Fake\FixedHosts;
 use Mezzio\Template\TemplateRendererInterface;
 use Psr\Log\NullLogger;
 
@@ -40,7 +41,7 @@ final class TestPages
             new LanguageChoice($languages),
             new PageLanguage(),
             new IcuMessages(LanguageCatalogues::DIRECTORY, $languages, new NullLogger()),
-            'auth.' . TestEnvironment::ROOT_DOMAIN,
+            FixedHosts::system(),
         );
     }
 }

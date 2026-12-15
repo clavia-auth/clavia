@@ -15,7 +15,9 @@ use Clavia\Adapter\Primary\Http\Access\AccessApiMiddleware;
 use Clavia\Adapter\Primary\Http\Access\AccessContract;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
+use Clavia\Adapter\Primary\Http\Shared\ChallengeRealm;
 use Clavia\Application\Authorization\Caller\AuthenticateAuthorizationCaller;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -31,15 +33,17 @@ final class AccessApiMiddlewareFactory
         $responder = $container->get(ManagementResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new AccessApiMiddleware(
             $contract,
             $authenticate,
             // The protection space is this API: a token for any other audience is refused here.
-            new BearerChallenger($settings->authorizationApiAudience()),
+            new BearerChallenger($tenant, ChallengeRealm::AuthorizationApi),
             $responder,
-            // The origin a DPoP proof's `htu` names: this API's host, never the request's.
-            'https://' . $settings->managementHost(),
+            // Whose management origin a DPoP proof's `htu` names, never the request's.
+            $tenant,
         );
     }
 }

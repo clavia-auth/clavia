@@ -17,6 +17,7 @@ use Clavia\Application\Provisioning\Groups\DeleteScimGroup;
 use Clavia\Application\Provisioning\Groups\PatchScimGroup;
 use Clavia\Application\Provisioning\Groups\ReadScimGroups;
 use Clavia\Application\Provisioning\Groups\ReplaceScimGroup;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -36,7 +37,9 @@ final class ScimGroupHandlerFactory
         $responder = $container->get(ScimResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ScimGroupHandler($read, $replace, $patch, $delete, $responder, $settings->scimBaseUrl());
+        return new ScimGroupHandler($read, $replace, $patch, $delete, $responder, $tenant);
     }
 }

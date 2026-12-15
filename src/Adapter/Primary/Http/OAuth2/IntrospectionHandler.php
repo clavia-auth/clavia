@@ -17,6 +17,7 @@ use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use Clavia\Application\OAuth2\Token\TokenRequest;
 use Clavia\Application\OAuth2\TokenManagement\IntrospectToken;
 use Clavia\Application\OAuth2\TokenManagement\TokenIntrospection;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -38,7 +39,7 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
     public function __construct(
         private IntrospectToken $introspect,
         private OAuth2Responder $responder,
-        private string $issuer,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -75,7 +76,7 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
             'active' => true,
             'client_id' => $introspection->clientId->value,
             'scope' => $introspection->scope->toString(),
-            'iss' => $this->issuer,
+            'iss' => $this->tenant->hosts()->issuer,
             'iat' => $introspection->issuedAt->getTimestamp(),
             'exp' => $introspection->expiresAt->getTimestamp(),
         ];

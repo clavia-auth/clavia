@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Scim;
 
+use Clavia\Application\Tenancy\CurrentHosts;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -30,10 +31,10 @@ final readonly class ServiceProviderConfigHandler implements RequestHandlerInter
     /** The most resources one list answer returns (`count` is capped there). */
     public const int MAX_RESULTS = 200;
 
-    /** @param non-empty-string $baseUrl This service provider's base URL. */
+    /** @param CurrentHosts $tenant Whose service provider this is: its base URL is the tenant's. */
     public function __construct(
         private ScimResponder $responder,
-        private string $baseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -58,7 +59,7 @@ final readonly class ServiceProviderConfigHandler implements RequestHandlerInter
             ]],
             'meta' => [
                 'resourceType' => 'ServiceProviderConfig',
-                'location' => $this->baseUrl . '/ServiceProviderConfig',
+                'location' => $this->tenant->hosts()->scimBaseUrl . '/ServiceProviderConfig',
             ],
         ]);
     }

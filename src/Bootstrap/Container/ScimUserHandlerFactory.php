@@ -17,6 +17,7 @@ use Clavia\Application\Provisioning\Users\DeleteScimUser;
 use Clavia\Application\Provisioning\Users\PatchScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -36,7 +37,9 @@ final class ScimUserHandlerFactory
         $responder = $container->get(ScimResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ScimUserHandler($read, $replace, $patch, $delete, $responder, $settings->scimBaseUrl());
+        return new ScimUserHandler($read, $replace, $patch, $delete, $responder, $tenant);
     }
 }

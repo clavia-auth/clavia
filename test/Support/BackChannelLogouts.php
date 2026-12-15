@@ -18,6 +18,7 @@ use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\RecordingBackChannelDelivery;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -54,7 +55,7 @@ final class BackChannelLogouts
                 $tasks,
                 new SecretGenerator(new SeededRandomSource(77)),
                 $clock,
-                self::ISSUER,
+                FixedHosts::system(),
                 120,
             ),
             $tasks,

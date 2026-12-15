@@ -15,6 +15,7 @@ use Clavia\Application\Provisioning\Groups\CreateScimGroup;
 use Clavia\Application\Provisioning\Groups\ReadScimGroups;
 use Clavia\Application\Provisioning\Users\AttributeTaken;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Provisioning\ScimFilter;
 use Clavia\Domain\Provisioning\ScimFilterAttribute;
 use Clavia\Domain\Provisioning\ScimGroup;
@@ -36,12 +37,11 @@ final readonly class ScimGroupsHandler implements RequestHandlerInterface
 {
     private const int BAD_REQUEST = StatusCodeInterface::STATUS_BAD_REQUEST;
 
-    /** @param non-empty-string $baseUrl */
     public function __construct(
         private CreateScimGroup $create,
         private ReadScimGroups $read,
         private ScimResponder $responder,
-        private string $baseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -76,10 +76,10 @@ final readonly class ScimGroupsHandler implements RequestHandlerInterface
         }
 
         return $this->responder->json(
-            ScimGroupDocument::of($created, $this->baseUrl),
+            ScimGroupDocument::of($created, $this->tenant->hosts()->scimBaseUrl),
             StatusCodeInterface::STATUS_CREATED,
             [
-                'Location' => ScimGroupDocument::location($created->id->value, $this->baseUrl),
+                'Location' => ScimGroupDocument::location($created->id->value, $this->tenant->hosts()->scimBaseUrl),
                 'ETag' => ScimGroupDocument::etag($created),
             ],
         );
@@ -101,6 +101,7 @@ final readonly class ScimGroupsHandler implements RequestHandlerInterface
             $query->integer('count', ReadScimUsers::DEFAULT_COUNT),
         );
         $withMembers = ! $query->excludes('members');
+        $baseUrl = $this->tenant->hosts()->scimBaseUrl;
 
         return $this->responder->json([
             'schemas' => [ScimResponder::LIST_SCHEMA],
@@ -108,7 +109,7 @@ final readonly class ScimGroupsHandler implements RequestHandlerInterface
             'startIndex' => $page->startIndex,
             'itemsPerPage' => count($page->groups),
             'Resources' => array_map(
-                fn (ScimGroup $group): array => ScimGroupDocument::of($group, $this->baseUrl, $withMembers),
+                static fn (ScimGroup $group): array => ScimGroupDocument::of($group, $baseUrl, $withMembers),
                 $page->groups,
             ),
         ]);

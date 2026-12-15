@@ -12,8 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\SignIn;
 
 use Clavia\Application\Authentication\Passkey\AssertionOptions;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Application\Port\WebAuthnChallengeStore;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
@@ -39,7 +39,7 @@ final readonly class BeginPasskeySignIn
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
-        private RelyingParty $relyingParty,
+        private RelyingParties $relyingParties,
         private int $ceremonyLifetimeSeconds,
     ) {
     }
@@ -58,6 +58,8 @@ final readonly class BeginPasskeySignIn
         );
         $this->ceremonies->open($handle, $ceremony, $this->ceremonyLifetimeSeconds);
 
-        return new AssertionOptions($handle, $this->relyingParty, $ceremony, [], $this->ceremonyLifetimeSeconds);
+        $relyingParty = $this->relyingParties->current();
+
+        return new AssertionOptions($handle, $relyingParty, $ceremony, [], $this->ceremonyLifetimeSeconds);
     }
 }
