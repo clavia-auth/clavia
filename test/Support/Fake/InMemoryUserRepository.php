@@ -14,6 +14,7 @@ namespace ClaviaTest\Support\Fake;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserQuery;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Page;
@@ -127,19 +128,13 @@ final class InMemoryUserRepository implements UserRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, UserQuery $query = new UserQuery()): Page
     {
-        $users = array_values($this->users);
-        if ($ids !== null) {
-            $among = array_map(static fn (UserId $id): string => $id->value, $ids);
-            $users = array_values(array_filter(
-                $users,
-                static fn (User $user): bool => in_array($user->id->value, $among, true),
-            ));
-        }
-
         return InMemoryPaging::page(
-            array_map(static fn (User $user): User => clone $user, $users),
+            array_map(
+                static fn (User $user): User => clone $user,
+                array_values(array_filter($this->users, $query->matches(...))),
+            ),
             $request,
             static fn (User $user): array => [$user->email],
             static fn (User $user): array => [$user->createdAt, $user->id->value],

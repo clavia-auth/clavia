@@ -105,21 +105,19 @@ final readonly class PhpDbProvisioningTokenRepository implements ProvisioningTok
     public function page(PageRequest $request, ?ConnectionName $connection = null): Page
     {
         $search = Search::across($request, ['description']);
-        $where = $search->where;
-        $parameters = $search->parameters;
         if ($connection !== null) {
-            $where = $where === ''
-                ? 'WHERE connection = :connection'
-                : 'WHERE (' . substr($where, strlen('WHERE ')) . ') AND connection = :connection';
-            $parameters['connection'] = $connection->value;
+            $search = $search->narrowedBy('connection = :connection', ['connection' => $connection->value]);
         }
         /** @var int|string $total */
-        $total = $this->database->fetchValue('SELECT count(*) FROM provisioning_tokens ' . $where, $parameters);
+        $total = $this->database->fetchValue(
+            'SELECT count(*) FROM provisioning_tokens ' . $search->where,
+            $search->parameters,
+        );
         /** @var list<TokenRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens ' . $where
+            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens ' . $search->where
             . ' ORDER BY created_at DESC, id LIMIT :limit OFFSET :offset',
-            $parameters + $search->pageParameters($request),
+            $search->pageParameters($request),
         );
 
         return new Page(array_map(self::hydrate(...), $rows), max(0, (int) $total), $request);

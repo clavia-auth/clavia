@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Documentation;
 use Clavia\Adapter\Primary\Http\OpenApi\Content;
 use Clavia\Adapter\Primary\Http\OpenApi\Document;
 use Clavia\Adapter\Primary\Http\OpenApi\MediaType;
+use Clavia\Adapter\Primary\Http\OpenApi\Parameter;
 use Clavia\Adapter\Primary\Http\OpenApi\Schema\Direction;
 use Clavia\Adapter\Primary\Http\OpenApi\Schema\SchemaValidator;
 use Clavia\Adapter\Primary\Http\OpenApi\Schema\SchemaViolation;
@@ -26,7 +27,8 @@ use Symfony\Component\Yaml\Yaml;
  * The examples of each OpenAPI document (`docs/openapi`: the Management API's, the authorization
  * server's, the Authorization API's), held to the contract they illustrate: every one is validated
  * against its schema by Clavia's
- * own validator, in its direction, so an example cannot drift from what the API takes and answers. And
+ * own validator, in its direction, so an example cannot drift from what the API takes and answers (a
+ * parameter's too, which the reference offers to try). And
  * the reference has one wherever a reader looks for one: each request body, each success response, each
  * shared refusal.
  */
@@ -49,6 +51,7 @@ final class OpenApiExamplesTest extends TestCase
         $checked = 0;
         foreach (self::document()->operations() as $operation) {
             $raw = self::operation($operation->method, $operation->path->template);
+            $checked += self::checkParameters((string) $operation, $raw, $operation->parameters);
             if ($operation->requestBody !== null) {
                 $checked += self::check(
                     (string) $operation . ' request',
@@ -190,6 +193,41 @@ final class OpenApiExamplesTest extends TestCase
                 ), sprintf('%s %s, example %s', $where, $type, $name));
                 ++$checked;
             }
+        }
+
+        return $checked;
+    }
+
+    /**
+     * Validate the example of each parameter that has one against the parameter's schema, as a request
+     * would carry it.
+     *
+     * @param array<string, Parameter> $described By {@see Parameter::key()}.
+     *
+     * @return int The examples checked.
+     */
+    private static function checkParameters(string $where, stdClass $operation, array $described): int
+    {
+        $checked = 0;
+        $parameters = property_exists($operation, 'parameters') ? $operation->parameters : [];
+        self::assertIsArray($parameters, $where);
+        /** @var mixed $parameter */
+        foreach ($parameters as $parameter) {
+            $parameter = self::resolve($parameter);
+            if (! property_exists($parameter, 'example')) {
+                continue;
+            }
+            $location = self::member($parameter, 'in');
+            $name = self::member($parameter, 'name');
+            self::assertIsString($location);
+            self::assertIsString($name);
+            $key = $location . ':' . ($location === 'header' ? strtolower($name) : $name);
+            self::assertArrayHasKey($key, $described, $where);
+            self::assertSame([], array_map(
+                static fn (SchemaViolation $violation): string => $violation->pointer . ': ' . $violation->message,
+                SchemaValidator::validate($parameter->example, $described[$key]->schema, Direction::Request),
+            ), sprintf('%s, the example of %s', $where, $key));
+            ++$checked;
         }
 
         return $checked;

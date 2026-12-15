@@ -19,6 +19,7 @@ use Clavia\Domain\Audit\AuditLog;
 use Clavia\Domain\Audit\AuditQuery;
 use Clavia\Domain\Audit\AuditTarget;
 use Clavia\Domain\Audit\Outcome;
+use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\PageRequest;
@@ -94,6 +95,52 @@ trait AuditLogContract
     }
 
     #[Test]
+    public function eventsAreFilteredByAMethodTheirAmrLists(): void
+    {
+        $ada = UserId::generate(new SeededRandomSource(1));
+        $password = $this->append(1, AuditEventType::SignedIn, '09:00', Actor::person($ada), details: [
+            'amr' => ['pwd'],
+        ]);
+        $secondFactor = $this->append(2, AuditEventType::SignedIn, '10:00', Actor::person($ada), details: [
+            'amr' => ['pwd', 'otp', 'mfa'],
+        ]);
+        $steppedUp = $this->append(3, AuditEventType::SessionSteppedUp, '11:00', Actor::person($ada), details: [
+            'added' => ['otp'],
+            'amr' => ['pwd', 'otp', 'mfa'],
+        ]);
+        // Only a list counts: a method named elsewhere in the details, or as a lone string, is not one it lists.
+        $this->append(4, AuditEventType::SignInFailed, '12:00', Actor::anonymous(), details: [
+            'amr' => 'mfa',
+            'reason' => 'mfa',
+        ]);
+
+        $ids = fn (AuditQuery $query): array => array_map(
+            static fn (AuditEvent $e): string => $e->id->value,
+            $this->auditLog()->page($query, PageRequest::of())->items,
+        );
+
+        self::assertSame(
+            [$steppedUp->id->value, $secondFactor->id->value],
+            $ids(new AuditQuery(method: AuthenticationMethod::MultipleFactors)),
+        );
+        self::assertSame(
+            [$secondFactor->id->value],
+            $ids(new AuditQuery(types: [AuditEventType::SignedIn], method: AuthenticationMethod::MultipleFactors)),
+        );
+        self::assertSame(
+            [$steppedUp->id->value, $secondFactor->id->value, $password->id->value],
+            $ids(new AuditQuery(method: AuthenticationMethod::Password)),
+        );
+        self::assertSame([], $ids(new AuditQuery(method: AuthenticationMethod::HardwareKey)));
+
+        $count = $this->auditLog()->page(
+            new AuditQuery(types: [AuditEventType::SignedIn], method: AuthenticationMethod::MultipleFactors),
+            PageRequest::of(1, 1),
+        );
+        self::assertSame(1, $count->total);
+    }
+
+    #[Test]
     public function aDirectoryIsReadBackAsItsProvisioningToken(): void
     {
         $token = ProvisioningTokenId::generate(new SeededRandomSource(7));
@@ -118,6 +165,9 @@ trait AuditLogContract
         self::assertEquals([$kept], $this->auditLog()->page(new AuditQuery(), PageRequest::of())->items);
     }
 
+    /**
+     * @param array<string, string|int|bool|list<string>|null> $details
+     */
     private function append(
         int $seed,
         AuditEventType $type,
@@ -125,6 +175,7 @@ trait AuditLogContract
         Actor $actor,
         ?AuditTarget $target = null,
         Outcome $outcome = Outcome::Success,
+        array $details = [],
     ): AuditEvent {
         $event = AuditEvent::record(
             AuditEventId::generate(new SeededRandomSource($seed)),
@@ -133,6 +184,7 @@ trait AuditLogContract
             $actor,
             $target,
             $outcome,
+            $details,
         );
         $this->auditLog()->append($event);
 

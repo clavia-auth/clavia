@@ -30,6 +30,7 @@ use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
+use DateTimeImmutable;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Mezzio\Router\RouteCollector;
@@ -637,6 +638,64 @@ final class ManagementApiTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_BAD_REQUEST,
             $this->api(RequestMethodInterface::METHOD_GET, self::USERS, query: ['per_page' => '500'])->getStatusCode(),
+        );
+    }
+
+    public function testNewAccountsAreCountedByWhenTheyWereCreated(): void
+    {
+        $this->adminToken();
+        $monday = new DateTimeImmutable('2026-03-02T00:00:00Z');
+        foreach (['-1 day', '+0 seconds', '+3 days', '+6 days', '+7 days'] as $i => $offset) {
+            $this->container()->get(UserRepository::class)->save(User::register(
+                UserId::generate($this->random()),
+                'joined-' . $i . '@clavia.dev',
+                'x',
+                $monday->modify($offset),
+            ));
+        }
+
+        // One call and its total: the accounts that joined in the week from Monday.
+        $week = self::document($this->api(RequestMethodInterface::METHOD_GET, self::USERS, query: [
+            'created_since' => '2026-03-02T00:00:00Z',
+            'created_until' => '2026-03-09T00:00:00Z',
+            'per_page' => '1',
+        ]));
+        self::assertSame(3, $week['total']);
+        self::assertIsArray($week['items']);
+        self::assertCount(1, $week['items']);
+        $newest = $week['items'][0];
+        self::assertIsArray($newest);
+        self::assertSame('2026-03-08T00:00:00Z', $newest['created_at']);
+
+        self::assertSame(4, self::document($this->api(RequestMethodInterface::METHOD_GET, self::USERS, query: [
+            'created_since' => '2026-03-02T01:00:00+01:00',
+        ]))['total']);
+        self::assertSame(1, self::document($this->api(RequestMethodInterface::METHOD_GET, self::USERS, query: [
+            'created_until' => '2026-03-02T00:00:00Z',
+        ]))['total']);
+    }
+
+    public function testACreationPeriodBuiltWrongIsRefused(): void
+    {
+        $this->adminToken();
+
+        // Not an RFC 3339 date-time: a request built wrong, the parameter named, never its value.
+        $malformed = $this->api(
+            RequestMethodInterface::METHOD_GET,
+            self::USERS,
+            query: ['created_since' => 'last-monday'],
+        );
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $malformed->getStatusCode());
+        self::assertSame('created_since', self::document($malformed)['errors'][0]['parameter'] ?? null);
+        self::assertStringNotContainsString('last-monday', (string) $malformed->getBody());
+
+        // Well formed, but ending before it starts: a rule refuses it.
+        self::assertSame(
+            StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+            $this->api(RequestMethodInterface::METHOD_GET, self::USERS, query: [
+                'created_since' => '2026-03-09T00:00:00Z',
+                'created_until' => '2026-03-02T00:00:00Z',
+            ])->getStatusCode(),
         );
     }
 

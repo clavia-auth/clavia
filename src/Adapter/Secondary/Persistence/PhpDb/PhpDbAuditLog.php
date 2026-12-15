@@ -162,6 +162,11 @@ final readonly class PhpDbAuditLog implements AuditLog
             $conditions[] = 'occurred_at < :until';
             $parameters['until'] = Timestamp::toDatabase($query->until);
         }
+        if ($query->method !== null) {
+            // Containment, so `ix_audit_events_amr` answers it: an `amr` that is a list holding the value.
+            $conditions[] = "details -> 'amr' @> CAST(:amr AS jsonb)";
+            $parameters['amr'] = Jsonb::encode([$query->method->value]);
+        }
 
         return [$conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions), $parameters];
     }

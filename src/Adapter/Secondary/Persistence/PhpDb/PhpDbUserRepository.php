@@ -16,6 +16,7 @@ use Clavia\Domain\Identity\AppMetadata;
 use Clavia\Domain\Identity\Profile;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserQuery;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Page;
@@ -144,11 +145,28 @@ final readonly class PhpDbUserRepository implements UserRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, UserQuery $query = new UserQuery()): Page
     {
+        // `ix_users_created_at` answers the period and the order alike.
         $search = Search::across($request, ['email']);
-        if ($ids !== null) {
-            $search = $search->among('id', array_map(static fn (UserId $id): string => $id->value, $ids), 'uuid');
+        if ($query->ids !== null) {
+            $search = $search->among(
+                'id',
+                array_map(static fn (UserId $id): string => $id->value, $query->ids),
+                'uuid',
+            );
+        }
+        if ($query->createdSince !== null) {
+            $search = $search->narrowedBy(
+                'created_at >= :created_since',
+                ['created_since' => Timestamp::toDatabase($query->createdSince)],
+            );
+        }
+        if ($query->createdUntil !== null) {
+            $search = $search->narrowedBy(
+                'created_at < :created_until',
+                ['created_until' => Timestamp::toDatabase($query->createdUntil)],
+            );
         }
         /** @var int|string $total */
         $total = $this->database->fetchValue('SELECT count(*) FROM users ' . $search->where, $search->parameters);

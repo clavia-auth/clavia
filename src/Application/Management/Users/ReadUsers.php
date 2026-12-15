@@ -16,6 +16,7 @@ use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserQuery;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
@@ -33,14 +34,13 @@ final readonly class ReadUsers
     }
 
     /**
-     * @param list<UserId>|null $ids Only the accounts among these (`ids=`): naming the people a list of
-     *                               ids points at, such as a relationship's subjects, in one request.
+     * The accounts `$query` lists, newest first.
      *
      * @return Page<ManagedUser>
      */
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, UserQuery $query = new UserQuery()): Page
     {
-        $page = $this->users->page($request, $ids);
+        $page = $this->users->page($request, $query);
 
         return new Page($this->describeAll($page->items), $page->total, $page->request);
     }

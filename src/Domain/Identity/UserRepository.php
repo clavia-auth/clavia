@@ -71,12 +71,10 @@ interface UserRepository
 
     /**
      * Accounts newest first, searching the email address — the one thing an operator has
-     * to hand when a support request arrives.
-     *
-     * @param list<UserId>|null $ids Only the accounts among these, the search still applying; an id
-     *                               naming no account is left out. Null for every account.
+     * to hand when a support request arrives — among those `$query` lists. `total` counts them
+     * all, so a page of one answers "how many joined this week".
      *
      * @return Page<User>
      */
-    public function page(PageRequest $request, ?array $ids = null): Page;
+    public function page(PageRequest $request, UserQuery $query = new UserQuery()): Page;
 }

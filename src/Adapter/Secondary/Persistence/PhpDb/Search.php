@@ -15,8 +15,8 @@ use Clavia\Domain\Shared\PageRequest;
 
 /**
  * The `WHERE` clause and parameters of a paged search: a case-insensitive substring
- * match across some columns, with the wildcards of `LIKE` escaped, narrowed by any filter a
- * list takes beside it.
+ * match across some columns, with the wildcards of `LIKE` escaped, and the list's own
+ * filters joined to it ({@see self::narrowedBy()}).
  *
  * Without the escaping, a search for `100%` would match every row beginning with
  * `100`, and one for `_` every row — wrong in a way that is very hard to report. The
@@ -24,13 +24,18 @@ use Clavia\Domain\Shared\PageRequest;
  */
 final readonly class Search
 {
+    /** `WHERE` and every condition joined by `AND`; empty when there is none. */
+    public string $where;
+
     /**
+     * @param list<string>          $conditions Each one whole: the search's alternatives in parentheses.
      * @param array<string, string> $parameters
      */
     private function __construct(
-        public string $where,
+        private array $conditions,
         public array $parameters,
     ) {
+        $this->where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
     }
 
     /**
@@ -39,34 +44,30 @@ final readonly class Search
     public static function across(PageRequest $request, array $columns): self
     {
         if ($request->search === '') {
-            return new self('', []);
+            return new self([], []);
         }
 
-        $conditions = array_map(
+        $alternatives = array_map(
             static fn (string $column): string => $column . " ILIKE :search ESCAPE '\\'",
             $columns,
         );
 
         return new self(
-            'WHERE ' . implode(' OR ', $conditions),
+            ['(' . implode(' OR ', $alternatives) . ')'],
             ['search' => '%' . addcslashes($request->search, '\\%_') . '%'],
         );
     }
 
     /**
-     * The same search, narrowed by one more condition: a row must match both.
+     * The search narrowed by one of the list's filters, which every row listed must also meet.
      *
-     * @param string                $condition  SQL written by the repository, never by a caller.
-     * @param array<string, string> $parameters The condition's own, named apart from `search`.
+     * @param string                $condition  SQL written by the repository — columns and placeholders
+     *                                          only — never by a caller.
+     * @param array<string, string> $parameters The values bound to its placeholders, named apart from `search`.
      */
     public function narrowedBy(string $condition, array $parameters): self
     {
-        return new self(
-            $this->where === ''
-                ? 'WHERE ' . $condition
-                : 'WHERE (' . substr($this->where, strlen('WHERE ')) . ') AND ' . $condition,
-            $this->parameters + $parameters,
-        );
+        return new self([...$this->conditions, '(' . $condition . ')'], $this->parameters + $parameters);
     }
 
     /**

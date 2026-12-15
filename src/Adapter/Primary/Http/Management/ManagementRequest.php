@@ -14,6 +14,8 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Adapter\Primary\Http\OpenApi\ParameterLocation;
 use Clavia\Adapter\Primary\Http\OpenApi\Validation\ValidatedRequest;
 use Clavia\Application\Management\Caller\ManagementCaller;
+use DateTimeImmutable;
+use Exception;
 use LogicException;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -77,5 +79,27 @@ final readonly class ManagementRequest
     public function query(string $name): mixed
     {
         return $this->validated->parameter(ParameterLocation::Query, $name);
+    }
+
+    /**
+     * A `format: date-time` query parameter (`since`, `created_until`) as the instant it names, in the
+     * offset it was written with; null when absent or empty. The contract has held it to RFC 3339 §5.6,
+     * so PHP reads every value it lets through.
+     *
+     * @throws MalformedParameter When PHP cannot read it all the same: built wrong, so `400`.
+     */
+    public function instant(string $name): ?DateTimeImmutable
+    {
+        /** @var mixed $value */
+        $value = $this->query($name);
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        try {
+            return new DateTimeImmutable($value);
+        } catch (Exception) {
+            throw new MalformedParameter($name, sprintf("'%s' is an RFC 3339 date-time.", $name));
+        }
     }
 }

@@ -100,6 +100,13 @@ final class InMemoryAuditLog implements AuditLog
                 && $event->target->id === $query->target->id))
             && ($query->outcome === null || $event->outcome === $query->outcome)
             && ($query->since === null || $event->occurredAt >= $query->since)
-            && ($query->until === null || $event->occurredAt < $query->until);
+            && ($query->until === null || $event->occurredAt < $query->until)
+            && ($query->method === null || self::lists($event->details['amr'] ?? null, $query->method->value));
+    }
+
+    /** Whether `$detail` is a list holding `$value`, as PostgreSQL's `@>` reads one. */
+    private static function lists(mixed $detail, string $value): bool
+    {
+        return is_array($detail) && in_array($value, $detail, true);
     }
 }
