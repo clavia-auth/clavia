@@ -6,6 +6,29 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-15
+
+**What the dashboard needs to know, and changes that no longer undo each other.** The Management API counts what the
+dashboard's overview shows (sign-ins completed by a second factor, accounts created in a period), names a list of
+users, clients or roles in one request, says which model version answered an operator's decision, and gives the API,
+key and registration pages the facts they read around before: the roles on an API and how many hold each, how clients
+may register, initial access tokens by state, when a key would retire, what revoking one would revoke, and whether
+passwords are screened against breaches. Underneath, every change saved whole is made on the record as it is then,
+limits hold when two requests reach them at once, and a change is made only if it is recorded.
+
+**Upgrading from 0.15**:
+- **Migration `0069`** runs on start: two indexes, `ix_users_created_at` and `ix_audit_events_amr`. It locks writes to
+  `users` and `audit_events` while it builds them, which takes a moment on a large audit trail: upgrade at a quiet time.
+- **The dashboard defaults to 0.16.0** (`CLAVIA_DASHBOARD_VERSION`, the chart's `dashboard.image.tag` back to its
+  `appVersion`), released beside this one.
+- **A client generated from the Management API's contract** sees three shapes change:
+  - the items of `GET /api/v1/roles` are `ListedRole`, which adds `user_count`;
+  - an operator's tried decision always has a `context`, with `model_id`;
+  - `PATCH /api/v1/clients/{client_id}` and `PATCH /api/v1/connections/{name}` may answer `409` when the record
+    changed while a URL was checked: read it again and send it again.
+- **An image built otherwise than the published one** needs PHP's `dom`, `filter`, `intl` and `zlib` extensions, which
+  `composer.json` now requires: `composer install` refuses to run without them.
+
 ### Added
 
 - **`ids` on `GET /api/v1/users`, `/clients` and `/roles`** (#453): only the users, clients or roles with the ids
@@ -65,9 +88,6 @@ All notable changes to Clavia are written here, for the people who run it. The f
   change is saved only if the client or connection has not changed meanwhile; if it has, the answer is `409` and
   nothing is changed: read it again and send it again. Before, the check ran while the record was locked, holding back
   any other change to it for as long as the network took.
-
-- **The deploy kits default to dashboard 0.15.2**, which names a webhook switched on and says since when one is off:
-  the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 
 ### Fixed
 
@@ -1448,7 +1468,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/clavia-auth/clavia/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/clavia-auth/clavia/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/clavia-auth/clavia/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/clavia-auth/clavia/compare/v0.12.0...v0.13.0
