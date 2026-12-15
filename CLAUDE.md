@@ -334,9 +334,24 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   outside a scope, and forgets what it set when a transaction rolls back, which undoes it) and refuses, at
   its first statement, a superuser, a `BYPASSRLS` role or one owning a table, a member of the owner's role
   included (`RowSecurityBypassed`). `Database::owner()` is the migrations', and nothing else's.
-  `TenantIsolationSchemaTest` holds every table to the rules of §8 (`tenant_id NOT NULL`, row-level security,
-  one policy, unique indexes and foreign keys led by `tenant_id`), but those still listed to move, a list
-  that only shrinks.
+- **Every table is a tenant's** (#482 to #486, `0071_tenant_ids`), but `tenants` and `schema_migrations`:
+  `tenant_id NOT NULL` referencing `tenants` (deleting a tenant deletes its rows), defaulting to
+  `clavia_current_tenant()`; every primary key, unique constraint and unique index led by `tenant_id`, under
+  its own name (so the same address, client id, role name or API identifier is free in each tenant, and "one
+  active key" is one per tenant); every foreign key `(tenant_id, …) REFERENCES parent (tenant_id, …)`, so no
+  row references another tenant's; row-level security and one policy, `tenant_isolation`
+  (`tenant_id = clavia_current_tenant()`, `USING` and `WITH CHECK`). `TenantIsolationSchemaTest` holds every
+  table to these rules, a new one included. **Adapters name their tenant too** (the second wall, §2): a
+  statement saying `:tenant` gets the scope's tenant from `Database` (`Database::TENANT`; outside a scope it
+  fails before it is sent), `Search` leads with it, joins and subqueries match on `tenant_id`, `ON CONFLICT`
+  names the rebuilt key (`(tenant_id, id)`), an insert takes the column's default. Worker claims, purges and
+  limits (twenty webhooks, the open-registration ceiling) are each tenant's. `TenantIsolationContract` holds
+  the adapters and their doubles to it (`TenantPartitioned` keeps a double's arrays apart per tenant).
+- **Keys per tenant** (#485): each tenant's signing, encryption and SAML keys are its own rows, so its JWKS
+  and metadata name its keys alone. With a remote backend the provider's keys are the system tenant's, and
+  every other tenant's are `postgres` (`PerTenantTokenSigner`, `PerTenantEncryptionKeys`,
+  `PerTenantServiceProviderKeys`, chosen at each call; `Settings::warnings()` says so). Managing those keys
+  on a remote backend is #495: until then, key management is decided per instance.
 
 ### Six surfaces, six authentication mechanisms
 
@@ -1799,7 +1814,8 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   refuses everything after a failed statement). Isolation is READ COMMITTED: exactly-once rests on
   row locks or conditional writes.
 - **A unique constraint is the arbiter of uniqueness.** A repository turns SQLSTATE 23505 on the
-  named constraint into `AlreadyExists`; nobody checks first and inserts second.
+  named constraint into `AlreadyExists`; nobody checks first and inserts second. Every one leads with
+  `tenant_id` (see [Tenants](#tenants)): uniqueness is the tenant's, and so is every statement (`:tenant`).
 - **Repositories return copies**: a change exists only once saved. In-memory doubles clone on the
   way in and out.
 - **A change saved whole is made on the aggregate as it is then.** A use case that reads an aggregate,
@@ -1950,7 +1966,11 @@ Three suites, three base classes, all under `test/`:
   owner, with which `TestStorage` creates `clavia_test_app`, migrates (granting it), empties the tables and
   makes scratch schemas (`TestStorage::owner()`); the application under test and `TestStorage::database()`
   connect as `clavia_test_app`, the latter following `TestStorage::scope()`. Each integration and acceptance
-  test runs in that scope's system tenant (`invokeTestMethod()`), as a console command does.
+  test, its set-up and tear-down included, runs in the system tenant's scope, as a console command does
+  (`HeldScope`: `TestStorage::scope()`'s and the application's own, held open from `setUp()` to `tearDown()`);
+  a request enters its host's tenant from there, and `inSystemTenant()` names it where a container is booted
+  again. Doubles keep each tenant's rows apart (`TenantPartitioned`, `inScopeOf()`; without a scope, every row
+  is the system tenant's).
 - **Acceptance harness**: `get()`/`post()`, a cookie jar, `freezeClock()` (call it before the
   first request when a test moves time), deferred tasks run after each request, an active signing
   key installed before every test, a `RecordingLogger`. PHPUnit lowers `error_reporting`; the base

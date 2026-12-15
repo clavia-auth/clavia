@@ -11,8 +11,8 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Secondary\Signing\PerTenantTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresTokenSigner;
-use Clavia\Adapter\Secondary\Signing\Remote\RemoteTokenSigner;
 use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TokenSigner;
@@ -66,7 +66,8 @@ final class RemoteSigningTest extends AcceptanceTestCase
         // whose provider is briefly unreachable could not start.
         $this->boot(['CLAVIA_SIGNING_BACKEND' => $backend, 'CLAVIA_SIGNING_KEY_REF' => $reference]);
 
-        self::assertInstanceOf(RemoteTokenSigner::class, $this->container()->get(TokenSigner::class));
+        // The provider's signer, for the system tenant; every other tenant's keys are its own rows.
+        self::assertInstanceOf(PerTenantTokenSigner::class, $this->container()->get(TokenSigner::class));
     }
 
     /**
@@ -126,7 +127,7 @@ final class RemoteSigningTest extends AcceptanceTestCase
                 'CLAVIA_SIGNING_KEY_REF' => '1234abcd-12ab-34cd-56ef-1234567890ab',
                 'CLAVIA_AWS_REGION' => 'eu-west-3',
             ]);
-            self::assertInstanceOf(RemoteTokenSigner::class, $this->container()->get(TokenSigner::class));
+            self::assertInstanceOf(PerTenantTokenSigner::class, $this->container()->get(TokenSigner::class));
         } finally {
             putenv($previous === false ? 'AWS_REGION' : 'AWS_REGION=' . $previous);
         }

@@ -13,6 +13,8 @@ namespace ClaviaTest\Acceptance;
 
 use Clavia\Adapter\Primary\Cli\TenantConsole;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
+use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantName;
@@ -107,6 +109,31 @@ final class TenantsTest extends AcceptanceTestCase
 
             self::assertSame('https://auth.clavia.test', self::json($this->get($path))['issuer'], 'Unchanged.');
         }
+    }
+
+    /** §2, §9 slice 7: each tenant signs with keys of its own, and publishes those alone. */
+    public function testEachTenantPublishesItsOwnKeys(): void
+    {
+        $acme = $this->aTenant('acme')->identity();
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+        /** @var GenerateSigningKey $generate */
+        $generate = $this->container()->get(GenerateSigningKey::class);
+        $scope->within($acme, static fn (): mixed => $generate());
+
+        $kids = fn (string $host): array => array_column(
+            (array) self::json($this->get('/oidc/jwks.json', host: $host))['keys'],
+            'kid',
+        );
+        $system = $kids(self::AUTH_HOST);
+        $acmes = $kids('auth.acme.clavia.test');
+
+        self::assertNotSame([], $acmes);
+        self::assertSame([], array_values(array_intersect($system, $acmes)), 'No key is both tenants\'.');
+        // What signs the system tenant's ID tokens is not among the keys acme's relying parties verify with.
+        /** @var TokenSigner $signer */
+        $signer = $this->container()->get(TokenSigner::class);
+        self::assertNotContains($this->inSystemTenant($signer->activeKey(...))->kid, $acmes);
     }
 
     /** §5.1 step 4: PHP keeps the machine planes off the sign-in origin, whatever Caddy routes. */

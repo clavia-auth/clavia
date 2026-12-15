@@ -603,6 +603,11 @@ final readonly class Settings
             $warnings[] = 'Passkeys are off: they need the sign-in pages on https, and the issuer is '
                 . $this->issuerUrl . '.';
         }
+        if ($this->signingBackend !== 'postgres' || $this->samlKeyBackend->isRemote()) {
+            // docs/design/multi-tenancy.md §2: the providers' key references are settings, the system tenant's.
+            $warnings[] = 'Only the system tenant\'s keys are the provider\'s: every other tenant keeps its signing, '
+                . 'encryption and SAML keys in the database, sealed with CLAVIA_SECRET_ENCRYPTION_KEY.';
+        }
         if ($this->signingBackend === 'postgres' && $this->env === Environment::Production) {
             $warnings[] = 'CLAVIA_SIGNING_BACKEND=postgres in production keeps the private signing key in the '
                 . 'database, where anyone holding both a backup and CLAVIA_SECRET_ENCRYPTION_KEY can mint '

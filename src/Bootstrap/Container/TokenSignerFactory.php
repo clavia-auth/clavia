@@ -12,11 +12,13 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
+use Clavia\Adapter\Secondary\Signing\PerTenantTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteTokenSigner;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Bootstrap\RemoteSigningKeys;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
@@ -38,13 +40,13 @@ final class TokenSignerFactory
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
 
+        /** @var Database $database */
+        $database = $container->get(Database::class);
+        /** @var SecretCipher $cipher */
+        $cipher = $container->get(SecretCipher::class);
+        $postgres = new PostgresTokenSigner($database, $cipher, $clock);
         if (SigningBackend::managesItsKeys($settings)) {
-            /** @var Database $database */
-            $database = $container->get(Database::class);
-            /** @var SecretCipher $cipher */
-            $cipher = $container->get(SecretCipher::class);
-
-            return new PostgresTokenSigner($database, $cipher, $clock);
+            return $postgres;
         }
 
         // Settings refuse a remote backend without a key reference.
@@ -55,12 +57,16 @@ final class TokenSignerFactory
         /** @var PublicKeyCache $cache */
         $cache = $container->get(PublicKeyCache::class);
 
-        return new RemoteTokenSigner(
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+
+        // The configured provider signs for the system tenant; every other tenant signs with its own rows.
+        return new PerTenantTokenSigner($scope, new RemoteTokenSigner(
             $keys->key($settings->signingKeyRef),
             array_map($keys->key(...), $settings->signingRetiredKeyRefs),
             $algorithm,
             $cache,
             $settings->signingNextKeyRef === null ? null : $keys->key($settings->signingNextKeyRef),
-        );
+        ), $postgres);
     }
 }
