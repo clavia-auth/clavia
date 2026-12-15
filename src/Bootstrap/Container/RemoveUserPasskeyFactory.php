@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Users\RemoveUserPasskey;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Psr\Container\ContainerInterface;
@@ -27,7 +28,9 @@ final class RemoveUserPasskeyFactory
         $passkeys = $container->get(PasskeyRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RemoveUserPasskey($users, $passkeys, $events);
+        return new RemoveUserPasskey($users, $passkeys, $events, $transactions);
     }
 }

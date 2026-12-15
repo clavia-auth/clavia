@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Provisioning;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\GrantType;
@@ -54,6 +55,7 @@ final readonly class GrantClientAccess
         private DomainEvents $events,
         private AccessTokenRepository $tokens,
         private VettedClients $vetted,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -110,24 +112,29 @@ final readonly class GrantClientAccess
             ));
         }
 
-        $now = $this->clock->now();
-        $previous = $this->clientGrants->find($client->id, $resourceServer->id, $subject)?->scopes;
-        $grant = ClientGrant::grant(
-            $client->id,
-            $resourceServer,
-            $scopes ?? $resourceServer->permissionScopes(),
-            $now,
-            $subject,
-        );
-        $this->clientGrants->save($grant);
-        if ($previous !== null && ! $previous->without($grant->scopes)->isEmpty()) {
-            // Narrowed: the tokens it holds there may carry what it no longer holds, and taking access
-            // away takes effect now for every token this server can recall (docs/design/client-grants.md §2).
-            $this->withdrawTokens($client->id, $resourceServer, $subject, $now);
-        }
-        $this->events->dispatch(new ClientAccessGranted($grant, $audience, $previous));
+        return $this->transactions->transactional(
+            function () use ($client, $resourceServer, $scopes, $subject, $audience): ClientGrant {
+                $now = $this->clock->now();
+                $previous = $this->clientGrants->find($client->id, $resourceServer->id, $subject)?->scopes;
+                $grant = ClientGrant::grant(
+                    $client->id,
+                    $resourceServer,
+                    $scopes ?? $resourceServer->permissionScopes(),
+                    $now,
+                    $subject,
+                );
+                $this->clientGrants->save($grant);
+                if ($previous !== null && ! $previous->without($grant->scopes)->isEmpty()) {
+                    // Narrowed: the tokens it holds there may carry what it no longer holds, and taking access
+                    // away takes effect now for every token this server can recall
+                    // (docs/design/client-grants.md §2).
+                    $this->withdrawTokens($client->id, $resourceServer, $subject, $now);
+                }
+                $this->events->dispatch(new ClientAccessGranted($grant, $audience, $previous));
 
-        return $grant;
+                return $grant;
+            },
+        );
     }
 
     /**

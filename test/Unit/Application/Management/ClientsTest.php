@@ -14,11 +14,11 @@ namespace ClaviaTest\Unit\Application\Management;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Application\Management\Caller\ManagementCaller;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
-use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ClientChanges;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\ClientWithSecret;
 use Clavia\Application\Management\Clients\DeleteClient;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\NewClient;
 use Clavia\Application\Management\Clients\ReadClients;
 use Clavia\Application\Management\Clients\RegisterClient;
@@ -44,6 +44,7 @@ use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -185,7 +186,13 @@ final class ClientsTest extends TestCase
     {
         $registered = $this->register(new NewClient(type: 'confidential', grantTypes: ['client_credentials']));
 
-        $rotate = new RotateClientSecret($this->clients, $this->hasher, $this->secrets, new InMemoryDomainEvents());
+        $rotate = new RotateClientSecret(
+            $this->clients,
+            $this->hasher,
+            $this->secrets,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
         $rotated = $rotate($registered->client->id);
 
         self::assertNotNull($rotated->secret);
@@ -201,13 +208,19 @@ final class ClientsTest extends TestCase
 
         $this->expectException(InvalidValue::class);
 
-        new RotateClientSecret($this->clients, $this->hasher, $this->secrets, new InMemoryDomainEvents())($client->id);
+        new RotateClientSecret(
+            $this->clients,
+            $this->hasher,
+            $this->secrets,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        )($client->id);
     }
 
     public function testDeletingRemovesTheClientButNotTheCallersOwn(): void
     {
         $client = $this->register(new NewClient(type: 'confidential', grantTypes: ['client_credentials']))->client;
-        $delete = new DeleteClient($this->clients, new InMemoryDomainEvents());
+        $delete = new DeleteClient($this->clients, new InMemoryDomainEvents(), new InMemoryTransactionManager());
 
         try {
             $delete($client->id, new ManagementCaller($client->id, null, ScopeSet::empty()));
@@ -289,7 +302,12 @@ final class ClientsTest extends TestCase
     public function testTheConnectionsOfAClientAreReplacedWhole(): void
     {
         $client = $this->register(new NewClient('SPA', redirectUris: ['https://app.example/cb']))->client;
-        $replace = new ClientConnections($this->clients, $this->connections, new InMemoryDomainEvents());
+        $replace = new ClientConnections(
+            $this->clients,
+            $this->connections,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
 
         $updated = $replace($client->id, ['github']);
 
@@ -302,7 +320,12 @@ final class ClientsTest extends TestCase
     {
         $this->expectException(NotFound::class);
 
-        $replace = new ClientConnections($this->clients, $this->connections, new InMemoryDomainEvents());
+        $replace = new ClientConnections(
+            $this->clients,
+            $this->connections,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
         $replace(ClientId::fromString('nobody'), []);
     }
 
@@ -324,6 +347,7 @@ final class ClientsTest extends TestCase
             new InMemoryDomainEvents(),
             new MfaPolicies($passkeys),
             self::keySetUrls(),
+            new InMemoryTransactionManager(),
         );
     }
 
@@ -334,11 +358,17 @@ final class ClientsTest extends TestCase
             $this->hasher,
             $this->secrets,
             new FrozenClock(),
-            new ClientConnections($this->clients, $this->connections, new InMemoryDomainEvents()),
+            new ClientConnections(
+                $this->clients,
+                $this->connections,
+                new InMemoryDomainEvents(),
+                new InMemoryTransactionManager(),
+            ),
             self::backChannel(),
             new InMemoryDomainEvents(),
             new MfaPolicies($passkeys),
             self::keySetUrls(),
+            new InMemoryTransactionManager(),
         )($new);
     }
 

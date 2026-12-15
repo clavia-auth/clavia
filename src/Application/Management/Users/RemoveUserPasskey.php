@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Users;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Event\PasskeyRemoved;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
@@ -34,6 +35,7 @@ final readonly class RemoveUserPasskey
         private UserRepository $users,
         private PasskeyRepository $passkeys,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -52,7 +54,9 @@ final readonly class RemoveUserPasskey
             throw NotFound::of('passkey');
         }
 
-        $this->passkeys->delete($passkey->id);
-        $this->events->dispatch(new PasskeyRemoved($passkey->userId, $passkey->id, $passkey->name, false));
+        $this->transactions->transactional(function () use ($passkey): void {
+            $this->passkeys->delete($passkey->id);
+            $this->events->dispatch(new PasskeyRemoved($passkey->userId, $passkey->id, $passkey->name, false));
+        });
     }
 }

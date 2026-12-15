@@ -108,7 +108,13 @@ final class RoleCommandsTest extends TestCase
             null,
             $this->clock->now(),
         ));
-        $assign = new AssignRole($this->roles, $this->users, $this->clock, new InMemoryDomainEvents());
+        $assign = new AssignRole(
+            $this->roles,
+            $this->users,
+            $this->clock,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
         $tester = new CommandTester(new AssignRoleCommand($assign));
 
         self::assertSame(Command::SUCCESS, $tester->execute(['role' => 'Support', 'email' => 'jane@example.com']));

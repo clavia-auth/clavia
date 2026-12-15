@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Clients;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Event\ClientSecretRotated;
@@ -34,6 +35,7 @@ final readonly class RotateClientSecret
         private PasswordHasher $hasher,
         private SecretGenerator $secrets,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -47,8 +49,10 @@ final readonly class RotateClientSecret
 
         $secret = $this->secrets->token();
         $rotated = $client->withSecretHash($this->hasher->hash($secret));
-        $this->clients->save($rotated);
-        $this->events->dispatch(new ClientSecretRotated($rotated->id));
+        $this->transactions->transactional(function () use ($rotated): void {
+            $this->clients->save($rotated);
+            $this->events->dispatch(new ClientSecretRotated($rotated->id));
+        });
 
         return new ClientWithSecret($rotated, $secret);
     }

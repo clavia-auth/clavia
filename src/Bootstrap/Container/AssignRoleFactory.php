@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Clock;
@@ -30,7 +31,9 @@ final class AssignRoleFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new AssignRole($roles, $users, $clock, $events);
+        return new AssignRole($roles, $users, $clock, $events, $transactions);
     }
 }

@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Clients\RemoveClientLogo;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class RemoveClientLogoFactory
         $logos = $container->get(ClientLogoRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RemoveClientLogo($logos, $events);
+        return new RemoveClientLogo($logos, $events, $transactions);
     }
 }

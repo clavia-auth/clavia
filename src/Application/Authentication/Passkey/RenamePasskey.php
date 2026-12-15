@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Passkey;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Event\PasskeyRenamed;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
@@ -28,6 +29,7 @@ final readonly class RenamePasskey
         private PasskeyRepository $passkeys,
         private DomainEvents $events,
         private RecentSignIn $recentSignIn,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -45,8 +47,10 @@ final readonly class RenamePasskey
         } catch (InvalidValue) {
             return PasskeyChange::InvalidName;
         }
-        $this->passkeys->save($passkey);
-        $this->events->dispatch(new PasskeyRenamed($passkey->userId, $passkey->id, $passkey->name));
+        $this->transactions->transactional(function () use ($passkey): void {
+            $this->passkeys->save($passkey);
+            $this->events->dispatch(new PasskeyRenamed($passkey->userId, $passkey->id, $passkey->name));
+        });
 
         return PasskeyChange::Done;
     }

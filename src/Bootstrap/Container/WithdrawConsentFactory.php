@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Users\WithdrawConsent;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Psr\Container\ContainerInterface;
@@ -27,7 +28,9 @@ final class WithdrawConsentFactory
         $consents = $container->get(ConsentRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new WithdrawConsent($users, $consents, $events);
+        return new WithdrawConsent($users, $consents, $events, $transactions);
     }
 }

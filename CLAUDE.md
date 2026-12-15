@@ -1415,7 +1415,12 @@ back-channel logout. The port is implemented on PSR-14 (`Adapter\Secondary\Event
 - **Dispatch is synchronous, inside the use case's transaction**, so a rolled-back change leaves
   no event, and a subscriber's failure fails the use case. Work for other servers is deferred by
   its subscriber (`DeferredTasks`). A refusal worth recording (a wrong password, a replayed code)
-  is dispatched outside any transaction that would roll it back.
+  is dispatched outside any transaction that would roll it back. **A use case that dispatches holds
+  a `TransactionManager`** and saves the change and dispatches its event in one `transactional()`
+  (#459): `EventsInTheirTransactionTest` fails on one that does not, unless it is listed there with
+  its reason (a refusal; a session, which lives in Redis; a mail sent). What no transaction covers
+  (ending sessions, calling OpenFGA or a provider, hashing a password) is done before or after it,
+  never inside.
 - **Who acted comes from the request.** `AuditContext` is filled at the edge: origin and user
   agent by `AuditContextMiddleware`, the Management API caller by `ManagementApiMiddleware`, a
   directory by `ProvisioningMiddleware` (`Actor::provisioning()`, kind `provisioning`, naming its

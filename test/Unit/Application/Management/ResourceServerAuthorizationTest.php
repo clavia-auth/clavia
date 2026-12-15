@@ -286,13 +286,18 @@ final class ResourceServerAuthorizationTest extends TestCase
         $store = $this->configure($api->id)->authorization?->store;
         self::assertNotNull($store);
 
-        new DeleteResourceServer($this->apis, $this->events, $this->engine)($api->id);
+        new DeleteResourceServer($this->apis, $this->events, $this->engine, new InMemoryTransactionManager())($api->id);
         self::assertFalse($this->engine->hasStore($store));
 
         $other = $this->anApi('https://documents.test/api/');
         $this->configure($other->id);
         $this->engine->goDown();
-        new DeleteResourceServer($this->apis, $this->events, $this->engine)($other->id);
+        new DeleteResourceServer(
+            $this->apis,
+            $this->events,
+            $this->engine,
+            new InMemoryTransactionManager(),
+        )($other->id);
         self::assertNull($this->apis->find($other->id), 'Deleted: the store, unreachable, is forgotten.');
     }
 

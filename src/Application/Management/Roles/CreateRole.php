@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\Roles;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Rbac\Event\RoleCreated;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
@@ -32,6 +33,7 @@ final readonly class CreateRole
         private SecretGenerator $secrets,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -50,8 +52,10 @@ final readonly class CreateRole
             $this->clock->now(),
             $new->provisionable,
         );
-        $this->roles->save($role);
-        $this->events->dispatch(new RoleCreated($role));
+        $this->transactions->transactional(function () use ($role): void {
+            $this->roles->save($role);
+            $this->events->dispatch(new RoleCreated($role));
+        });
 
         return $role;
     }

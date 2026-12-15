@@ -14,6 +14,7 @@ namespace Clavia\Application\OAuth2\Consent;
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\LocalPath;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\Event\ConsentGiven as ConsentGivenEvent;
@@ -41,6 +42,7 @@ final readonly class DecideConsent
         private ConsentRepository $consents,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -82,21 +84,23 @@ final readonly class DecideConsent
             return null;
         }
 
-        $now = $this->clock->now();
-        $given = $this->consents->find($pending->userId, $pending->clientId, $pending->resourceServerId);
-        $this->consents->save($given?->widenedBy($pending->scope, $now) ?? UserConsent::give(
-            $pending->userId,
-            $pending->clientId,
-            $pending->resourceServerId,
-            $pending->scope,
-            $now,
-        ));
-        $this->events->dispatch(new ConsentGivenEvent(
-            $pending->userId,
-            $pending->clientId,
-            $pending->resourceServerId,
-            $pending->scope,
-        ));
+        $this->transactions->transactional(function () use ($pending): void {
+            $now = $this->clock->now();
+            $given = $this->consents->find($pending->userId, $pending->clientId, $pending->resourceServerId);
+            $this->consents->save($given?->widenedBy($pending->scope, $now) ?? UserConsent::give(
+                $pending->userId,
+                $pending->clientId,
+                $pending->resourceServerId,
+                $pending->scope,
+                $now,
+            ));
+            $this->events->dispatch(new ConsentGivenEvent(
+                $pending->userId,
+                $pending->clientId,
+                $pending->resourceServerId,
+                $pending->scope,
+            ));
+        });
 
         return new ConsentGiven($resumeAt->value);
     }

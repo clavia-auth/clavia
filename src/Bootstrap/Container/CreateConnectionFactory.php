@@ -15,6 +15,7 @@ use Clavia\Application\Management\Connections\CreateConnection;
 use Clavia\Application\Management\Connections\OidcConfiguration;
 use Clavia\Application\Management\Connections\SamlConfiguration;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
@@ -34,7 +35,9 @@ final class CreateConnectionFactory
 
         /** @var SamlConfiguration $saml */
         $saml = $container->get(SamlConfiguration::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new CreateConnection($connections, $oidc, $saml, $clock, $events);
+        return new CreateConnection($connections, $oidc, $saml, $clock, $events, $transactions);
     }
 }

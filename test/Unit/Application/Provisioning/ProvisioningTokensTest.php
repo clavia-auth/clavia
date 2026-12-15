@@ -34,6 +34,7 @@ use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryProvisioningTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -99,7 +100,12 @@ final class ProvisioningTokensTest extends TestCase
     public function testARevocationIsRecordedOnce(): void
     {
         $issued = $this->issue()(new NewProvisioningToken('password', 'Entra ID'));
-        $revoke = new RevokeProvisioningToken($this->tokens, $this->clock, $this->events);
+        $revoke = new RevokeProvisioningToken(
+            $this->tokens,
+            $this->clock,
+            $this->events,
+            new InMemoryTransactionManager(),
+        );
 
         $revoke($issued->token->id);
         $revoke($issued->token->id);
@@ -136,7 +142,12 @@ final class ProvisioningTokensTest extends TestCase
     {
         $expired = $this->issue()(new NewProvisioningToken('password', 'Old', 86_400));
         $revoked = $this->issue()(new NewProvisioningToken('password', 'Revoked'));
-        (new RevokeProvisioningToken($this->tokens, $this->clock, $this->events))($revoked->token->id);
+        (new RevokeProvisioningToken(
+            $this->tokens,
+            $this->clock,
+            $this->events,
+            new InMemoryTransactionManager(),
+        ))($revoked->token->id);
         $this->clock->advance(86_400);
 
         foreach (['not-a-token', $expired->secret, $revoked->secret] as $secret) {
@@ -194,6 +205,7 @@ final class ProvisioningTokensTest extends TestCase
             $random,
             $this->clock,
             $this->events,
+            new InMemoryTransactionManager(),
         );
     }
 

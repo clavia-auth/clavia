@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Connections;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Connection\Event\ConnectionChanged;
@@ -29,6 +30,7 @@ final readonly class RefreshSamlMetadata
         private ConnectionRepository $connections,
         private SamlConfiguration $configuration,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -47,8 +49,11 @@ final readonly class RefreshSamlMetadata
             );
         }
         $refreshed = $connection->withSaml($this->configuration->refreshed($saml));
-        $this->connections->save($refreshed);
-        $this->events->dispatch(new ConnectionChanged($refreshed->name, ['saml.metadata']));
+        // The metadata is read before, so no transaction stays open through the fetch.
+        $this->transactions->transactional(function () use ($refreshed): void {
+            $this->connections->save($refreshed);
+            $this->events->dispatch(new ConnectionChanged($refreshed->name, ['saml.metadata']));
+        });
 
         return $refreshed;
     }

@@ -16,6 +16,7 @@ use Clavia\Application\Management\Connections\ReadConnections;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Identity\Event\UserCreated;
@@ -47,6 +48,7 @@ final readonly class CreateUser
         private Clock $clock,
         private ConnectionRepository $connections,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -84,8 +86,10 @@ final readonly class CreateUser
             $user->deactivate($now);
         }
 
-        $this->users->save($user);
-        $this->events->dispatch(new UserCreated($user));
+        $this->transactions->transactional(function () use ($user): void {
+            $this->users->save($user);
+            $this->events->dispatch(new UserCreated($user));
+        });
 
         // A new account has no second factor: enrolling one is something its holder does.
         return new ManagedUser($user, false);

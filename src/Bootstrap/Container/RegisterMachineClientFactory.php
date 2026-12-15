@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Clients\RegisterMachineClient;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -33,7 +34,9 @@ final class RegisterMachineClientFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RegisterMachineClient($clients, $hasher, $secrets, $clock, $events);
+        return new RegisterMachineClient($clients, $hasher, $secrets, $clock, $events, $transactions);
     }
 }

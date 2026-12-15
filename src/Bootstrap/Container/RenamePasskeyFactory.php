@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,9 @@ final class RenamePasskeyFactory
         $events = $container->get(DomainEvents::class);
         /** @var RecentSignIn $recentSignIn */
         $recentSignIn = $container->get(RecentSignIn::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RenamePasskey($passkeys, $events, $recentSignIn);
+        return new RenamePasskey($passkeys, $events, $recentSignIn, $transactions);
     }
 }

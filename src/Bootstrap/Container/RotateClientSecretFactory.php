@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Clients\RotateClientSecret;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
@@ -30,7 +31,9 @@ final class RotateClientSecretFactory
         $secrets = $container->get(SecretGenerator::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RotateClientSecret($clients, $hasher, $secrets, $events);
+        return new RotateClientSecret($clients, $hasher, $secrets, $events, $transactions);
     }
 }

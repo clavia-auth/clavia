@@ -33,6 +33,14 @@ All notable changes to Clavia are written here, for the people who run it. The f
   rest of that run's deliveries still went to the old URL, or to an endpoint switched off. It now reads the endpoint
   again before each attempt.
 
+- **A change is made only if it is recorded** (#459). Many changes were saved before their audit event, their webhook
+  deliveries and the identity feed's entry were written, so a failure writing those left the change made and
+  unrecorded. This covered most Management API changes (users, roles, clients, connections, APIs, initial access and
+  provisioning tokens, webhook deletion), SCIM deletions, a person's passkey renamed or removed, and a consent or a
+  device approval. A role deleted that way, for one, kept its relationships in OpenFGA until the next `fga:resync`.
+  They now save and record in one transaction: if either fails, neither happens. An operator's change to a user is
+  also made on the account as it is then (its row locked), so it never overwrites a sign-in's or a directory's write.
+
 ## [0.15.0] - 2026-12-15
 
 **Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,

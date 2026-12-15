@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Clients;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
@@ -37,6 +38,7 @@ final readonly class ClientConnections
         private ClientRepository $clients,
         private ConnectionRepository $connections,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -48,13 +50,15 @@ final readonly class ClientConnections
      */
     public function __invoke(ClientId $id, array $names): Client
     {
-        $client = $this->clients->find($id) ?? throw NotFound::of('client');
+        return $this->transactions->transactional(function () use ($id, $names): Client {
+            $client = $this->clients->find($id) ?? throw NotFound::of('client');
 
-        $updated = $client->withConnections($this->existing($names));
-        $this->clients->save($updated);
-        $this->events->dispatch(new ClientConnectionsChanged($updated->id, $updated->connections));
+            $updated = $client->withConnections($this->existing($names));
+            $this->clients->save($updated);
+            $this->events->dispatch(new ClientConnectionsChanged($updated->id, $updated->connections));
 
-        return $updated;
+            return $updated;
+        });
     }
 
     /**

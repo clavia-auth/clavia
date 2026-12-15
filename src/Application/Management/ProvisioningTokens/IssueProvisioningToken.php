@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\ProvisioningTokens;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenIssued;
@@ -38,6 +39,7 @@ final readonly class IssueProvisioningToken
         private RandomSource $random,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -69,8 +71,10 @@ final readonly class IssueProvisioningToken
             $new->addressesTrusted,
             $new->deleteDeactivates,
         );
-        $this->tokens->add($token);
-        $this->events->dispatch(new ProvisioningTokenIssued($token));
+        $this->transactions->transactional(function () use ($token): void {
+            $this->tokens->add($token);
+            $this->events->dispatch(new ProvisioningTokenIssued($token));
+        });
 
         return new IssuedProvisioningToken($token, $secret);
     }

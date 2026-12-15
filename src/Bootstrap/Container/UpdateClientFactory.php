@@ -16,6 +16,7 @@ use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\UpdateClient;
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
 
@@ -34,7 +35,9 @@ final class UpdateClientFactory
 
         /** @var KeySetUrlRegistration $keySetUrls */
         $keySetUrls = $container->get(KeySetUrlRegistration::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new UpdateClient($clients, $backChannel, $events, $policies, $keySetUrls);
+        return new UpdateClient($clients, $backChannel, $events, $policies, $keySetUrls, $transactions);
     }
 }

@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Provisioning;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Rbac\Event\RoleGiven;
@@ -33,6 +34,7 @@ final readonly class AssignRole
         private UserRepository $users,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -50,8 +52,10 @@ final readonly class AssignRole
 
         $held = array_any($this->roles->rolesOf($user->id), static fn (Role $one): bool => $one->id->equals($role->id));
         if (! $held) {
-            $this->roles->assign($role->id, $user->id, $this->clock->now());
-            $this->events->dispatch(new RoleGiven($role->id, $user->id));
+            $this->transactions->transactional(function () use ($role, $user): void {
+                $this->roles->assign($role->id, $user->id, $this->clock->now());
+                $this->events->dispatch(new RoleGiven($role->id, $user->id));
+            });
         }
 
         return $this->roles->rolesOf($user->id);

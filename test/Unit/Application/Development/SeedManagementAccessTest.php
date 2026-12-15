@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Development;
 
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\ManagementPermission;
@@ -37,9 +36,10 @@ use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
-use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -241,9 +241,16 @@ final class SeedManagementAccessTest extends TestCase
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
+                new InMemoryTransactionManager(),
             ),
             new EnsureRole($this->roles, $this->apis, $transactions, $secrets, $clock, new InMemoryDomainEvents()),
-            new AssignRole($this->roles, $this->users, $clock, new InMemoryDomainEvents()),
+            new AssignRole(
+                $this->roles,
+                $this->users,
+                $clock,
+                new InMemoryDomainEvents(),
+                new InMemoryTransactionManager(),
+            ),
             $transactions,
             $isDevelopment,
         );

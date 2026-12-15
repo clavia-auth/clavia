@@ -16,6 +16,7 @@ use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\AuthenticationRequirement;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
@@ -54,6 +55,7 @@ final readonly class DecideDeviceRequest
         private AskForStrongerSignIn $strongerSignIn,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -111,23 +113,25 @@ final readonly class DecideDeviceRequest
             return new DeviceDecided($clientName, false, $noPermission);
         }
 
-        $given = $this->consents->find($endUser->userId, $client->id, $api?->id);
-        $this->consents->save($given?->widenedBy($request->scope, $now) ?? UserConsent::give(
-            $endUser->userId,
-            $client->id,
-            $api?->id,
-            $request->scope,
-            $now,
-        ));
-        // The device holds no session here: nothing to tell it about when the browser signs out.
-        $request->approve($endUser->userId, $endUser->authentication()->withoutSession(), $now);
-        $this->store->save($request);
-        $this->events->dispatch(new DeviceRequestApproved(
-            $endUser->userId,
-            $client->id,
-            $request->scope,
-            $request->audience,
-        ));
+        $this->transactions->transactional(function () use ($endUser, $client, $api, $request, $now): void {
+            $given = $this->consents->find($endUser->userId, $client->id, $api?->id);
+            $this->consents->save($given?->widenedBy($request->scope, $now) ?? UserConsent::give(
+                $endUser->userId,
+                $client->id,
+                $api?->id,
+                $request->scope,
+                $now,
+            ));
+            // The device holds no session here: nothing to tell it about when the browser signs out.
+            $request->approve($endUser->userId, $endUser->authentication()->withoutSession(), $now);
+            $this->store->save($request);
+            $this->events->dispatch(new DeviceRequestApproved(
+                $endUser->userId,
+                $client->id,
+                $request->scope,
+                $request->audience,
+            ));
+        });
 
         return new DeviceDecided($clientName, true);
     }

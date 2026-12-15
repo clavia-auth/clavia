@@ -16,9 +16,11 @@ use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Identity\Event\UserChanged;
+use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
@@ -44,6 +46,7 @@ final readonly class UpdateUser
         private PasskeyRepository $passkeys,
         private SignOutEverywhere $signOut,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -54,7 +57,39 @@ final readonly class UpdateUser
      */
     public function __invoke(UserId $id, UserChanges $changes): ManagedUser
     {
-        $user = $this->users->find($id) ?? throw NotFound::of('user');
+        $this->users->find($id) ?? throw NotFound::of('user');
+        // Screened and hashed before the transaction, so no row stays locked through PBKDF2.
+        $passwordHash = $changes->password === null
+            ? null
+            : $this->hasher->hash($this->passwords->accept($changes->password));
+
+        [$user, $deactivated] = $this->transactions->transactional(
+            fn (): array => $this->change($id, $changes, $passwordHash),
+        );
+        // A deactivated account is signed out everywhere, and its applications told so: its sessions live in
+        // Redis, which no transaction covers, so once the change has committed.
+        if ($deactivated) {
+            ($this->signOut)($user->id);
+        }
+
+        return new ManagedUser(
+            $user,
+            $this->factors->find($id)?->isConfirmed() ?? false,
+            $this->passkeys->countOf($id),
+        );
+    }
+
+    /**
+     * The change, made on the account as it is now, its row locked: an operator's edit never saves over what a
+     * sign-in or a directory wrote meanwhile.
+     *
+     * @param non-empty-string|null $passwordHash
+     *
+     * @return array{User, bool} The account, and whether this change deactivated it.
+     */
+    private function change(UserId $id, UserChanges $changes, ?string $passwordHash): array
+    {
+        $user = $this->users->lockForChange($id) ?? throw NotFound::of('user');
         $now = $this->clock->now();
 
         if ($changes->email !== null) {
@@ -63,8 +98,8 @@ final readonly class UpdateUser
         if ($changes->emailVerified !== null) {
             $user->recordEmailVerification($changes->emailVerified, $now);
         }
-        if ($changes->password !== null) {
-            $user->changePassword($this->hasher->hash($this->passwords->accept($changes->password)), $now);
+        if ($passwordHash !== null) {
+            $user->changePassword($passwordHash, $now);
         }
         $deactivated = $changes->isActive === false && $user->isActive();
         if ($changes->isActive === true) {
@@ -91,15 +126,7 @@ final readonly class UpdateUser
             ])),
             array_map(strval(...), array_keys($changes->profile)),
         ), $deactivated));
-        // A deactivated account is signed out everywhere, and its applications told so.
-        if ($deactivated) {
-            ($this->signOut)($user->id);
-        }
 
-        return new ManagedUser(
-            $user,
-            $this->factors->find($id)?->isConfirmed() ?? false,
-            $this->passkeys->countOf($id),
-        );
+        return [$user, $deactivated];
     }
 }

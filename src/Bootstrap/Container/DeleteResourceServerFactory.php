@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\ResourceServers\DeleteResourceServer;
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Psr\Container\ContainerInterface;
 
@@ -28,7 +29,9 @@ final class DeleteResourceServerFactory
 
         /** @var DecisionEngine $engine */
         $engine = $container->get(DecisionEngine::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new DeleteResourceServer($resourceServers, $events, $engine);
+        return new DeleteResourceServer($resourceServers, $events, $engine, $transactions);
     }
 }

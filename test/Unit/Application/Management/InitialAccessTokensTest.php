@@ -23,6 +23,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\TestCase;
 
@@ -53,7 +54,12 @@ final class InitialAccessTokensTest extends TestCase
     public function testRevokingTwiceRecordsOnce(): void
     {
         $issued = $this->issue()(new NewInitialAccessToken('Partner'));
-        $revoke = new RevokeInitialAccessToken($this->tokens, $this->clock, $this->events);
+        $revoke = new RevokeInitialAccessToken(
+            $this->tokens,
+            $this->clock,
+            $this->events,
+            new InMemoryTransactionManager(),
+        );
 
         $revoke($issued->token->id);
         $this->clock->advance(60);
@@ -72,7 +78,7 @@ final class InitialAccessTokensTest extends TestCase
     {
         $this->expectException(NotFound::class);
 
-        (new RevokeInitialAccessToken($this->tokens, $this->clock, $this->events))(
+        (new RevokeInitialAccessToken($this->tokens, $this->clock, $this->events, new InMemoryTransactionManager()))(
             InitialAccessTokenId::generate(new SeededRandomSource(7)),
         );
     }
@@ -87,6 +93,7 @@ final class InitialAccessTokensTest extends TestCase
             $random,
             $this->clock,
             $this->events,
+            new InMemoryTransactionManager(),
         );
     }
 }

@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Connections;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\BuiltInConnection;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Connection\Event\ConnectionDeleted;
@@ -36,6 +37,7 @@ final readonly class DeleteConnection
         private UserRepository $users,
         private ExternalIdentityRepository $identities,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -61,7 +63,9 @@ final readonly class DeleteConnection
             );
         }
 
-        $this->connections->delete($connection->name);
-        $this->events->dispatch(new ConnectionDeleted($connection->name));
+        $this->transactions->transactional(function () use ($connection): void {
+            $this->connections->delete($connection->name);
+            $this->events->dispatch(new ConnectionDeleted($connection->name));
+        });
     }
 }

@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Clients;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogo;
 use Clavia\Domain\Client\ClientLogoRepository;
@@ -30,6 +31,7 @@ final readonly class SetClientLogo
         private ClientRepository $clients,
         private ClientLogoRepository $logos,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -41,8 +43,10 @@ final readonly class SetClientLogo
     {
         $client = $this->clients->find($id) ?? throw NotFound::of('client');
         $logo = ClientLogo::fromBytes($client->id, $image);
-        $this->logos->save($logo);
-        $this->events->dispatch(new ClientLogoChanged($client->id));
+        $this->transactions->transactional(function () use ($logo): void {
+            $this->logos->save($logo);
+            $this->events->dispatch(new ClientLogoChanged($logo->clientId));
+        });
 
         return $logo;
     }

@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Roles;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Rbac\Event\RoleDeleted;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -26,6 +27,7 @@ final readonly class DeleteRole
     public function __construct(
         private RoleRepository $roles,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -34,9 +36,11 @@ final readonly class DeleteRole
      */
     public function __invoke(RoleId $id): void
     {
-        $role = $this->roles->find($id) ?? throw NotFound::of('role');
+        $this->transactions->transactional(function () use ($id): void {
+            $role = $this->roles->find($id) ?? throw NotFound::of('role');
 
-        $this->roles->delete($id);
-        $this->events->dispatch(new RoleDeleted($role));
+            $this->roles->delete($id);
+            $this->events->dispatch(new RoleDeleted($role));
+        });
     }
 }

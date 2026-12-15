@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Management;
 
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\MfaPolicies;
@@ -45,11 +44,12 @@ use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use Clavia\Domain\Shared\Url;
-use ClaviaTest\Support\Fake\FrozenClock;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
-use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\FakeDecisionEngine;
+use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -179,7 +179,12 @@ final class ResourceServersTest extends TestCase
         $client = $this->machineClient();
         $this->grant()($client->id, $api->identifier);
 
-        new DeleteResourceServer($this->apis, new InMemoryDomainEvents(), new FakeDecisionEngine())($api->id);
+        new DeleteResourceServer(
+            $this->apis,
+            new InMemoryDomainEvents(),
+            new FakeDecisionEngine(),
+            new InMemoryTransactionManager(),
+        )($api->id);
 
         self::assertNull($this->apis->find($api->id));
         self::assertNull($this->grants->find($client->id, $api->id, SubjectType::Client));
@@ -236,7 +241,12 @@ final class ResourceServersTest extends TestCase
         $api = $this->registerManagementApi()();
 
         try {
-            new DeleteResourceServer($this->apis, new InMemoryDomainEvents(), new FakeDecisionEngine())($api->id);
+            new DeleteResourceServer(
+                $this->apis,
+                new InMemoryDomainEvents(),
+                new FakeDecisionEngine(),
+                new InMemoryTransactionManager(),
+            )($api->id);
             self::fail('The Management API was deleted.');
         } catch (SystemApiProtected) {
         }
@@ -349,6 +359,7 @@ final class ResourceServersTest extends TestCase
             $this->clock,
             new InMemoryDomainEvents(),
             new MfaPolicies($passkeys),
+            new InMemoryTransactionManager(),
         )($new);
     }
 
@@ -385,6 +396,7 @@ final class ResourceServersTest extends TestCase
             new InMemoryDomainEvents(),
             new InMemoryAccessTokenRepository(),
             new VettedClients(new InMemoryClientRegistrationRepository()),
+            new InMemoryTransactionManager(),
         );
     }
 

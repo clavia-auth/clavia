@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\ResourceServers\RegisterResourceServer;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -33,7 +34,9 @@ final class RegisterResourceServerFactory
         $events = $container->get(DomainEvents::class);
         /** @var MfaPolicies $policies */
         $policies = $container->get(MfaPolicies::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RegisterResourceServer($resourceServers, $secrets, $clock, $events, $policies);
+        return new RegisterResourceServer($resourceServers, $secrets, $clock, $events, $policies, $transactions);
     }
 }

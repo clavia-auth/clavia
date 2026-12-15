@@ -27,9 +27,9 @@ use Clavia\Application\Management\Roles\RoleAssignments;
 use Clavia\Application\Management\Roles\RoleChanges;
 use Clavia\Application\Management\Roles\RolePermissions;
 use Clavia\Application\Management\Roles\UpdateRole;
-use Clavia\Application\Provisioning\Groups\GroupRoles;
 use Clavia\Application\Management\Users\ManagedUser;
 use Clavia\Application\Management\Users\ReadUsers;
+use Clavia\Application\Provisioning\Groups\GroupRoles;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\Role;
@@ -44,12 +44,12 @@ use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
-use ClaviaTest\Support\Fake\InMemoryScimGroupRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
+use ClaviaTest\Support\Fake\InMemoryScimGroupRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -154,8 +154,15 @@ final class RolesTest extends TestCase
         $update = new UpdateRole(
             $this->roles,
             $this->permissions(),
-            new GroupRoles(new InMemoryScimGroupRepository($this->users), $this->roles, $this->clock, $events),
+            new GroupRoles(
+                new InMemoryScimGroupRepository($this->users),
+                $this->roles,
+                $this->clock,
+                $events,
+                new InMemoryTransactionManager(),
+            ),
             $events,
+            new InMemoryTransactionManager(),
         );
 
         $renamed = $update($role->id, new RoleChanges(name: 'Accounts'));
@@ -174,7 +181,7 @@ final class RolesTest extends TestCase
     public function testDeletingARoleThatDoesNotExistIsNotFound(): void
     {
         $role = $this->create('Billing', []);
-        $delete = new DeleteRole($this->roles, new InMemoryDomainEvents());
+        $delete = new DeleteRole($this->roles, new InMemoryDomainEvents(), new InMemoryTransactionManager());
 
         $delete($role->id);
         self::assertNull($this->roles->find($role->id));
@@ -339,7 +346,13 @@ final class RolesTest extends TestCase
     {
         $this->create('Billing', []);
         $jane = $this->user('jane@example.com');
-        $assign = new AssignRole($this->roles, $this->users, $this->clock, new InMemoryDomainEvents());
+        $assign = new AssignRole(
+            $this->roles,
+            $this->users,
+            $this->clock,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
 
         self::assertSame(['Billing'], self::names($assign('Billing', 'jane@example.com')));
         self::assertSame(['Billing'], self::names($this->roles->rolesOf($jane->id)));
@@ -368,6 +381,7 @@ final class RolesTest extends TestCase
             $this->secrets,
             $this->clock,
             new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
         ))(
             new NewRole($name, '', $permissions),
         );
