@@ -29,6 +29,7 @@ use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Authentication\Session;
+use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\InvalidValue;
@@ -71,6 +72,7 @@ final readonly class CompletePasskeyRegistration
         private EnrolmentNotice $notice,
         private int $maxPerUser,
         private int $recoveryCodeCount,
+        private UserRepository $users,
     ) {
     }
 
@@ -145,6 +147,9 @@ final readonly class CompletePasskeyRegistration
         PasskeyName $passkeyName,
         DateTimeImmutable $now,
     ): PasskeyAdded|PasskeyLimitReached {
+        // Counted with the account's row locked (#467): every passkey change of the account takes the same lock,
+        // so two ceremonies finishing at once are counted one after the other, never both under the limit.
+        $this->users->lockForChange($session->userId);
         $count = $this->passkeys->countOf($session->userId);
         if ($count >= $this->maxPerUser) {
             return new PasskeyLimitReached($this->maxPerUser);

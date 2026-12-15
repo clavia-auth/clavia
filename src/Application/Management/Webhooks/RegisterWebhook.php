@@ -56,6 +56,8 @@ final readonly class RegisterWebhook
 
         /** @var WebhookWithSecret */
         return $this->transactions->transactional(function () use ($target, $description, $filter): WebhookWithSecret {
+            // Counted with the set held (#467): two registrations at the cap less one are counted one after the other.
+            $this->endpoints->holdTheSet();
             if ($this->endpoints->count() >= WebhookEndpoint::MAX_ENDPOINTS) {
                 throw new Conflict(sprintf('At most %d webhook endpoints.', WebhookEndpoint::MAX_ENDPOINTS));
             }

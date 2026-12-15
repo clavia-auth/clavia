@@ -23,6 +23,7 @@ use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
 use Psr\Container\ContainerInterface;
@@ -41,6 +42,8 @@ final class CompletePasskeyRegistrationFactory
         $factors = $container->get(MfaFactorRepository::class);
         /** @var RecoveryCodeRepository $recoveryCodes */
         $recoveryCodes = $container->get(RecoveryCodeRepository::class);
+        /** @var UserRepository $users */
+        $users = $container->get(UserRepository::class);
         /** @var TransactionManager $transactions */
         $transactions = $container->get(TransactionManager::class);
         /** @var DomainEvents $events */
@@ -76,6 +79,7 @@ final class CompletePasskeyRegistrationFactory
             $notice,
             $max,
             $codes,
+            $users,
         );
     }
 }

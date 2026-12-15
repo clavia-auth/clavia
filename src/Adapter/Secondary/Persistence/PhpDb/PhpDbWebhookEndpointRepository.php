@@ -52,6 +52,17 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     }
 
     #[\Override]
+    public function holdTheSet(): void
+    {
+        // A lock on the rows would not do: a registration inserts one, and the one waiting would count without it.
+        // A lock of the transaction, on a key of this set's own, does: the next count is taken after it is released.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('The webhook endpoints can only be held inside a transaction.');
+        }
+        $this->database->fetchValue("SELECT pg_advisory_xact_lock(hashtext('clavia.webhook_endpoints'))");
+    }
+
+    #[\Override]
     public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint
     {
         // Outside a transaction the lock would end with the statement, and the worker could switch the endpoint
