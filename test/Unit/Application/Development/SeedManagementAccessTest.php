@@ -35,6 +35,7 @@ use Clavia\Domain\ResourceServer\SubjectType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
@@ -194,7 +195,7 @@ final class SeedManagementAccessTest extends TestCase
         );
         $access = Audience::fromString('https://management.clavia.test/access');
 
-        $seeded = $this->seeder(authorization: new RegisterAuthorizationApi($registration, $access))(
+        $seeded = $this->seeder(authorization: new RegisterAuthorizationApi($registration, FixedHosts::system()))(
             self::ADMINISTRATOR,
         );
 
@@ -227,7 +228,7 @@ final class SeedManagementAccessTest extends TestCase
                 $transactions,
                 $secrets,
                 $clock,
-                Audience::fromString('https://management.clavia.test/api/v1/'),
+                FixedHosts::system(),
                 new InMemoryDomainEvents(),
             ),
             $authorization,

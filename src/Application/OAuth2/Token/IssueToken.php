@@ -15,6 +15,8 @@ use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientFailureThrottle;
 use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
+use Clavia\Application\Oidc\Discovery\ProviderMetadata;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\Dpop\DpopRefusal;
 use Clavia\Domain\OAuth2\Dpop\ProofRequirement;
 use Clavia\Domain\OAuth2\ErrorCode;
@@ -42,14 +44,14 @@ final readonly class IssueToken
     private array $grants;
 
     /**
-     * @param non-empty-string $tokenEndpoint The token endpoint's URL, as discovery names it: what a DPoP
-     *                                        proof's `htu` must be (RFC 9449 §4.3).
+     * @param CurrentHosts $tenant Whose token endpoint this is: its URL, as discovery names it, is what a DPoP
+     *                            proof's `htu` must be (RFC 9449 §4.3).
      */
     public function __construct(
         private ClientAuthenticator $authenticator,
         private ClientFailureThrottle $throttle,
         private ReadDpopProof $dpop,
-        private string $tokenEndpoint,
+        private CurrentHosts $tenant,
         Grant ...$grants,
     ) {
         $byType = [];
@@ -93,7 +95,8 @@ final readonly class IssueToken
             );
         }
 
-        $proof = ($this->dpop)($request->dpopProofs, new ProofRequirement('POST', $this->tokenEndpoint), true);
+        $endpoint = $this->tenant->hosts()->issuer . ProviderMetadata::TOKEN_ENDPOINT;
+        $proof = ($this->dpop)($request->dpopProofs, new ProofRequirement('POST', $endpoint), true);
         if ($proof === null && $client->requiresDpop) {
             throw OAuth2Error::invalidDpopProof(DpopRefusal::Missing->value);
         }

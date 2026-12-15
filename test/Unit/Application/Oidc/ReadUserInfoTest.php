@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Application\Oidc;
 
 use Clavia\Application\Metrics\NoMetrics;
 use ClaviaTest\Support\Fake\FakeDpopProofVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDpopNonces;
 use ClaviaTest\Support\Fake\InMemoryDpopReplayCache;
@@ -59,7 +60,7 @@ final class ReadUserInfoTest extends TestCase
             $this->users,
             $this->clock,
             self::senderConstraint(),
-            'https://auth.clavia.test/oidc/userinfo',
+            FixedHosts::system(),
             new ApplicationClaims(new InMemoryClientRepository(), new InMemoryRoleRepository()),
         );
 

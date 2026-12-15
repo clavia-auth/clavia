@@ -19,7 +19,7 @@ use Clavia\Application\OAuth2\Token\ClientCredentialsGrant;
 use Clavia\Application\OAuth2\Token\DeviceCodeGrant;
 use Clavia\Application\OAuth2\Token\IssueToken;
 use Clavia\Application\OAuth2\Token\RefreshTokenGrant;
-use Clavia\Application\Oidc\Discovery\ProviderMetadata;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -45,13 +45,14 @@ final class IssueTokenFactory
         $dpop = $container->get(ReadDpopProof::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        $tokenEndpoint = $settings->issuer() . ProviderMetadata::TOKEN_ENDPOINT;
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new IssueToken(
             $authenticator,
             $throttle,
             $dpop,
-            $tokenEndpoint,
+            $tenant,
             $authorizationCode,
             $clientCredentials,
             $refreshToken,

@@ -15,6 +15,7 @@ use Clavia\Adapter\Secondary\Signing\X509\SelfSignedSigningKeyCertificates;
 use Clavia\Adapter\Secondary\Signing\X509\SigningKeyCertificateStore;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
@@ -39,6 +40,8 @@ final class SigningKeyCertificatesFactory
         $random = $container->get(RandomSource::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var LoggerInterface $logger */
         $logger = $container->get(LoggerInterface::class);
 
@@ -47,7 +50,7 @@ final class SigningKeyCertificatesFactory
             $store,
             $clock,
             $random,
-            IssuerHost::of($settings),
+            $tenant,
             $logger,
         );
     }

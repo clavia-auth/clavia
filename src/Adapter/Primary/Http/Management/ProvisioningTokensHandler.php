@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\NewProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Provisioning\ProvisioningToken;
 use Clavia\Domain\Provisioning\SubjectAttribute;
 use Fig\Http\Message\RequestMethodInterface;
@@ -28,12 +29,12 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class ProvisioningTokensHandler implements RequestHandlerInterface
 {
-    /** @param non-empty-string $scimBaseUrl What a directory is configured with beside the token. */
+    /** @param CurrentHosts $tenant Whose SCIM base URL a directory is configured with beside the token. */
     public function __construct(
         private ReadProvisioningTokens $read,
         private IssueProvisioningToken $issue,
         private ManagementResponder $responder,
-        private string $scimBaseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -76,7 +77,7 @@ final readonly class ProvisioningTokensHandler implements RequestHandlerInterfac
         return $this->responder->created(
             ManagementViews::provisioningToken($issued->token, $this->read->now()) + [
                 'token' => $issued->secret,
-                'base_url' => $this->scimBaseUrl,
+                'base_url' => $this->tenant->hosts()->scimBaseUrl,
             ],
             '/api/v1/provisioning-tokens/' . $issued->token->id->value,
         );

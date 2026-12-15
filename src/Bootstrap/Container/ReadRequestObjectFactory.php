@@ -18,6 +18,7 @@ use Clavia\Application\OAuth2\RequestObject\RequestObjectThrottle;
 use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\EncryptionKeys;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
@@ -36,6 +37,8 @@ final class ReadRequestObjectFactory
         $clock = $container->get(Clock::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         /** @var ClientKeySets $keySets */
         $keySets = $container->get(ClientKeySets::class);
@@ -51,7 +54,7 @@ final class ReadRequestObjectFactory
         return new ReadRequestObject(
             new JoseRequestObjectVerifier(),
             $clock,
-            $settings->issuer(),
+            $tenant,
             $keySets,
             new JoseRequestObjectDecrypter($encryptionKeys),
             new RequestObjectThrottle($counter, $maxFailures, $window),

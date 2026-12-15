@@ -94,7 +94,7 @@ final class AuthorizationApiSubjectFactsTest extends AcceptanceTestCase
             self::markTestSkipped('CLAVIA_TEST_FGA_URL names no OpenFGA to decide conditions.');
         }
         $this->boot(['CLAVIA_FGA_URL' => $url, 'CLAVIA_FGA_API_KEY' => TestEnvironment::fgaApiKey()]);
-        $this->container()->get(RegisterAuthorizationApi::class)();
+        $this->inSystemTenant($this->container()->get(RegisterAuthorizationApi::class));
     }
 
     #[\Override]

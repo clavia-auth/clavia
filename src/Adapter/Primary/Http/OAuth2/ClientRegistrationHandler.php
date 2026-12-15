@@ -22,6 +22,7 @@ use Clavia\Application\Clients\Registration\TooManyRegistrations;
 use Clavia\Application\Metrics\Metric;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
 use Clavia\Application\Port\Metrics;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -40,12 +41,11 @@ use Psr\Log\LoggerInterface;
  */
 final readonly class ClientRegistrationHandler implements RequestHandlerInterface
 {
-    /** @param non-empty-string $issuer */
     public function __construct(
         private RegisterClientDynamically $register,
         private OAuth2Responder $responder,
         private BearerChallenger $challenger,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private LoggerInterface $logger,
         private Metrics $metrics,
     ) {
@@ -96,7 +96,7 @@ final readonly class ClientRegistrationHandler implements RequestHandlerInterfac
         return $this->responder->created(ClientInformation::of(
             $registered->client,
             $registered->registration,
-            $this->issuer,
+            $this->tenant->hosts()->issuer,
             $registered->clientSecret,
             $registered->registrationAccessToken,
         ));

@@ -15,6 +15,7 @@ use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\NotFound;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Shared\InvalidValue;
 use LogicException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -35,17 +36,16 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class SeedDevelopmentDataCommand extends Command
 {
     /**
-     * @param string      $rootDomain       The deployment's domain, for the default email address.
-     * @param string      $issuer           The issuer, for the sign-in URL printed at the end.
-     * @param string      $managementHost   `management.{domain}`, where the dashboard is served.
+     * @param string       $rootDomain The deployment's domain, for the default email address.
+     * @param CurrentHosts $tenant     Whose issuer the sign-in URL printed at the end names, and whose
+     *                                 management host the dashboard is served on.
      */
     public function __construct(
         private readonly SeedDevelopmentData $seed,
         private readonly SeedManagementAccess $seedManagementAccess,
         private readonly SeedDashboardClient $seedDashboard,
         private readonly string $rootDomain,
-        private readonly string $issuer,
-        private readonly string $managementHost,
+        private readonly CurrentHosts $tenant,
     ) {
         parent::__construct();
     }
@@ -86,7 +86,7 @@ final class SeedDevelopmentDataCommand extends Command
         try {
             $seeded = ($this->seed)($email, $password, $redirectUri);
             $management = ($this->seedManagementAccess)($email);
-            $dashboard = ($this->seedDashboard)($this->managementHost);
+            $dashboard = ($this->seedDashboard)($this->tenant->hosts()->managementHost);
         } catch (LogicException | InvalidValue | NotFound $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
 
@@ -135,11 +135,11 @@ final class SeedDevelopmentDataCommand extends Command
             $output->writeln('  ' . $line, OutputInterface::OUTPUT_RAW);
         }
         $output->writeln('');
-        $output->writeln("Seeded. Sign in at {$this->issuer}/auth/login as {$email} / {$password}");
+        $output->writeln("Seeded. Sign in at {$this->tenant->hosts()->issuer}/auth/login as {$email} / {$password}");
         $output->writeln('Run `clavia authorize-url` to get a link that exercises the whole flow.');
         $output->writeln('Call the Management API with a token from:');
         $output->writeln('');
-        $output->writeln("  curl -s {$this->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
+        $output->writeln("  curl -s {$this->tenant->hosts()->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
         $output->writeln(
             sprintf("    -u '%s:%s' \\", $management->clientId->value, SeedManagementAccess::CLIENT_SECRET),
             OutputInterface::OUTPUT_RAW,
@@ -159,11 +159,11 @@ final class SeedDevelopmentDataCommand extends Command
     private function dashboardSettings(string $managementApi): array
     {
         return [
-            'CLAVIA_ISSUER=' . $this->issuer,
+            'CLAVIA_ISSUER=' . $this->tenant->hosts()->issuer,
             'CLAVIA_CLIENT_ID=' . SeedDashboardClient::CLIENT_ID,
             'CLAVIA_CLIENT_SECRET=' . SeedDashboardClient::CLIENT_SECRET,
             'CLAVIA_MANAGEMENT_API=' . $managementApi,
-            'DASHBOARD_URL=' . SeedDashboardClient::url($this->managementHost),
+            'DASHBOARD_URL=' . SeedDashboardClient::url($this->tenant->hosts()->managementHost),
         ];
     }
 

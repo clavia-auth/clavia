@@ -25,6 +25,7 @@ use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
@@ -44,7 +45,6 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class ManagementCommandsTest extends TestCase
 {
     private const string MANAGEMENT_API = 'https://management.clavia.test/api/v1/';
-    private const string ISSUER = 'https://auth.clavia.test';
 
     private InMemoryClientRepository $clients;
     private InMemoryClientGrantRepository $grants;
@@ -137,8 +137,7 @@ final class ManagementCommandsTest extends TestCase
                 new VettedClients(new InMemoryClientRegistrationRepository()),
                 new InMemoryTransactionManager(),
             ),
-            self::MANAGEMENT_API,
-            self::ISSUER,
+            FixedHosts::system(),
         ));
     }
 
@@ -149,7 +148,7 @@ final class ManagementCommandsTest extends TestCase
             new InMemoryTransactionManager(),
             new SecretGenerator(new SeededRandomSource(1)),
             new FrozenClock(),
-            Audience::fromString(self::MANAGEMENT_API),
+            FixedHosts::system(),
             new InMemoryDomainEvents(),
         );
     }

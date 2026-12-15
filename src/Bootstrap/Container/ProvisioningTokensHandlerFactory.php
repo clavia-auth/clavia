@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokensHandler;
 use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -30,7 +31,9 @@ final class ProvisioningTokensHandlerFactory
         $responder = $container->get(ManagementResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ProvisioningTokensHandler($read, $issue, $responder, $settings->scimBaseUrl());
+        return new ProvisioningTokensHandler($read, $issue, $responder, $tenant);
     }
 }

@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\Provisioning;
 
 use Clavia\Application\Authorization\AuthorizationPermission;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
-use Clavia\Domain\Shared\Audience;
 
 /**
  * Register, or bring up to date, the Authorization API (docs/design/fine-grained-authorization.md
@@ -30,18 +30,18 @@ final readonly class RegisterAuthorizationApi
     public const string NAME = 'Clavia Authorization API';
 
     /**
-     * @param Audience $identifier `https://management.{domain}/access`.
+     * @param CurrentHosts $tenant Whose Authorization API this is: `https://management.{tenant host}/access`.
      */
     public function __construct(
         private SystemApiRegistration $registration,
-        private Audience $identifier,
+        private CurrentHosts $tenant,
     ) {
     }
 
     public function __invoke(): ResourceServer
     {
         return $this->registration->register(
-            $this->identifier,
+            $this->tenant->hosts()->authorizationApi(),
             self::NAME,
             array_map(
                 static fn (AuthorizationPermission $permission): Permission => Permission::of(

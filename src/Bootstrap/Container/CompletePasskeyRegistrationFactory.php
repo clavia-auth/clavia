@@ -22,7 +22,7 @@ use Clavia\Configuration\Settings;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
@@ -52,8 +52,8 @@ final class CompletePasskeyRegistrationFactory
         $random = $container->get(RandomSource::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
-        /** @var RelyingParty $relyingParty */
-        $relyingParty = $container->get(RelyingParty::class);
+        /** @var RelyingParties $relyingParties */
+        $relyingParties = $container->get(RelyingParties::class);
         /** @var RecentSignIn $recentSignIn */
         $recentSignIn = $container->get(RecentSignIn::class);
         /** @var EnrolmentNotice $notice */
@@ -74,7 +74,7 @@ final class CompletePasskeyRegistrationFactory
             $events,
             $random,
             $clock,
-            $relyingParty,
+            $relyingParties,
             $recentSignIn,
             $notice,
             $max,

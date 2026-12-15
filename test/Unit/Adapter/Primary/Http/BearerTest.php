@@ -17,6 +17,7 @@ use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
 use Clavia\Domain\OAuth2\BearerErrorCode;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Clavia\Domain\Shared\ScopeSet;
+use ClaviaTest\Support\Fake\FixedHosts;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\ServerRequest;
@@ -170,7 +171,7 @@ final class BearerTest extends TestCase
 
     private function challenger(): BearerChallenger
     {
-        return new BearerChallenger(self::REALM);
+        return new BearerChallenger(FixedHosts::system());
     }
 
     private function request(string ...$authorization): ServerRequest

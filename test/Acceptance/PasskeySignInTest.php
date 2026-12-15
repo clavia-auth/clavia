@@ -410,7 +410,7 @@ final class PasskeySignInTest extends AcceptanceTestCase
 
     private function rp(): RelyingParty
     {
-        return $this->container()->get(RelyingParty::class);
+        return $this->relyingParty();
     }
 
     /** @return list<AuditEvent> */

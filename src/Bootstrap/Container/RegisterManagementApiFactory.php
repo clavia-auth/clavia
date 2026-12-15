@@ -14,9 +14,9 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
@@ -35,6 +35,8 @@ final class RegisterManagementApiFactory
         $clock = $container->get(Clock::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
@@ -43,7 +45,7 @@ final class RegisterManagementApiFactory
             $transactions,
             $secrets,
             $clock,
-            Audience::fromString($settings->managementApiAudience()),
+            $tenant,
             $events,
         );
     }

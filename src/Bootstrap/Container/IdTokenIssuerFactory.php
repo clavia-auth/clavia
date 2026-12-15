@@ -15,6 +15,7 @@ use Clavia\Application\Oidc\ApplicationClaims;
 use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -28,14 +29,15 @@ final class IdTokenIssuerFactory
         $jws = $container->get(CompactJws::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        $issuer = $settings->issuer();
         $lifetime = $settings->idTokenLifetime;
-        assert($issuer !== '' && $lifetime > 0);
+        assert($lifetime > 0);
 
         /** @var ApplicationClaims $claims */
         $claims = $container->get(ApplicationClaims::class);
 
-        return new IdTokenIssuer($signer, $jws, $issuer, $lifetime, $claims);
+        return new IdTokenIssuer($signer, $jws, $tenant, $lifetime, $claims);
     }
 }

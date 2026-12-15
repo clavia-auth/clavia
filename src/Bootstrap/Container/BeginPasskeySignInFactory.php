@@ -14,7 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Authentication\SignIn\BeginPasskeySignIn;
 use Clavia\Application\Port\WebAuthnChallengeStore;
 use Clavia\Configuration\Settings;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -32,13 +32,13 @@ final class BeginPasskeySignInFactory
         $random = $container->get(RandomSource::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
-        /** @var RelyingParty $relyingParty */
-        $relyingParty = $container->get(RelyingParty::class);
+        /** @var RelyingParties $relyingParties */
+        $relyingParties = $container->get(RelyingParties::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         $lifetime = $settings->webauthnCeremonyLifetime;
         assert($lifetime > 0);
 
-        return new BeginPasskeySignIn($ceremonies, $secrets, $random, $clock, $relyingParty, $lifetime);
+        return new BeginPasskeySignIn($ceremonies, $secrets, $random, $clock, $relyingParties, $lifetime);
     }
 }

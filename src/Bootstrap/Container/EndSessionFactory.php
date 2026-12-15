@@ -16,6 +16,7 @@ use Clavia\Application\Oidc\Logout\EndSession;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\SignatureVerifier;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -34,9 +35,11 @@ final class EndSessionFactory
         $verifier = $container->get(SignatureVerifier::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new EndSession($sessions, $clients, $keys, $verifier, $settings->issuer(), $events);
+        return new EndSession($sessions, $clients, $keys, $verifier, $tenant, $events);
     }
 }

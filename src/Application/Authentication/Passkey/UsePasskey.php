@@ -17,7 +17,6 @@ use Clavia\Application\Port\PasskeyVerifier;
 use Clavia\Domain\Authentication\Event\PasskeyCounterRegressed;
 use Clavia\Domain\Authentication\Passkey\CounterRegressed;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\Clock;
@@ -42,7 +41,7 @@ final readonly class UsePasskey
     public function __construct(
         private PasskeyRepository $passkeys,
         private PasskeyVerifier $verifier,
-        private RelyingParty $relyingParty,
+        private RelyingParties $relyingParties,
         private Clock $clock,
         private DomainEvents $events,
     ) {
@@ -66,7 +65,8 @@ final readonly class UsePasskey
         }
 
         try {
-            $verified = $this->verifier->verifyAssertion($response, $ceremony, $this->relyingParty, $passkey);
+            $relyingParty = $this->relyingParties->current();
+            $verified = $this->verifier->verifyAssertion($response, $ceremony, $relyingParty, $passkey);
         } catch (PasskeyRejected) {
             return new PasskeyNotUsed(PasskeyRefusal::Rejected, $passkey);
         }

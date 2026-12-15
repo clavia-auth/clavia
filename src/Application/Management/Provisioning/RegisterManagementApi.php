@@ -14,10 +14,10 @@ namespace Clavia\Application\Management\Provisioning;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
 
@@ -36,15 +36,16 @@ final readonly class RegisterManagementApi
     private SystemApiRegistration $registration;
 
     /**
-     * @param Audience $identifier The Management API's identifier: `CLAVIA_MANAGEMENT_API_IDENTIFIER`,
-     *                             or `https://management.{domain}/api/v1/` by default.
+     * @param CurrentHosts $tenant Whose Management API this is: its identifier is `CLAVIA_MANAGEMENT_API_IDENTIFIER`
+     *                            for the system tenant (`https://management.{domain}/api/v1/` by default), and
+     *                            `https://management.{slug}.{domain}/api/v1/` for every other.
      */
     public function __construct(
         ResourceServerRepository $resourceServers,
         TransactionManager $transactions,
         SecretGenerator $secrets,
         Clock $clock,
-        private Audience $identifier,
+        private CurrentHosts $tenant,
         DomainEvents $events,
     ) {
         $this->registration = new SystemApiRegistration($resourceServers, $transactions, $secrets, $clock, $events);
@@ -53,7 +54,7 @@ final readonly class RegisterManagementApi
     public function __invoke(): ResourceServer
     {
         return $this->registration->register(
-            $this->identifier,
+            $this->tenant->hosts()->managementApi(),
             self::NAME,
             array_map(
                 static fn (ManagementPermission $permission): Permission => Permission::of(

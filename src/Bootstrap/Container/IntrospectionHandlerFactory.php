@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\OAuth2\IntrospectionHandler;
 use Clavia\Adapter\Primary\Http\OAuth2\OAuth2Responder;
 use Clavia\Application\OAuth2\TokenManagement\IntrospectToken;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,9 @@ final class IntrospectionHandlerFactory
         $responder = $container->get(OAuth2Responder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new IntrospectionHandler($introspect, $responder, $settings->issuer());
+        return new IntrospectionHandler($introspect, $responder, $tenant);
     }
 }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Clients\RegisterMachineClient;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\Ownership;
 use Clavia\Domain\Shared\InvalidValue;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -36,11 +37,11 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class CreateMachineClientCommand extends Command
 {
     /**
-     * @param string $issuer The issuer, for the token request printed at the end.
+     * @param CurrentHosts $tenant Whose issuer the token request printed at the end goes to.
      */
     public function __construct(
         private readonly RegisterMachineClient $register,
-        private readonly string $issuer,
+        private readonly CurrentHosts $tenant,
     ) {
         parent::__construct();
     }
@@ -99,7 +100,7 @@ final class CreateMachineClientCommand extends Command
         $output->writeln('');
         $output->writeln('It holds nothing until it is granted access to an API. Then request a token with:');
         $output->writeln('');
-        $output->writeln("  curl -s {$this->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
+        $output->writeln("  curl -s {$this->tenant->hosts()->issuer}/oauth2/token \\", OutputInterface::OUTPUT_RAW);
         $output->writeln("    -u '{$clientId}:<client_secret>' \\", OutputInterface::OUTPUT_RAW);
         $output->writeln('    -d grant_type=client_credentials \\', OutputInterface::OUTPUT_RAW);
         $output->writeln('    -d audience=<API identifier>', OutputInterface::OUTPUT_RAW);

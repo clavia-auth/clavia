@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Http\Scim\ScimResponder;
 use Clavia\Adapter\Primary\Http\Scim\ServiceProviderConfigHandler;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class ServiceProviderConfigHandlerFactory
         $responder = $container->get(ScimResponder::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new ServiceProviderConfigHandler($responder, $settings->scimBaseUrl());
+        return new ServiceProviderConfigHandler($responder, $tenant);
     }
 }

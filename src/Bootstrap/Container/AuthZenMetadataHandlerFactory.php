@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Http\Access\AuthZenMetadataHandler;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -21,9 +22,11 @@ final class AuthZenMetadataHandlerFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new AuthZenMetadataHandler(
-            'https://' . $settings->managementHost(),
+            $tenant,
         );
     }
 }

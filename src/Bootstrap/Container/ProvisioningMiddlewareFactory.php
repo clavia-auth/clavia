@@ -15,12 +15,15 @@ use Clavia\Adapter\Primary\Http\Scim\ProvisioningMiddleware;
 use Clavia\Adapter\Primary\Http\Scim\ScimResponder;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Provisioning\AuthenticateProvisioningToken;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Psr\Container\ContainerInterface;
 
 final class ProvisioningMiddlewareFactory
 {
     public function __invoke(ContainerInterface $container): ProvisioningMiddleware
     {
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         /** @var AuthenticateProvisioningToken $authenticate */
         $authenticate = $container->get(AuthenticateProvisioningToken::class);
         /** @var AuditContext $audit */
@@ -28,6 +31,6 @@ final class ProvisioningMiddlewareFactory
         /** @var ScimResponder $responder */
         $responder = $container->get(ScimResponder::class);
 
-        return new ProvisioningMiddleware($authenticate, $audit, $responder);
+        return new ProvisioningMiddleware($authenticate, $audit, $responder, $tenant);
     }
 }

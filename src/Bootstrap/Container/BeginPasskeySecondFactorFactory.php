@@ -16,7 +16,7 @@ use Clavia\Application\Port\MfaChallengeStore;
 use Clavia\Application\Port\WebAuthnChallengeStore;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -38,8 +38,8 @@ final class BeginPasskeySecondFactorFactory
         $random = $container->get(RandomSource::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
-        /** @var RelyingParty $relyingParty */
-        $relyingParty = $container->get(RelyingParty::class);
+        /** @var RelyingParties $relyingParties */
+        $relyingParties = $container->get(RelyingParties::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
         $lifetime = $settings->webauthnCeremonyLifetime;
@@ -52,7 +52,7 @@ final class BeginPasskeySecondFactorFactory
             $secrets,
             $random,
             $clock,
-            $relyingParty,
+            $relyingParties,
             $lifetime,
         );
     }

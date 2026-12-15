@@ -13,11 +13,11 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -37,12 +37,14 @@ final class AuthenticateManagementCallerFactory
         $senderConstraint = $container->get(CheckSenderConstraint::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new AuthenticateManagementCaller(
             $tokens,
             $users,
             $clock,
-            Audience::fromString($settings->managementApiAudience()),
+            $tenant,
             $resourceServers,
             $senderConstraint,
         );

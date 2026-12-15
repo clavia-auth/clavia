@@ -38,7 +38,10 @@ trait ManagementFixtures
     /** The Management API, registered as `management-api:register` does. */
     protected function managementApi(): ResourceServer
     {
-        return $this->container()->get(RegisterManagementApi::class)();
+        /** @var RegisterManagementApi $register */
+        $register = $this->container()->get(RegisterManagementApi::class);
+
+        return $this->inSystemTenant($register);
     }
 
     /**

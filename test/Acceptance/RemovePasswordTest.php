@@ -22,7 +22,6 @@ use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Connection\ConnectionName;
@@ -104,7 +103,7 @@ final class RemovePasswordTest extends AcceptanceTestCase
                     Digest::of('unused by the authenticator'),
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
                 $user->id,
             ),
             'csrf_token' => self::csrfTokenFrom($mfa),
@@ -222,7 +221,7 @@ final class RemovePasswordTest extends AcceptanceTestCase
     private function userWithAPasskey(): User
     {
         $user = $this->user();
-        $rp = $this->container()->get(RelyingParty::class);
+        $rp = $this->relyingParty();
         $random = $this->container()->get(RandomSource::class);
         $registration = WebAuthnChallenge::forRegistration($random, $user->id, $this->clock->now(), 300);
         $verified = $this->container()->get(PasskeyVerifier::class)->verifyRegistration(
@@ -264,7 +263,7 @@ final class RemovePasswordTest extends AcceptanceTestCase
                     Digest::of('unused by the authenticator'),
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
                 $user->id,
             ),
             'state' => '',

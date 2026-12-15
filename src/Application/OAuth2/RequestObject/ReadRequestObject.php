@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\RequestObjectDecrypter;
 use Clavia\Application\Port\RequestObjectVerifier;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientJwks;
 use Clavia\Domain\OAuth2\OAuth2Error;
@@ -55,7 +56,7 @@ final readonly class ReadRequestObject
     public function __construct(
         private RequestObjectVerifier $verifier,
         private Clock $clock,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private ClientKeySets $keySets,
         private RequestObjectDecrypter $decrypter,
         private RequestObjectThrottle $throttle,
@@ -113,7 +114,7 @@ final readonly class ReadRequestObject
         if ($claims instanceof RequestObjectRefusal) {
             throw OAuth2Error::invalidRequestObject($claims->value);
         }
-        $refusal = $claims->check($client->id, $this->issuer, $this->clock->now());
+        $refusal = $claims->check($client->id, $this->tenant->hosts()->issuer, $this->clock->now());
         if ($refusal !== null) {
             throw OAuth2Error::invalidRequestObject($refusal->value);
         }

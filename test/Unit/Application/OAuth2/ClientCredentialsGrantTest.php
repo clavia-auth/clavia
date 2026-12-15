@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use Clavia\Application\OAuth2\RequestParameters;
@@ -77,7 +78,7 @@ final class ClientCredentialsGrantTest extends TestCase
                 new CompactJws($this->keys),
                 new SecretGenerator($random),
                 $random,
-                'https://auth.clavia.test',
+                FixedHosts::system(),
                 new ApiClaims(new InMemoryUserRepository(), new InMemoryRoleRepository()),
             ),
             $this->clock,

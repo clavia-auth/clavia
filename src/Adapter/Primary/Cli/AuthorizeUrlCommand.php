@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Development\BuildAuthorizationUrl;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
@@ -29,12 +30,12 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class AuthorizeUrlCommand extends Command
 {
     /**
-     * @param string      $issuer            The origin the URL points at.
-     * @param string|null $devAutologinEmail The development auto-login account, when the shortcut is on.
+     * @param CurrentHosts $tenant            Whose issuer the URL points at.
+     * @param string|null  $devAutologinEmail The development auto-login account, when the shortcut is on.
      */
     public function __construct(
         private readonly BuildAuthorizationUrl $build,
-        private readonly string $issuer,
+        private readonly CurrentHosts $tenant,
         private readonly ?string $devAutologinEmail,
     ) {
         parent::__construct();
@@ -105,7 +106,7 @@ final class AuthorizeUrlCommand extends Command
             '',
             '1. Open this — you should be redirected to the sign-in page:',
             '',
-            "   {$this->issuer}/oauth2/authorize?{$query}",
+            "   {$this->tenant->hosts()->issuer}/oauth2/authorize?{$query}",
             '',
             '2. Sign in. You land back on /oauth2/authorize, which redirects to',
             "   {$url->redirectUri}?code=…  — unless something listens there, the browser shows a",
@@ -113,7 +114,7 @@ final class AuthorizeUrlCommand extends Command
             '',
             '3. Redeem it:',
             '',
-            "   curl -s {$this->issuer}/oauth2/token \\",
+            "   curl -s {$this->tenant->hosts()->issuer}/oauth2/token \\",
             '     -d grant_type=authorization_code \\',
             "     -d client_id={$url->clientId->value} \\",
             "     -d redirect_uri={$url->redirectUri} \\",

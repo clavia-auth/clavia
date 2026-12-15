@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Shared\PageLanguage;
 use Clavia\Adapter\Primary\Http\Shared\PageRenderer;
 use Clavia\Adapter\Primary\Http\Shared\StaticAssets;
 use Clavia\Application\Port\Messages;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Mezzio\Template\TemplateRendererInterface;
 use Psr\Container\ContainerInterface;
@@ -39,13 +40,15 @@ final class PageRendererFactory
         $branding = $container->get(BrandingChoice::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new PageRenderer(
             $templates,
             $choice,
             $language,
             $messages,
-            $settings->authHost(),
+            $tenant,
             new StaticAssets(),
             $branding,
         );

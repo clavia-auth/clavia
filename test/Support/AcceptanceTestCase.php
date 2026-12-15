@@ -13,9 +13,13 @@ namespace ClaviaTest\Support;
 
 use Clavia\Adapter\Secondary\Crypto\Pbkdf2PasswordHasher;
 use Clavia\Adapter\Secondary\System\AfterResponseTasks;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Shared\Clock;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use ClaviaTest\Support\Fake\FrozenClock;
 use Fig\Http\Message\RequestMethodInterface;
 use Laminas\Diactoros\ServerRequest;
@@ -149,6 +153,34 @@ abstract class AcceptanceTestCase extends TestCase
     }
 
     /**
+     * Run work the way the console does with no `--tenant`: in the system tenant's scope. For what a
+     * test does beside the requests it sends (a use case, a command, a page rendered on its own); a
+     * request enters its own host's tenant.
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    protected function inSystemTenant(callable $work): mixed
+    {
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+
+        return $scope->within(TenantIdentity::system(), $work);
+    }
+
+    /** The system tenant's WebAuthn relying party: whom a test's software authenticator answers. */
+    protected function relyingParty(): RelyingParty
+    {
+        /** @var RelyingParties $relyingParties */
+        $relyingParties = $this->container()->get(RelyingParties::class);
+
+        return $this->inSystemTenant($relyingParties->current(...));
+    }
+
+    /**
      * @param array<non-empty-string, string> $headers
      * @param array<non-empty-string, string> $serverParams What the web server passes besides the
      *                                                      client address (a FastCGI parameter).
@@ -169,6 +201,13 @@ abstract class AcceptanceTestCase extends TestCase
         $cookies = $this->cookiesFor((string) parse_url($path, PHP_URL_PATH));
         if (! array_key_exists('Cookie', $headers) && $cookies !== '') {
             $headers['Cookie'] = $cookies;
+        }
+
+        // The browser sends a form of the page it is on: Fetch Metadata says so, unless the test speaks
+        // for another page (an empty value leaves the header out, as an older browser does).
+        $headers += ['Sec-Fetch-Site' => 'same-origin'];
+        if ($headers['Sec-Fetch-Site'] === '') {
+            unset($headers['Sec-Fetch-Site']);
         }
 
         $request = new ServerRequest(

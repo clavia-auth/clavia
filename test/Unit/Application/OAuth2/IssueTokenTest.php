@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Application\OAuth2;
 
 use Clavia\Application\Metrics\NoMetrics;
 use ClaviaTest\Support\Fake\FakeDpopProofVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryDpopNonces;
@@ -42,8 +43,6 @@ final class IssueTokenTest extends TestCase
 {
     private InMemoryClientRepository $clients;
     private const string ADDRESS = '203.0.113.7';
-
-    private const string TOKEN_ENDPOINT = 'https://auth.clavia.test/oauth2/token';
 
     private ClientAuthenticator $authenticator;
     private ClientFailureThrottle $throttle;
@@ -110,7 +109,7 @@ final class IssueTokenTest extends TestCase
 
     public function testAKnownGrantTypeTheServerDoesNotOfferIsUnsupported(): void
     {
-        $withoutGrants = new IssueToken($this->authenticator, $this->throttle, $this->dpop, self::TOKEN_ENDPOINT);
+        $withoutGrants = new IssueToken($this->authenticator, $this->throttle, $this->dpop, FixedHosts::system());
 
         $error = $this->refusal(static fn (): IssuedToken => $withoutGrants(new TokenRequest(
             RequestParameters::fromMap(['grant_type' => 'authorization_code', 'client_id' => 'spa']),
@@ -147,7 +146,7 @@ final class IssueTokenTest extends TestCase
             $this->authenticator,
             $this->throttle,
             $this->dpop,
-            self::TOKEN_ENDPOINT,
+            FixedHosts::system(),
             $this->aGrant([ClientAuthMethod::ClientSecretBasic]),
         );
 
@@ -162,7 +161,7 @@ final class IssueTokenTest extends TestCase
 
     private function issuer(Grant ...$grants): IssueToken
     {
-        return new IssueToken($this->authenticator, $this->throttle, $this->dpop, self::TOKEN_ENDPOINT, ...$grants);
+        return new IssueToken($this->authenticator, $this->throttle, $this->dpop, FixedHosts::system(), ...$grants);
     }
 
     /**
@@ -195,7 +194,7 @@ final class IssueTokenTest extends TestCase
             $this->authenticator,
             $this->throttle,
             $this->dpop,
-            self::TOKEN_ENDPOINT,
+            FixedHosts::system(),
             $this->aGrant([ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::None]),
         );
 
@@ -220,12 +219,12 @@ final class IssueTokenTest extends TestCase
             self::ADDRESS,
         );
         $pendingGrant = $this->failingGrant(OAuth2Error::authorizationPending('Wait.'));
-        $pending = new IssueToken($authenticator, $throttle, $this->dpop, self::TOKEN_ENDPOINT, $pendingGrant);
+        $pending = new IssueToken($authenticator, $throttle, $this->dpop, FixedHosts::system(), $pendingGrant);
         $rejected = new IssueToken(
             $authenticator,
             $throttle,
             $this->dpop,
-            self::TOKEN_ENDPOINT,
+            FixedHosts::system(),
             $this->failingGrant(OAuth2Error::invalidGrant('No.')),
         );
 

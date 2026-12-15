@@ -20,6 +20,7 @@ use Clavia\Application\Port\DecryptionFailed;
 use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\SigningFailed;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Connection\Saml\ServiceProviderKey;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeySet;
 use Clavia\Domain\Connection\Saml\ServiceProviderKeyStatus;
@@ -46,7 +47,7 @@ final readonly class RemoteServiceProviderKeys implements ServiceProviderKeys
 {
     /**
      * @param list<RemoteDecryptionKey> $retired
-     * @param non-empty-string          $host The sign-in host, named in the certificates.
+     * @param CurrentHosts              $tenant Whose sign-in host the certificates name: its issuer's.
      */
     public function __construct(
         private RemoteSigningKey $signing,
@@ -57,7 +58,7 @@ final readonly class RemoteServiceProviderKeys implements ServiceProviderKeys
         private CertificateCache $cache,
         private Clock $clock,
         private RandomSource $random,
-        private string $host,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -154,7 +155,7 @@ final readonly class RemoteServiceProviderKeys implements ServiceProviderKeys
     ): CachedCertificate {
         $now = $this->clock->now();
         $until = $now->modify('+10 years');
-        $name = $this->host . ' SAML SP';
+        $name = $this->tenant->hosts()->issuerHost . ' SAML SP';
         $der = SelfSignedCertificate::build(
             $usage === ServiceProviderKeyUsage::Signing ? $name : $name . ' encryption',
             $name,

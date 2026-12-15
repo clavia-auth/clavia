@@ -14,6 +14,7 @@ namespace Clavia\Application\Oidc;
 use Clavia\Application\Port\NoActiveSigningKey;
 use Clavia\Application\Port\SigningFailed;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Claims\ClaimDestination;
 use Clavia\Domain\Client\ClientId;
@@ -33,13 +34,13 @@ use DateTimeImmutable;
 final readonly class IdTokenIssuer
 {
     /**
-     * @param non-empty-string $issuer          The issuer identifier, exactly as discovery states it.
+     * @param CurrentHosts     $tenant          Whose issuer the token names, exactly as its discovery states it.
      * @param positive-int     $lifetimeSeconds
      */
     public function __construct(
         private TokenSigner $signer,
         private CompactJws $jws,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private int $lifetimeSeconds,
         private ApplicationClaims $claims,
     ) {
@@ -89,7 +90,7 @@ final readonly class IdTokenIssuer
         $key = $this->signer->activeKey();
 
         $claims = IdTokenClaims::issue(
-            $this->issuer,
+            $this->tenant->hosts()->issuer,
             $user,
             $clientId,
             $nonce,

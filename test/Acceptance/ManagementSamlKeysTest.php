@@ -21,6 +21,7 @@ use Clavia\Application\Port\SecretCipher;
 use Clavia\Domain\Audit\AuditEventType;
 use Clavia\Domain\Shared\RandomSource;
 use ClaviaTest\Support\AcceptanceTestCase;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
@@ -52,7 +53,7 @@ final class ManagementSamlKeysTest extends AcceptanceTestCase
             $this->container()->get(Database::class),
             $this->container()->get(SecretCipher::class),
             $this->container()->get(RandomSource::class),
-            'auth.clavia.test',
+            FixedHosts::system(),
             2048,
         ));
     }

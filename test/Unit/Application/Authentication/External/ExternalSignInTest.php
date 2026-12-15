@@ -41,6 +41,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProvider;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
@@ -65,7 +66,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class ExternalSignInTest extends TestCase
 {
-    private const string ISSUER = 'https://auth.clavia.test';
     private const string CALLBACK = 'https://auth.clavia.test/auth/social/google/callback';
 
     private FrozenClock $clock;
@@ -445,7 +445,7 @@ final class ExternalSignInTest extends TestCase
             $this->loginStates,
             new SecretGenerator(new SeededRandomSource(2)),
             new SeededRandomSource(3),
-            self::ISSUER,
+            FixedHosts::system(),
         );
     }
 
@@ -502,7 +502,7 @@ final class ExternalSignInTest extends TestCase
                 new SecretGenerator(new SeededRandomSource(5)),
                 300,
             ),
-            self::ISSUER,
+            FixedHosts::system(),
             new InMemoryDomainEvents(),
         );
     }

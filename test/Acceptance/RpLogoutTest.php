@@ -157,7 +157,7 @@ final class RpLogoutTest extends AcceptanceTestCase
         $idToken = $this->signInAndGetIdToken();
         $sessionId = $this->cookie(self::SESSION_COOKIE);
 
-        $this->container()->get(RotateAndRevokeSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateAndRevokeSigningKey::class));
 
         self::assertSame(StatusCodeInterface::STATUS_OK, $this->logout(['id_token_hint' => $idToken])->getStatusCode());
         self::assertNotNull($this->session($sessionId), 'Asked to confirm, rather than signed out by a stale hint.');

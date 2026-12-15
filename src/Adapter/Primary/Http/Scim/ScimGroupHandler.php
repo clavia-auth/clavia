@@ -17,6 +17,7 @@ use Clavia\Application\Provisioning\Groups\ReadScimGroups;
 use Clavia\Application\Provisioning\Groups\ReplaceScimGroup;
 use Clavia\Application\Provisioning\Users\AttributeTaken;
 use Clavia\Application\Provisioning\Users\VersionMismatch;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Provisioning\ScimGroup;
 use Clavia\Domain\Provisioning\ScimGroupResource;
 use Clavia\Domain\Provisioning\ScimPatch;
@@ -38,14 +39,13 @@ final readonly class ScimGroupHandler implements RequestHandlerInterface
 {
     private const int BAD_REQUEST = StatusCodeInterface::STATUS_BAD_REQUEST;
 
-    /** @param non-empty-string $baseUrl */
     public function __construct(
         private ReadScimGroups $read,
         private ReplaceScimGroup $replace,
         private PatchScimGroup $patch,
         private DeleteScimGroup $delete,
         private ScimResponder $responder,
-        private string $baseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -99,7 +99,7 @@ final readonly class ScimGroupHandler implements RequestHandlerInterface
             ),
             $request->getMethod() === RequestMethodInterface::METHOD_DELETE => $this->responder->noContent(),
             default => $this->responder->json(
-                ScimGroupDocument::of($outcome, $this->baseUrl, ! $query->excludes('members')),
+                ScimGroupDocument::of($outcome, $this->tenant->hosts()->scimBaseUrl, ! $query->excludes('members')),
                 headers: ['ETag' => ScimGroupDocument::etag($outcome)],
             ),
         };

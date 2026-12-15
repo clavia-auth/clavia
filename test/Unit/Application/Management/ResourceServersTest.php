@@ -45,6 +45,7 @@ use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\Fake\FakeDecisionEngine;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
@@ -370,7 +371,7 @@ final class ResourceServersTest extends TestCase
             new InMemoryTransactionManager(),
             $this->secrets,
             $this->clock,
-            Audience::fromString(self::MANAGEMENT_API),
+            FixedHosts::system(),
             new InMemoryDomainEvents(),
         );
     }

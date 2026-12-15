@@ -12,9 +12,11 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Scim;
 
 use Clavia\Adapter\Primary\Http\Shared\ClientAddress;
+use Clavia\Adapter\Primary\Http\Shared\ManagementHost;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use Clavia\Application\Provisioning\AuthenticateProvisioningToken;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -36,12 +38,17 @@ final readonly class ProvisioningMiddleware implements MiddlewareInterface
         private AuthenticateProvisioningToken $authenticate,
         private AuditContext $audit,
         private ScimResponder $responder,
+        private CurrentHosts $tenant,
     ) {
     }
 
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        $elsewhere = ManagementHost::refusal($request, $this->tenant->hosts());
+        if ($elsewhere !== null) {
+            return $elsewhere;
+        }
         $address = ClientAddress::of($request);
         try {
             $secret = ProvisioningCredentials::fromRequest($request);

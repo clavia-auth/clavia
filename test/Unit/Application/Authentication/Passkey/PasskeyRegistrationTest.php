@@ -24,6 +24,7 @@ use Clavia\Application\Authentication\Passkey\PasskeyLimitReached;
 use Clavia\Application\Authentication\Passkey\PasskeyNotAdded;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Passkey\RegistrationOptions;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
 use Clavia\Application\Authentication\Passkey\SignInAgain;
@@ -54,6 +55,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakePasskeyVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccountLinkStore;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
@@ -528,7 +530,7 @@ final class PasskeyRegistrationTest extends TestCase
             new SecretGenerator(new SeededRandomSource(5)),
             new SeededRandomSource(6),
             $this->clock,
-            $this->rp(),
+            new RelyingParties(FixedHosts::system(), 'Clavia'),
             new RecentSignIn($this->clock, 600),
             300,
             $max,
@@ -548,7 +550,7 @@ final class PasskeyRegistrationTest extends TestCase
             $this->events,
             new SeededRandomSource(7),
             $this->clock,
-            $this->rp(),
+            new RelyingParties(FixedHosts::system(), 'Clavia'),
             new RecentSignIn($this->clock, 600),
             new EnrolmentNotice(
                 $this->loginStates,
@@ -558,7 +560,7 @@ final class PasskeyRegistrationTest extends TestCase
                     // A limit already spent: the notice must not depend on it.
                     new EmailSendLimit(new InMemoryAttemptCounter($this->clock), 1, 'account'),
                     $this->mailer,
-                    new AccountMail('clavia.test', 'https://auth.clavia.test', 86400, 1800),
+                    new AccountMail('clavia.test', FixedHosts::system(), 86400, 1800),
                     new SecretGenerator(new SeededRandomSource(8)),
                     86400,
                     1800,

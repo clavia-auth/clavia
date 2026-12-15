@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\GrantClientAccessCommand;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class GrantClientAccessCommandFactory
         $grant = $container->get(GrantClientAccess::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new GrantClientAccessCommand($grant, $settings->managementApiAudience(), $settings->issuer());
+        return new GrantClientAccessCommand($grant, $tenant);
     }
 }

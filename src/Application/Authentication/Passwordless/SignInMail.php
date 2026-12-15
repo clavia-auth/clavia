@@ -14,6 +14,7 @@ namespace Clavia\Application\Authentication\Passwordless;
 use Clavia\Application\Port\MailContent;
 use Clavia\Application\Port\MailKind;
 use Clavia\Application\Port\OutgoingMail;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\OneTimeCode;
 use Clavia\Domain\Shared\Language;
 
@@ -28,13 +29,13 @@ final readonly class SignInMail
 
     /**
      * @param non-empty-string $site                What the person knows this server as: the root domain.
-     * @param non-empty-string $issuer              The base URL links are built on.
+     * @param CurrentHosts     $tenant              Whose issuer the links are built on.
      * @param positive-int     $codeLifetimeSeconds
      * @param positive-int     $linkLifetimeSeconds
      */
     public function __construct(
         private string $site,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private int $codeLifetimeSeconds,
         private int $linkLifetimeSeconds,
     ) {
@@ -78,7 +79,7 @@ final readonly class SignInMail
      */
     public function linkUrl(#[\SensitiveParameter] string $handle): string
     {
-        return rtrim($this->issuer, '/') . self::LINK_PATH . '?'
+        return rtrim($this->tenant->hosts()->issuer, '/') . self::LINK_PATH . '?'
             . http_build_query(['token' => $handle], '', '&', PHP_QUERY_RFC3986);
     }
 }

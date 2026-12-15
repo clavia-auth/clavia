@@ -20,6 +20,9 @@ use Clavia\Domain\Tenancy\TenantSlug;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\MachineFixtures;
+use ClaviaTest\Support\ManagementFixtures;
+use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
@@ -35,6 +38,10 @@ use Symfony\Component\Console\Tester\ApplicationTester;
  */
 final class TenantsTest extends AcceptanceTestCase
 {
+    use OAuth2Fixtures;
+    use MachineFixtures;
+    use ManagementFixtures;
+
     public function testAHostNoTenantHasIsABare404BeforeRouting(): void
     {
         foreach (['auth.attacker.example', 'auth.globex.clavia.test', 'api.clavia.test', 'clavia.test'] as $host) {
@@ -78,6 +85,125 @@ final class TenantsTest extends AcceptanceTestCase
                 $this->request(RequestMethodInterface::METHOD_GET, '/healthz', [], $host)->getStatusCode(),
                 $host,
             );
+        }
+    }
+
+    /** §6.2, slice 2: a tenant is its own OpenID provider, its issuer derived from its slug. */
+    public function testATenantGetsItsOwnDiscoveryAndIssuer(): void
+    {
+        $this->aTenant('acme');
+
+        foreach (['/.well-known/openid-configuration', '/.well-known/oauth-authorization-server'] as $path) {
+            $acme = $this->request(RequestMethodInterface::METHOD_GET, $path, [], 'auth.acme.clavia.test');
+            self::assertSame(StatusCodeInterface::STATUS_OK, $acme->getStatusCode(), $path);
+            $document = self::json($acme);
+            self::assertSame('https://auth.acme.clavia.test', $document['issuer'], $path);
+            foreach (array_keys($document) as $member) {
+                if ($member !== 'issuer' && is_string($document[$member]) && str_contains($document[$member], '://')) {
+                    $url = $document[$member];
+                    self::assertStringStartsWith('https://auth.acme.clavia.test/', $url, (string) $member);
+                }
+            }
+
+            self::assertSame('https://auth.clavia.test', self::json($this->get($path))['issuer'], 'Unchanged.');
+        }
+    }
+
+    /** §5.1 step 4: PHP keeps the machine planes off the sign-in origin, whatever Caddy routes. */
+    public function testTheMachinePlanesAnswerOnTheManagementHostAlone(): void
+    {
+        $this->boot(['CLAVIA_FGA_URL' => 'http://openfga.invalid:8080', 'CLAVIA_FGA_API_KEY' => str_repeat('k', 16)]);
+        $this->aTenant('acme');
+        $planes = [
+            [RequestMethodInterface::METHOD_GET, '/api/v1/users'],
+            [RequestMethodInterface::METHOD_GET, '/scim/v2/Users'],
+            [RequestMethodInterface::METHOD_POST, '/access/v1/evaluation'],
+        ];
+
+        foreach (['auth.clavia.test', 'auth.acme.clavia.test'] as $host) {
+            foreach ($planes as [$method, $path]) {
+                $response = $this->request($method, $path, ['Authorization' => 'Bearer x'], $host);
+
+                self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $response->getStatusCode(), $host . $path);
+                self::assertSame('', (string) $response->getBody(), 'A bare 404, as Caddy answers.');
+                self::assertSame('', $response->getHeaderLine('WWW-Authenticate'), 'Nothing was asked of the token.');
+            }
+        }
+        foreach ($planes as [$method, $path]) {
+            $response = $this->request($method, $path, [], self::MANAGEMENT_HOST);
+            self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $response->getStatusCode(), $path);
+        }
+    }
+
+    /** §7 rule 6: a tenant's Management API is its own audience, so another tenant's token is refused. */
+    public function testATenantsManagementApiNamesItselfAndRefusesTheSystemTenantsToken(): void
+    {
+        $this->aTenant('acme');
+        $systemToken = $this->adminToken();
+
+        $challenge = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            [],
+            'management.acme.clavia.test',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $challenge->getStatusCode());
+        self::assertSame(
+            'Bearer realm="https://management.acme.clavia.test/api/v1/"',
+            $challenge->getHeaderLine('WWW-Authenticate'),
+        );
+
+        $refused = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            ['Authorization' => 'Bearer ' . $systemToken],
+            'management.acme.clavia.test',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $refused->getStatusCode());
+        self::assertStringContainsString('error="invalid_token"', $refused->getHeaderLine('WWW-Authenticate'));
+
+        $own = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            ['Authorization' => 'Bearer ' . $systemToken],
+            self::MANAGEMENT_HOST,
+        );
+        self::assertSame(StatusCodeInterface::STATUS_OK, $own->getStatusCode(), 'On its own tenant it is good.');
+    }
+
+    /**
+     * §2, *Tenants share a site*; §7 rule 8: the POSTs without a CSRF token take a form of this origin
+     * only. Another tenant's page is same-site, so its `Lax` cookies would ride along.
+     */
+    public function testTheFormsWithoutACsrfTokenRefuseAnotherOrigin(): void
+    {
+        $this->aTenant('acme');
+        $refusals = [
+            'another tenant, by Fetch Metadata' => ['Sec-Fetch-Site' => 'same-site'],
+            'another site, by Fetch Metadata' => ['Sec-Fetch-Site' => 'cross-site'],
+            'another tenant, by Origin' => ['Sec-Fetch-Site' => '', 'Origin' => 'https://auth.acme.clavia.test'],
+            'an opaque origin' => ['Sec-Fetch-Site' => '', 'Origin' => 'null'],
+            'no word of where it came from' => ['Sec-Fetch-Site' => ''],
+        ];
+
+        foreach (['/auth/logout', '/auth/theme', '/auth/language'] as $path) {
+            foreach ($refusals as $case => $headers) {
+                $response = $this->post($path, ['theme' => 'dark', 'language' => 'fr'], headers: $headers);
+
+                $at = $path . ': ' . $case;
+                self::assertSame(StatusCodeInterface::STATUS_FORBIDDEN, $response->getStatusCode(), $at);
+                self::assertSame([], $response->getHeader('Set-Cookie'), $path . ': nothing changed.');
+            }
+
+            $ours = $this->post(
+                $path,
+                ['theme' => 'dark', 'language' => 'fr'],
+                headers: ['Sec-Fetch-Site' => '', 'Origin' => 'https://auth.clavia.test'],
+            );
+            $at = $path . ': its own origin.';
+            self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $ours->getStatusCode(), $at);
+            $sameOrigin = $this->post($path, ['theme' => 'dark', 'language' => 'fr']);
+            self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $sameOrigin->getStatusCode(), $path);
         }
     }
 

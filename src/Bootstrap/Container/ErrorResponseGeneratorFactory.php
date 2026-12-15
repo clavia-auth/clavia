@@ -13,6 +13,8 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Http\Shared\ErrorResponseGenerator;
 use Clavia\Adapter\Primary\Http\Shared\PageRenderer;
+use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -31,6 +33,11 @@ final class ErrorResponseGeneratorFactory
         /** @var SecretGenerator $secrets */
         $secrets = $container->get(SecretGenerator::class);
 
-        return new ErrorResponseGenerator($streams, $logger, $pages, $secrets);
+        /** @var ResolveTenant $resolve */
+        $resolve = $container->get(ResolveTenant::class);
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+
+        return new ErrorResponseGenerator($streams, $logger, $pages, $secrets, $resolve, $scope);
     }
 }

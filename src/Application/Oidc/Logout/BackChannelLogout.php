@@ -18,6 +18,7 @@ use Clavia\Application\Port\DeferredTasks;
 use Clavia\Application\Port\NoActiveSigningKey;
 use Clavia\Application\Port\SigningFailed;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\Event\SessionsEnded;
 use Clavia\Domain\Authentication\Session;
 use Clavia\Domain\Client\ClientId;
@@ -46,7 +47,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 final readonly class BackChannelLogout implements EventSubscriber
 {
     /**
-     * @param non-empty-string $issuer          The issuer identifier, exactly as discovery states it.
+     * @param CurrentHosts     $tenant          Whose issuer the logout tokens name, exactly as its discovery states it.
      * @param positive-int     $lifetimeSeconds How long a logout token is valid
      *                                          (`CLAVIA_BACKCHANNEL_LOGOUT_TOKEN_LIFETIME`): it is
      *                                          consumed on receipt.
@@ -59,7 +60,7 @@ final readonly class BackChannelLogout implements EventSubscriber
         private DeferredTasks $deferred,
         private SecretGenerator $secrets,
         private Clock $clock,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private int $lifetimeSeconds,
     ) {
     }
@@ -102,7 +103,7 @@ final readonly class BackChannelLogout implements EventSubscriber
         }
 
         $claims = LogoutTokenClaims::issue(
-            $this->issuer,
+            $this->tenant->hosts()->issuer,
             $client->id,
             $session->userId,
             $session->sid,

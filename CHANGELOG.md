@@ -12,12 +12,22 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **A request to a host no tenant has is `404`** before anything else reads it: only `auth.{root}`, `management.{root}`
   and the issuer's own host are served until other tenants exist. A proxy or a probe that reached Clavia under another
   name must use one of them; the internal listener (`:8081`, `/healthz` and `/metrics`) is unchanged.
+- **Sign-out, the colour-scheme toggle and the language switcher take a form of this origin only**: a POST to
+  `/auth/logout`, `/auth/theme` or `/auth/language` must carry `Sec-Fetch-Site: same-origin` or an `Origin` equal to
+  the sign-in origin, and is `403` otherwise. Every current browser sends both with its own forms; a script or a page
+  elsewhere that posted to these endpoints no longer can.
+- **`/api/v1`, `/scim/v2` and `/access/v1` answer only on the management host**, in PHP as at Caddy: one reached on
+  another host (behind a proxy that rewrote it, say) is a bare `404`.
 
 ### Added
 
 - **Tenants, the foundation** (#479, docs/design/multi-tenancy.md): every request runs in the scope of the tenant its
   host names, and every console command in the one `--tenant=<slug>` names (the system tenant without it; an unknown
   slug exits 64). Tasks deferred until after the response run in the tenant that deferred them.
+- **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
+  base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
+  in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system
+  tenant's are unchanged.
 
 ## [0.16.0] - 2026-12-15
 

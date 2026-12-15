@@ -16,6 +16,7 @@ use Clavia\Application\Provisioning\Users\AttributeTaken;
 use Clavia\Application\Provisioning\Users\CreateScimUser;
 use Clavia\Application\Provisioning\Users\ProvisionedUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Provisioning\ScimFilter;
 use Clavia\Domain\Provisioning\ScimUser;
 use Clavia\Domain\Shared\InvalidValue;
@@ -32,12 +33,11 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class ScimUsersHandler implements RequestHandlerInterface
 {
-    /** @param non-empty-string $baseUrl */
     public function __construct(
         private CreateScimUser $create,
         private ReadScimUsers $read,
         private ScimResponder $responder,
-        private string $baseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -75,10 +75,13 @@ final readonly class ScimUsersHandler implements RequestHandlerInterface
         }
 
         return $this->responder->json(
-            ScimUserDocument::of($created, $this->baseUrl),
+            ScimUserDocument::of($created, $this->tenant->hosts()->scimBaseUrl),
             StatusCodeInterface::STATUS_CREATED,
             [
-                'Location' => ScimUserDocument::location($created->user->id->value, $this->baseUrl),
+                'Location' => ScimUserDocument::location(
+                    $created->user->id->value,
+                    $this->tenant->hosts()->scimBaseUrl,
+                ),
                 'ETag' => ScimUserDocument::etag($created),
             ],
         );
@@ -117,7 +120,7 @@ final readonly class ScimUsersHandler implements RequestHandlerInterface
             'startIndex' => $page->startIndex,
             'itemsPerPage' => count($page->users),
             'Resources' => array_map(
-                fn (ProvisionedUser $user): array => ScimUserDocument::of($user, $this->baseUrl),
+                fn (ProvisionedUser $user): array => ScimUserDocument::of($user, $this->tenant->hosts()->scimBaseUrl),
                 $page->users,
             ),
         ]);

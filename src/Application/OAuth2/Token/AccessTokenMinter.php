@@ -15,6 +15,7 @@ use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Port\NoActiveSigningKey;
 use Clavia\Application\Port\SigningFailed;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\AccessToken;
 use Clavia\Domain\OAuth2\AccessTokenClaims;
 use Clavia\Domain\OAuth2\AccessTokenId;
@@ -47,7 +48,7 @@ use Closure;
 final readonly class AccessTokenMinter
 {
     /**
-     * @param non-empty-string $issuer The issuer identifier, exactly as discovery states it.
+     * @param CurrentHosts $tenant Whose issuer the tokens name, exactly as its discovery states it.
      */
     public function __construct(
         private AccessTokenRepository $tokens,
@@ -56,7 +57,7 @@ final readonly class AccessTokenMinter
         private CompactJws $jws,
         private SecretGenerator $secrets,
         private RandomSource $random,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private ApiClaims $claims,
     ) {
     }
@@ -82,9 +83,10 @@ final readonly class AccessTokenMinter
         if ($api !== null && $api->accessTokenFormat === AccessTokenFormat::Jwt) {
             // The API's custom claims, worked out now: a refresh shows what changed since.
             $key = $this->signer->activeKey();
+            $issuer = $this->tenant->hosts()->issuer;
             $value = $this->jws->sign(
                 $key,
-                AccessTokenClaims::of($this->issuer, $token, $this->claims->for($api, $token))->toArray(),
+                AccessTokenClaims::of($issuer, $token, $this->claims->for($api, $token))->toArray(),
                 AccessTokenClaims::TYPE,
             );
             // Recorded with the key that signed it: revoking the key revokes it.

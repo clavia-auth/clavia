@@ -33,6 +33,7 @@ use Clavia\Domain\OAuth2\RequestObject\RequestObjectRefusal;
 use Clavia\Domain\Shared\Url;
 use ClaviaTest\Support\Fake\FakeRequestObjectDecrypter;
 use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryClientKeySets;
@@ -293,7 +294,7 @@ final class ReadRequestObjectTest extends TestCase
         return new ReadRequestObject(
             $this->verifier,
             $this->clock,
-            self::ISSUER,
+            FixedHosts::system(),
             $this->keySets,
             $this->decrypter,
             $this->throttle,

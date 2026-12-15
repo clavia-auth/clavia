@@ -13,12 +13,12 @@ namespace Clavia\Application\Management\Caller;
 
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
 use Clavia\Application\OAuth2\ProtectedResource\PresentedCredentials;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationRequirement;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
-use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 
@@ -50,13 +50,13 @@ use Clavia\Domain\Shared\Digest;
 final readonly class AuthenticateManagementCaller
 {
     /**
-     * @param Audience $managementApi The Management API's identifier: the `aud` a token must carry.
+     * @param CurrentHosts $tenant Whose Management API this is: its identifier is the `aud` a token must carry.
      */
     public function __construct(
         private AccessTokenRepository $tokens,
         private UserRepository $users,
         private Clock $clock,
-        private Audience $managementApi,
+        private CurrentHosts $tenant,
         private ResourceServerRepository $resourceServers,
         private CheckSenderConstraint $senderConstraint,
     ) {
@@ -76,7 +76,7 @@ final readonly class AuthenticateManagementCaller
             $token === null
             || ! $token->isActiveAt($this->clock->now())
             || $token->audience === null
-            || ! $token->audience->equals($this->managementApi)
+            || ! $token->audience->equals($this->tenant->hosts()->managementApi())
         ) {
             throw self::refused();
         }
@@ -89,7 +89,7 @@ final readonly class AuthenticateManagementCaller
                 throw self::refused();
             }
             $required = AuthenticationRequirement::none()->withMinimum(
-                $this->resourceServers->findByIdentifier($this->managementApi)?->mfaPolicy->level(),
+                $this->resourceServers->findByIdentifier($this->tenant->hosts()->managementApi())?->mfaPolicy->level(),
             );
             if (! $required->isMetBy($token->authentication->methods)) {
                 throw BearerTokenError::insufficientUserAuthentication(

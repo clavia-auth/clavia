@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\Oidc;
 
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use Clavia\Application\Oidc\ApplicationClaims;
@@ -52,7 +53,7 @@ final class IdTokenIssuerTest extends TestCase
         $this->issuer = new IdTokenIssuer(
             $this->keys,
             new CompactJws($this->keys),
-            'https://auth.clavia.test',
+            FixedHosts::system(),
             300,
             new ApplicationClaims(new InMemoryClientRepository(), new InMemoryRoleRepository()),
         );

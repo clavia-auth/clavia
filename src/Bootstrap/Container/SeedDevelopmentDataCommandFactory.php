@@ -15,6 +15,7 @@ use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
 use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Development\SeedManagementAccess;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -30,14 +31,15 @@ final class SeedDevelopmentDataCommandFactory
         $seedDashboard = $container->get(SeedDashboardClient::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new SeedDevelopmentDataCommand(
             $seed,
             $seedManagementAccess,
             $seedDashboard,
             $settings->rootDomain,
-            $settings->issuer(),
-            $settings->managementHost(),
+            $tenant,
         );
     }
 }

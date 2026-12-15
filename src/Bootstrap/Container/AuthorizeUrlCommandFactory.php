@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Application\Development\BuildAuthorizationUrl;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class AuthorizeUrlCommandFactory
         $build = $container->get(BuildAuthorizationUrl::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        return new AuthorizeUrlCommand($build, $settings->issuer(), $settings->devAutologinEmail);
+        return new AuthorizeUrlCommand($build, $tenant, $settings->devAutologinEmail);
     }
 }

@@ -42,6 +42,7 @@ use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
@@ -135,7 +136,7 @@ final class PasswordlessSignInTest extends TestCase
             $this->challenges,
             new EmailSendLimit(new InMemoryAttemptCounter($this->clock), 2, 'passwordless'),
             $this->mailer,
-            new SignInMail('acme.com', 'https://auth.acme.com', 600, 900),
+            new SignInMail('acme.com', FixedHosts::under('acme.com'), 600, 900),
             $describe,
             $secrets,
             new SeededRandomSource(3),

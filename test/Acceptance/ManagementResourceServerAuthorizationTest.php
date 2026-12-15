@@ -285,7 +285,7 @@ final class ManagementResourceServerAuthorizationTest extends AcceptanceTestCase
     public function testRegisteringTheManagementApiRegistersTheAuthorizationApiWhenItIsOn(): void
     {
         $tester = new CommandTester($this->container()->get(RegisterManagementApiCommand::class));
-        $tester->execute([]);
+        $this->inSystemTenant(static fn (): int => $tester->execute([]));
 
         self::assertStringContainsString(
             'Authorization API registered as https://management.clavia.test/access',
@@ -299,7 +299,7 @@ final class ManagementResourceServerAuthorizationTest extends AcceptanceTestCase
 
         $this->boot();
         $off = new CommandTester($this->container()->get(RegisterManagementApiCommand::class));
-        $off->execute([]);
+        $this->inSystemTenant(static fn (): int => $off->execute([]));
         self::assertStringNotContainsString('Authorization API', $off->getDisplay());
     }
 

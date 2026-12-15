@@ -16,6 +16,7 @@ use Clavia\Application\Oidc\Logout\BackChannelLogout;
 use Clavia\Application\Port\BackChannelLogoutDelivery;
 use Clavia\Application\Port\DeferredTasks;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Shared\Clock;
@@ -42,10 +43,11 @@ final class BackChannelLogoutFactory
         $clock = $container->get(Clock::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
-        $issuer = $settings->issuer();
         $lifetime = $settings->backchannelLogoutTokenLifetime;
-        assert($issuer !== '' && $lifetime > 0);
+        assert($lifetime > 0);
 
         return new BackChannelLogout(
             $clients,
@@ -55,7 +57,7 @@ final class BackChannelLogoutFactory
             $deferred,
             $secrets,
             $clock,
-            $issuer,
+            $tenant,
             $lifetime,
         );
     }

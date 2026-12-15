@@ -189,7 +189,7 @@ final class OidcTest extends AcceptanceTestCase
     {
         $before = self::assertCertifiesItsKey($this->jwksKeys()[0]);
 
-        $this->container()->get(RotateSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateSigningKey::class));
 
         // The installed key had no next key, so a fresh one took over, and a next key was made.
         $keys = $this->jwksKeys();
@@ -203,7 +203,7 @@ final class OidcTest extends AcceptanceTestCase
     {
         $this->publicClient();
         $this->loggedIn();
-        $next = $this->container()->get(PrepareNextSigningKey::class)()->key;
+        $next = $this->inSystemTenant($this->container()->get(PrepareNextSigningKey::class))->key;
 
         $keys = $this->jwksKeys();
         self::assertSame($next->kid(), $keys[1]['kid'] ?? null, 'After the active key.');
@@ -211,7 +211,7 @@ final class OidcTest extends AcceptanceTestCase
         $signed = $this->verifiedIdToken($this->completeFlow()['id_token'] ?? null);
         self::assertNotSame($next->kid(), $signed['header']['kid'] ?? null, 'The next key signs no token.');
 
-        $this->container()->get(RotateSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateSigningKey::class));
 
         self::assertSame($next->kid(), $this->jwksKeys()[0]['kid'] ?? null);
         self::assertSame($pinned, self::assertCertifiesItsKey($this->jwksKeys()[0]), 'The certificate pinned ahead.');
@@ -223,7 +223,7 @@ final class OidcTest extends AcceptanceTestCase
     {
         // A database backup alone must not yield the signing key.
         TestStorage::database()->execute('DELETE FROM oidc_signing_keys');
-        $key = $this->container()->get(GenerateSigningKey::class)();
+        $key = $this->inSystemTenant($this->container()->get(GenerateSigningKey::class));
 
         /** @var string $sealed */
         $sealed = TestStorage::database()->fetchValue(
@@ -394,7 +394,7 @@ final class OidcTest extends AcceptanceTestCase
         $originalKid = $this->verifiedIdToken($payload['id_token'])['header']['kid'];
         self::assertIsString($originalKid);
 
-        $this->container()->get(RotateSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(RotateSigningKey::class));
 
         // Both keys are published, so the old token still verifies…
         self::assertSame($originalKid, $this->verifiedIdToken($payload['id_token'])['header']['kid']);
@@ -407,7 +407,7 @@ final class OidcTest extends AcceptanceTestCase
     {
         // Once a retired key's grace period lapses it stops being published.
         $clock = $this->freezeClock();
-        $rotation = $this->container()->get(RotateSigningKey::class)();
+        $rotation = $this->inSystemTenant($this->container()->get(RotateSigningKey::class));
         $until = $rotation->retired?->publishedUntil();
         self::assertNotNull($until);
 
@@ -439,7 +439,7 @@ final class OidcTest extends AcceptanceTestCase
         self::assertSame(0, TestStorage::database()->fetchValue('SELECT count(*) FROM oauth2_access_tokens'));
 
         // Nothing was issued, so nothing was spent: once a key exists, the same code works.
-        $this->container()->get(GenerateSigningKey::class)();
+        $this->inSystemTenant($this->container()->get(GenerateSigningKey::class));
         $retried = $this->post('/oauth2/token', $this->tokenRequest($code, $verifier));
         self::assertSame(StatusCodeInterface::STATUS_OK, $retried->getStatusCode(), (string) $retried->getBody());
         self::assertArrayHasKey('id_token', self::json($retried));

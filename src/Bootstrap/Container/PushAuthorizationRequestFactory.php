@@ -16,8 +16,8 @@ use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
-use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\SecretGenerator;
 use Psr\Container\ContainerInterface;
@@ -36,12 +36,13 @@ final class PushAuthorizationRequestFactory
         $secrets = $container->get(SecretGenerator::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         $lifetime = $settings->parLifetime;
         assert($lifetime > 0);
 
         /** @var ReadDpopProof $dpop */
         $dpop = $container->get(ReadDpopProof::class);
-        $endpoint = $settings->issuer() . ProviderMetadata::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT;
         /** @var ReadRequestObject $requestObjects */
         $requestObjects = $container->get(ReadRequestObject::class);
 
@@ -52,7 +53,7 @@ final class PushAuthorizationRequestFactory
             $secrets,
             $lifetime,
             $dpop,
-            $endpoint,
+            $tenant,
             $requestObjects,
         );
     }

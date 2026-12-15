@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\SignatureVerifier;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\Event\SessionEndReason;
 use Clavia\Domain\Authentication\Event\SessionsEnded;
 use Clavia\Domain\Authentication\LocalPath;
@@ -49,7 +50,7 @@ final readonly class EndSession
         private ClientRepository $clients,
         private TokenSigner $keys,
         private SignatureVerifier $verifier,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private DomainEvents $events,
     ) {
     }
@@ -103,7 +104,8 @@ final readonly class EndSession
     {
         $claims = $this->verifier->verifiedClaims($idTokenHint, $this->keys->publicKeys(), IdTokenClaims::TYPE);
 
-        $ours = $claims !== null && ($claims['iss'] ?? null) === $this->issuer && is_string($claims['sub'] ?? null);
+        $issuer = $this->tenant->hosts()->issuer;
+        $ours = $claims !== null && ($claims['iss'] ?? null) === $issuer && is_string($claims['sub'] ?? null);
 
         return $ours ? $claims : null;
     }

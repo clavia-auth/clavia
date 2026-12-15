@@ -11,19 +11,23 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Authentication\Passkey\RelyingParties;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Psr\Container\ContainerInterface;
 
-final class RelyingPartyFactory
+/** The relying party of each tenant: its id and origin the tenant's, its name the instance's. */
+final class RelyingPartiesFactory
 {
-    public function __invoke(ContainerInterface $container): RelyingParty
+    public function __invoke(ContainerInterface $container): RelyingParties
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        $id = $settings->webauthnRpId;
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
         $name = $settings->webauthnRpName;
+        assert($name !== '');
 
-        return RelyingParty::of($id, $name, $settings->webauthnOrigin());
+        return new RelyingParties($tenant, $name);
     }
 }

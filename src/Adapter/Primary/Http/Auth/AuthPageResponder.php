@@ -16,6 +16,7 @@ use Clavia\Adapter\Primary\Http\Shared\PageRenderer;
 use Clavia\Adapter\Primary\Http\Shared\RequestCookies;
 use Clavia\Adapter\Primary\Http\Shared\SetCookie;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Shared\Language;
 use Clavia\Domain\Shared\SecretGenerator;
 use Fig\Http\Message\StatusCodeInterface;
@@ -39,7 +40,7 @@ final readonly class AuthPageResponder
         private ResponseFactoryInterface $responses,
         private SecretGenerator $secrets,
         private AuthCookies $cookies,
-        private string $issuer,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -86,7 +87,7 @@ final readonly class AuthPageResponder
     ): ResponseInterface {
         return $expired->restartAt === null
             ? $this->page($request, LoginPages::expired(), $cookies)
-            : $this->redirect($expired->restartAt->forIssuer($this->issuer), $cookies);
+            : $this->redirect($expired->restartAt->forIssuer($this->tenant->hosts()->issuer), $cookies);
     }
 
     /**

@@ -56,6 +56,19 @@ final readonly class ErrorPage
     }
 
     /**
+     * A form this server takes only from its own pages came from another origin (another tenant's
+     * page among them), so nothing was done.
+     */
+    public static function crossOrigin(): self
+    {
+        return new self(
+            Message::of('error.cross_origin.title'),
+            Message::of('error.cross_origin.message'),
+            Message::of('error.cross_origin.advice'),
+        );
+    }
+
+    /**
      * @param string $reference The identifier the failure was logged under.
      */
     public static function internalError(string $reference): self

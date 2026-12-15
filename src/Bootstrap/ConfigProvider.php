@@ -76,6 +76,7 @@ use Clavia\Adapter\Primary\Http\Auth\Saml\SamlAcsHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlCompleteHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlMetadataHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlSignInHandler;
+use Clavia\Adapter\Primary\Http\Auth\SameOriginForm;
 use Clavia\Adapter\Primary\Http\Auth\SignUpHandler;
 use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
@@ -484,6 +485,7 @@ use Clavia\Application\Provisioning\Users\PatchScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Secrets\GenerateEncryptionKey;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Application\Tenancy\ResolveTenant;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Application\Webhooks\DeliverWebhooks;
@@ -492,7 +494,7 @@ use Clavia\Domain\Audit\AuditLog;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Tenancy\InstanceAddresses;
@@ -865,7 +867,7 @@ final class ConfigProvider
                     WaysIn::class => Container\WaysInFactory::class,
                     OfferPasskey::class => Container\OfferPasskeyFactory::class,
                     RecentSignIn::class => Container\RecentSignInFactory::class,
-                    RelyingParty::class => Container\RelyingPartyFactory::class,
+                    RelyingParties::class => Container\RelyingPartiesFactory::class,
                     UserMfaHandler::class => Container\UserMfaHandlerFactory::class,
                     UserPasskeysHandler::class => Container\UserPasskeysHandlerFactory::class,
                     ReadUserPasskeys::class => Container\ReadUserPasskeysFactory::class,
@@ -1065,6 +1067,7 @@ final class ConfigProvider
                     LoginPageHandler::class => Container\LoginPageHandlerFactory::class,
                     LoginHandler::class => Container\LoginHandlerFactory::class,
                     LogoutHandler::class => Container\LogoutHandlerFactory::class,
+                    SameOriginForm::class => Container\SameOriginFormFactory::class,
                     ThemeHandler::class => Container\ThemeHandlerFactory::class,
                     LanguageHandler::class => Container\LanguageHandlerFactory::class,
                     BearerChallenger::class => Container\BearerChallengerFactory::class,
@@ -1154,6 +1157,8 @@ final class ConfigProvider
                     DeferredTasks::class => AfterResponseTasks::class,
                     OutboundUrls::class => OutboundUrlPolicy::class,
                     Messages::class => IcuMessages::class,
+                    // The addresses are the scope's: read when needed, never kept from construction.
+                    CurrentHosts::class => TenantScope::class,
                 ],
             ],
             // The server-rendered pages: `layout::page`, `auth::login`, `error::page`,

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Passwordless\SignInMail;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -21,13 +22,14 @@ final class SignInMailFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         $site = $settings->rootDomain;
-        $issuer = $settings->issuer();
         $codeLifetime = $settings->passwordlessCodeLifetime;
         $linkLifetime = $settings->passwordlessLinkLifetime;
-        assert($site !== '' && $issuer !== '' && $codeLifetime > 0 && $linkLifetime > 0);
+        assert($site !== '' && $codeLifetime > 0 && $linkLifetime > 0);
 
-        return new SignInMail($site, $issuer, $codeLifetime, $linkLifetime);
+        return new SignInMail($site, $tenant, $codeLifetime, $linkLifetime);
     }
 }

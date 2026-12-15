@@ -13,7 +13,6 @@ namespace Clavia\Application\Authentication\Passkey;
 
 use Clavia\Application\Port\WebAuthnChallengeStore;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\Session;
 use Clavia\Domain\Identity\UserRepository;
@@ -41,7 +40,7 @@ final readonly class BeginPasskeyRegistration
         private SecretGenerator $secrets,
         private RandomSource $random,
         private Clock $clock,
-        private RelyingParty $relyingParty,
+        private RelyingParties $relyingParties,
         private RecentSignIn $recentSignIn,
         private int $ceremonyLifetimeSeconds,
         private int $maxPerUser,
@@ -76,7 +75,7 @@ final readonly class BeginPasskeyRegistration
 
         return new RegistrationOptions(
             $handle,
-            $this->relyingParty,
+            $this->relyingParties->current(),
             $challenge,
             $user->email,
             $user->profile()->name ?? $user->email,

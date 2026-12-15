@@ -43,6 +43,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccountLinkStore;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
@@ -129,7 +130,7 @@ final class SignInWithPasswordTest extends TestCase
                 $this->links,
                 new EmailSendLimit($this->counter, 5, 'account'),
                 $this->mailer,
-                new AccountMail('clavia.test', 'https://auth.clavia.test', 86400, 1800),
+                new AccountMail('clavia.test', FixedHosts::system(), 86400, 1800),
                 new SecretGenerator(new SeededRandomSource(4)),
                 86400,
                 1800,

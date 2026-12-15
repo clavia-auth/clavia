@@ -14,6 +14,8 @@ namespace Clavia\Application\Oidc\UserInfo;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
 use Clavia\Application\OAuth2\ProtectedResource\PresentedCredentials;
 use Clavia\Application\Oidc\ApplicationClaims;
+use Clavia\Application\Oidc\Discovery\ProviderMetadata;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Claims\ClaimDestination;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
@@ -36,14 +38,15 @@ use Clavia\Domain\Shared\ScopeSet;
 final readonly class ReadUserInfo
 {
     /**
-     * @param non-empty-string $url This endpoint's URL, as discovery names it: a DPoP proof's `htu`.
+     * @param CurrentHosts $tenant Whose endpoint this is: its URL, as discovery names it, is a DPoP proof's
+     *                            `htu`.
      */
     public function __construct(
         private AccessTokenRepository $tokens,
         private UserRepository $users,
         private Clock $clock,
         private CheckSenderConstraint $senderConstraint,
-        private string $url,
+        private CurrentHosts $tenant,
         private ApplicationClaims $claims,
     ) {
     }
@@ -67,7 +70,8 @@ final readonly class ReadUserInfo
             throw BearerTokenError::invalidToken('The access token is invalid, expired or revoked.');
         }
 
-        ($this->senderConstraint)($token, $credentials, $method, $this->url);
+        $url = $this->tenant->hosts()->issuer . ProviderMetadata::USERINFO_ENDPOINT;
+        ($this->senderConstraint)($token, $credentials, $method, $url);
 
         if ($token->userId === null) {
             throw BearerTokenError::invalidToken('The access token was not issued for a person.');

@@ -557,46 +557,6 @@ final readonly class Settings
         return $this->env === Environment::Development;
     }
 
-    /** The origin's hostname: where credentials are typed and tokens are minted. */
-    public function authHost(): string
-    {
-        return 'auth.' . $this->rootDomain;
-    }
-
-    /** The backoffice SPA and the Management API (`/api/v1/*`) share this host. */
-    public function managementHost(): string
-    {
-        return 'management.' . $this->rootDomain;
-    }
-
-    /**
-     * The SCIM service provider's base URL (RFC 7644 §3), what a directory is configured with beside
-     * its provisioning token: on the management host, the fifth surface beside `/api/v1`
-     * (docs/design/scim-provisioning.md §2).
-     *
-     * @return non-empty-string
-     */
-    public function scimBaseUrl(): string
-    {
-        return 'https://' . $this->managementHost() . '/scim/v2';
-    }
-
-    /** The Management API's identifier, derived from the domain unless overridden. */
-    public function managementApiAudience(): string
-    {
-        return $this->managementApiIdentifier ?? sprintf('https://%s/api/v1/', $this->managementHost());
-    }
-
-    /**
-     * The Authorization API's identifier (docs/design/fine-grained-authorization.md §2): the audience
-     * of the tokens an API's client asks for decisions with. Derived from the domain, an identifier
-     * never dereferenced, beside the Management API's.
-     */
-    public function authorizationApiAudience(): string
-    {
-        return sprintf('https://%s/access', $this->managementHost());
-    }
-
     /** Whether fine-grained authorization is on: `CLAVIA_FGA_URL` names a decision engine. */
     public function fineGrainedAuthorization(): bool
     {
@@ -607,25 +567,6 @@ final readonly class Settings
     public function emailSender(): string
     {
         return $this->emailFrom ?? 'no-reply@' . $this->rootDomain;
-    }
-
-    /**
-     * The origin a WebAuthn ceremony must come from: the issuer's scheme, host and port. The sign-in
-     * pages are served there, and a browser reports exactly this.
-     */
-    public function webauthnOrigin(): string
-    {
-        $scheme = (string) parse_url($this->issuerUrl, PHP_URL_SCHEME);
-        $host = (string) parse_url($this->issuerUrl, PHP_URL_HOST);
-        $port = parse_url($this->issuerUrl, PHP_URL_PORT);
-
-        return $scheme . '://' . $host . (is_int($port) ? ':' . $port : '');
-    }
-
-    /** The issuer identifier: the exact value of every `iss` claim. */
-    public function issuer(): string
-    {
-        return $this->issuerUrl;
     }
 
     /**

@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Adapter\Primary\Http\OpenApi\Validation\RequestRejected;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Adapter\Primary\Http\Shared\AccessTokenCredentials;
+use Clavia\Adapter\Primary\Http\Shared\ManagementHost;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\Conflict;
@@ -26,6 +27,7 @@ use Clavia\Application\Management\PersonRequired;
 use Clavia\Application\Management\ClientGrants\UndefinedScopes;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\OAuth2\ProtectedResource\TokenScheme;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Connection\BuiltInConnection;
 use Clavia\Domain\OAuth2\BearerTokenError;
 use Clavia\Domain\ResourceServer\SystemApiProtected;
@@ -66,7 +68,8 @@ use stdClass;
 final readonly class ManagementApiMiddleware implements MiddlewareInterface
 {
     /**
-     * @param non-empty-string $origin This API's origin, as configured: what a DPoP proof's `htu` starts with.
+     * @param CurrentHosts $tenant Whose API this is: its management origin is what a DPoP proof's `htu` starts
+     *                            with, and its management host the only one the API answers on.
      */
     public function __construct(
         private ManagementContract $contract,
@@ -74,13 +77,18 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
         private BearerChallenger $challenger,
         private ManagementResponder $responder,
         private AuditContext $audit,
-        private string $origin,
+        private CurrentHosts $tenant,
     ) {
     }
 
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        $hosts = $this->tenant->hosts();
+        $elsewhere = ManagementHost::refusal($request, $hosts);
+        if ($elsewhere !== null) {
+            return $elsewhere;
+        }
         $operation = $this->contract->operationFor($request) ?? throw new LogicException(sprintf(
             '%s %s is routed but not described in the Management API contract.',
             $request->getMethod(),
@@ -95,8 +103,9 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
             }
             $method = $request->getMethod();
             assert($method !== '');
-            // The URL a DPoP proof names: this API's origin as configured, and the routed path.
-            $caller = ($this->authenticate)($credentials, $method, $this->origin . $request->getUri()->getPath());
+            // The URL a DPoP proof names: this API's origin, never the request's, and the routed path.
+            $url = $hosts->managementOrigin() . $request->getUri()->getPath();
+            $caller = ($this->authenticate)($credentials, $method, $url);
             $this->audit->actAs($caller->actor());
             $caller->require($this->contract->requiredPermission($operation));
         } catch (BearerTokenError $error) {

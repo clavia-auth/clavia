@@ -18,6 +18,7 @@ use Clavia\Application\Provisioning\Users\ProvisionedUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Provisioning\Users\VersionMismatch;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Provisioning\ScimPatch;
 use Clavia\Domain\Provisioning\ScimPatchRefused;
 use Clavia\Domain\Provisioning\ScimUser;
@@ -41,14 +42,13 @@ final readonly class ScimUserHandler implements RequestHandlerInterface
 {
     private const int BAD_REQUEST = StatusCodeInterface::STATUS_BAD_REQUEST;
 
-    /** @param non-empty-string $baseUrl */
     public function __construct(
         private ReadScimUsers $read,
         private ReplaceScimUser $replace,
         private PatchScimUser $patch,
         private DeleteScimUser $delete,
         private ScimResponder $responder,
-        private string $baseUrl,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -100,7 +100,7 @@ final readonly class ScimUserHandler implements RequestHandlerInterface
                 'uniqueness',
             ),
             $outcome instanceof ProvisionedUser => $this->responder->json(
-                ScimUserDocument::of($outcome, $this->baseUrl),
+                ScimUserDocument::of($outcome, $this->tenant->hosts()->scimBaseUrl),
                 headers: ['ETag' => ScimUserDocument::etag($outcome)],
             ),
             default => $this->responder->noContent(),

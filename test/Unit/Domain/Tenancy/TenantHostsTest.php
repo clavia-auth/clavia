@@ -23,6 +23,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\TestEnvironment;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,37 +32,82 @@ use PHPUnit\Framework\TestCase;
  */
 final class TenantHostsTest extends TestCase
 {
-    /** @return list<array<string, string>> */
-    public static function settingsCases(): array
+    /**
+     * What the settings named before tenants existed, byte for byte: the hosts, the issuer, the
+     * WebAuthn origin and relying party id, the system APIs' identifiers, the SCIM base URL.
+     *
+     * @return iterable<string, array{array<string, string>, array<string, string>}>
+     */
+    public static function settingsCases(): iterable
     {
-        return [
-            [],
+        $defaults = [
+            'authHost' => 'auth.clavia.test',
+            'managementHost' => 'management.clavia.test',
+            'issuer' => 'https://auth.clavia.test',
+            'issuerHost' => 'auth.clavia.test',
+            'webauthnOrigin' => 'https://auth.clavia.test',
+            'relyingPartyId' => 'auth.clavia.test',
+            'managementApiAudience' => 'https://management.clavia.test/api/v1/',
+            'authorizationApiAudience' => 'https://management.clavia.test/access',
+            'scimBaseUrl' => 'https://management.clavia.test/scim/v2',
+        ];
+
+        yield 'the defaults' => [[], $defaults];
+        yield 'an issuer with a port' => [
             ['CLAVIA_ISSUER_URL' => 'https://auth.clavia.test:8443'],
+            array_replace($defaults, [
+                'issuer' => 'https://auth.clavia.test:8443',
+                'webauthnOrigin' => 'https://auth.clavia.test:8443',
+            ]),
+        ];
+        yield 'an issuer on another host' => [
+            ['CLAVIA_ISSUER_URL' => 'https://login.clavia.test'],
+            array_replace($defaults, [
+                'issuer' => 'https://login.clavia.test',
+                'issuerHost' => 'login.clavia.test',
+                'webauthnOrigin' => 'https://login.clavia.test',
+                'relyingPartyId' => 'login.clavia.test',
+            ]),
+        ];
+        yield 'the root domain as relying party' => [
             ['CLAVIA_WEBAUTHN_RP_ID' => 'clavia.test'],
+            array_replace($defaults, ['relyingPartyId' => 'clavia.test']),
+        ];
+        yield 'a Management API identifier' => [
             ['CLAVIA_MANAGEMENT_API_IDENTIFIER' => 'urn:clavia:management'],
+            array_replace($defaults, ['managementApiAudience' => 'urn:clavia:management']),
         ];
     }
 
-    public function testTheSystemTenantKeepsWhatTheSettingsNamed(): void
+    /**
+     * @param array<string, string> $variables
+     * @param array<string, string> $expected
+     */
+    #[DataProvider('settingsCases')]
+    public function testTheSystemTenantKeepsWhatTheSettingsNamed(array $variables, array $expected): void
     {
-        foreach (self::settingsCases() as $variables) {
-            $settings = Settings::fromEnvironment($variables + TestEnvironment::variables());
-            $hosts = TenantHosts::of(TenantIdentity::system(), InstanceAddresses::of(
-                $settings->rootDomain,
-                $settings->issuer(),
-                $settings->webauthnRpId,
-                $settings->managementApiIdentifier,
-            ));
+        $settings = Settings::fromEnvironment($variables + TestEnvironment::variables());
+        $hosts = TenantHosts::of(TenantIdentity::system(), InstanceAddresses::of(
+            $settings->rootDomain,
+            $settings->issuerUrl,
+            $settings->webauthnRpId,
+            $settings->managementApiIdentifier,
+        ));
 
-            self::assertSame($settings->authHost(), $hosts->authHost);
-            self::assertSame($settings->managementHost(), $hosts->managementHost);
-            self::assertSame($settings->issuer(), $hosts->issuer);
-            self::assertSame($settings->webauthnOrigin(), $hosts->webauthnOrigin);
-            self::assertSame($settings->webauthnRpId, $hosts->relyingPartyId);
-            self::assertSame($settings->managementApiAudience(), $hosts->managementApiAudience);
-            self::assertSame($settings->authorizationApiAudience(), $hosts->authorizationApiAudience);
-            self::assertSame($settings->scimBaseUrl(), $hosts->scimBaseUrl);
-        }
+        self::assertSame($expected, [
+            'authHost' => $hosts->authHost,
+            'managementHost' => $hosts->managementHost,
+            'issuer' => $hosts->issuer,
+            'issuerHost' => $hosts->issuerHost,
+            'webauthnOrigin' => $hosts->webauthnOrigin,
+            'relyingPartyId' => $hosts->relyingPartyId,
+            'managementApiAudience' => $hosts->managementApiAudience,
+            'authorizationApiAudience' => $hosts->authorizationApiAudience,
+            'scimBaseUrl' => $hosts->scimBaseUrl,
+        ]);
+        self::assertSame('https://management.clavia.test', $hosts->managementOrigin());
+        self::assertSame($expected['managementApiAudience'], $hosts->managementApi()->value);
+        self::assertSame($expected['authorizationApiAudience'], $hosts->authorizationApi()->value);
     }
 
     public function testAnotherTenantsAddressesAreItsSlugs(): void
@@ -82,11 +128,13 @@ final class TenantHostsTest extends TestCase
         self::assertSame('auth.acme.clavia.test', $hosts->authHost);
         self::assertSame('management.acme.clavia.test', $hosts->managementHost);
         self::assertSame('https://auth.acme.clavia.test:8443', $hosts->issuer, 'The system issuer\'s scheme and port.');
+        self::assertSame('auth.acme.clavia.test', $hosts->issuerHost);
         self::assertSame('https://auth.acme.clavia.test:8443', $hosts->webauthnOrigin);
         self::assertSame('auth.acme.clavia.test', $hosts->relyingPartyId, 'Never a parent another tenant shares.');
         self::assertSame('https://management.acme.clavia.test/api/v1/', $hosts->managementApiAudience);
         self::assertSame('https://management.acme.clavia.test/access', $hosts->authorizationApiAudience);
         self::assertSame('https://management.acme.clavia.test/scim/v2', $hosts->scimBaseUrl);
+        self::assertSame('https://management.acme.clavia.test', $hosts->managementOrigin());
     }
 
     public function testOnlyTheSystemTenantHasNoSlug(): void

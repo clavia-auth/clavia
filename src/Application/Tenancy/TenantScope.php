@@ -30,7 +30,7 @@ use LogicException;
  * A plain class with no I/O, so that the secondary adapters which must read it (the database, the
  * Redis keys) depend on the application, as they may, and never on each other.
  */
-final class TenantScope
+final class TenantScope implements CurrentHosts
 {
     private ?TenantIdentity $tenant = null;
 
@@ -91,6 +91,7 @@ final class TenantScope
      *
      * @throws NoTenantInScope Outside a scope.
      */
+    #[\Override]
     public function hosts(): TenantHosts
     {
         return $this->hosts ??= TenantHosts::of($this->current(), $this->instance);

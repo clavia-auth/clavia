@@ -270,7 +270,8 @@ through Bonjour at seconds per lookup, and never a real suffix such as `.dev`.
 
 **Caddy** terminates TLS (mkcert in development, a wildcard for `*.{domain}`), serves
 `public/auth/static/*` itself, sends everything else on `auth.*`, and `/api/v1/*`, `/scim/v2/*` and
-`/access/v1/*` on `management.*`, to PHP-FPM (all three answer `404` on `auth.*`)
+`/access/v1/*` on `management.*`, to PHP-FPM (all three answer `404` on `auth.*`, and PHP refuses them
+there too: `ManagementHost`)
 (`index.php` is the only script it runs), and reverse-proxies `/dashboard` to
 `CLAVIA_DASHBOARD_UPSTREAM` with the `Host` header kept. No `X-Forwarded-*` header is trusted
 unless `CLAVIA_TRUSTED_PROXIES` names the proxy, and the host never comes from a header: the `Host`
@@ -304,6 +305,18 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   runs the work in `within(TenantIdentity, callable)`; use cases, repositories and stores read
   `current()` and `hosts()`, which throw `NoTenantInScope` outside a scope. Scopes nest only to the
   same tenant or from the system tenant's. A plain class, so secondary adapters may read it.
+- **The addresses** (#480): whatever writes a URL, names an audience or checks an origin asks
+  `Application\Tenancy\CurrentHosts` (the scope, `TenantScope::hosts()`) for the tenant's `TenantHosts`
+  **when it needs them**, never once when it is built: a service is shared by every tenant a worker or
+  the console takes in turn. The issuer, discovery, the endpoints a DPoP proof names, the Management and
+  Authorization APIs' audiences and realms, the SCIM base URL, the WebAuthn relying party
+  (`RelyingParties::current()`), the SAML service provider's URLs, the certificates' names, the pages'
+  footer: all the tenant's. `Settings` keeps only what configures the system tenant (`issuerUrl`,
+  `webauthnRpId`, `managementApiIdentifier`, read by `InstanceAddressesFactory`). A test outside a request
+  reads `Fake\FixedHosts`, or runs in the system tenant's scope (`AcceptanceTestCase::inSystemTenant()`,
+  as the console does). The machine planes (`/api/v1`, `/scim/v2`, `/access/v1`) answer on the tenant's
+  management host alone (`ManagementHost`, a bare `404` elsewhere); the error page is rendered in the
+  scope of the tenant its request's host names (`ErrorResponseGenerator`).
 - **Storage**: `tenants` (`0070_tenants`), the system tenant's row with the fixed id
   `00000000-0000-4000-8000-000000000000`, readable by everyone, written only from the system tenant's
   scope (row-level security, which bites once the application connects as its own role, #481);
@@ -424,7 +437,7 @@ dashboard.
   the store; `?confirm=delete` deletes the store and forgets it in one transaction, the engine called
   last so a failure (`503`) rolls back. Deleting the API deletes its store too, best effort (the id
   is forgotten with it). The engine not answering is `503`, nothing changed.
-- **The Authorization API** (`https://management.{domain}/access`, `Settings::authorizationApiAudience()`)
+- **The Authorization API** (`https://management.{domain}/access`, the tenant's `TenantHosts::$authorizationApiAudience`)
   is a second system API, registered by `management-api:register` when `CLAVIA_FGA_URL` is set
   (`RegisterAuthorizationApi`, through `SystemApiRegistration`, the Management API's too), with
   `AuthorizationPermission`'s scopes: `evaluate:access`, `search:access`, `write:relationships`.
@@ -1370,7 +1383,7 @@ digest, a description, an expiry (a day to two years, a year by default, `expiri
 thirty days), a revocation, and its options (`subject_attribute`, `externalId` or `userName`;
 `addresses_trusted`; `delete_deactivates`). It goes with its connection (a cascade). The Management
 API issues it (`POST /api/v1/provisioning-tokens`, `create:provisioning_tokens`, `422` for any
-other connection, never naming it), with the base URL (`Settings::scimBaseUrl()`) in the `201`;
+other connection, never naming it), with the base URL (the tenant's `TenantHosts::$scimBaseUrl`) in the `201`;
 lists (`?connection=`), reads and revokes it (`read|delete:provisioning_tokens`;
 `provisioning_token.issued|revoked`).
 
@@ -1705,8 +1718,11 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 - No form says whether an address has an account: sign-in, sign-up into a pool requiring a
   verified address, and password reset answer alike. A link emailed to an address changes
   something only on the POST from the page it opens on, never on the GET a mail scanner makes.
-- Every `/auth/*` state change is a POST with a CSRF token (double-submit, per browser). Sign-out
-  the theme toggle and the language switcher need none: a `SameSite=Lax` cookie never rides a cross-site POST. **The one
+- Every `/auth/*` state change is a POST with a CSRF token (double-submit, per browser). Sign-out,
+  the theme toggle and the language switcher carry none, since a `SameSite=Lax` cookie never rides a
+  cross-site POST; tenants share a site, so they also take **a form of this origin only**
+  (`SameOriginForm`, #480): `Sec-Fetch-Site: same-origin`, or with no Fetch Metadata an `Origin` equal
+  to the tenant's sign-in origin; anything else is `403` and changes nothing. **The one other
   `/auth/*` POST without a token is the SAML assertion consumer service** (`POST
   /auth/saml/{connection}/acs`): it comes from the identity provider's page, and it changes nothing
   but a one-minute handle; every check runs on the GET it is turned into.
@@ -1827,7 +1843,7 @@ someone else's or names something deleted gives the same "expired" page.
   button's words, drawn inline with presentation attributes only). `PageRenderer` adds
   the layout and the headers every page carries (`no-store`, `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin`, `Permissions-Policy`, the per-page CSP); `AuthPageResponder` adds
-  the CSRF token. The layout's footer names the sign-in host (`Settings::authHost()`, never the request's
+  the CSRF token. The layout's footer names the sign-in host (the tenant's `TenantHosts::$authHost`, never the request's
   `Host`, #425).
   One stylesheet (`public/auth/static/auth.css`), light and dark through custom properties; the
   theme toggle is a POST setting a cookie. Static files are named with a digest of their content

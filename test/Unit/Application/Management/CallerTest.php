@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Application\Management;
 
 use Clavia\Application\Metrics\NoMetrics;
 use ClaviaTest\Support\Fake\FakeDpopProofVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryDpopNonces;
 use ClaviaTest\Support\Fake\InMemoryDpopReplayCache;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
@@ -173,7 +174,7 @@ final class CallerTest extends TestCase
             $this->tokens,
             $this->users,
             $this->clock,
-            Audience::fromString(self::MANAGEMENT_API),
+            FixedHosts::system(),
             new InMemoryResourceServerRepository(),
             self::senderConstraint(),
         );

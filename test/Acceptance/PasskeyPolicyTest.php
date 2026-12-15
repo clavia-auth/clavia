@@ -23,7 +23,6 @@ use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Client\Client;
@@ -660,7 +659,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
                     null,
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
             ),
             'name' => 'Made on the way',
             'csrf_token' => self::csrfTokenFrom($page),
@@ -702,7 +701,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
                     Digest::of('unused by the authenticator'),
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
                 $user->id,
                 signCount: 1,
             ),
@@ -720,7 +719,7 @@ final class PasskeyPolicyTest extends AcceptanceTestCase
     /** A passkey of this authenticator on the account, as a registration would have made it. */
     private function passkeyOf(User $user, SoftwareAuthenticator $authenticator): Passkey
     {
-        $rp = $this->container()->get(RelyingParty::class);
+        $rp = $this->relyingParty();
         $random = $this->container()->get(RandomSource::class);
         $registration = WebAuthnChallenge::forRegistration($random, $user->id, $this->clock->now(), 300);
         $verified = $this->container()->get(PasskeyVerifier::class)->verifyRegistration(

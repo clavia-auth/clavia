@@ -28,7 +28,7 @@ final class InstanceAddressesFactory
 
         return InstanceAddresses::of(
             $settings->rootDomain,
-            $settings->issuer(),
+            $settings->issuerUrl,
             $settings->webauthnRpId,
             $settings->managementApiIdentifier,
         );

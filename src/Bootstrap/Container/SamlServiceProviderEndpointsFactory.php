@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Connection\Saml\SamlServiceProviderEndpoints;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -21,9 +22,8 @@ final class SamlServiceProviderEndpointsFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        $issuer = $settings->issuerUrl;
-        assert($issuer !== '');
-
-        return new SamlServiceProviderEndpoints($issuer);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+        return new SamlServiceProviderEndpoints($tenant);
     }
 }

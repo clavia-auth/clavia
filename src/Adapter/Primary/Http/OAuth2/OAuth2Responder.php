@@ -18,6 +18,7 @@ use Clavia\Adapter\Primary\Http\Shared\ErrorPage;
 use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
 use Clavia\Application\Clients\Registration\RegistrationRefused;
 use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\OAuth2\ErrorCode;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Fig\Http\Message\StatusCodeInterface;
@@ -42,13 +43,13 @@ final readonly class OAuth2Responder
     private const array NO_STORE = ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache'];
 
     /**
-     * @param string $issuer The issuer identifier: the `iss` of authorization responses and the realm of
-     *                       authentication challenges.
+     * @param CurrentHosts $tenant Whose issuer answers: the `iss` of authorization responses and the realm of
+     *                            authentication challenges.
      */
     public function __construct(
         private ResponseFactoryInterface $responses,
         private ErrorResponder $errors,
-        private string $issuer,
+        private CurrentHosts $tenant,
         private Metrics $metrics = new NoMetrics(),
     ) {
     }
@@ -106,7 +107,7 @@ final readonly class OAuth2Responder
             return new JsonResponse(
                 self::document($error),
                 StatusCodeInterface::STATUS_UNAUTHORIZED,
-                self::NO_STORE + ['WWW-Authenticate' => sprintf('Basic realm="%s"', $this->issuer)],
+                self::NO_STORE + ['WWW-Authenticate' => sprintf('Basic realm="%s"', $this->tenant->hosts()->issuer)],
             );
         }
 
@@ -230,7 +231,7 @@ final readonly class OAuth2Responder
         }
         $parameters = array_filter(
             // The issuer is this server's to state: it replaces whatever a caller passed.
-            [...$parameters, 'iss' => $this->issuer],
+            [...$parameters, 'iss' => $this->tenant->hosts()->issuer],
             static fn (?string $value): bool => $value !== null,
         );
         $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);

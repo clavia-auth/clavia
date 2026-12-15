@@ -15,6 +15,7 @@ use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteSigningKey;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryCertificateCache;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -47,7 +48,7 @@ trait RemoteServiceProviderKeysFixture
             new InMemoryCertificateCache(),
             new FrozenClock('2026-03-04T09:00:00Z'),
             new SeededRandomSource(7),
-            'auth.clavia.test',
+            FixedHosts::system(),
         );
     }
 

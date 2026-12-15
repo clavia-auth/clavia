@@ -15,7 +15,6 @@ use Clavia\Application\Port\MailOutbox;
 use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Authentication\Passkey\CoseAlgorithm;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\Passkey\WebAuthnPurpose;
 use Clavia\Domain\Client\Client;
@@ -309,7 +308,7 @@ final class PasskeyOfferTest extends AcceptanceTestCase
                     null,
                     new DateTimeImmutable('+5 minutes'),
                 ),
-                $this->container()->get(RelyingParty::class),
+                $this->relyingParty(),
             ),
             'name' => 'Offered',
             'csrf_token' => self::csrfTokenFrom($page),

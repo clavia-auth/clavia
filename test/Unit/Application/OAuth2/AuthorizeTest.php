@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientKeySets;
 use Clavia\Application\Clients\VettedClients;
@@ -157,7 +158,7 @@ final class AuthorizeTest extends TestCase
             new ReadRequestObject(
                 new FakeRequestObjectVerifier(RequestObjectRefusal::Malformed),
                 new FrozenClock(),
-                'https://auth.clavia.test',
+                FixedHosts::system(),
                 new InMemoryClientKeySets(new FrozenClock()),
                 new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
                 new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
@@ -481,7 +482,7 @@ final class AuthorizeTest extends TestCase
             new ReadRequestObject(
                 new FakeRequestObjectVerifier(RequestObjectRefusal::Malformed),
                 new FrozenClock(),
-                'https://auth.clavia.test',
+                FixedHosts::system(),
                 new InMemoryClientKeySets(new FrozenClock()),
                 new FakeRequestObjectDecrypter(RequestObjectRefusal::Decryption),
                 new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
