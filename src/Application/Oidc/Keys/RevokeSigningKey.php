@@ -61,13 +61,10 @@ final readonly class RevokeSigningKey
             }
 
             $now = $this->clock->now();
-            $activatedAt = $key->activatedAt();
-            $retiredAt = $key->retiredAt();
+            $window = $key->signingWindow($now);
             $key->revoke($now);
             $this->keys->save($key);
-            $tokens = $activatedAt === null || $retiredAt === null
-                ? 0
-                : $this->tokens->revokeSignedBy($kid, $activatedAt, $retiredAt, $now);
+            $tokens = $window === null ? 0 : $this->tokens->revokeSignedBy($kid, $window[0], $window[1], $now);
             $this->events->dispatch(new SigningKeyRevoked($key, false, $tokens));
 
             return $key;

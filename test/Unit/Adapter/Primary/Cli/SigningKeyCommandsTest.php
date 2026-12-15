@@ -172,7 +172,7 @@ final class SigningKeyCommandsTest extends TestCase
     private function list(): CommandTester
     {
         return new CommandTester(new ListSigningKeysCommand(
-            new ListSigningKeys($this->keys, $this->clock, new InMemorySigningKeyCertificates($this->keys)),
+            new ListSigningKeys($this->keys, $this->clock, new InMemorySigningKeyCertificates($this->keys), 86_400),
         ));
     }
 

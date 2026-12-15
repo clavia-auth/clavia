@@ -13,14 +13,15 @@ namespace Clavia\Application\Management\InitialAccessTokens;
 
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
+use Clavia\Domain\Client\Registration\InitialAccessTokenState;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use DateTimeImmutable;
 
 /**
- * `GET /api/v1/initial-access-tokens`: the tokens issued, newest first. Never their secrets,
- * which are not kept.
+ * `GET /api/v1/initial-access-tokens`: the tokens issued, newest first, in any state or one. Never their
+ * secrets, which are not kept.
  */
 final readonly class ReadInitialAccessTokens
 {
@@ -31,11 +32,15 @@ final readonly class ReadInitialAccessTokens
     }
 
     /**
+     * @param DateTimeImmutable            $now   The instant the states are told at: {@see self::now()}, so the list
+     *                                            and the states it shows agree.
+     * @param InitialAccessTokenState|null $state Only the tokens in this state then (`state=`).
+     *
      * @return Page<InitialAccessToken>
      */
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, DateTimeImmutable $now, ?InitialAccessTokenState $state = null): Page
     {
-        return $this->tokens->page($request);
+        return $this->tokens->page($request, $now, $state);
     }
 
     /** The instant a token's state is told at: now. */

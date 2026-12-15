@@ -16,6 +16,7 @@ use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\NextSigningKeyAlreadyPrepared;
 use Clavia\Application\Oidc\Keys\NoSigningKeyToRevoke;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
+use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\PublishedSigningKey;
 use Clavia\Application\Oidc\Keys\RevokeSigningKey;
@@ -180,7 +181,7 @@ final class SigningKeyLifecycleTest extends TestCase
         $this->clock->advance(self::GRACE);
         $this->rotate()();
 
-        $listed = new ListSigningKeys($this->keys, $this->clock, $this->certificates)();
+        $listed = new ListSigningKeys($this->keys, $this->clock, $this->certificates, 86_400)();
 
         self::assertCount(4, $listed);
         self::assertSame(
@@ -294,6 +295,57 @@ final class SigningKeyLifecycleTest extends TestCase
         }
         $this->expectException(SigningKeyNotFound::class);
         $this->revoke()('no-such-key');
+    }
+
+    public function testTheListSaysWhenTheActiveKeyWouldLeaveTheJwksWereItRotatedNow(): void
+    {
+        $this->generate()();
+        $listed = new ListSigningKeys($this->keys, $this->clock, $this->certificates, self::GRACE)();
+        self::assertCount(2, $listed);
+        [$next, $active] = [$listed[0] ?? self::fail('No next key.'), $listed[1] ?? self::fail('No active key.')];
+
+        $rotation = $this->rotate()();
+
+        self::assertSame(['next', 'active'], [$next->key->status()->value, $active->key->status()->value]);
+        self::assertNull($next->retiresUntil, 'A rotation promotes it.');
+        self::assertEquals($this->clock->now()->modify('+' . self::GRACE . ' seconds'), $active->retiresUntil);
+        self::assertEquals($active->retiresUntil, $rotation->retired?->publishedUntil(), 'What the rotation then did.');
+    }
+
+    public function testARevocationIsCountedBeforehandByItsOwnRuleAndNothingChanges(): void
+    {
+        $old = $this->generate()();
+        $this->tokens->add($this->jwtSignedBy($old->kid(), 'signed-by-the-old-key'));
+        $this->tokens->add($this->jwtSignedBy($old->kid(), 'also-signed-by-it'));
+        $rotation = $this->rotate()();
+        $preview = new PreviewSigningKeyRevocation($this->keys, $this->tokens, $this->clock);
+
+        $before = $preview($old->kid());
+
+        self::assertSame([2, 0], [$before->tokens->exact, $before->tokens->estimated]);
+        self::assertEquals($old->activatedAt(), $before->signedFrom);
+        self::assertEquals($this->clock->now(), $before->signedUntil, 'Retired at this instant.');
+        self::assertFalse($this->tokens->findByDigest(Digest::of('signed-by-the-old-key'))?->isRevoked());
+        self::assertSame([], $this->events->ofType(SigningKeyRevoked::class), 'A dry run revokes nothing.');
+
+        $this->revoke()($old->kid());
+        $after = $preview($old->kid());
+
+        self::assertSame(
+            2,
+            $this->events->ofType(SigningKeyRevoked::class)[0]->tokensRevoked,
+            'The revocation revoked what was counted.',
+        );
+        self::assertSame([0, 0], [$after->tokens->exact, $after->tokens->estimated], 'Revoked: nothing more.');
+        $next = $preview($rotation->next->kid());
+        self::assertSame([null, null, 0, 0], [
+            $next->signedFrom,
+            $next->signedUntil,
+            $next->tokens->exact,
+            $next->tokens->estimated,
+        ], 'A next key never signed.');
+        $this->expectException(SigningKeyNotFound::class);
+        $preview('no-such-key');
     }
 
     public function testTheGraceOutlastsEveryTokenTwiceOverPlusADay(): void

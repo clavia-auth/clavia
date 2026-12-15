@@ -88,5 +88,12 @@ Then, with `update:roles`, give the role to up to a hundred people at once, with
 `{"user_ids": ["…"]}` posted to `POST /api/v1/roles/{role_id}/users`. Or set all of one person's
 roles with `PUT /api/v1/users/{user_id}/roles`.
 
+Every role read with `read:roles`, in the list and on its own, says how many people hold it
+(`user_count`): by hand or through a directory's group, deactivated accounts included. Who they are is
+`GET /api/v1/roles/{role_id}/users`. Before deleting an API, or one of its permissions, ask who would
+lose access there: `GET /api/v1/roles?resource_server={resource_server_id}` lists the roles granting at
+least one of its permissions, each with its `user_count`. A person holding two of them is counted in
+each.
+
 A role marked `provisionable` may be granted by a SCIM directory's groups. Such a role can never
 hold a permission on the Management API, so no directory can make anyone an administrator.

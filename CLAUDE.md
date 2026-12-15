@@ -326,9 +326,9 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Client` | `Client`, `ClientId`, `ClientType`, `ClientAuthMethod`, `GrantType`, `ResponseType`, `Ownership`, `BackChannelLogout`, `AccentColor`, `ClientLogo`, `InitiateLoginUri`, `ClientJwk`, `ClientJwks`, `Registration\InitialAccessToken` | Type, auth method and secret agree; the code flow needs a redirect URI; `client_credentials` needs a confidential client; `tpc_…` ids are third-party; an accent colour is `#` and six hex digits, its text colour and its link colour per `ColorScheme` worked out by WCAG contrast; a logo is PNG, JPEG or WebP by its content (never SVG), 16–1024 px a side, 256 KiB; a client's keys (`jwks`, docs/design/signed-authorization-requests.md), or the https URL it publishes them at (`jwks_uri`, `JwksUri`; never both), are public RSA (2048–8192 bits, an odd exponent of at most four bytes), EC P-256 or OKP Ed25519 keys, one to ten, 16 KiB, `kid`s unique, a private member refused (never stripped), only what a verification reads kept; a pinned `request_object_signing_alg` (`RequestObjectAlgorithm`: ES256, Ed25519, EdDSA, RS256, never PS256) is one a key suits; `require_signed_request_object` needs keys (either kind); what it encrypts its request objects with (`RequestObjectEncryption`: `request_object_encryption_alg`, `_enc` only beside it, which alone means `A128CBC-HS256`, OIDC Registration §2) |
 | `Connection` | `Connection`, `ConnectionName`, `ConnectionStrategy` (database, social, OIDC, passwordless, SAML), `OidcSettings`, `BuiltInConnection`, `Saml\*` (`SamlSettings`, `SamlCertificate`, `SamlOptions`, `SamlRequestId`, `ServiceProviderKey[Set]`) | The default pool, social providers and `email` are switched, never created or deleted; only a pool takes sign-ups or requires a verified address; only an OIDC or SAML connection requires provisioning; a SAML connection, and only one, has SAML settings: 1 to 3 pinned RSA certificates, https endpoints |
 | `ResourceServer` | `ResourceServer` (an API: `rs_…` id, audience, permissions, `AccessTokenFormat`, `UserAccess`, its `AuthorizationSettings`), `Permission`, `ClientGrant` (with its `SubjectType`) | A system API (the Management API, the Authorization API) can be renamed, never deleted, always enforces roles, and takes no fine-grained authorization; tokens are opaque unless the API takes JWTs |
-| `Rbac` | `Role`, `GrantedPermission`, `RoleRepository` (also the assignments) | A person holds a permission only through a role; `permissionsHeld(user, API)` is the question issuance asks; a **provisionable** role (one a SCIM group may grant) never holds a system API's permission, refused by the role and by a database trigger; an assignment is `by_hand` or a group's, and a group takes back only its own |
+| `Rbac` | `Role`, `GrantedPermission`, `RoleRepository` (also the assignments), `HolderCounts` | A person holds a permission only through a role; `permissionsHeld(user, API)` is the question issuance asks; how many hold each role of a page is one grouped count (`holderCounts()`, `user_count`, #431), never the holders read; `page(…, $resourceServer)` lists the roles granting a permission on an API; a **provisionable** role (one a SCIM group may grant) never holds a system API's permission, refused by the role and by a database trigger; an assignment is `by_hand` or a group's, and a group takes back only its own |
 | `Consent` | `UserConsent`, `ConsentPolicy`, `PendingConsent` | `ConsentPolicy` alone decides who is asked |
-| `OAuth2` | `AuthorizationCode`, `AccessToken`, `AccessTokenClaims` (RFC 9068), `RefreshToken` (families), `DeviceAuthorization`, `UserCode`, `CodeChallenge`/`CodeVerifier` (S256), `Prompt`, `MaxAge`, `OAuth2Error`/`ErrorCode`, `BearerTokenError`, `RequestObject\*` (`RequestObjectAlgorithm`, `RequestObjectClaims`, `RequestObjectRefusal`) | Single use, exact matching, rotation with replay revocation; a request object's claims are the request (`iss` and `client_id` the client, `aud` the issuer, `nbf`/`exp` within an hour, string parameters) |
+| `OAuth2` | `AuthorizationCode`, `AccessToken`, `AccessTokenClaims` (RFC 9068), `RefreshToken` (families), `SignedAccessTokens` (a revocation's count, exact and estimated), `DeviceAuthorization`, `UserCode`, `CodeChallenge`/`CodeVerifier` (S256), `Prompt`, `MaxAge`, `OAuth2Error`/`ErrorCode`, `BearerTokenError`, `RequestObject\*` (`RequestObjectAlgorithm`, `RequestObjectClaims`, `RequestObjectRefusal`) | Single use, exact matching, rotation with replay revocation; a request object's claims are the request (`iss` and `client_id` the client, `aud` the issuer, `nbf`/`exp` within an hour, string parameters) |
 | `Oidc` | `SigningKey`, `SigningAlgorithm`, `PublicJwk`, `Nonce`, `OidcScope`, `IdentityClaims`, `IdTokenClaims`, `LogoutTokenClaims` | One active key; retired keys stay published until their tokens expire |
 | `Authentication` | `Session`, `AuthenticationMethod` (RFC 8176 `amr`), `AuthenticationLevel` (`acr`), `AuthenticationContext`, `LocalPath`, `LoginState`, `MfaChallenge`, `Mfa\*` (`Totp`, `RecoveryCode`, `MfaFactor`), `Passkey\*` (`Passkey`, `CredentialId`, `PasskeyRepository`, `WebAuthnChallenge`, `RelyingParty`…), `PasswordlessChallenge`, `PendingExternalSignIn` | Sessions have idle and absolute lifetimes and a `sid`; a TOTP step is spent once; a passkey's signature counter must grow (a synced passkey's stays at zero), and its eligibility for backup never changes |
 | `Audit` | `AuditEvent`, `AuditEventType`, `Actor`, `AuditTarget`, `Outcome`, `AuditQuery`, `AuditLog` | Append-only; facts, never secrets |
@@ -816,7 +816,9 @@ applies however the person signed in.
   outage must not lock people out. At sign-up it runs after the limit per client address, which
   bounds how often a client can make this server ask. The sign-up and reset pages say breached passwords are refused
   only while the check is on (`account.password_hint_breached`; `SignUpHandler` and `PasswordResetHandler` given
-  the setting by their factories).
+  the setting by their factories). Operators read whether it is on at `GET /api/v1/password-screening`
+  (`read:connections`, `ReadPasswordScreening`, #431: `{"breached_password_check": bool}`, the setting handed to the
+  use case by its factory, never read by it).
 
 - **MFA policies** (`MfaPolicy`, `optional`, `required` or `phishing_resistant`, on `Client` and
   `ResourceServer`, `mfa_policy` in the Management API): `required` is the MFA level and
@@ -966,7 +968,13 @@ digest, with a description, an expiry (a minute to ninety days, seven by default
 uses (1 to 1000) and a revocation (`DELETE …/{id}`; the clients it registered keep working). Its
 uses are spent by one conditional `UPDATE` (`InitialAccessTokenRepository::spendOne()`), never
 written by `save()`, so two registrations cannot share the last. Its state (`active`, `expired`,
-`used_up`, `revoked`) is worked out, never stored.
+`used_up`, `revoked`) is worked out, never stored; `GET …?state=` (#431) filters by it with the
+domain's rule written in SQL (`PhpDbInitialAccessTokenRepository::STATE`, the `CASE` of `stateAt()`,
+revoked then expired then used up), the double by `stateAt()` itself, and the contract holds them to
+agree at every instant, the expiry's included. `GET /api/v1/client-registration`
+(`read:initial_access_tokens`, `ReadRegistrationPolicy`) answers the `mode` and the three unused
+lifetimes in days: configuration, handed to the use case by its factory as a `RegistrationPolicy`
+(`RegistrationMode` mirrors `Configuration\ClientRegistration`), never read by it.
 
 `POST /oauth2/register` (RFC 7591 §3, `RegisterClientDynamically`) exists only when registration
 is on, and discovery names it (`registration_endpoint`) only then. In order: the client address
@@ -1506,7 +1514,9 @@ those are the ones worth having in production.
   `POST /api/v1/signing-keys/rotate` and `POST /api/v1/signing-keys/next`,
   `create:signing_keys`), naming keys by `kid`, algorithm, place in the rotation and
   certificate, never by private material; with a remote backend all three answer `409`, and the
-  key store is never built. Nothing creates a key on first use: issuing without one is
+  key store is never built. The list gives the active key `retires_until` (#431): when it would leave
+  the JWKS were the keys rotated now, `SigningKey::publishedUntilIfRetiredAt()` with the rotation's own
+  grace (`Bootstrap\SigningKeyGrace`, the one place it is worked out from the settings). Nothing creates a key on first use: issuing without one is
   `NoActiveSigningKey`, a loud error. With a remote backend, rotation is the operator's: the next
   key becomes the reference, the old one is listed as retired until its tokens expire, and a new
   next key is named. The JWKS and discovery
@@ -1544,7 +1554,13 @@ those are the ones worth having in production.
   makes a new next one; `RevokeSigningKey` (`keys:revoke <kid>`, `POST /api/v1/signing-keys/{kid}/revoke`)
   revokes a retired key and refuses the active and next ones (`409`). Both need `delete:signing_keys`,
   rotate and revoke `create:signing_keys` as well (checked by the handler for `revoke`); `409` on a remote
-  backend. Sessions and refresh tokens are left alone. Recorded as `signing_key.revoked`.
+  backend. Sessions and refresh tokens are left alone. Recorded as `signing_key.revoked`. **A dry run**
+  (#431, `PreviewSigningKeyRevocation`, `GET /api/v1/signing-keys/{kid}/revocation`, `read:signing_keys`,
+  on demand only, `404` unknown, `409` remote) counts what a revocation would revoke, revoking nothing:
+  `AccessTokenRepository::countSignedBy()`, over the revocation's own conditions (one SQL predicate both
+  statements are built from), the rows with the `kid` exact and the older ones, by the key's window
+  (`SigningKey::signingWindow()`, which both revocations read too), an estimate; a next or a revoked key
+  counts nothing.
 - **Certificates** (#364): every token signing key has a self-signed X.509 certificate, for relying
   parties that verify with one, published in the JWKS as `x5c` and `x5t#S256` (RFC 7517 §4.7, §4.9)
   and listed by the Management API with its SHA-1 and SHA-256 fingerprints. The port is

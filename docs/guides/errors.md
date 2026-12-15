@@ -100,7 +100,8 @@ The value at fault is never repeated.
 | `503` | Something the operation needs can't be reached, such as mail for a password link |
 
 So a `400` means fix the request, and a `422` means the request was understood and the server's
-rules or state won't take it. Both carry `errors` where a field or a parameter is at fault.
+rules or state won't take it. Both carry `errors` where a field or a parameter is at fault. Whether a
+breached password is refused at all, `GET /api/v1/password-screening` says (`read:connections`).
 
 **The contract is strict.** A field or query parameter the reference doesn't describe is refused
 (`400`), not ignored (`"Is not allowed."`, `"Is not a parameter of this operation."`). A typo therefore

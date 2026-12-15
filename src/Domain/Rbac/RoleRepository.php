@@ -52,12 +52,23 @@ interface RoleRepository
     /**
      * Roles newest first, searching the name and the description.
      *
-     * @param list<RoleId>|null $ids Only the roles among these, the search still applying; an id naming
-     *                               no role is left out. Null for every role.
+     * @param list<RoleId>|null     $ids            Only the roles among these, the search still applying; an id
+     *                                              naming no role is left out. Null for every role.
+     * @param ResourceServerId|null $resourceServer Only the roles granting at least one permission on this API:
+     *                                              who loses access when it, or one of its permissions, goes. An
+     *                                              API that does not exist names none. Null for every role.
      *
      * @return Page<Role>
      */
-    public function page(PageRequest $request, ?array $ids = null): Page;
+    public function page(PageRequest $request, ?array $ids = null, ?ResourceServerId $resourceServer = null): Page;
+
+    /**
+     * How many people hold each of `$roles`, by hand or through a group, deactivated accounts included: one
+     * count for them all, never their holders read (a page of roles says how many hold each).
+     *
+     * @param list<RoleId> $roles
+     */
+    public function holderCounts(array $roles): HolderCounts;
 
     /**
      * Every role, by name: for the shell, where there are few enough to print.

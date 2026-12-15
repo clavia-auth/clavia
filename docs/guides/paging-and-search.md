@@ -85,6 +85,11 @@ A few lists take filters of their own, listed with each operation in the referen
   `created_until`.
 - **Clients** (`GET /api/v1/clients`) filter on how they registered themselves: `registration=open`
   or `protected`.
+- **Roles** (`GET /api/v1/roles`) filter on an API: `resource_server` names it by id
+  (`rs_A7d2Kq9Lm4Xp1Zt8`), and the roles granting at least one of its permissions are listed.
+- **Initial access tokens** (`GET /api/v1/initial-access-tokens`) filter on their `state`: `active`,
+  `expired`, `used_up` or `revoked`, as each is now. The state is the one the list shows: a token
+  revoked and used up is `revoked`, one expired and used up is `expired`.
 - **Provisioning tokens** filter on their `connection`.
 
 Filters combine: an item must match all of them to be listed. A period runs from its start, included,
@@ -116,6 +121,9 @@ echo "$mfa of $all"
 `mfa` is in `amr` whenever more than one factor was used: a password and an app's code, or a passkey
 that checked who held it. The trail keeps events for `CLAVIA_AUDIT_RETENTION_DAYS`, so it counts no
 further back.
+
+Some counts come with each item instead, worked out for the page in one go: a role's `user_count` is
+how many people hold it, so a page of roles says it for each without reading their holders.
 
 ## Several by id
 

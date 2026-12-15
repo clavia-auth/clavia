@@ -22,6 +22,29 @@ All notable changes to Clavia are written here, for the people who run it. The f
   paging guide says how to count with them. Migration `0069` adds an index for each (`ix_users_created_at`,
   `ix_audit_events_amr`); it locks writes to `users` and `audit_events` while it builds them, which takes a moment
   on a large audit trail.
+- **What the dashboard's API, key and registration pages need, from the Management API** (#431).
+  - `GET /api/v1/roles?resource_server={id}` lists the roles granting at least one permission on that API: who loses
+    access when it, or one of its permissions, goes.
+  - Roles say how many people hold them, `user_count`, in the list and on one role (by hand or through a group,
+    deactivated accounts included): one grouped count per page, never the holders read. The list's items are now the
+    `ListedRole` schema; a person's roles (`GET /api/v1/users/{id}/roles`) are unchanged.
+  - `GET /api/v1/client-registration` (`read:initial_access_tokens`) says how clients may register themselves, the
+    `mode` (`off`, `token`, `open`, `CLAVIA_CLIENT_REGISTRATION`), and how many days `clients:purge-unused` keeps the
+    ones never used (`CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME`, `_OPEN_UNUSED_LIFETIME`, `_OPEN_IDLE_LIFETIME`).
+    The settings are read only.
+  - `GET /api/v1/initial-access-tokens?state=` lists the tokens in one state now (`active`, `expired`, `used_up`,
+    `revoked`), worked out by the same rule as the `state` each shows: revoked first, then expired, then used up.
+  - `GET /api/v1/signing-keys` gives the active key `retires_until`: when it would leave the JWKS were the keys rotated
+    now (null on every other key, and only in the list).
+  - `GET /api/v1/signing-keys/{kid}/revocation` (`read:signing_keys`) is a dry run of a key's revocation: how many live
+    access tokens it would revoke, those recorded with the key's `kid` counted exactly, older ones recorded without one
+    estimated by when the key signed, by the revocation's own rule. On demand only; `409` with a remote backend, `404`
+    for an unknown `kid`.
+  - `GET /api/v1/password-screening` (`read:connections`) says whether a new password is checked against breached
+    passwords (`{"breached_password_check": false}`, `CLAVIA_BREACHED_PASSWORD_CHECK`), so the dashboard's overview can
+    warn that it is off. The setting is read only.
+
+  No migration: the indexes the counts read exist already.
 
 ### Changed
 

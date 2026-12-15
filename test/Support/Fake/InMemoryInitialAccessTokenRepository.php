@@ -14,6 +14,7 @@ namespace ClaviaTest\Support\Fake;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
+use Clavia\Domain\Client\Registration\InitialAccessTokenState;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
@@ -64,10 +65,13 @@ final class InMemoryInitialAccessTokenRepository implements InitialAccessTokenRe
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, DateTimeImmutable $now, ?InitialAccessTokenState $state = null): Page
     {
         return InMemoryPaging::page(
-            array_values($this->tokens),
+            array_values(array_filter(
+                $this->tokens,
+                static fn (InitialAccessToken $token): bool => $state === null || $token->stateAt($now) === $state,
+            )),
             $request,
             static fn (InitialAccessToken $token): array => [$token->description],
             static fn (InitialAccessToken $token): array => [$token->createdAt, $token->id->value],

@@ -39,6 +39,9 @@ trait AccessTokenRepositoryContract
      */
     abstract protected function aStoredCode(string $value): AuthorizationCode;
 
+    /** An API, under this identifier, whose tokens are JWTs: what a revocation reads for rows kept without a `kid`. */
+    abstract protected function anApiTakingJwts(Audience $identifier): void;
+
     #[Test]
     public function anAddedTokenIsReadBackWholeByItsDigest(): void
     {
@@ -267,6 +270,81 @@ trait AccessTokenRepositoryContract
         self::assertFalse($this->tokens()->findByDigest(Digest::of('by-another-key'))?->isRevoked());
         self::assertFalse($this->tokens()->findByDigest(Digest::of('opaque'))?->isRevoked(), 'Nothing signed it.');
         self::assertNull($this->tokens()->findByDigest(Digest::of('opaque'))?->signingKid);
+    }
+
+    #[Test]
+    public function countingWhatASigningKeySignedForetellsItsRevocationExactly(): void
+    {
+        // docs/design/signing-key-rotation.md §5.2: the dry run counts what the revocation revokes, by the same
+        // rule, each token in one part; then the revocation revokes exactly those, and nothing is left to count.
+        $code = $this->aStoredCode('code-1');
+        $jwts = Audience::fromString('https://reports.example/api/');
+        $opaque = Audience::fromString('https://invoices.example/api/');
+        $this->anApiTakingJwts($jwts);
+        /** @param positive-int $lifetime */
+        $minted = fn (
+            string $value,
+            Audience $audience,
+            string $issuedAt,
+            ?string $kid,
+            int $lifetime = 7200,
+        ): AccessToken => AccessToken::issueToClient(
+            AccessTokenId::generate(new SeededRandomSource(crc32($value))),
+            Digest::of('opaque-' . $value),
+            $code->clientId,
+            $audience,
+            ScopeSet::fromString('reports:read'),
+            new DateTimeImmutable($issuedAt),
+            $lifetime,
+        )->presentedAs(Digest::of($value), $kid);
+        $now = new DateTimeImmutable('2026-01-15T10:05:00Z');
+        $activeFrom = new DateTimeImmutable('2026-01-15T09:00:00Z');
+        $activeUntil = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $counted = [
+            // Recorded with the key's kid: exact, whichever API.
+            'by-the-key' => [$minted('by-the-key', $jwts, '2026-01-15T10:00:00Z', 'kid-revoked'), 'exact'],
+            'by-the-key-for-another-api' => [
+                $minted('by-the-key-for-another-api', $opaque, '2026-01-15T09:30:00Z', 'kid-revoked'),
+                'exact',
+            ],
+            // Recorded with no kid, for an API taking JWTs, within the window, its ends included: estimated.
+            'older' => [$minted('older', $jwts, '2026-01-15T09:30:00Z', null), 'estimated'],
+            'older-at-the-start' => [$minted('older-at-the-start', $jwts, '2026-01-15T09:00:00Z', null), 'estimated'],
+            'older-at-the-end' => [$minted('older-at-the-end', $jwts, '2026-01-15T10:00:00Z', null), 'estimated'],
+        ];
+        $left = [
+            'expired' => $minted('expired', $jwts, '2026-01-15T09:30:00Z', 'kid-revoked', 2100),
+            'revoked' => $minted('revoked', $jwts, '2026-01-15T09:30:00Z', 'kid-revoked'),
+            'by-another-key' => $minted('by-another-key', $jwts, '2026-01-15T09:30:00Z', 'kid-kept'),
+            'older-before' => $minted('older-before', $jwts, '2026-01-15T08:59:59Z', null),
+            'older-after' => $minted('older-after', $jwts, '2026-01-15T10:00:01Z', null),
+            'older-for-an-opaque-api' => $minted('older-for-an-opaque-api', $opaque, '2026-01-15T09:30:00Z', null),
+            'older-expired' => $minted('older-expired', $jwts, '2026-01-15T09:00:00Z', null, 3900),
+        ];
+        foreach ([...array_column($counted, 0), ...array_values($left)] as $token) {
+            $this->tokens()->add($token);
+        }
+        $this->tokens()->add($this->aToken('a-person', $code));
+        $revokedAt = new DateTimeImmutable('2026-01-15T10:01:00Z');
+        self::assertSame(1, $this->tokens()->revoke($left['revoked']->id, $revokedAt));
+
+        $count = $this->tokens()->countSignedBy('kid-revoked', $activeFrom, $activeUntil, $now);
+
+        self::assertSame(2, $count->exact);
+        self::assertSame(3, $count->estimated);
+        self::assertSame(
+            $count->exact + $count->estimated,
+            $this->tokens()->revokeSignedBy('kid-revoked', $activeFrom, $activeUntil, $now),
+            'The revocation revokes what the count counted.',
+        );
+        foreach (array_keys($counted) as $value) {
+            self::assertTrue($this->tokens()->findByDigest(Digest::of($value))?->isRevoked(), $value);
+        }
+        foreach (['expired', 'by-another-key', 'older-before', 'older-after', 'older-for-an-opaque-api'] as $value) {
+            self::assertFalse($this->tokens()->findByDigest(Digest::of($value))?->isRevoked(), $value);
+        }
+        $after = $this->tokens()->countSignedBy('kid-revoked', $activeFrom, $activeUntil, $now);
+        self::assertSame([0, 0], [$after->exact, $after->estimated], 'Nothing left to revoke.');
     }
 
     #[Test]

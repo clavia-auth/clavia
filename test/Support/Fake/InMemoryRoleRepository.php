@@ -13,6 +13,7 @@ namespace ClaviaTest\Support\Fake;
 
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\GrantedPermission;
+use Clavia\Domain\Rbac\HolderCounts;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -96,9 +97,9 @@ final class InMemoryRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, ?array $ids = null, ?ResourceServerId $resourceServer = null): Page
     {
-        $roles = array_values($this->roles);
+        $roles = array_map($this->current(...), array_values($this->roles));
         if ($ids !== null) {
             $among = array_map(static fn (RoleId $id): string => $id->value, $ids);
             $roles = array_values(array_filter(
@@ -106,9 +107,16 @@ final class InMemoryRoleRepository implements RoleRepository
                 static fn (Role $role): bool => in_array($role->id->value, $among, true),
             ));
         }
+        if ($resourceServer !== null) {
+            // As storage reads it: what the role grants there now, a permission the API stopped defining gone.
+            $roles = array_values(array_filter(
+                $roles,
+                static fn (Role $role): bool => ! $role->grantsOn($resourceServer)->isEmpty(),
+            ));
+        }
 
         return InMemoryPaging::page(
-            array_map($this->current(...), $roles),
+            $roles,
             $request,
             static fn (Role $role): array => [$role->name, $role->description],
             static fn (Role $role): array => [$role->createdAt, $role->id->value],
@@ -220,6 +228,20 @@ final class InMemoryRoleRepository implements RoleRepository
         $ids = array_map(static fn (array $holder): UserId => $holder[0], $holders);
 
         return new Page(array_slice($ids, $request->offset(), $request->perPage), count($ids), $request);
+    }
+
+    #[\Override]
+    public function holderCounts(array $roles): HolderCounts
+    {
+        $counts = [];
+        foreach ($roles as $role) {
+            $held = $this->holders($role, PageRequest::of())->total;
+            if ($held > 0) {
+                $counts[$role->value] = $held;
+            }
+        }
+
+        return new HolderCounts($counts);
     }
 
     #[\Override]

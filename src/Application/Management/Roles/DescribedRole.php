@@ -14,16 +14,18 @@ namespace Clavia\Application\Management\Roles;
 use Clavia\Domain\Rbac\Role;
 
 /**
- * A role with its permissions described, as `GET /api/v1/roles/{role_id}` shows it.
+ * A role with its permissions described and how many people hold it, as `GET /api/v1/roles/{role_id}` shows it.
  */
 final readonly class DescribedRole
 {
     /**
      * @param list<DescribedPermission> $permissions By API identifier, then value.
+     * @param int<0, max>               $userCount   Everybody who holds it, as {@see ListedRole::$userCount}.
      */
     public function __construct(
         public Role $role,
         public array $permissions,
+        public int $userCount,
     ) {
     }
 }

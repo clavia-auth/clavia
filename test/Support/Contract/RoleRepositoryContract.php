@@ -163,6 +163,83 @@ trait RoleRepositoryContract
         self::assertSame(0, $this->roles()->page(PageRequest::of(), [])->total);
     }
 
+    #[Test]
+    public function rolesArePagedByTheApiTheyGrantAPermissionOn(): void
+    {
+        $invoices = $this->invoicesApi();
+        $reports = $this->anApiWithRoles('rs_reports000000001', 'https://reports.example/api/', ['export']);
+        $this->resourceServers()->save($reports);
+        $this->roles()->save($this->aRole('rol_aaaaaaaaaaaaaaaa', 'Reader', [[$invoices, 'invoices:read']]));
+        $this->roles()->save($this->aRole(
+            'rol_bbbbbbbbbbbbbbbb',
+            'Both',
+            [[$invoices, 'invoices:write'], [$reports, 'export']],
+            'Reads and exports',
+            '2026-01-15T11:00:00Z',
+        ));
+        $this->roles()->save($this->aRole('rol_cccccccccccccccc', 'Exporter', [[$reports, 'export']]));
+        $this->roles()->save($this->aRole('rol_dddddddddddddddd', 'Nothing', []));
+
+        $onInvoices = $this->roles()->page(PageRequest::of(), resourceServer: $invoices->id);
+        self::assertSame(2, $onInvoices->total);
+        self::assertSame(['Both', 'Reader'], $this->roleNames($onInvoices->items), 'Newest first, each once.');
+        self::assertSame(
+            ['Both'],
+            $this->roleNames($this->roles()->page(PageRequest::of(search: 'export'), null, $invoices->id)->items),
+            'The search still applies.',
+        );
+        self::assertSame(['Reader'], $this->roleNames($this->roles()->page(
+            PageRequest::of(),
+            [RoleId::fromString('rol_aaaaaaaaaaaaaaaa'), RoleId::fromString('rol_cccccccccccccccc')],
+            $invoices->id,
+        )->items), 'And the ids.');
+        self::assertSame(
+            0,
+            $this->roles()->page(PageRequest::of(), null, ResourceServerId::fromString('rs_nowhere000000001'))->total,
+        );
+
+        // A permission the API stops defining leaves the role, which no longer grants anything there.
+        $this->resourceServers()->save($invoices->withPermissions([Permission::of('invoices:write')]));
+        self::assertSame(
+            ['Both'],
+            $this->roleNames($this->roles()->page(PageRequest::of(), null, $invoices->id)->items),
+        );
+    }
+
+    #[Test]
+    public function howManyHoldEachRoleIsCountedForAPageAtOnce(): void
+    {
+        $support = $this->aRole('rol_aaaaaaaaaaaaaaaa', 'Support', []);
+        $billing = $this->aRole('rol_bbbbbbbbbbbbbbbb', 'Billing', []);
+        $unheld = $this->aRole('rol_cccccccccccccccc', 'Unheld', []);
+        foreach ([$support, $billing, $unheld] as $role) {
+            $this->roles()->save($role);
+        }
+        $jane = $this->aRoleHolder('jane@example.com');
+        $john = $this->aRoleHolder('john@example.com');
+        $ada = $this->aRoleHolder('ada@example.com');
+        $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $this->roles()->assign($support->id, $jane, $at);
+        $this->roles()->assign($support->id, $john, $at);
+        self::assertTrue($this->roles()->grantThroughGroup($support->id, $ada, $at), 'Through a group counts too.');
+        $this->roles()->assign($billing->id, $jane, $at);
+        $this->roles()->assign($billing->id, $john, $at);
+        $this->users()->delete($john);
+
+        $counts = $this->roles()->holderCounts([$support->id, $billing->id, $unheld->id]);
+
+        self::assertSame(2, $counts->of($support->id), 'By hand and through a group alike.');
+        self::assertSame(1, $counts->of($billing->id), 'A deleted account holds nothing.');
+        self::assertSame(0, $counts->of($unheld->id));
+        self::assertSame(
+            $this->roles()->holders($support->id, PageRequest::of())->total,
+            $counts->of($support->id),
+            'As many as hold it.',
+        );
+        self::assertSame(0, $this->roles()->holderCounts([$billing->id])->of($support->id), 'Only those asked.');
+        self::assertSame(0, $this->roles()->holderCounts([])->of($support->id));
+    }
+
     /**
      * @param list<Role> $roles
      *

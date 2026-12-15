@@ -19,13 +19,21 @@ use Clavia\Domain\Shared\Clock;
 /**
  * Every signing key, newest first, with its place in the rotation and its certificate: `clavia keys:list`, and
  * `GET /api/v1/signing-keys`. Asking for the active key's certificate builds it if it has none yet.
+ *
+ * The active key also says when it would leave the JWKS were the keys rotated now: before rotating, an operator
+ * knows how long relying parties will still find it.
  */
 final readonly class ListSigningKeys
 {
+    /**
+     * @param positive-int $graceSeconds How long a rotation keeps the key it retires published:
+     *                                   {@see RotateSigningKey::grace()}, the rotation's own.
+     */
     public function __construct(
         private SigningKeyStore $keys,
         private Clock $clock,
         private SigningKeyCertificates $certificates,
+        private int $graceSeconds,
     ) {
     }
 
@@ -39,6 +47,7 @@ final readonly class ListSigningKeys
                 $key,
                 $key->isPublishedAt($now),
                 $this->certificates->of($key->publicJwk),
+                $key->publishedUntilIfRetiredAt($now, $this->graceSeconds),
             ),
             $this->keys->all(),
         );

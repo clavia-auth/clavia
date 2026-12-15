@@ -34,9 +34,14 @@ interface InitialAccessTokenRepository
     /**
      * Tokens newest first, searching the description.
      *
+     * @param DateTimeImmutable            $now   The instant a state is told at.
+     * @param InitialAccessTokenState|null $state Only the tokens in this state at `$now`, as
+     *                                            {@see InitialAccessToken::stateAt()} decides it: the state is
+     *                                            worked out, never stored. Null for every token.
+     *
      * @return Page<InitialAccessToken>
      */
-    public function page(PageRequest $request): Page;
+    public function page(PageRequest $request, DateTimeImmutable $now, ?InitialAccessTokenState $state = null): Page;
 
     /**
      * Spend one use of the token with this digest, if it is usable at `$now`, in one conditional

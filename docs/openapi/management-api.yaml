@@ -1518,6 +1518,38 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
 
+  /api/v1/password-screening:
+    get:
+      tags: [connections]
+      operationId: getPasswordScreening
+      summary: Get the password screening
+      description: |
+        Whether a new password chosen in a pool is checked against breached passwords
+        (`CLAVIA_BREACHED_PASSWORD_CHECK`): at sign-up, at a reset and through this API, Have I Been
+        Pwned's Pwned Passwords is asked by k-anonymity, and a password found there is refused like one
+        the pool's password policy refuses (NIST SP 800-63B §5.1.1.2). Off by default.
+
+        The deployment's setting, read only: it changes with the server's configuration, never
+        through this API.
+      security:
+        - managementToken: [read:connections]
+      responses:
+        '200':
+          description: The password screening.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordScreening'
+              examples:
+                PasswordScreeningOff:
+                  $ref: '#/components/examples/PasswordScreeningOff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/v1/connections/{name}/refresh-metadata:
     parameters:
       - $ref: '#/components/parameters/ConnectionNameParameter'
@@ -2215,6 +2247,12 @@ paths:
         List roles, newest first, optionally searching the name and the description, or only those
         `ids` names: the roles a relationship's subjects (`role:<id>#member`) point at, say, named in
         one request.
+
+        `resource_server` lists the roles granting at least one permission on that API: who loses
+        access when it, or one of its permissions, goes. An API that does not exist names none.
+
+        Each role says how many people hold it (`user_count`): counted for the whole page at once,
+        never by reading its holders, which `GET /api/v1/roles/{role_id}/users` lists.
       security:
         - managementToken: [read:roles]
       parameters:
@@ -2222,6 +2260,13 @@ paths:
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/RoleIdsFilter'
+        - name: resource_server
+          in: query
+          description: Only the roles granting at least one permission on this API, by its id.
+          schema:
+            type: string
+            pattern: '^rs_[A-Za-z0-9]{16}$'
+          example: rs_A7d2Kq9Lm4Xp1Zt8
       responses:
         '200':
           description: One page of roles.
@@ -2232,6 +2277,8 @@ paths:
               examples:
                 RolePage:
                   $ref: '#/components/examples/RolePage'
+                RolesOnAnApi:
+                  $ref: '#/components/examples/RolesOnAnApi'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2259,7 +2306,7 @@ paths:
                 $ref: '#/components/examples/RoleCreate'
       responses:
         '201':
-          description: The role, as defined.
+          description: The role, as defined, held by nobody yet.
           headers:
             Location:
               $ref: '#/components/headers/Location'
@@ -2268,8 +2315,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/RoleWithPermissions'
               examples:
-                RoleWithPermissions:
-                  $ref: '#/components/examples/RoleWithPermissions'
+                RoleCreated:
+                  $ref: '#/components/examples/RoleCreated'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2290,7 +2337,7 @@ paths:
       tags: [roles]
       operationId: getRole
       summary: Get a role
-      description: Read one role, with the permissions it grants.
+      description: Read one role, with the permissions it grants and how many people hold it.
       security:
         - managementToken: [read:roles]
       responses:
@@ -2581,6 +2628,13 @@ paths:
         Each key comes with its certificate and fingerprints, as the JWKS's `x5c` carries it. A key
         is certified while it is active, the first time anything asks (this list, the JWKS or the
         rotation that made it); a key retired before then has none.
+
+        Before a rotation, the active key's `retires_until` says when it would leave the JWKS were
+        the keys rotated now: now, plus the grace a rotation gives it (twice the longest token
+        lifetime, plus a day). Every other key's is null.
+
+        How many tokens revoking a key would revoke is not in the list:
+        `GET /api/v1/signing-keys/{kid}/revocation` counts them for one key, when asked.
       security:
         - managementToken: [read:signing_keys]
       responses:
@@ -2734,6 +2788,52 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/signing-keys/{kid}/revocation:
+    parameters:
+      - name: kid
+        in: path
+        required: true
+        description: The key's RFC 7638 thumbprint, as the list names it.
+        schema:
+          type: string
+    get:
+      tags: [signing-keys]
+      operationId: previewSigningKeyRevocation
+      summary: Preview a signing key's revocation
+      description: |
+        A dry run, for the moment before revoking: how many live access tokens revoking this key now
+        would revoke, revoked by nobody. The count is the revocation's own rule. Tokens recorded with
+        the key's `kid` are counted exactly; older ones, recorded before the `kid` was kept, are found
+        by when the key signed, and are an estimate. For a retired key this foretells
+        `POST /api/v1/signing-keys/{kid}/revoke`; for the active key, rotate and revoke. A next key and a
+        revoked key count nothing.
+
+        It counts over the access tokens, so it is asked for one key, when wanted, never in the list.
+        `404` for an unknown `kid`; `409` where the keys are the provider's, as for every other key
+        operation.
+      security:
+        - managementToken: [read:signing_keys]
+      responses:
+        '200':
+          description: What the revocation would revoke.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SigningKeyRevocationPreview'
+              examples:
+                SigningKeyRevocationPreview:
+                  $ref: '#/components/examples/SigningKeyRevocationPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/saml-keys:
     get:
       tags: [saml-keys]
@@ -2807,7 +2907,13 @@ paths:
       operationId: listInitialAccessTokens
       summary: List initial access tokens
       description: |
-        List initial access tokens, newest first, optionally searching the description.
+        List initial access tokens, newest first, optionally searching the description, and only
+        those in one `state`.
+
+        A state is worked out when the list is read, never stored, and the filter works it out the same
+        way: a token both revoked and used up is `revoked`, one both expired and used up is `expired`
+        (revoked first, then expired, then used up), and a token is `expired` from the instant of its
+        `expires_at`.
 
         Never a token's value, which is not kept.
       security:
@@ -2816,6 +2922,12 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Search'
+        - name: state
+          in: query
+          description: Only the tokens in this state now.
+          schema:
+            $ref: '#/components/schemas/InitialAccessTokenState'
+          example: active
       responses:
         '200':
           description: One page of initial access tokens.
@@ -2826,6 +2938,8 @@ paths:
               examples:
                 InitialAccessTokenPage:
                   $ref: '#/components/examples/InitialAccessTokenPage'
+                UsedUpInitialAccessTokens:
+                  $ref: '#/components/examples/UsedUpInitialAccessTokens'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2874,6 +2988,37 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/client-registration:
+    get:
+      tags: [initial-access-tokens]
+      operationId: getClientRegistration
+      summary: Get the registration policy
+      description: |
+        How clients may register themselves here (`CLAVIA_CLIENT_REGISTRATION`: `off`, `token` or
+        `open`), and how many days `clavia clients:purge-unused` keeps the ones never used: what
+        discovery cannot say, since its `registration_endpoint` only says whether registration is on.
+
+        The deployment's settings, read only: they change with the server's configuration, never
+        through this API.
+      security:
+        - managementToken: [read:initial_access_tokens]
+      responses:
+        '200':
+          description: The registration policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientRegistrationPolicy'
+              examples:
+                ClientRegistrationPolicy:
+                  $ref: '#/components/examples/ClientRegistrationPolicy'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/initial-access-tokens/{initial_access_token_id}:
     parameters:
@@ -4787,7 +4932,31 @@ components:
             description: "Reads and writes reports."
             provisionable: false
             created_at: "2026-01-15T10:00:00Z"
+            user_count: 12
         total: 1
+        page: 1
+        per_page: 50
+    RolesOnAnApi:
+      summary: The roles granting a permission on the Reports API
+      description: |
+        `GET /api/v1/roles?resource_server=rs_A7d2Kq9Lm4Xp1Zt8`: who loses access when the Reports API,
+        or one of its permissions, goes. Fourteen people hold one of these roles, or fewer: one person may
+        hold both.
+      value:
+        items:
+          - id: "rol_V8b1Nc5Xz3Mq7Wd2"
+            name: "Report reader"
+            description: "Reads reports."
+            provisionable: true
+            created_at: "2026-02-02T09:00:00Z"
+            user_count: 2
+          - id: "rol_S4f9Gh2Jk7Lp3Qa1"
+            name: "Report editor"
+            description: "Reads and writes reports."
+            provisionable: false
+            created_at: "2026-01-15T10:00:00Z"
+            user_count: 12
+        total: 2
         page: 1
         per_page: 50
     RoleWithPermissions:
@@ -4798,6 +4967,25 @@ components:
         description: "Reads and writes reports."
         provisionable: false
         created_at: "2026-01-15T10:00:00Z"
+        user_count: 12
+        permissions:
+          - resource_server_id: "rs_A7d2Kq9Lm4Xp1Zt8"
+            resource_server_identifier: "https://api.example.com/reports"
+            value: "read:reports"
+            description: "Read reports"
+          - resource_server_id: "rs_A7d2Kq9Lm4Xp1Zt8"
+            resource_server_identifier: "https://api.example.com/reports"
+            value: "write:reports"
+            description: "Create and change reports"
+    RoleCreated:
+      summary: A role just defined
+      value:
+        id: "rol_S4f9Gh2Jk7Lp3Qa1"
+        name: "Report editor"
+        description: "Reads and writes reports."
+        provisionable: false
+        created_at: "2026-01-15T10:00:00Z"
+        user_count: 0
         permissions:
           - resource_server_id: "rs_A7d2Kq9Lm4Xp1Zt8"
             resource_server_identifier: "https://api.example.com/reports"
@@ -4910,6 +5098,9 @@ components:
         decrypts_until: null
     SigningKeys:
       summary: The next key, the active key and the one it replaced
+      description: |
+        Listed on 2026-03-10T09:00:00Z: rotated then, the active key would stay published until
+        2026-03-12T10:00:00Z.
       value:
         - kid: "q2P8mYcR4tVxW6zB9nK3jL7fH1sD5gA0uE4iO8pT2wQ"
           algorithm: "RS256"
@@ -4924,6 +5115,7 @@ components:
           certificate_sha1: "3c1f7e9a2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f2a"
           certificate_sha256: "9e1d3c5b7a9f2e4d6c8b0a1f3e5d7c9b2a4f6e8d0c1b3a5f7e9d2c4b6a8f0e1d"
           certificate_valid_until: "2036-03-01T00:00:00Z"
+          retires_until: null
         - kid: "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
           algorithm: "RS256"
           status: "active"
@@ -4937,6 +5129,7 @@ components:
           certificate_sha1: "8a7801352bedd6692f9ab1e503f4e7ae41913e2c"
           certificate_sha256: "5d2c8f0a1b3e7d9c4f6a8b0e2d4c6a8f1e3b5d7c9a0f2e4d6b8c1a3e5f7d9b0c"
           certificate_valid_until: "2036-03-01T00:00:00Z"
+          retires_until: "2026-03-12T10:00:00Z"
         - kid: "J5xQ2vR8tY3wN6mK9pL1zB4cF7gH0dS2aE5uI8oP3qT"
           algorithm: "RS256"
           status: "retired"
@@ -4950,6 +5143,7 @@ components:
           certificate_sha1: null
           certificate_sha256: null
           certificate_valid_until: null
+          retires_until: null
     SigningKeyRotation:
       summary: A rotation
       value:
@@ -5012,6 +5206,16 @@ components:
         certificate_sha1: "3c1f7e9a2b4d6f8a0c2e4b6d8f0a1c3e5b7d9f2a"
         certificate_sha256: "9e1d3c5b7a9f2e4d6c8b0a1f3e5d7c9b2a4f6e8d0c1b3a5f7e9d2c4b6a8f0e1d"
         certificate_valid_until: "2036-03-01T00:00:00Z"
+    SigningKeyRevocationPreview:
+      summary: What revoking the retired key would revoke
+      value:
+        kid: "J5xQ2vR8tY3wN6mK9pL1zB4cF7gH0dS2aE5uI8oP3qT"
+        status: "retired"
+        signed_from: "2026-01-15T10:00:00Z"
+        signed_until: "2026-03-01T00:00:00Z"
+        access_tokens:
+          exact: 12
+          estimated: 1890
     RevokedSigningKey:
       summary: A retired key, revoked
       value:
@@ -5158,6 +5362,34 @@ components:
         total: 1
         page: 1
         per_page: 50
+    UsedUpInitialAccessTokens:
+      summary: The tokens used up
+      description: '`GET /api/v1/initial-access-tokens?state=used_up`'
+      value:
+        items:
+          - id: "8c7b6a59-4e3d-4c2b-9a1f-0e9d8c7b6a59"
+            description: "Partner Analytics, first wave"
+            created_at: "2026-01-20T09:00:00Z"
+            expires_at: "2026-02-19T09:00:00Z"
+            max_uses: 3
+            uses: 3
+            state: "used_up"
+            revoked_at: null
+        total: 1
+        page: 1
+        per_page: 50
+    PasswordScreeningOff:
+      summary: Breached passwords are not screened
+      description: The default, which the dashboard's overview warns of.
+      value:
+        breached_password_check: false
+    ClientRegistrationPolicy:
+      summary: Open registration, with the default lifetimes
+      value:
+        mode: "open"
+        unused_lifetime_days: 30
+        open_unused_lifetime_days: 1
+        open_idle_lifetime_days: 45
     InitialAccessTokenPage:
       summary: A page of initial access tokens
       value:
@@ -5652,6 +5884,60 @@ components:
           format: date-time
           nullable: true
           description: The certificate's `notAfter`, ten years after it was built.
+        retires_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            In the list of keys only, where every key carries it: for the active key, when it would leave
+            the JWKS were the keys rotated now, the grace a rotation gives it from now; null for every
+            other key. A rotation promotes the next key rather than retiring it, and a retired key's
+            `published_until` is fixed already.
+    SigningKeyRevocationPreview:
+      description: |
+        What revoking a key now would revoke, nothing revoked: the live access tokens it signed, in two
+        parts. Clavia recorded the `kid` of every JWT access token signed since it kept one, so those
+        are counted exactly. Older rows have none: a revocation reaches them by when the key signed,
+        among the tokens for APIs that take JWTs, and that part is an estimate (an API that took opaque
+        tokens then and JWTs now is counted, and revoked, all the same).
+      type: object
+      additionalProperties: false
+      required: [kid, status, signed_from, signed_until, access_tokens]
+      properties:
+        kid:
+          type: string
+        status:
+          type: string
+          enum: [next, active, retired, revoked]
+          description: |
+            Which revocation this foretells: a retired key's own (`revokeSigningKey`), or, for the active
+            key, *rotate and revoke* (`rotateSigningKey` with `revoke`). A next key never signed, and a
+            revoked one's tokens went with it: both count nothing.
+        signed_from:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the key started signing; null for a key that never signed.
+        signed_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it stopped signing, or now for the active key; null for a key that never signed.
+        access_tokens:
+          type: object
+          additionalProperties: false
+          required: [exact, estimated]
+          properties:
+            exact:
+              type: integer
+              minimum: 0
+              description: Live access tokens recorded with the key's `kid`, counted exactly.
+            estimated:
+              type: integer
+              minimum: 0
+              description: |
+                Live access tokens recorded before the `kid` was kept, issued between `signed_from` and
+                `signed_until` for an API that takes JWTs: an estimate, which the revocation revokes too.
     SigningKeyRotationRequest:
       type: object
       additionalProperties: false
@@ -6518,7 +6804,54 @@ components:
       enum: [active, expired, used_up, revoked]
       description: |
         `active` registers clients; `revoked` was stopped by an operator, `expired` passed its
-        date, `used_up` registered as many clients as it allows.
+        date, `used_up` registered as many clients as it allows. Where several apply, the first of
+        `revoked`, `expired` and `used_up` is the state.
+
+    PasswordScreening:
+      description: How a new password chosen in a pool is screened, beside the pool's password policy.
+      type: object
+      additionalProperties: false
+      required: [breached_password_check]
+      properties:
+        breached_password_check:
+          type: boolean
+          description: |
+            `CLAVIA_BREACHED_PASSWORD_CHECK`: whether a new password found in Have I Been Pwned's Pwned
+            Passwords is refused. Off, only the pool's password policy applies.
+
+    ClientRegistrationPolicy:
+      description: |
+        How clients may register themselves at `/oauth2/register` (RFC 7591), and how long the ones
+        never used are kept: the deployment's settings, read only.
+      type: object
+      additionalProperties: false
+      required: [mode, unused_lifetime_days, open_unused_lifetime_days, open_idle_lifetime_days]
+      properties:
+        mode:
+          type: string
+          enum: ['off', token, open]
+          description: |
+            `CLAVIA_CLIENT_REGISTRATION`: `off`, nobody registers and there is no registration endpoint;
+            `token`, only a bearer of an initial access token; `open`, anybody, a client registering
+            without a token being unvetted, reaching only the APIs that accept such clients.
+        unused_lifetime_days:
+          type: integer
+          minimum: 1
+          description: |
+            `CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME`: a client registered with an initial access token
+            and never issued a token is deleted this many days after it registered.
+        open_unused_lifetime_days:
+          type: integer
+          minimum: 1
+          description: |
+            `CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME`: an unvetted client never issued a token is
+            deleted this many days after it registered.
+        open_idle_lifetime_days:
+          type: integer
+          minimum: 1
+          description: |
+            `CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME`: an unvetted client not issued a token for this
+            many days is deleted.
 
     UserJob:
       description: A bulk job on the users, and its report. Never its input.
@@ -6595,7 +6928,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/Role'
+            $ref: '#/components/schemas/ListedRole'
         total:
           $ref: '#/components/schemas/Total'
         page:
@@ -8567,11 +8900,11 @@ components:
           type: string
           format: date-time
 
-    RoleWithPermissions:
-      description: A role, with what it grants.
+    ListedRole:
+      description: A role in the list of roles, with how many people hold it.
       type: object
       additionalProperties: false
-      required: [id, name, description, provisionable, created_at, permissions]
+      required: [id, name, description, provisionable, created_at, user_count]
       properties:
         id:
           type: string
@@ -8588,6 +8921,40 @@ components:
         created_at:
           type: string
           format: date-time
+        user_count:
+          type: integer
+          minimum: 0
+          description: |
+            How many people hold it, by hand or through a directory's group, deactivated accounts included:
+            as many as `GET /api/v1/roles/{role_id}/users` lists.
+
+    RoleWithPermissions:
+      description: A role, with what it grants and how many people hold it.
+      type: object
+      additionalProperties: false
+      required: [id, name, description, provisionable, created_at, user_count, permissions]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        provisionable:
+          type: boolean
+          description: |
+            Whether a directory may grant it through SCIM: a group whose `displayName` is the role's
+            name gives it to its members. A provisionable role never holds a permission on a system API
+            (the Management API), whichever is asked first: `422`.
+        created_at:
+          type: string
+          format: date-time
+        user_count:
+          type: integer
+          minimum: 0
+          description: |
+            How many people hold it, by hand or through a directory's group, deactivated accounts included:
+            as many as `GET /api/v1/roles/{role_id}/users` lists.
         permissions:
           type: array
           description: By API identifier, then value.
