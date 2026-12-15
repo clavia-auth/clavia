@@ -8,6 +8,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **`PATCH /api/v1/clients/{client_id}` and `PATCH /api/v1/connections/{name}` can answer `409`** (#468). A new
+  back-channel logout URI, `jwks_uri` or OIDC issuer is now checked over the network before anything is locked, and the
+  change is saved only if the client or connection has not changed meanwhile; if it has, the answer is `409` and
+  nothing is changed: read it again and send it again. Before, the check ran while the record was locked, holding back
+  any other change to it for as long as the network took.
+
 - **The deploy kits default to dashboard 0.15.2**, which names a webhook switched on and says since when one is off:
   the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 

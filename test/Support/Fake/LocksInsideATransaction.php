@@ -21,10 +21,23 @@ trait LocksInsideATransaction
 {
     public ?InMemoryTransactionManager $transactions = null;
 
+    /**
+     * Run once, just before the next lock: another request that changes the aggregate and commits first, for a test
+     * of a change that must not be saved over it.
+     *
+     * @var (\Closure(): void)|null
+     */
+    public ?\Closure $beforeLock = null;
+
     private function assertLockable(string $what): void
     {
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException(sprintf('%s can only be locked inside a transaction.', $what));
+        }
+        $meanwhile = $this->beforeLock;
+        $this->beforeLock = null;
+        if ($meanwhile !== null) {
+            $meanwhile();
         }
     }
 }
