@@ -42,7 +42,7 @@ final class BackChannelLogouts
     {
         $keys = new InMemorySigningKeys($clock);
         $keys->create(SigningAlgorithm::RS256, $clock->now());
-        $tasks = new AfterResponseTasks(new NullLogger());
+        $tasks = new AfterResponseTasks(new NullLogger(), TestTenancy::scope());
         $delivery = new RecordingBackChannelDelivery();
 
         return [

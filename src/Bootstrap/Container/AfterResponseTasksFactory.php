@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\System\AfterResponseTasks;
+use Clavia\Application\Tenancy\TenantScope;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -21,7 +22,9 @@ final class AfterResponseTasksFactory
     {
         /** @var LoggerInterface $logger */
         $logger = $container->get(LoggerInterface::class);
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
 
-        return new AfterResponseTasks($logger);
+        return new AfterResponseTasks($logger, $scope);
     }
 }

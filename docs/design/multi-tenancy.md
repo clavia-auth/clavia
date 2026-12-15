@@ -1,6 +1,6 @@
 # Design: multi-tenancy, part 1, tenants
 
-**Status:** proposed · **Date:** 2026-12-15 · **Issue:** clavia-auth/clavia#27
+**Status:** agreed · **Date:** 2026-12-15 · **Issue:** clavia-auth/clavia#27
 
 This document builds the tenancy foundation (milestone 0.17). Organisations, tenant branding, custom
 CSS, custom domains and KMS keys for tenants other than the system one follow in
@@ -88,15 +88,20 @@ the changelog says so under *Upgrading*.
 
 ### Domain: `Domain\Tenancy`
 
-- **`Tenant`** (aggregate): `TenantId` (a `UuidId`), `?TenantSlug` (null for the system tenant
-  only), `TenantName` (a display name, 1 to 100 characters), `createdAt`. `Tenant::system()` and
-  `Tenant::create(slug, name, clock)`. `isSystem()`.
+- **`Tenant`** (aggregate): `TenantId` (a `UuidId`; the system tenant's is fixed,
+  `00000000-0000-4000-8000-000000000000`), `?TenantSlug` (null for the system tenant only),
+  `TenantName` (a display name, 1 to 100 printable characters), `createdAt`.
+  `Tenant::create(slug, name, clock, random)`, `restore()`, `isSystem()`, `identity()`.
+- **`TenantIdentity`**: the id and the slug, the two things about a tenant that never change, and all
+  a scope holds. `TenantIdentity::system()` needs no database: the system tenant's hosts are
+  configuration, so a request to it costs no query.
 - **`TenantSlug`**: the label rules of §2; `fromString()` throws `InvalidValue`.
+- **`InstanceAddresses`**: the root domain and the system tenant's issuer, relying party id and
+  Management API identifier, from the settings (`InstanceAddressesFactory`).
 - **`TenantHosts`**: the value a tenant's surfaces are built from: the auth host, the management
   host, the issuer, the WebAuthn origin and RP ID, the Management and Authorization API audiences, the
-  SCIM base URL. `TenantHosts::of(Tenant, RootDomain, SystemOverrides)`, where `SystemOverrides` holds
-  the three settings that apply to the system tenant only. `Settings::authHost()`, `issuer()` and
-  their siblings go: every reader asks the scope's `TenantHosts`.
+  SCIM base URL. `TenantHosts::of(TenantIdentity, InstanceAddresses)`. `Settings::authHost()`,
+  `issuer()` and their siblings go in slice 2: every reader asks the scope's `TenantHosts`.
 - **`TenantRepository`**: `byId()`, `bySlug()`, `page()`, `add()`, `lockForChange()`, `save()`,
   `delete()`. Its rows are not behind a policy for reading (resolution reads them before any scope),
   and are written only from the system tenant's scope (a policy on `INSERT`, `UPDATE`, `DELETE`).
@@ -105,14 +110,15 @@ the changelog says so under *Upgrading*.
 
 ### Application: `Application\Tenancy`
 
-- **`TenantScope`** (a plain class, no I/O): `within(Tenant $tenant, callable $work): mixed`
+- **`TenantScope`** (a plain class, no I/O): `within(TenantIdentity $tenant, callable $work): mixed`
   enters the tenant, runs the work and restores the previous scope, whatever the work throws;
-  `current(): Tenant` and `hosts(): TenantHosts`, which throw `NoTenantInScope` outside a scope.
+  `current(): TenantIdentity` and `hosts(): TenantHosts`, which throw `NoTenantInScope` outside a
+  scope; `entered()`, null outside one, for whoever carries the scope over (deferred tasks).
   Scopes nest only to the same tenant or from the system tenant's (a worker's loop); anything else is a
   `LogicException`. Secondary adapters read it (`Database`, the Redis key builder), so it is an
   application class they depend on, never a port one of them implements: rule 4 holds.
-- **`ResolveTenant`**: `byHost(string): ?Tenant`, the exact comparison of §2, and `bySlug()` for
-  the console.
+- **`ResolveTenant`**: `byHost(string): ?TenantIdentity`, the exact comparison of §2 (ignoring case,
+  RFC 3986 §3.2.2), and `bySlug()` for the console.
 - **`CreateTenant`**, **`ReadTenants`**, **`RenameTenant`**, **`DeleteTenant`**: the lifecycle
   (§5.3, §5.4), each refusing outside the system tenant's scope (`SystemTenantRequired`).
 - **`RegisterManagementApi`** and **`RegisterAuthorizationApi`** run in the scope they are called in;

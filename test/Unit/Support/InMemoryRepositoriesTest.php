@@ -31,6 +31,7 @@ use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
@@ -50,6 +51,7 @@ use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
 use ClaviaTest\Support\Contract\WebhookEndpointRepositoryContract;
@@ -71,6 +73,7 @@ use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryScimGroupRepository;
+use ClaviaTest\Support\Fake\InMemoryTenantRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserJobRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
@@ -103,6 +106,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use WebhookEndpointRepositoryContract;
     use ClientRegistrationRepositoryContract;
     use UserJobRepositoryContract;
+    use TenantRepositoryContract;
 
     private ?InMemoryClientLogoRepository $clientLogos = null;
 
@@ -130,6 +134,7 @@ final class InMemoryRepositoriesTest extends TestCase
     private InMemoryWebhookEndpointRepository $webhookEndpoints;
     private InMemoryClientRegistrationRepository $clientRegistrations;
     private ?InMemoryUserJobRepository $userJobs = null;
+    private ?InMemoryTenantRepository $tenants = null;
 
     #[\Override]
     protected function setUp(): void
@@ -256,6 +261,12 @@ final class InMemoryRepositoriesTest extends TestCase
     protected function clientLogos(): ClientLogoRepository
     {
         return $this->clientLogos ??= new InMemoryClientLogoRepository();
+    }
+
+    #[\Override]
+    protected function tenants(): TenantRepository
+    {
+        return $this->tenants ??= new InMemoryTenantRepository();
     }
 
     #[\Override]

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Secondary\System;
 
 use Clavia\Application\Port\DeferredTasks;
+use Clavia\Application\Tenancy\TenantScope;
 use Closure;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -22,21 +23,30 @@ use Throwable;
  * the browser has it, then {@see self::run()}. The worker stays busy a little longer; the
  * person does not wait.
  *
- * Each task runs once and on its own: one that throws is logged, and the next one runs.
+ * Each task runs once and on its own: one that throws is logged, and the next one runs. It runs in
+ * the scope of the tenant it was deferred in, which the request's scope has ended by then
+ * (docs/design/multi-tenancy.md §2).
  */
 final class AfterResponseTasks implements DeferredTasks
 {
     /** @var list<Closure(): void> */
     private array $tasks = [];
 
-    public function __construct(private readonly LoggerInterface $logger)
-    {
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly TenantScope $scope,
+    ) {
     }
 
     #[\Override]
     public function defer(Closure $task): void
     {
-        $this->tasks[] = $task;
+        $tenant = $this->scope->entered();
+        $this->tasks[] = $tenant === null
+            ? $task
+            : function () use ($tenant, $task): void {
+                $this->scope->within($tenant, $task);
+            };
     }
 
     /** Run what was deferred, in order, emptying the list — including tasks deferred meanwhile. */

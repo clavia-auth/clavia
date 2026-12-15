@@ -60,7 +60,8 @@ final class TestStorage
 
     /**
      * Empty every table and the Redis database, so each test starts from a known state.
-     * The migration history is kept: the schema stays, only its contents go.
+     * The migration history is kept: the schema stays, only its contents go. So is the system
+     * tenant, which `0070_tenants.sql` inserts and every deployment has: the other tenants go.
      */
     public static function reset(): void
     {
@@ -68,7 +69,7 @@ final class TestStorage
 
         /** @var list<array{tablename: string}> $tables */
         $tables = self::database()->fetchAll(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> :history",
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN (:history, 'tenants')",
             ['history' => SqlFileMigrator::TABLE],
         );
 
@@ -79,6 +80,7 @@ final class TestStorage
             );
             self::database()->executeScript('TRUNCATE ' . implode(', ', $names) . ' RESTART IDENTITY CASCADE');
         }
+        self::database()->execute('DELETE FROM tenants WHERE NOT is_system');
 
         self::seedBuiltInConnections();
 

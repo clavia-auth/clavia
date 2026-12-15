@@ -13,6 +13,7 @@ use Clavia\Adapter\Primary\Http\Shared\AuditContextMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\MetricsMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\MethodNotAllowedMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\NotFoundHandler;
+use Clavia\Adapter\Primary\Http\Shared\TenantMiddleware;
 use Laminas\Stratigility\Middleware\ErrorHandler;
 use Mezzio\Application;
 use Mezzio\Router\Middleware\DispatchMiddleware;
@@ -28,6 +29,9 @@ use Mezzio\Router\Middleware\RouteMiddleware;
 return static function (Application $app): void {
     // Catches everything below it; the response never describes the error.
     $app->pipe(ErrorHandler::class);
+
+    // The tenant the host names, before anything else reads the request; an unknown host is a 404.
+    $app->pipe(TenantMiddleware::class);
 
     // Where the request came from, for every audit event it records.
     $app->pipe(AuditContextMiddleware::class);

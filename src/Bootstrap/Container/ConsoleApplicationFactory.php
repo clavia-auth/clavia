@@ -11,6 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Primary\Cli\TenantConsole;
+use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Bootstrap\ConfigProvider;
 use Clavia\Configuration\Version;
 use Psr\Container\ContainerInterface;
@@ -21,7 +24,11 @@ final class ConsoleApplicationFactory
 {
     public function __invoke(ContainerInterface $container): Application
     {
-        $application = new Application('Clavia', Version::CURRENT);
+        /** @var ResolveTenant $resolve */
+        $resolve = $container->get(ResolveTenant::class);
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+        $application = new TenantConsole('Clavia', Version::CURRENT, $resolve, $scope);
         $application->setCommandLoader(new ContainerCommandLoader($container, ConfigProvider::CONSOLE_COMMANDS));
 
         return $application;
