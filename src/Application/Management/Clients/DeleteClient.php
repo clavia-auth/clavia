@@ -15,6 +15,7 @@ use Clavia\Application\Management\Caller\ManagementCaller;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Event\ClientDeleted;
@@ -28,6 +29,7 @@ final readonly class DeleteClient
     public function __construct(
         private ClientRepository $clients,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -44,7 +46,9 @@ final readonly class DeleteClient
             throw new Conflict('A token cannot delete the client it was issued to.');
         }
 
-        $this->clients->delete($client->id);
-        $this->events->dispatch(new ClientDeleted($client));
+        $this->transactions->transactional(function () use ($client): void {
+            $this->clients->delete($client->id);
+            $this->events->dispatch(new ClientDeleted($client));
+        });
     }
 }

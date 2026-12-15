@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Clients;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\Event\ClientLogoRemoved;
@@ -25,15 +26,18 @@ final readonly class RemoveClientLogo
     public function __construct(
         private ClientLogoRepository $logos,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
     /** @throws NotFound When the application has no logo, or does not exist. */
     public function __invoke(ClientId $id): void
     {
-        if (! $this->logos->delete($id)) {
-            throw NotFound::of('logo');
-        }
-        $this->events->dispatch(new ClientLogoRemoved($id));
+        $this->transactions->transactional(function () use ($id): void {
+            if (! $this->logos->delete($id)) {
+                throw NotFound::of('logo');
+            }
+            $this->events->dispatch(new ClientLogoRemoved($id));
+        });
     }
 }

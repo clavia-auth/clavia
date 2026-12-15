@@ -300,7 +300,12 @@ final class UsersTest extends TestCase
     public function testDeletingRemovesTheUserButNotTheOneTheCallerActsAs(): void
     {
         $user = $this->create(new NewUser('ada@example.com', 'a-good-password'));
-        $delete = new DeleteUser($this->users, $this->signOut, new InMemoryDomainEvents());
+        $delete = new DeleteUser(
+            $this->users,
+            $this->signOut,
+            new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
+        );
 
         try {
             $delete($user->id, new ManagementCaller(ClientId::fromString('dashboard'), $user->id, ScopeSet::empty()));
@@ -439,7 +444,7 @@ final class UsersTest extends TestCase
         $this->passkeys->save($adas);
         $this->passkeys->save($bobs);
         $events = new InMemoryDomainEvents();
-        $remove = new RemoveUserPasskey($this->users, $this->passkeys, $events);
+        $remove = new RemoveUserPasskey($this->users, $this->passkeys, $events, new InMemoryTransactionManager());
 
         self::assertCount(1, new ReadUserPasskeys($this->users, $this->passkeys)($ada->id));
         foreach ([$bobs->id->value, 'not-an-id', '00000000-0000-4000-8000-000000000000'] as $id) {
@@ -516,6 +521,7 @@ final class UsersTest extends TestCase
             $this->clock,
             $this->connections,
             new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
         );
         $created = $create($new);
         self::assertFalse($created->mfaEnrolled);
@@ -534,6 +540,7 @@ final class UsersTest extends TestCase
             $this->passkeys,
             $this->signOut,
             new InMemoryDomainEvents(),
+            new InMemoryTransactionManager(),
         );
     }
 

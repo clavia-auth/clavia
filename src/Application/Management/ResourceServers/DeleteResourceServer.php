@@ -15,6 +15,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DecisionEngineFailed;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\ResourceServer\Event\ResourceServerDeleted;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -35,6 +36,7 @@ final readonly class DeleteResourceServer
         private ResourceServerRepository $resourceServers,
         private DomainEvents $events,
         private DecisionEngine $engine,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -47,8 +49,11 @@ final readonly class DeleteResourceServer
         $resourceServer = $this->resourceServers->find($id) ?? throw NotFound::of('API');
         $resourceServer->assertDeletable();
 
-        $this->resourceServers->delete($resourceServer->id);
-        $this->events->dispatch(new ResourceServerDeleted($resourceServer));
+        $this->transactions->transactional(function () use ($resourceServer): void {
+            $this->resourceServers->delete($resourceServer->id);
+            $this->events->dispatch(new ResourceServerDeleted($resourceServer));
+        });
+        // The engine last, once the API is gone for good: a deleted store cannot be brought back.
 
         $store = $resourceServer->authorization?->store;
         if ($store !== null) {

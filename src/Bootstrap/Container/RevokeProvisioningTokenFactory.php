@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
@@ -27,7 +28,9 @@ final class RevokeProvisioningTokenFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RevokeProvisioningToken($tokens, $clock, $events);
+        return new RevokeProvisioningToken($tokens, $clock, $events, $transactions);
     }
 }

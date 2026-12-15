@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Roles\RolePermissions;
 use Clavia\Application\Management\Roles\UpdateRole;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Provisioning\Groups\GroupRoles;
 use Clavia\Domain\Rbac\RoleRepository;
 use Psr\Container\ContainerInterface;
@@ -30,7 +31,9 @@ final class UpdateRoleFactory
         $groupRoles = $container->get(GroupRoles::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new UpdateRole($roles, $permissions, $groupRoles, $events);
+        return new UpdateRole($roles, $permissions, $groupRoles, $events, $transactions);
     }
 }

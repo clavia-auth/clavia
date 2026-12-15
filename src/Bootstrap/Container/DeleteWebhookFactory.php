@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Webhooks\DeleteWebhook;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use Psr\Container\ContainerInterface;
 
@@ -24,7 +25,9 @@ final class DeleteWebhookFactory
         $endpoints = $container->get(WebhookEndpointRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new DeleteWebhook($endpoints, $events);
+        return new DeleteWebhook($endpoints, $events, $transactions);
     }
 }

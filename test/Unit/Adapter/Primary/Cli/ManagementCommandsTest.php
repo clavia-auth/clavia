@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Adapter\Primary\Cli\GrantClientAccessCommand;
 use Clavia\Adapter\Primary\Cli\ListManagementScopesCommand;
 use Clavia\Adapter\Primary\Cli\RegisterManagementApiCommand;
@@ -27,9 +26,10 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
-use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -135,6 +135,7 @@ final class ManagementCommandsTest extends TestCase
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
+                new InMemoryTransactionManager(),
             ),
             self::MANAGEMENT_API,
             self::ISSUER,

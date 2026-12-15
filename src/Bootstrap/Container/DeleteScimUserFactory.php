@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Provisioning\Users\DeleteScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Domain\Identity\UserRepository;
@@ -33,7 +34,9 @@ final class DeleteScimUserFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new DeleteScimUser($read, $users, $signOut, $clock, $events);
+        return new DeleteScimUser($read, $users, $signOut, $clock, $events, $transactions);
     }
 }

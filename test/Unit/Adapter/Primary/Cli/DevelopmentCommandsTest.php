@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Adapter\Primary\Cli;
 
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
 use Clavia\Application\Clients\VettedClients;
@@ -35,11 +34,12 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FrozenClock;
-use ClaviaTest\Support\Fake\InMemoryEncryptionKeys;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
-use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryEncryptionKeys;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
@@ -348,6 +348,7 @@ final class DevelopmentCommandsTest extends TestCase
                 new InMemoryDomainEvents(),
                 new InMemoryAccessTokenRepository(),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
+                new InMemoryTransactionManager(),
             ),
             new EnsureRole(
                 $roles,
@@ -357,7 +358,7 @@ final class DevelopmentCommandsTest extends TestCase
                 $clock,
                 new InMemoryDomainEvents(),
             ),
-            new AssignRole($roles, $this->users, $clock, new InMemoryDomainEvents()),
+            new AssignRole($roles, $this->users, $clock, new InMemoryDomainEvents(), new InMemoryTransactionManager()),
             new InMemoryTransactionManager(),
             $isDevelopment,
         );

@@ -19,6 +19,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -86,6 +87,7 @@ final class IssueRegistrationTokenCommandTest extends TestCase
                 $random,
                 $this->clock,
                 new InMemoryDomainEvents(),
+                new InMemoryTransactionManager(),
             ),
             $registrationOpen,
         ));

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\InitialAccessTokens;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Registration\Event\InitialAccessTokenIssued;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
@@ -34,6 +35,7 @@ final readonly class IssueInitialAccessToken
         private RandomSource $random,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -51,8 +53,10 @@ final readonly class IssueInitialAccessToken
             $new->lifetimeSeconds,
             $new->maxUses,
         );
-        $this->tokens->add($token);
-        $this->events->dispatch(new InitialAccessTokenIssued($token));
+        $this->transactions->transactional(function () use ($token): void {
+            $this->tokens->add($token);
+            $this->events->dispatch(new InitialAccessTokenIssued($token));
+        });
 
         return new IssuedInitialAccessToken($token, $secret);
     }

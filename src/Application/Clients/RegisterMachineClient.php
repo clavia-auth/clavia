@@ -14,6 +14,7 @@ namespace Clavia\Application\Clients;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\SecretNotHashable;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
@@ -50,6 +51,7 @@ final readonly class RegisterMachineClient
         private SecretGenerator $secrets,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -89,8 +91,10 @@ final readonly class RegisterMachineClient
             [],
             $this->clock->now(),
         );
-        $this->clients->save($client);
-        $this->events->dispatch(new ClientRegistered($client));
+        $this->transactions->transactional(function () use ($client): void {
+            $this->clients->save($client);
+            $this->events->dispatch(new ClientRegistered($client));
+        });
 
         return new RegisteredMachineClient($client, $secret, $generated);
     }

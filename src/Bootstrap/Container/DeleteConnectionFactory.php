@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Connections\DeleteConnection;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Identity\ExternalIdentityRepository;
 use Clavia\Domain\Identity\UserRepository;
@@ -30,7 +31,9 @@ final class DeleteConnectionFactory
         $identities = $container->get(ExternalIdentityRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new DeleteConnection($connections, $users, $identities, $events);
+        return new DeleteConnection($connections, $users, $identities, $events, $transactions);
     }
 }

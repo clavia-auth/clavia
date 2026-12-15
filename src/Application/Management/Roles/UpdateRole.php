@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Roles;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Provisioning\Groups\GroupRoles;
 use Clavia\Domain\Rbac\Event\RoleChanged;
 use Clavia\Domain\Rbac\Role;
@@ -35,6 +36,7 @@ final readonly class UpdateRole
         private RolePermissions $permissions,
         private GroupRoles $groupRoles,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -44,6 +46,11 @@ final readonly class UpdateRole
      * @throws AlreadyExists When another role has the new name.
      */
     public function __invoke(RoleId $id, RoleChanges $changes): Role
+    {
+        return $this->transactions->transactional(fn (): Role => $this->update($id, $changes));
+    }
+
+    private function update(RoleId $id, RoleChanges $changes): Role
     {
         $role = $this->roles->find($id) ?? throw NotFound::of('role');
         $before = $role;

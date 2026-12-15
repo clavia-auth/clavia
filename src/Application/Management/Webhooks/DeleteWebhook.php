@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Webhooks;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Webhook\Event\WebhookDeleted;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
@@ -23,14 +24,17 @@ final readonly class DeleteWebhook
     public function __construct(
         private WebhookEndpointRepository $endpoints,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
     /** @throws NotFound */
     public function __invoke(WebhookEndpointId $id): void
     {
-        $endpoint = $this->endpoints->find($id) ?? throw NotFound::of('webhook');
-        $this->endpoints->delete($id);
-        $this->events->dispatch(new WebhookDeleted($endpoint));
+        $this->transactions->transactional(function () use ($id): void {
+            $endpoint = $this->endpoints->find($id) ?? throw NotFound::of('webhook');
+            $this->endpoints->delete($id);
+            $this->events->dispatch(new WebhookDeleted($endpoint));
+        });
     }
 }

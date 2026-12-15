@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Users;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\Event\ConsentWithdrawn;
@@ -34,6 +35,7 @@ final readonly class WithdrawConsent
         private UserRepository $users,
         private ConsentRepository $consents,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -43,7 +45,9 @@ final readonly class WithdrawConsent
     public function __invoke(UserId $userId, ClientId $clientId): void
     {
         $this->users->find($userId) ?? throw NotFound::of('user');
-        $this->consents->withdraw($userId, $clientId);
-        $this->events->dispatch(new ConsentWithdrawn($userId, $clientId));
+        $this->transactions->transactional(function () use ($userId, $clientId): void {
+            $this->consents->withdraw($userId, $clientId);
+            $this->events->dispatch(new ConsentWithdrawn($userId, $clientId));
+        });
     }
 }

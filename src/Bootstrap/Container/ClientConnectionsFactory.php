@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Psr\Container\ContainerInterface;
@@ -27,7 +28,9 @@ final class ClientConnectionsFactory
         $connections = $container->get(ConnectionRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new ClientConnections($clients, $connections, $events);
+        return new ClientConnections($clients, $connections, $events, $transactions);
     }
 }

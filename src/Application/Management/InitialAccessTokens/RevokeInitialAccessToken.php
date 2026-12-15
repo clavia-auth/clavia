@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\InitialAccessTokens;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\Registration\Event\InitialAccessTokenRevoked;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
@@ -28,6 +29,7 @@ final readonly class RevokeInitialAccessToken
         private InitialAccessTokenRepository $tokens,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -42,7 +44,9 @@ final readonly class RevokeInitialAccessToken
         }
 
         $revoked = $token->revoke($this->clock->now());
-        $this->tokens->save($revoked);
-        $this->events->dispatch(new InitialAccessTokenRevoked($revoked));
+        $this->transactions->transactional(function () use ($revoked): void {
+            $this->tokens->save($revoked);
+            $this->events->dispatch(new InitialAccessTokenRevoked($revoked));
+        });
     }
 }

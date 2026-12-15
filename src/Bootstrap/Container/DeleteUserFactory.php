@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Management\Users\DeleteUser;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\UserRepository;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,9 @@ final class DeleteUserFactory
         $signOut = $container->get(SignOutEverywhere::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new DeleteUser($users, $signOut, $events);
+        return new DeleteUser($users, $signOut, $events, $transactions);
     }
 }

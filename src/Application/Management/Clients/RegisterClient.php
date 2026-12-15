@@ -16,6 +16,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -48,6 +49,7 @@ final readonly class RegisterClient
         private DomainEvents $events,
         private MfaPolicies $policies,
         private KeySetUrlRegistration $keySetUrls,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -113,8 +115,10 @@ final readonly class RegisterClient
                 $new->requestObjectEncryptionEnc,
             ),
         );
-        $this->clients->save($client);
-        $this->events->dispatch(new ClientRegistered($client));
+        $this->transactions->transactional(function () use ($client): void {
+            $this->clients->save($client);
+            $this->events->dispatch(new ClientRegistered($client));
+        });
 
         return new ClientWithSecret($client, $secret);
     }

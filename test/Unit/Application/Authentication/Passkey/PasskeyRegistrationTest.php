@@ -346,7 +346,7 @@ final class PasskeyRegistrationTest extends TestCase
         $this->passkeys->save($passkey);
         $recent = new RecentSignIn($this->clock, 600);
 
-        $rename = new RenamePasskey($this->passkeys, $this->events, $recent);
+        $rename = new RenamePasskey($this->passkeys, $this->events, $recent, new InMemoryTransactionManager());
         $renamed = $rename($this->session(), $passkey->id->value, 'Phone');
         $removed = $this->remove($recent)($this->session(), $passkey->id->value);
 
@@ -379,7 +379,12 @@ final class PasskeyRegistrationTest extends TestCase
         foreach ([$theirs->id->value, 'not-an-id', '00000000-0000-4000-8000-000000000000'] as $id) {
             self::assertSame(
                 PasskeyChange::NotFound,
-                new RenamePasskey($this->passkeys, $this->events, $recent)($this->session(), $id, 'Mine now'),
+                new RenamePasskey(
+                    $this->passkeys,
+                    $this->events,
+                    $recent,
+                    new InMemoryTransactionManager(),
+                )($this->session(), $id, 'Mine now'),
             );
             self::assertSame(
                 PasskeyChange::NotFound,
@@ -400,7 +405,12 @@ final class PasskeyRegistrationTest extends TestCase
 
         self::assertInstanceOf(
             SignInAgain::class,
-            new RenamePasskey($this->passkeys, $this->events, $recent)($session, $passkey->id->value, 'Phone'),
+            new RenamePasskey(
+                $this->passkeys,
+                $this->events,
+                $recent,
+                new InMemoryTransactionManager(),
+            )($session, $passkey->id->value, 'Phone'),
         );
         self::assertInstanceOf(
             SignInAgain::class,
@@ -466,6 +476,7 @@ final class PasskeyRegistrationTest extends TestCase
             $this->identities,
             $this->events,
             $recent,
+            new InMemoryTransactionManager(),
         );
     }
 

@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Roles\CreateRole;
 use Clavia\Application\Management\Roles\RolePermissions;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -33,7 +34,9 @@ final class CreateRoleFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new CreateRole($roles, $permissions, $secrets, $clock, $events);
+        return new CreateRole($roles, $permissions, $secrets, $clock, $events, $transactions);
     }
 }

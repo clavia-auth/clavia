@@ -16,6 +16,7 @@ use Clavia\Application\Management\Caller\ManagementCaller;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\Event\UserDeleted;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
@@ -31,6 +32,7 @@ final readonly class DeleteUser
         private UserRepository $users,
         private SignOutEverywhere $signOut,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -46,8 +48,11 @@ final readonly class DeleteUser
             throw new Conflict('A token cannot delete the account it is acting as.');
         }
 
+        $this->transactions->transactional(function () use ($user): void {
+            $this->users->delete($user->id);
+            $this->events->dispatch(new UserDeleted($user));
+        });
+        // Its sessions live in Redis, which no transaction covers: ended once the deletion has committed.
         ($this->signOut)($user->id);
-        $this->users->delete($user->id);
-        $this->events->dispatch(new UserDeleted($user));
     }
 }

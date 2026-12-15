@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\ProvisioningTokens;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Provisioning\Event\ProvisioningTokenRevoked;
 use Clavia\Domain\Provisioning\ProvisioningTokenId;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
@@ -28,6 +29,7 @@ final readonly class RevokeProvisioningToken
         private ProvisioningTokenRepository $tokens,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -42,7 +44,9 @@ final readonly class RevokeProvisioningToken
         }
 
         $revoked = $token->revoke($this->clock->now());
-        $this->tokens->save($revoked);
-        $this->events->dispatch(new ProvisioningTokenRevoked($revoked));
+        $this->transactions->transactional(function () use ($revoked): void {
+            $this->tokens->save($revoked);
+            $this->events->dispatch(new ProvisioningTokenRevoked($revoked));
+        });
     }
 }

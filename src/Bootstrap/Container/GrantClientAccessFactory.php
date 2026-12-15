@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
@@ -40,7 +41,18 @@ final class GrantClientAccessFactory
         $tokens = $container->get(AccessTokenRepository::class);
         /** @var VettedClients $vetted */
         $vetted = $container->get(VettedClients::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new GrantClientAccess($clients, $resourceServers, $clientGrants, $clock, $events, $tokens, $vetted);
+        return new GrantClientAccess(
+            $clients,
+            $resourceServers,
+            $clientGrants,
+            $clock,
+            $events,
+            $tokens,
+            $vetted,
+            $transactions,
+        );
     }
 }

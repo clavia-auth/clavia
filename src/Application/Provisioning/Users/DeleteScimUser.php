@@ -13,6 +13,7 @@ namespace Clavia\Application\Provisioning\Users;
 
 use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Provisioning\ProvisioningCaller;
 use Clavia\Domain\Identity\Event\UserChanged;
 use Clavia\Domain\Identity\Event\UserDeleted;
@@ -33,6 +34,7 @@ final readonly class DeleteScimUser
         private SignOutEverywhere $signOut,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -57,16 +59,21 @@ final readonly class DeleteScimUser
         if ($caller->token->deleteDeactivates) {
             if ($user->isActive()) {
                 $user->deactivate($this->clock->now());
-                $this->users->save($user);
-                $this->events->dispatch(new UserChanged($user->id, ['is_active'], true));
+                $this->transactions->transactional(function () use ($user): void {
+                    $this->users->save($user);
+                    $this->events->dispatch(new UserChanged($user->id, ['is_active'], true));
+                });
+                // Sessions live in Redis, which no transaction covers: ended once the change has committed.
                 ($this->signOut)($user->id);
             }
 
             return new ScimUserRemoved(true);
         }
+        $this->transactions->transactional(function () use ($user): void {
+            $this->users->delete($user->id);
+            $this->events->dispatch(new UserDeleted($user));
+        });
         ($this->signOut)($user->id);
-        $this->users->delete($user->id);
-        $this->events->dispatch(new UserDeleted($user));
 
         return new ScimUserRemoved(false);
     }

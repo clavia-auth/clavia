@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Passkey;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Event\PasskeyRemoved;
 use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
@@ -37,6 +38,7 @@ final readonly class RemovePasskey
         private ExternalIdentityRepository $identities,
         private DomainEvents $events,
         private RecentSignIn $recentSignIn,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -52,8 +54,10 @@ final readonly class RemovePasskey
         if ($this->isTheOnlyWayIn($passkey)) {
             return PasskeyChange::LastWayIn;
         }
-        $this->passkeys->delete($passkey->id);
-        $this->events->dispatch(new PasskeyRemoved($passkey->userId, $passkey->id, $passkey->name, true));
+        $this->transactions->transactional(function () use ($passkey): void {
+            $this->passkeys->delete($passkey->id);
+            $this->events->dispatch(new PasskeyRemoved($passkey->userId, $passkey->id, $passkey->name, true));
+        });
 
         return PasskeyChange::Done;
     }

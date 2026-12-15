@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Connections;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Connection\ConnectionStrategy;
@@ -35,6 +36,7 @@ final readonly class UpdateConnection
         private ConnectionRepository $connections,
         private OidcConfiguration $oidc,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -85,8 +87,7 @@ final readonly class UpdateConnection
                 $oidc['scope'] ?? $current->scope->toString(),
             ));
         }
-        $this->connections->save($connection);
-        $this->events->dispatch(new ConnectionChanged($connection->name, array_merge(
+        $fields = array_merge(
             array_keys(array_filter([
                 'display_name' => $displayName !== null,
                 'is_enabled' => $isEnabled !== null,
@@ -97,7 +98,11 @@ final readonly class UpdateConnection
                 'offer_passkeys' => $offerPasskeys !== null,
             ])),
             array_map(static fn (string|int $field): string => 'oidc.' . $field, array_keys($oidc)),
-        )));
+        );
+        $this->transactions->transactional(function () use ($connection, $fields): void {
+            $this->connections->save($connection);
+            $this->events->dispatch(new ConnectionChanged($connection->name, $fields));
+        });
 
         return $connection;
     }

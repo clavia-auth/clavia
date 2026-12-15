@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Provisioning\Groups;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\Event\RoleGiven;
@@ -38,11 +39,21 @@ final readonly class GroupRoles
         private RoleRepository $roles,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
     /** @param list<UserId> $people */
     public function reconcile(array $people): void
+    {
+        // Joins the caller's transaction (a group's change, a role's), or makes one of its own.
+        $this->transactions->transactional(function () use ($people): void {
+            $this->reconcileEach($people);
+        });
+    }
+
+    /** @param list<UserId> $people */
+    private function reconcileEach(array $people): void
     {
         $now = $this->clock->now();
         $byName = [];

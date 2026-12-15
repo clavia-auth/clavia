@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Connections\RefreshSamlMetadata;
 use Clavia\Application\Management\Connections\SamlConfiguration;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,9 @@ final class RefreshSamlMetadataFactory
         $configuration = $container->get(SamlConfiguration::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new RefreshSamlMetadata($connections, $configuration, $events);
+        return new RefreshSamlMetadata($connections, $configuration, $events, $transactions);
     }
 }

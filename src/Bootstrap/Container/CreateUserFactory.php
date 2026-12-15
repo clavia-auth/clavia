@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\Account\PasswordScreen;
 use Clavia\Application\Management\Users\CreateUser;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
@@ -39,7 +40,9 @@ final class CreateUserFactory
         $connections = $container->get(ConnectionRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new CreateUser($users, $hasher, $passwords, $random, $clock, $connections, $events);
+        return new CreateUser($users, $hasher, $passwords, $random, $clock, $connections, $events, $transactions);
     }
 }

@@ -17,6 +17,7 @@ use Clavia\Application\OAuth2\Device\DecideDeviceRequest;
 use Clavia\Application\OAuth2\Device\PendingDeviceRequests;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -45,6 +46,8 @@ final class DecideDeviceRequestFactory
         $clock = $container->get(Clock::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
         return new DecideDeviceRequest(
             $pending,
@@ -56,6 +59,7 @@ final class DecideDeviceRequestFactory
             $strongerSignIn,
             $clock,
             $events,
+            $transactions,
         );
     }
 }

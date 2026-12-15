@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\Connections;
 
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Connection\ConnectionRepository;
@@ -38,6 +39,7 @@ final readonly class CreateConnection
         private SamlConfiguration $saml,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -115,8 +117,10 @@ final readonly class CreateConnection
             // Refused by the connection itself for anything but an enterprise one.
             $connection = $connection->switched(null, null, null, requiresProvisioning: true);
         }
-        $this->connections->add($connection);
-        $this->events->dispatch(new ConnectionCreated($connection));
+        $this->transactions->transactional(function () use ($connection): void {
+            $this->connections->add($connection);
+            $this->events->dispatch(new ConnectionCreated($connection));
+        });
 
         return $connection;
     }

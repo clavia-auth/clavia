@@ -15,6 +15,7 @@ use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientId;
@@ -37,6 +38,7 @@ final readonly class UpdateClient
         private DomainEvents $events,
         private MfaPolicies $policies,
         private KeySetUrlRegistration $keySetUrls,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -134,8 +136,10 @@ final readonly class UpdateClient
                     : $pinned?->encryption?->value,
             ));
         }
-        $this->clients->save($updated);
-        $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
+        $this->transactions->transactional(function () use ($updated, $changes): void {
+            $this->clients->save($updated);
+            $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
+        });
 
         return $updated;
     }

@@ -16,6 +16,7 @@ use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Management\Users\UpdateUser;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Identity\UserRepository;
@@ -43,7 +44,19 @@ final class UpdateUserFactory
 
         /** @var PasskeyRepository $passkeys */
         $passkeys = $container->get(PasskeyRepository::class);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
 
-        return new UpdateUser($users, $hasher, $passwords, $clock, $factors, $passkeys, $signOut, $events);
+        return new UpdateUser(
+            $users,
+            $hasher,
+            $passwords,
+            $clock,
+            $factors,
+            $passkeys,
+            $signOut,
+            $events,
+            $transactions,
+        );
     }
 }

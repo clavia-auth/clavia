@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\ResourceServers;
 use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\ResourceServer\Event\ResourceServerRegistered;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -38,6 +39,7 @@ final readonly class RegisterResourceServer
         private Clock $clock,
         private DomainEvents $events,
         private MfaPolicies $policies,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -66,8 +68,10 @@ final readonly class RegisterResourceServer
             allowOpenlyRegisteredClients: $new->allowOpenlyRegisteredClients,
             userAccess: $userAccess,
         );
-        $this->resourceServers->save($resourceServer);
-        $this->events->dispatch(new ResourceServerRegistered($resourceServer));
+        $this->transactions->transactional(function () use ($resourceServer): void {
+            $this->resourceServers->save($resourceServer);
+            $this->events->dispatch(new ResourceServerRegistered($resourceServer));
+        });
 
         return $resourceServer;
     }
