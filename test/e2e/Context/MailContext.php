@@ -113,6 +113,7 @@ final class MailContext implements Context
             return null;
         }
 
+        Check::matches('/^[A-Za-z0-9_-]{1,64}$/D', $id, "a Mailpit message's id");
         $read = $this->mailbox->request(RequestMethodInterface::METHOD_GET, $stack->mailUrl('/api/v1/message/' . $id));
         Check::same(200, $read->getStatusCode(), 'Mailpit: ' . (string) $read->getBody());
         /** @var array{From: array{Address: string}, Subject: string, Text: string} $body */

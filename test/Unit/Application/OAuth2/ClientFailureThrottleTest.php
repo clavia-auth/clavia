@@ -16,6 +16,7 @@ use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -78,6 +79,7 @@ final class ClientFailureThrottleTest extends TestCase
         $this->throttle->refuseIfLimited(self::ATTACKER, $spa);
     }
 
+    #[DoesNotPerformAssertions]
     public function testTheWindowPasses(): void
     {
         for ($i = 0; $i < 3; ++$i) {
@@ -86,7 +88,6 @@ final class ClientFailureThrottleTest extends TestCase
 
         $this->clock->advance(301);
 
-        $this->expectNotToPerformAssertions();
         $this->throttle->refuseIfLimited(self::ATTACKER);
     }
 }

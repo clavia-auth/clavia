@@ -113,7 +113,7 @@ final class RemovePasswordTest extends AcceptanceTestCase
             ['pwd', 'hwk', 'mfa'],
             array_map(
                 static fn ($m): string => $m->value,
-                $this->session($this->cookie(self::SESSION_COOKIE))?->methods ?? [],
+                $this->session($this->cookie(self::SESSION_COOKIE))->methods ?? [],
             ),
         );
         $page = $this->get('/auth/passkeys');

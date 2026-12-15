@@ -153,7 +153,11 @@ final readonly class PageRenderer
         }
         $names = [];
         foreach ($offered as $language) {
+            // ICU names every tag it knows; one it cannot is shown as it is written.
             $name = Locale::getDisplayName($language->tag, $language->tag);
+            if ($name === false || $name === '') {
+                $name = $language->tag;
+            }
             $names[$language->tag] = mb_strtoupper(mb_substr($name, 0, 1)) . mb_substr($name, 1);
         }
 

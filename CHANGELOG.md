@@ -8,6 +8,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **`composer.json` names the PHP extensions Clavia uses**: `dom`, `filter`, `intl` and `zlib` (and, for the tests,
+  `libxml`, `sodium` and `tokenizer`). The published image has them all; an image built otherwise now fails at
+  `composer install` rather than at the first sign-in page or SAML response. Dependencies updated: Psalm 7.36,
+  PHPUnit 13.5, deptrac 4.7.3, webauthn-lib 5.3.19, and the optional `aws/aws-sdk-php` and `google/auth`.
+
 - **`PATCH /api/v1/clients/{client_id}` and `PATCH /api/v1/connections/{name}` can answer `409`** (#468). A new
   back-channel logout URI, `jwks_uri` or OIDC issuer is now checked over the network before anything is locked, and the
   change is saved only if the client or connection has not changed meanwhile; if it has, the answer is `409` and

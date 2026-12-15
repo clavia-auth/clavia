@@ -49,7 +49,7 @@ final class ShowConfigCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $showSecrets = (bool) $input->getOption('show-secrets');
+        $showSecrets = $input->getOption('show-secrets');
         $properties = new ReflectionClass($this->settings)->getProperties();
         $width = max(0, ...array_map(
             static fn (ReflectionProperty $property): int => strlen(Settings::variableName($property->getName())),

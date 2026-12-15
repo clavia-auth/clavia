@@ -211,7 +211,7 @@ final readonly class Authorize
             return new LoginRequired($handle);
         }
 
-        if (! $requirement->isMetBy($endUser->session?->methods ?? [])) {
+        if (! $requirement->isMetBy($endUser->session->methods ?? [])) {
             return $this->stepUp($request, $endUser, $client, $redirectUri, $state, $requirement, $prompt, $pushed);
         }
 
@@ -387,7 +387,7 @@ final readonly class Authorize
         }
 
         // A signed request comes back signed (RFC 9101): its client may be required to sign.
-        $signed = $this->pushedRequests->find($pushed)?->signed ?? false;
+        $signed = $this->pushedRequests->find($pushed)->signed ?? false;
         $_ = $this->pushedRequests->spend($pushed);
         $handle = $this->secrets->token();
         $this->pushedRequests->push(

@@ -129,7 +129,7 @@ final class PasskeySecondFactorTest extends AcceptanceTestCase
         $session = $this->session($this->cookie(self::SESSION_COOKIE));
         self::assertSame(
             ['pwd', 'swk', 'user', 'mfa'],
-            array_map(static fn ($m): string => $m->value, $session?->methods ?? []),
+            array_map(static fn ($m): string => $m->value, $session->methods ?? []),
         );
     }
 
@@ -257,7 +257,7 @@ final class PasskeySecondFactorTest extends AcceptanceTestCase
         );
         self::assertSame(['pwd', 'mfa'], array_map(
             static fn ($m): string => $m->value,
-            $this->session($this->cookie(self::SESSION_COOKIE))?->methods ?? [],
+            $this->session($this->cookie(self::SESSION_COOKIE))->methods ?? [],
         ));
     }
 

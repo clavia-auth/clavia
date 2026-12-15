@@ -18,6 +18,7 @@ use Clavia\Application\Port\SecretCipher;
 use ClaviaTest\Support\Contract\SecretCipherContract;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 
 final class AesGcmSecretCipherTest extends SecretCipherContract
 {
@@ -104,11 +105,10 @@ final class AesGcmSecretCipherTest extends SecretCipherContract
         }
     }
 
+    #[DoesNotPerformAssertions]
     public function testBuildingItWithoutAKeyIsNotAnError(): void
     {
         // A deployment on a remote signing backend with no TOTP runs without a key.
-        $this->expectNotToPerformAssertions();
-
         new AesGcmSecretCipher(null, new SeededRandomSource());
     }
 }

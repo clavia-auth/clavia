@@ -41,7 +41,7 @@ final class RevokeSigningKeyCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $kid = $input->getArgument('kid');
-        if (! is_string($kid) || $kid === '') {
+        if ($kid === '') {
             $output->writeln('<error>Name the key to revoke by its kid.</error>');
 
             return Command::FAILURE;

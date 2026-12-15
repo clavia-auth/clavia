@@ -82,16 +82,19 @@ final readonly class PurgeUnusedRegistrations
         $deleted = 0;
         foreach ($clientIds as $clientId) {
             // One client at a time: one that cannot be deleted leaves the others to their turn.
-            $deleted += $this->transactions->transactional(function () use ($clientId): int {
+            $gone = $this->transactions->transactional(function () use ($clientId): bool {
                 $client = $this->clients->find($clientId);
                 if ($client === null) {
-                    return 0;
+                    return false;
                 }
                 $this->clients->delete($client->id);
                 $this->events->dispatch(new ClientDeleted($client));
 
-                return 1;
+                return true;
             });
+            if ($gone) {
+                ++$deleted;
+            }
         }
 
         return $deleted;

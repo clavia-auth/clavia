@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Bootstrap;
 use Clavia\Bootstrap\LanguageCatalogues;
 use Clavia\Configuration\InvalidSettings;
 use Clavia\Configuration\Settings;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 /** A language without a catalogue refuses to start, rather than showing the default language everywhere. */
@@ -21,10 +22,9 @@ final class LanguageCataloguesTest extends TestCase
 {
     private const array MINIMAL = ['CLAVIA_ROOT_DOMAIN' => 'acme.test'];
 
+    #[DoesNotPerformAssertions]
     public function testTheShippedLanguagesHaveTheirCatalogues(): void
     {
-        $this->expectNotToPerformAssertions();
-
         LanguageCatalogues::check(Settings::fromEnvironment(self::MINIMAL));
     }
 

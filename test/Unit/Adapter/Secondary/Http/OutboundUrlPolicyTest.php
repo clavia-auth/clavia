@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Adapter\Secondary\Http;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\Http\OutboundUrlRefused;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,10 +25,9 @@ use PHPUnit\Framework\TestCase;
 final class OutboundUrlPolicyTest extends TestCase
 {
     #[DataProvider('publicUrls')]
+    #[DoesNotPerformAssertions]
     public function testAPublicHttpsUrlIsAllowed(string $url, string $resolvesTo): void
     {
-        $this->expectNotToPerformAssertions();
-
         $this->policy([$resolvesTo])->check($url, 'issuer');
     }
 

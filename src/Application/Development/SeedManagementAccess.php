@@ -146,7 +146,7 @@ final readonly class SeedManagementAccess
             [],
             [GrantType::ClientCredentials],
             [],
-            $existing?->createdAt ?? $this->clock->now(),
+            $existing->createdAt ?? $this->clock->now(),
         );
         $this->clients->save($client);
 

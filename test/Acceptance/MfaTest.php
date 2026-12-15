@@ -335,7 +335,7 @@ final class MfaTest extends AcceptanceTestCase
         $first = $this->answer(strtoupper($codes[0]));
         self::assertSame(StatusCodeInterface::STATUS_SEE_OTHER, $first->getStatusCode());
         $session = $this->session($this->cookie(self::SESSION_COOKIE));
-        self::assertSame(['pwd', 'mfa'], self::methods($session?->methods ?? []));
+        self::assertSame(['pwd', 'mfa'], self::methods($session->methods ?? []));
         $this->post('/auth/logout');
 
         $this->submitLogin();
@@ -656,7 +656,7 @@ final class MfaTest extends AcceptanceTestCase
         );
         for ($candidate = 0;; $candidate++) {
             $code = sprintf('%06d', $candidate);
-            if (! in_array($code, $valid, true)) {
+            if (! array_any($valid, static fn (string $valid): bool => hash_equals($valid, $code))) {
                 return $code;
             }
         }

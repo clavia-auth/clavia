@@ -365,6 +365,7 @@ final class PasswordlessTest extends AcceptanceTestCase
         );
         preg_match('~action="/auth/passwordless/start".*?name="state" value="([^"]*)"~s', $page, $carried);
         self::assertSame($state, $carried[1] ?? null);
+        self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/D', $state);
         self::assertStringContainsString('<a href="&#x2F;auth&#x2F;login&#x3F;state&#x3D;' . $state . '">', $page);
 
         $sent = $this->post('/auth/passwordless/start', [

@@ -45,7 +45,7 @@ use Clavia\Domain\Shared\SecretGenerator;
  */
 final readonly class OfferPasskey
 {
-    private const string NAMESPACE = 'passkey-offer:';
+    private const string COUNTER_PREFIX = 'passkey-offer:';
 
     /**
      * @param PasskeyRepository|null $passkeys     Null when passkeys are off: nothing is offered.
@@ -112,7 +112,7 @@ final readonly class OfferPasskey
 
     private static function subject(Session $session): string
     {
-        return self::NAMESPACE . $session->userId->value;
+        return self::COUNTER_PREFIX . $session->userId->value;
     }
 
     private static function usedAPasskey(Session $session): bool

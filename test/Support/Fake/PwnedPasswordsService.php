@@ -39,7 +39,7 @@ final class PwnedPasswordsService
             $lines = [];
             foreach ($breached as $password) {
                 $hash = PwnedPasswordsRange::hashOf($password);
-                if (str_starts_with($hash, $prefix)) {
+                if (hash_equals(substr($hash, 0, 5), $prefix)) {
                     $lines[] = substr($hash, 5) . ':' . 42;
                 }
             }

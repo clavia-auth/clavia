@@ -526,7 +526,7 @@ final class ExternalSignInTest extends TestCase
     private function existingUser(string $email, bool $verified = true, ?ConnectionName $pool = null): User
     {
         $user = User::register(
-            UserId::generate(new SeededRandomSource(crc32($email . ($pool?->value ?? '')))),
+            UserId::generate(new SeededRandomSource(crc32($email . ($pool->value ?? '')))),
             $email,
             '$hash$',
             $this->clock->now(),

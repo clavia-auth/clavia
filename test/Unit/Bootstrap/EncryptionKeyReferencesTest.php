@@ -16,6 +16,7 @@ use Clavia\Configuration\InvalidSettings;
 use Clavia\Configuration\Settings;
 use ClaviaTest\Support\TestEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 /** Each encryption key reference names one key version for good, in its provider's form, at boot (#396). */
@@ -26,10 +27,10 @@ final class EncryptionKeyReferencesTest extends TestCase
     private const string ARN3 = 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-123456789003';
     private const array AWS = ['CLAVIA_SIGNING_BACKEND' => 'aws-kms', 'CLAVIA_SIGNING_KEY_REF' => self::ARN];
 
+    #[DoesNotPerformAssertions]
     public function testKeyVersionsArePassed(): void
     {
         // Refused, any of these would throw.
-        $this->expectNotToPerformAssertions();
         EncryptionKeyReferences::check(self::settings(self::AWS + [
             'CLAVIA_ENCRYPTION_KEY_REF' => self::ARN2,
             'CLAVIA_ENCRYPTION_NEXT_KEY_REF' => self::ARN3,

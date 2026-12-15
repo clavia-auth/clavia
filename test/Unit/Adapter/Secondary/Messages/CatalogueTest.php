@@ -169,6 +169,7 @@ final class CatalogueTest extends TestCase
     private static function messages(string $language): array
     {
         $messages = [];
+        /** @var mixed $message Checked to be a string before it is kept. */
         foreach (self::file($language) as $key => $message) {
             if (! str_starts_with($key, '@')) {
                 self::assertIsString($message, $key);

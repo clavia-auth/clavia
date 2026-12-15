@@ -131,7 +131,6 @@ final readonly class AesGcmSecretCipher implements SecretCipher
                 strlen($material),
             ));
         }
-        assert($material !== '');
 
         return $material;
     }

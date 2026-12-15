@@ -174,7 +174,7 @@ final class DevelopmentCommandsTest extends TestCase
         $tester->execute([]);
         self::assertStringContainsString('Kept dashboard client clavia-dashboard', $tester->getDisplay(true));
         $kept = $this->clients->find(ClientId::fromString(SeedDashboardClient::CLIENT_ID));
-        self::assertCount(2, $kept?->connections ?? []);
+        self::assertCount(2, $kept->connections ?? []);
     }
 
     public function testThePublicDashboardClientOfAnEarlierSeedIsReplaced(): void
