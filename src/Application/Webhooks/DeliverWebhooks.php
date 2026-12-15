@@ -117,11 +117,14 @@ final readonly class DeliverWebhooks
     /** @param array{succeeded: int, failed: int, abandoned: int, disabled: int} $counts */
     private function deliverTo(WebhookEndpointId $id, \DateTimeImmutable $deadline, array &$counts): void
     {
-        $endpoint = $this->endpoints->find($id);
         foreach ($this->deliveries->due($id, $this->clock->now(), self::DELIVERIES_PER_ENDPOINT) as $delivery) {
             if ($this->clock->now() >= $deadline) {
                 return;
             }
+            // Read again for every attempt (#460): an operator who changes the URL or switches the endpoint off while
+            // this run sends is obeyed from the next delivery on, not at the next run. Never held locked across a
+            // send, which would make an operator's change wait for an HTTP call.
+            $endpoint = $this->endpoints->find($id);
             $event = $this->log->find($delivery->auditEventId);
             if ($endpoint === null || ! $endpoint->isEnabled || $event === null) {
                 $why = $event === null ? DeliveryFailure::EventPurged : DeliveryFailure::Disabled;
