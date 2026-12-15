@@ -182,6 +182,37 @@ final class ClientsTest extends TestCase
         $update($client->id, new ClientChanges(redirectUris: []));
     }
 
+    /** #468: the change is worked out from the client first read, and refused if it changed before the lock. */
+    public function testAClientChangedMeanwhileIsAConflictAndKeepsTheOtherChange(): void
+    {
+        $client = $this->register(new NewClient(
+            redirectUris: ['https://spa.test/callback'],
+            grantTypes: ['authorization_code'],
+            responseTypes: ['code'],
+        ))->client;
+        // The client renames itself through RFC 7592 while the operator's change is worked out.
+        $this->clients->beforeLock = function () use ($client): void {
+            $current = $this->clients->find($client->id);
+            self::assertNotNull($current);
+            $this->clients->save($current->reconfigure(
+                'Renamed by itself',
+                $current->redirectUris,
+                $current->grantTypes,
+                $current->responseTypes,
+                $current->authMethod,
+                null,
+            ));
+        };
+
+        try {
+            $this->update()($client->id, new ClientChanges(requirePkce: true));
+            self::fail('A change worked out from an older copy was saved.');
+        } catch (Conflict) {
+        }
+
+        self::assertSame('Renamed by itself', $this->clients->find($client->id)?->name, 'The other change was lost.');
+    }
+
     public function testRotatingReplacesTheSecret(): void
     {
         $registered = $this->register(new NewClient(type: 'confidential', grantTypes: ['client_credentials']));

@@ -928,6 +928,10 @@ paths:
 
         `jwks` replaces the client's public keys (`ClientJwks`), and `null` removes them; each key refused
         is pointed at (`/jwks/keys/2`), or `/jwks` for the set.
+
+        A new back-channel logout URI or `jwks_uri` is checked over the network before the change is saved;
+        a client changed meanwhile (by another operator, or by itself through RFC 7592) is `409`, and the
+        change is not made: read the client again and send it again.
       security:
         - managementToken: [update:clients]
       requestBody:
@@ -961,6 +965,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
@@ -1558,7 +1564,9 @@ paths:
         Switching one off takes effect at the next sign-in: sessions established through it
         stand until they end. A social connection the deployment has no credentials for can
         be switched on — the intent is recorded — but stays unusable until it is configured.
-        Changed OIDC settings are discovered again; a new secret replaces the old one.
+        Changed OIDC settings are discovered again; a new secret replaces the old one. The discovery is
+        read before the change is saved: a connection changed meanwhile is `409`, and the change is not
+        made: read the connection again and send it again.
       security:
         - managementToken: [update:connections]
       requestBody:
@@ -1588,6 +1596,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
@@ -3796,7 +3806,9 @@ components:
             NotFound:
               $ref: '#/components/examples/NotFound'
     Conflict:
-      description: The request contradicts what exists — a taken address or identifier, a protected resource.
+      description: |
+        The request contradicts what exists — a taken address or identifier, a protected resource — or what
+        it was worked out from changed while it was made: read the resource again and send it again.
       content:
         application/problem+json:
           schema:

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Management\Clients;
 
 use Clavia\Application\Management\MfaPolicies;
+use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Management\PolicyCannotBeMet;
 use Clavia\Application\Port\DomainEvents;
@@ -51,11 +52,18 @@ final readonly class UpdateClient
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
-        // Changed on the client as it is now, its row locked (#464): another change saved meanwhile (an operator's,
-        // or the client's own through RFC 7592) is kept, never written over from an older copy.
-        return $this->transactions->transactional(function () use ($id, $changes): Client {
-            $client = $this->clients->lockForChange($id) ?? throw NotFound::of('client');
-            $updated = $this->changed($client, $changes);
+        // Worked out from the client as first read, a new back-channel URI or jwks_uri checked over the network
+        // without any row locked (#468); then saved only if the client, its row locked, is still that one (#464):
+        // a change saved meanwhile (an operator's, or the client's own through RFC 7592) is a conflict, never
+        // written over.
+        $read = $this->clients->find($id) ?? throw NotFound::of('client');
+        $updated = $this->changed($read, $changes);
+
+        return $this->transactions->transactional(function () use ($id, $read, $updated, $changes): Client {
+            $current = $this->clients->lockForChange($id) ?? throw NotFound::of('client');
+            if ($current != $read) {
+                throw new Conflict('The client changed while this change was made: read it again and send it again.');
+            }
             $this->clients->save($updated);
             $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
 
