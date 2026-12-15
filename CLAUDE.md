@@ -86,6 +86,7 @@ The console is `bin/clavia`:
 | `clients:create-m2m [--third-party]`, `clients:grant [--for-people]` | Machine clients and their grants on an API; with `--for-people`, an application's user grant |
 | `apis:user-access <identifier> all\|granted` | Which applications may act for people on an API, system ones included |
 | `clients:registration-token` | An initial access token for client registration, printed once |
+| `tenants:create <slug> <name> [--administrator=<email>]`, `tenants:list`, `tenants:delete <slug> --confirm` | Tenants, from the system tenant alone (exit 64 with `--tenant`); the bootstrap client's secret printed once |
 | `jobs:run` | Run the queued bulk jobs on the users (imports, exports), then exit; run every minute |
 | `webhooks:deliver` | Send the webhook deliveries due, then exit; run every minute |
 | `fga:sync`, `fga:resync <api>` | Send the identity changes OpenFGA has not taken (run every minute); bring an API's store back into step with Clavia's roles |
@@ -128,7 +129,7 @@ migrations/                 NNNN_name.sql, forward only
 docs/openapi/               management-api.yaml, the Management API's contract; authorization-api.yaml, the Authorization API's
 test/e2e/                   the end-to-end stack: compose, up.sh, verify.sh (docs/design/end-to-end-scenarios.md)
 docs/site/                  the published API references: Scalar over both documents, and the guides (docs.yml)
-docs/guides/                the guides, for callers: tokens, scopes, errors, paging, DPoP, registration, fine-grained authorization
+docs/guides/                the guides, for callers: tokens, scopes, errors, paging, DPoP, registration, fine-grained authorization, tenants
 docs/SECURITY-REVIEW.md     review of every adapter against the invariants
 docs/RELEASING.md           how a release is made: changelog, version, tag, the Release workflow
 docs/PRODUCTION.md          how a release is run: hosts, TLS, secrets, keys, first start, backups, upgrades
@@ -347,6 +348,20 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   names the rebuilt key (`(tenant_id, id)`), an insert takes the column's default. Worker claims, purges and
   limits (twenty webhooks, the open-registration ceiling) are each tenant's. `TenantIsolationContract` holds
   the adapters and their doubles to it (`TenantPartitioned` keeps a double's arrays apart per tenant).
+- **The lifecycle** (#488, docs/guides/tenants.md): `CreateTenant`, `ReadTenants`, `RenameTenant`, `DeleteTenant`, from
+  the system tenant's scope alone (`SystemTenantRequired` elsewhere). The Management API's `/api/v1/tenants`
+  (`create|read|update|delete:tenants`, `ManagementPermission::isTheSystemTenants()`) exists on the system tenant's
+  management host alone: `ManagementApiMiddleware` answers `404` before credentials on any other (`TenantHosts::$system`),
+  and `RegisterManagementApi` defines those scopes on the system tenant's API only, so no other tenant's token can carry
+  them. Creating is one transaction: the row and `TenantCreated` in the system tenant's trail, then `TenantSetUp` in
+  the new tenant's scope (the built-in connections, its Management API and, with `CLAVIA_FGA_URL`, its Authorization
+  API, its signing, encryption and SAML keys, a bootstrap machine client granted every permission of its Management
+  API, and an optional administrator with no password and an `Administrator` role), recorded in the new tenant's trail
+  as the system's acts (`AuditContext::asTheSystem()`); after the commit the administrator is invited from the new
+  tenant (`SendPasswordLink`, `invitation` `sent` or `failed`). A slug refused is `422` at `/slug`, a taken one `409`.
+  Deleting reads the tenant's stores in its scope, deletes its row (every row of it follows by cascade) and
+  `TenantDeleted` in one transaction, then the stores, best effort; the system tenant is `409`. `seed-dev` makes `acme`
+  (`SeedDevelopmentTenant`). Unit tests wire them over the doubles with `test/Support/TenantLifecycle`.
 - **Redis and OpenFGA** (#487): Redis keys of tenant state lead with the tenant id, and the counters per
   client address are the instance's by name (see [Redis](#redis)); an API's OpenFGA store is named
   `clavia-<tenant id>-<rs id>` when it is made.
@@ -414,7 +429,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Webhook` | `WebhookEndpoint`, `WebhookEndpointId`, `WebhookSecret`, `EventFilter`, `WebhookEndpointRepository` | An endpoint is https, at most twenty, listening to known audit event types or `*`; its secret (`whsec_`, 32 random bytes) is the server's, shown once, sealed (`webhook:<id>:secret`), never hashed; after a rotation the previous one signs beside it for a day |
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
-| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
+| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
 `Management`, `Connection`, `Audit`…). `Application\Port` holds the technical ports: signing
@@ -1278,7 +1293,7 @@ pinned) to GitHub Pages for each release, `/vX.Y.Z/` and the root following the 
 (`docs/RELEASING.md` §6).
 
 **The guides** (`docs/guides/*.md`, #98) come before the reference: getting a token, scopes and
-roles, errors and stepping up, paging and search, DPoP, registering clients, and fine-grained
+roles, errors and stepping up, paging and search, DPoP, registering clients, tenants, and fine-grained
 authorization (for an API's developer: its token, decisions, search, relationships). They are written for
 someone calling the API, and checked against a running server; `README.md` orders them, and the
 introduction (`info.description`) links each one. They are published with the reference, from the

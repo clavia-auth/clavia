@@ -56,6 +56,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
+- **Creating, renaming and deleting tenants** (#488, docs/guides/tenants.md): `POST|GET /api/v1/tenants`,
+  `GET|PATCH|DELETE /api/v1/tenants/{id}` (`create|read|update|delete:tenants`, on the system tenant's management host
+  alone, `404` on any other) and `bin/clavia tenants:create|list|delete`. A new tenant starts with the built-in
+  connections, its Management API (and its Authorization API where `CLAVIA_FGA_URL` is set), its signing, encryption
+  and SAML keys, and a bootstrap machine client whose secret is shown once; an administrator named at creation is
+  made without a password and invited by mail from the tenant's own sign-in host. Deleting one (`?confirm=delete`,
+  `--confirm`) deletes every row of it in one transaction, then its OpenFGA stores; the system tenant is never
+  deleted. Recorded as `tenant.created`, `tenant.updated` and `tenant.deleted`, which webhooks can stream.
+  `seed-dev` makes a second tenant, `acme`. The new scopes are registered on the system tenant's Management API the
+  next time `management-api:register` runs (or `seed-dev`); grant them to whoever manages tenants.
 - **Each tenant its own Redis state** (#487): a session, a sign-in handle, a device code or a counter per account is
   found in its tenant alone; the counters per client address stay one per address across every tenant. A new API's
   OpenFGA store is named `clavia-<tenant id>-<api id>`.

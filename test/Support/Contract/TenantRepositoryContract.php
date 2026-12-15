@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Contract;
 
 use Clavia\Domain\Shared\AlreadyExists;
+use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -65,5 +67,60 @@ trait TenantRepositoryContract
         $this->tenants()->add(
             Tenant::create($slug, TenantName::fromString('Acme bis'), $clock, new SeededRandomSource(2)),
         );
+    }
+
+    #[Test]
+    public function tenantsAreListedNewestFirstTheSystemTenantIncludedAndSearched(): void
+    {
+        $older = Tenant::create(
+            TenantSlug::fromString('acme-reports'),
+            TenantName::fromString('Acme Reports'),
+            new FrozenClock('2030-01-15T10:00:00Z'),
+            new SeededRandomSource(1),
+        );
+        $newer = Tenant::create(
+            TenantSlug::fromString('globex'),
+            TenantName::fromString('Globex'),
+            new FrozenClock('2030-02-15T10:00:00Z'),
+            new SeededRandomSource(2),
+        );
+        $this->tenants()->add($older);
+        $this->tenants()->add($newer);
+
+        $all = $this->tenants()->page(PageRequest::of(1, 10));
+        self::assertSame(3, $all->total);
+        self::assertSame(['globex', 'acme-reports', null], array_map(
+            static fn (Tenant $tenant): ?string => $tenant->slug?->value,
+            $all->items,
+        ));
+        self::assertTrue($all->items[2]->isSystem());
+
+        $searched = $this->tenants()->page(PageRequest::of(1, 10, 'REPORTS'));
+        $slugs = array_map(static fn (Tenant $t): ?string => $t->slug?->value, $searched->items);
+        self::assertSame(['acme-reports'], $slugs);
+        $among = $this->tenants()->page(PageRequest::of(1, 10), [$newer->id, TenantId::system()]);
+        self::assertSame(2, $among->total);
+    }
+
+    #[Test]
+    public function aTenantIsRenamedFoundByIdAndDeletedButNeverTheSystemOne(): void
+    {
+        $tenant = Tenant::create(
+            TenantSlug::fromString('acme'),
+            TenantName::fromString('Acme'),
+            new FrozenClock(),
+            new SeededRandomSource(7),
+        );
+        $this->tenants()->add($tenant);
+
+        $this->tenants()->save($tenant->renamed(TenantName::fromString('Acme Reports')));
+        self::assertSame('Acme Reports', $this->tenants()->find($tenant->id)?->name->value);
+        self::assertSame('acme', $this->tenants()->find($tenant->id)?->slug?->value, 'The slug never changes.');
+
+        $this->tenants()->delete($tenant->id);
+        $this->tenants()->delete(TenantId::system());
+        self::assertNull($this->tenants()->find($tenant->id));
+        self::assertNull($this->tenants()->bySlug(TenantSlug::fromString('acme')));
+        self::assertTrue($this->tenants()->find(TenantId::system())?->isSystem() ?? false);
     }
 }

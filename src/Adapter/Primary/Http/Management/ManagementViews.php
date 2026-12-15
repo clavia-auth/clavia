@@ -33,6 +33,7 @@ use Clavia\Application\Oidc\Keys\ListedEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListedSigningKey;
 use Clavia\Application\Oidc\Keys\RevocationPreview;
 use Clavia\Application\Oidc\Keys\Rotation;
+use Clavia\Application\Tenancy\DescribedTenant;
 use Clavia\Domain\Audit\AuditEvent;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Passkey\Passkey;
@@ -805,6 +806,26 @@ final class ManagementViews
             'step' => $rotation->step->value,
             'promotes_at' => $rotation->promotesAt === null ? null : self::instant($rotation->promotesAt),
             'keys' => array_map(self::samlKey(...), $rotation->keys->keys),
+        ];
+    }
+
+    /**
+     * A tenant, with the hosts and the issuer it is served at (docs/design/multi-tenancy.md §6.1).
+     *
+     * @return array<string, mixed>
+     */
+    public static function tenant(DescribedTenant $described): array
+    {
+        $tenant = $described->tenant;
+
+        return [
+            'id' => $tenant->id->value,
+            'slug' => $tenant->slug?->value,
+            'name' => $tenant->name->value,
+            'system' => $tenant->isSystem(),
+            'issuer' => $described->hosts->issuer,
+            'hosts' => ['auth' => $described->hosts->authHost, 'management' => $described->hosts->managementHost],
+            'created_at' => self::instant($tenant->createdAt),
         ];
     }
 

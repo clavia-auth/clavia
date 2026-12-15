@@ -22,6 +22,9 @@ use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
+use Clavia\Application\Port\OutgoingMail;
+use Clavia\Application\Tenancy\TenantSetUp;
+use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Connection\ConnectionName;
@@ -30,6 +33,7 @@ use Clavia\Domain\OAuth2\CodeVerifier;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\FixedHosts;
@@ -46,6 +50,8 @@ use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\HeldScope;
+use ClaviaTest\Support\TenantLifecycle;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -56,14 +62,24 @@ final class DevelopmentCommandsTest extends TestCase
     private InMemoryClientRepository $clients;
     private FakePasswordHasher $hasher;
     private InMemorySigningKeys $signingKeys;
+    private TenantLifecycle $tenants;
+    private HeldScope $held;
 
     #[\Override]
     protected function setUp(): void
     {
+        $this->tenants = new TenantLifecycle();
+        $this->held = HeldScope::enter($this->tenants->scope, TenantIdentity::system());
         $this->signingKeys = new InMemorySigningKeys(new FrozenClock());
         $this->users = new InMemoryUserRepository();
         $this->clients = new InMemoryClientRepository();
         $this->hasher = new FakePasswordHasher();
+    }
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        $this->held->release();
     }
 
     // ── seed-dev ────────────────────────────────────────────────────────────────
@@ -82,6 +98,20 @@ final class DevelopmentCommandsTest extends TestCase
         self::assertNotNull($dashboard);
         self::assertTrue($client->hasRedirectUri('http://localhost:3000/callback'));
         self::assertNotNull($this->users->findByEmail(ConnectionName::defaultPool(), 'dev@clavia.test'));
+        $acme = $this->tenants->read->bySlug('acme');
+        self::assertNotNull($acme);
+        $bootstrap = $this->tenants->scope->within(
+            $acme->tenant->identity(),
+            fn (): ?Client => $this->tenants->clients->findByName(TenantSetUp::BOOTSTRAP_CLIENT_NAME),
+        );
+        self::assertNotNull($bootstrap);
+        $display = $tester->getDisplay(true);
+        self::assertSame(1, preg_match('/, secret (\S+) \(shown this once\)/', $display, $secret));
+        self::assertSame(
+            ['dev@clavia.test'],
+            array_map(static fn (OutgoingMail $mail): string => $mail->to, $this->tenants->mailer->sent),
+            "Invited as acme's administrator.",
+        );
         self::assertSame(
             "Created user dev@clavia.test\n"
             . "Created public client {$client->id->value}\n"
@@ -91,6 +121,9 @@ final class DevelopmentCommandsTest extends TestCase
             . "Created machine client {$machine->id->value}, granted every management scope\n"
             . "Gave dev@clavia.test the 'Administrator' role\n"
             . "Created dashboard client clavia-dashboard\n"
+            . "Created tenant acme at https://auth.acme.clavia.test; bootstrap client {$bootstrap->id->value}, "
+            . "secret {$secret[1]} (shown this once)\n"
+            . "dev@clavia.test is invited as its administrator: `clavia mail:outbox` has the link\n"
             . "\n"
             . "The dashboard's .env.local (clavia-dashboard) for this deployment:\n"
             . "\n"
@@ -108,7 +141,7 @@ final class DevelopmentCommandsTest extends TestCase
             . "    -u '{$machine->id->value}:dev-m2m-secret-for-local-development-only' \\\n"
             . "    -d grant_type=client_credentials \\\n"
             . "    -d audience=https://management.clavia.test/api/v1/\n",
-            $tester->getDisplay(true),
+            $display,
         );
     }
 
@@ -310,6 +343,7 @@ final class DevelopmentCommandsTest extends TestCase
             ),
             $this->seedManagementAccess($random, $isDevelopment),
             new SeedDashboardClient($this->clients, $this->hasher, new FrozenClock(), $isDevelopment),
+            $this->tenants->seedTenant($isDevelopment),
             'clavia.test',
             FixedHosts::system(),
         ));

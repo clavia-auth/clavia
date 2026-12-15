@@ -19,6 +19,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 
 /**
@@ -105,5 +106,10 @@ final readonly class AuditTarget
     public static function webhook(WebhookEndpointId $id): self
     {
         return self::of(TargetType::Webhook, $id->value);
+    }
+
+    public static function tenant(TenantId $id): self
+    {
+        return self::of(TargetType::Tenant, $id->value);
     }
 }

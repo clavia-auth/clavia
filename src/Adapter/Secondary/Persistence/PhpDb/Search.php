@@ -24,7 +24,7 @@ use Clavia\Domain\Shared\PageRequest;
  */
 final readonly class Search
 {
-    /** `WHERE` and every condition joined by `AND`: the tenant's rows at least. */
+    /** `WHERE` and every condition joined by `AND`: the tenant's rows at least, but for the instance's tables. */
     public string $where;
 
     /**
@@ -57,6 +57,28 @@ final readonly class Search
 
         return new self(
             [$tenant, '(' . implode(' OR ', $alternatives) . ')'],
+            ['search' => '%' . addcslashes($request->search, '\\%_') . '%'],
+        );
+    }
+
+    /**
+     * A search of a table that is the instance's, not a tenant's: the tenants themselves. The one list that
+     * does not lead with the tenant in scope, named so.
+     *
+     * @param non-empty-list<string> $columns Column names written by the repository, never by a caller.
+     */
+    public static function acrossTheInstance(PageRequest $request, array $columns): self
+    {
+        if ($request->search === '') {
+            return new self([], []);
+        }
+        $alternatives = array_map(
+            static fn (string $column): string => $column . " ILIKE :search ESCAPE '\\'",
+            $columns,
+        );
+
+        return new self(
+            ['(' . implode(' OR ', $alternatives) . ')'],
             ['search' => '%' . addcslashes($request->search, '\\%_') . '%'],
         );
     }

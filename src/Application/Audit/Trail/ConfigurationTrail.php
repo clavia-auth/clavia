@@ -46,6 +46,9 @@ use Clavia\Domain\Authorization\Event\AuthorizationModelWritten;
 use Clavia\Domain\ResourceServer\Event\ResourceServerChanged;
 use Clavia\Domain\ResourceServer\Event\ResourceServerDeleted;
 use Clavia\Domain\ResourceServer\Event\ResourceServerRegistered;
+use Clavia\Domain\Tenancy\Event\TenantCreated;
+use Clavia\Domain\Tenancy\Event\TenantDeleted;
+use Clavia\Domain\Tenancy\Event\TenantRenamed;
 use Clavia\Domain\Webhook\Event\WebhookChanged;
 use Clavia\Domain\Webhook\Event\WebhookCreated;
 use Clavia\Domain\Webhook\Event\WebhookDeleted;
@@ -111,6 +114,9 @@ final readonly class ConfigurationTrail implements EventSubscriber
             WebhookTested::class => $this->webhookTested(...),
             WebhookDisabled::class => $this->webhookDisabled(...),
             WebhookEnabled::class => $this->webhookEnabled(...),
+            TenantCreated::class => $this->tenantCreated(...),
+            TenantRenamed::class => $this->tenantRenamed(...),
+            TenantDeleted::class => $this->tenantDeleted(...),
         ];
     }
 
@@ -417,5 +423,28 @@ final readonly class ConfigurationTrail implements EventSubscriber
     private function webhookEnabled(WebhookEnabled $event): void
     {
         $this->audit->record(AuditEventType::WebhookEnabled, AuditTarget::webhook($event->id));
+    }
+
+    /** In the system tenant's trail, whose scope makes, renames and deletes tenants. */
+    private function tenantCreated(TenantCreated $event): void
+    {
+        $this->audit->record(AuditEventType::TenantCreated, AuditTarget::tenant($event->tenant->id), [
+            'slug' => (string) $event->tenant->slug?->value,
+            'name' => $event->tenant->name->value,
+        ]);
+    }
+
+    private function tenantRenamed(TenantRenamed $event): void
+    {
+        $this->audit->record(AuditEventType::TenantUpdated, AuditTarget::tenant($event->tenant->id), [
+            'fields' => ['name'],
+        ]);
+    }
+
+    private function tenantDeleted(TenantDeleted $event): void
+    {
+        $this->audit->record(AuditEventType::TenantDeleted, AuditTarget::tenant($event->tenant->id), [
+            'slug' => (string) $event->tenant->slug?->value,
+        ]);
     }
 }

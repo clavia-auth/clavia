@@ -54,6 +54,28 @@ final class AuditContext
         return $this->userAgent;
     }
 
+    /**
+     * Run the work as the system, whoever the request's caller is: what the system tenant's operator does in
+     * a tenant being made is recorded in that tenant's trail as the system's acts, since the operator is
+     * nobody there (docs/design/multi-tenancy.md §5.3).
+     *
+     * @template T
+     *
+     * @param callable(): T $work
+     *
+     * @return T
+     */
+    public function asTheSystem(callable $work): mixed
+    {
+        $actor = $this->actor;
+        $this->actor = null;
+        try {
+            return $work();
+        } finally {
+            $this->actor = $actor;
+        }
+    }
+
     /** The actor named for this request; null when none was. */
     public function actor(): ?Actor
     {
