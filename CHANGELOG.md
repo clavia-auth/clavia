@@ -18,6 +18,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
   while `webhooks:deliver` switched the endpoint off for failing switched it back on and cleared why. Both now hold
   the endpoint's row until they commit, and the worker waits for them.
 
+- **Signing in writes to an account as it is then, not as it was read.** Three sign-in paths wrote the whole account
+  back from the copy they read at the start:
+  - a password sign-in that hashes an old-cost password again;
+  - an emailed code marking an address verified;
+  - a social or OIDC sign-in linking an account by its verified address.
+
+  A deactivation, a password reset or a change of address saved meanwhile could be written over. Each now locks the
+  account's row and checks it again before saving. A password sign-in that loses that race is refused like a wrong
+  password.
+
 ## [0.15.0] - 2026-12-15
 
 **Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,

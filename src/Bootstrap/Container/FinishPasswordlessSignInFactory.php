@@ -15,6 +15,7 @@ use Clavia\Application\Authentication\Passwordless\FinishPasswordlessSignIn;
 use Clavia\Application\Authentication\SignIn\CompleteFirstFactor;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
@@ -40,6 +41,9 @@ final class FinishPasswordlessSignInFactory
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
 
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
+
         return new FinishPasswordlessSignIn(
             $access,
             $clients,
@@ -48,6 +52,7 @@ final class FinishPasswordlessSignInFactory
             $completeFirstFactor,
             $random,
             $clock,
+            $transactions,
         );
     }
 }

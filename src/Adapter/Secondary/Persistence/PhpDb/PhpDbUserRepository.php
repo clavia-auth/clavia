@@ -20,6 +20,7 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
+use LogicException;
 use Throwable;
 
 /**
@@ -40,6 +41,22 @@ final readonly class PhpDbUserRepository implements UserRepository
     {
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM users WHERE id = :id',
+            ['id' => $id->value],
+        );
+
+        return $row === null ? null : $this->hydrate($row);
+    }
+
+    #[\Override]
+    public function lockForChange(UserId $id): ?User
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved
+        // over whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('An account can only be locked inside a transaction.');
+        }
+        $row = $this->database->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE id = :id FOR UPDATE',
             ['id' => $id->value],
         );
 

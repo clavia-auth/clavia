@@ -23,6 +23,7 @@ use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\PageRequest;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -33,6 +34,34 @@ trait UserRepositoryContract
     abstract protected function users(): UserRepository;
 
     abstract protected function connections(): ConnectionRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function anAccountIsLockedForAChangeInsideATransaction(): void
+    {
+        $user = $this->aUser('lock@example.com');
+        $this->users()->save($user);
+
+        $locked = $this->transactional(fn (): ?User => $this->users()->lockForChange($user->id));
+
+        self::assertNotNull($locked);
+        self::assertSame('lock@example.com', $locked->email);
+        self::assertNull($this->transactional(
+            fn (): ?User => $this->users()->lockForChange(UserId::generate(new SeededRandomSource(991))),
+        ));
+    }
+
+    #[Test]
+    public function lockingAnAccountOutsideATransactionIsRefused(): void
+    {
+        $user = $this->aUser('unlocked@example.com');
+        $this->users()->save($user);
+
+        $this->expectException(LogicException::class);
+
+        $this->users()->lockForChange($user->id);
+    }
 
     #[Test]
     public function aSavedUserIsFoundByIdAndByEmail(): void

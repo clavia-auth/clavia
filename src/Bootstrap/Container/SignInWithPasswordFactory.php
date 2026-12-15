@@ -19,6 +19,7 @@ use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
@@ -49,6 +50,9 @@ final class SignInWithPasswordFactory
         /** @var SendAccountLink $verificationLinks */
         $verificationLinks = $container->get(SendAccountLink::class);
 
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
+
         return new SignInWithPassword(
             $users,
             $hasher,
@@ -60,6 +64,7 @@ final class SignInWithPasswordFactory
             $events,
             $verificationLinks,
             $clock,
+            $transactions,
         );
     }
 }
