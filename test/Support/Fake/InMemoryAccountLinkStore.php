@@ -20,6 +20,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryAccountLinkStore implements AccountLinkStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{link: AccountLink, expiresAt: int}> */
     private array $entries = [];
 
@@ -30,6 +35,7 @@ final class InMemoryAccountLinkStore implements AccountLinkStore
     #[\Override]
     public function open(#[\SensitiveParameter] string $token, AccountLink $link, int $lifetimeSeconds): void
     {
+        $this->partition();
         $this->entries[$token] = [
             'link' => $link,
             'expiresAt' => $this->clock->now()->getTimestamp() + $lifetimeSeconds,
@@ -39,6 +45,7 @@ final class InMemoryAccountLinkStore implements AccountLinkStore
     #[\Override]
     public function find(#[\SensitiveParameter] string $token): ?AccountLink
     {
+        $this->partition();
         $entry = $this->entries[$token] ?? null;
         if ($entry === null) {
             return null;
@@ -55,6 +62,7 @@ final class InMemoryAccountLinkStore implements AccountLinkStore
     #[\Override]
     public function claim(#[\SensitiveParameter] string $token): ?AccountLink
     {
+        $this->partition();
         $link = $this->find($token);
         unset($this->entries[$token]);
 
@@ -69,6 +77,7 @@ final class InMemoryAccountLinkStore implements AccountLinkStore
      */
     public function tokens(): array
     {
+        $this->partition();
         return array_map('strval', array_keys($this->entries));
     }
 }

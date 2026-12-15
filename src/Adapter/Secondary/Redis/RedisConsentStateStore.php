@@ -30,7 +30,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
 {
     private const string PREFIX = 'consent-state';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -38,7 +38,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
     public function park(#[\SensitiveParameter] string $handle, PendingConsent $pending): void
     {
         $this->redis->client()->setex(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             PendingConsent::LIFETIME_SECONDS,
             json_encode(
                 [
@@ -64,7 +64,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
         }
 
         /** @var mixed $raw */
-        $raw = $this->redis->client()->get(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->get($this->keys->forSecret(self::PREFIX, $handle));
 
         return self::decode($raw);
     }
@@ -77,7 +77,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
         }
 
         /** @var mixed $raw */
-        $raw = $this->redis->client()->getDel(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->getDel($this->keys->forSecret(self::PREFIX, $handle));
 
         return self::decode($raw);
     }

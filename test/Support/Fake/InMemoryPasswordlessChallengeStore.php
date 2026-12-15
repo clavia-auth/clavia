@@ -20,6 +20,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryPasswordlessChallengeStore implements PasswordlessChallengeStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{challenge: PasswordlessChallenge, expiresAt: int}> */
     private array $entries = [];
 
@@ -33,6 +38,7 @@ final class InMemoryPasswordlessChallengeStore implements PasswordlessChallengeS
         PasswordlessChallenge $challenge,
         int $lifetimeSeconds,
     ): void {
+        $this->partition();
         $this->entries[$handle] = [
             'challenge' => $challenge,
             'expiresAt' => $this->clock->now()->getTimestamp() + $lifetimeSeconds,
@@ -42,6 +48,7 @@ final class InMemoryPasswordlessChallengeStore implements PasswordlessChallengeS
     #[\Override]
     public function find(#[\SensitiveParameter] string $handle): ?PasswordlessChallenge
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
         if ($entry === null) {
             return null;
@@ -58,6 +65,7 @@ final class InMemoryPasswordlessChallengeStore implements PasswordlessChallengeS
     #[\Override]
     public function recordFailure(#[\SensitiveParameter] string $handle, int $maxAttempts): bool
     {
+        $this->partition();
         $challenge = $this->find($handle);
         if ($challenge === null) {
             return false;
@@ -84,6 +92,7 @@ final class InMemoryPasswordlessChallengeStore implements PasswordlessChallengeS
     #[\Override]
     public function claim(#[\SensitiveParameter] string $handle): ?PasswordlessChallenge
     {
+        $this->partition();
         $challenge = $this->find($handle);
         unset($this->entries[$handle]);
 

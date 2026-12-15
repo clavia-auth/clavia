@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisSamlResponseStore;
 use Clavia\Application\Port\Saml\SamlResponseStore;
@@ -22,7 +23,9 @@ final class SamlResponseStoreFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
 
-        return new RedisSamlResponseStore($redis);
+        return new RedisSamlResponseStore($redis, $keys);
     }
 }

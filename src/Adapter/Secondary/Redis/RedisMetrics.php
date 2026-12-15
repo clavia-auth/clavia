@@ -168,7 +168,7 @@ final class RedisMetrics implements Metrics
 
     private static function key(Metric $metric): string
     {
-        return Keys::forIdentifier(self::PREFIX, $metric->name());
+        return Keys::instanceWideIdentifier(self::PREFIX, $metric->name());
     }
 
     /** @param array<non-empty-string, string> $labels */

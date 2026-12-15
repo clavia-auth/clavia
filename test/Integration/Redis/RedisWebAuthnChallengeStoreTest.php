@@ -20,6 +20,7 @@ use ClaviaTest\Support\Contract\WebAuthnChallengeStoreContract;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 use DateTimeImmutable;
 
 final class RedisWebAuthnChallengeStoreTest extends IntegrationTestCase
@@ -29,14 +30,17 @@ final class RedisWebAuthnChallengeStoreTest extends IntegrationTestCase
     #[\Override]
     protected function ceremonies(): WebAuthnChallengeStore
     {
-        return new RedisWebAuthnChallengeStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisWebAuthnChallengeStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testItIsStoredForItsLifetimeUnderTheHandlesDigest(): void
     {
         $this->ceremonies()->open('the-plain-handle', self::signIn(), 120);
 
-        $ttl = $this->redis()->ttl(Keys::forSecret('webauthn', 'the-plain-handle'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('webauthn', 'the-plain-handle'));
         $keys = $this->redis()->keys('*');
 
         self::assertGreaterThan(115, $ttl);
@@ -49,7 +53,7 @@ final class RedisWebAuthnChallengeStoreTest extends IntegrationTestCase
     {
         $this->ceremonies()->open('the-plain-handle', self::signIn(), 120);
 
-        $stored = $this->redis()->get(Keys::forSecret('webauthn', 'the-plain-handle'));
+        $stored = $this->redis()->get(self::keys()->forSecret('webauthn', 'the-plain-handle'));
 
         self::assertIsString($stored);
         self::assertStringNotContainsString('the-login-state', $stored);
@@ -58,15 +62,15 @@ final class RedisWebAuthnChallengeStoreTest extends IntegrationTestCase
 
     public function testAnEntryThatCannotBeReadIsAnEntryThatIsNotThere(): void
     {
-        $this->redis()->set(Keys::forSecret('webauthn', 'garbled'), '{not json');
-        $this->redis()->set(Keys::forSecret('webauthn', 'wrong-shape'), '{"challenge":42}');
+        $this->redis()->set(self::keys()->forSecret('webauthn', 'garbled'), '{not json');
+        $this->redis()->set(self::keys()->forSecret('webauthn', 'wrong-shape'), '{"challenge":42}');
         $this->redis()->set(
-            Keys::forSecret('webauthn', 'short-challenge'),
+            self::keys()->forSecret('webauthn', 'short-challenge'),
             '{"challenge":"AAAA","purpose":"registration","user_id":"00000000-0000-4000-8000-000000000001",'
             . '"context":null,"expires_at":"2026-01-15T10:00:00.000000+00:00"}',
         );
         $this->redis()->set(
-            Keys::forSecret('webauthn', 'unknown-purpose'),
+            self::keys()->forSecret('webauthn', 'unknown-purpose'),
             '{"challenge":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","purpose":"nope","user_id":null,'
             . '"context":null,"expires_at":"2026-01-15T10:00:00.000000+00:00"}',
         );
@@ -84,5 +88,11 @@ final class RedisWebAuthnChallengeStoreTest extends IntegrationTestCase
             new DateTimeImmutable('2026-01-15T10:00:00Z'),
             120,
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisLoginStateStore;
 use Psr\Container\ContainerInterface;
@@ -21,7 +22,9 @@ final class LoginStateStoreFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
 
-        return new RedisLoginStateStore($redis);
+        return new RedisLoginStateStore($redis, $keys);
     }
 }

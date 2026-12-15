@@ -21,6 +21,11 @@ use DateTimeImmutable;
  */
 final class InMemoryPushedAuthorizationRequestStore implements PushedAuthorizationRequestStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['requests'];
+
     /** @var array<string, array{PushedAuthorizationRequest, DateTimeImmutable}> */
     private array $requests = [];
 
@@ -34,12 +39,14 @@ final class InMemoryPushedAuthorizationRequestStore implements PushedAuthorizati
         PushedAuthorizationRequest $request,
         int $ttlSeconds,
     ): void {
+        $this->partition();
         $this->requests[$handle] = [$request, $this->clock->now()->modify(sprintf('+%d seconds', $ttlSeconds))];
     }
 
     #[\Override]
     public function find(#[\SensitiveParameter] string $handle): ?PushedAuthorizationRequest
     {
+        $this->partition();
         $entry = $this->requests[$handle] ?? null;
 
         return $entry === null || $entry[1] <= $this->clock->now() ? null : $entry[0];
@@ -48,6 +55,7 @@ final class InMemoryPushedAuthorizationRequestStore implements PushedAuthorizati
     #[\Override]
     public function spend(#[\SensitiveParameter] string $handle): bool
     {
+        $this->partition();
         if ($this->find($handle) === null) {
             return false;
         }

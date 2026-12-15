@@ -27,6 +27,8 @@ use Clavia\Application\Authentication\SignIn\SignInOutcome;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Authentication\SignIn\SignInWithPassword;
 use Clavia\Application\Connection\ConnectionAccess;
+use Clavia\Application\Port\AddressCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Event\SignInRefusal;
 use Clavia\Domain\Authentication\Event\SignInRefused;
@@ -362,8 +364,8 @@ final class SignInWithPasswordTest extends TestCase
         self::assertInstanceOf(CredentialsRejected::class, $outcome);
         self::assertNotNull($this->loginStates->get('handle'));
         self::assertSame(0, $this->sessionStore->count());
-        self::assertSame(1, $this->counter->count('account:' . self::EMAIL));
-        self::assertSame(1, $this->counter->count('address:' . self::ADDRESS));
+        self::assertSame(1, $this->counter->count(AttemptSubject::inTenant('account:' . self::EMAIL)));
+        self::assertSame(1, $this->counter->count(AttemptSubject::perAddress(AddressCounter::SignIn, self::ADDRESS)));
     }
 
     public function testAnUnknownAccountIsRejectedAfterTheSameWorkAsAWrongPassword(): void
@@ -372,7 +374,7 @@ final class SignInWithPasswordTest extends TestCase
 
         self::assertInstanceOf(CredentialsRejected::class, $outcome);
         self::assertSame(1, $this->hasher->simulatedVerifications);
-        self::assertSame(1, $this->counter->count('account:nobody@example.com'));
+        self::assertSame(1, $this->counter->count(AttemptSubject::inTenant('account:nobody@example.com')));
     }
 
     public function testADeactivatedAccountIsRejectedLikeAnUnknownOne(): void
@@ -421,7 +423,7 @@ final class SignInWithPasswordTest extends TestCase
         self::assertInstanceOf(CredentialsRejected::class, $outcome);
         // The same time spent as any other refusal, and no further failure counted.
         self::assertSame(1, $this->hasher->simulatedVerifications);
-        self::assertSame(3, $this->counter->count('account:' . self::EMAIL));
+        self::assertSame(3, $this->counter->count(AttemptSubject::inTenant('account:' . self::EMAIL)));
     }
 
     public function testAnotherAddressIsLockedOutOfAThrottledAccount(): void
@@ -440,8 +442,8 @@ final class SignInWithPasswordTest extends TestCase
 
         self::assertInstanceOf(SignedIn::class, $this->signInWith());
 
-        self::assertSame(0, $this->counter->count('account:' . self::EMAIL));
-        self::assertSame(0, $this->counter->count('address:' . self::ADDRESS));
+        self::assertSame(0, $this->counter->count(AttemptSubject::inTenant('account:' . self::EMAIL)));
+        self::assertSame(0, $this->counter->count(AttemptSubject::perAddress(AddressCounter::SignIn, self::ADDRESS)));
     }
 
     // ── Connections ──────────────────────────────────────────────────────────────
@@ -498,7 +500,8 @@ final class SignInWithPasswordTest extends TestCase
         $this->loginStates->put('handle', self::pendingRequest());
 
         self::assertInstanceOf(PasswordSignInUnavailable::class, $this->signInWith(loginState: 'handle'));
-        self::assertSame(0, $this->counter->count('account:' . self::EMAIL), 'Nothing was attempted.');
+        $account = AttemptSubject::inTenant('account:' . self::EMAIL);
+        self::assertSame(0, $this->counter->count($account), 'Nothing was attempted.');
         self::assertNotNull($this->loginStates->get('handle'));
     }
 

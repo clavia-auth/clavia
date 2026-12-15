@@ -13,6 +13,7 @@ namespace ClaviaTest\Integration\Http;
 
 use Clavia\Adapter\Secondary\Http\HttpClientKeySets;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisClientKeyCache;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Application\Port\ClientKeySets;
@@ -24,6 +25,7 @@ use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\RecordingLogger;
 use ClaviaTest\Support\RequestObjectSigner;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
@@ -64,7 +66,7 @@ final class HttpClientKeySetsTest extends IntegrationTestCase
             $this->wire,
             new RequestFactory(),
             new OutboundUrlPolicy(false, fn (): array => $this->addresses),
-            new RedisClientKeyCache(new RedisConnection(TestEnvironment::redisUrl())),
+            new RedisClientKeyCache(new RedisConnection(TestEnvironment::redisUrl()), new Keys(TestStorage::scope())),
             $this->clock,
             $this->logger,
         );

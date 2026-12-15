@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Integration\Redis;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisSamlAssertionReplayCache;
 use Clavia\Adapter\Secondary\Redis\RedisSamlResponseStore;
@@ -21,6 +22,7 @@ use Clavia\Domain\Connection\ConnectionName;
 use ClaviaTest\Support\Contract\SamlStoresContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisSamlStoresTest extends IntegrationTestCase
 {
@@ -29,13 +31,19 @@ final class RedisSamlStoresTest extends IntegrationTestCase
     #[\Override]
     protected function samlResponses(): SamlResponseStore
     {
-        return new RedisSamlResponseStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisSamlResponseStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     #[\Override]
     protected function samlAssertions(): SamlAssertionReplayCache
     {
-        return new RedisSamlAssertionReplayCache(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisSamlAssertionReplayCache(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testAParkedResponseLivesAMinuteUnderTheDigestOfItsHandle(): void

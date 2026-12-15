@@ -21,6 +21,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryConsentStateStore implements ConsentStateStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{pending: PendingConsent, expiresAt: int}> */
     private array $entries = [];
 
@@ -31,6 +36,7 @@ final class InMemoryConsentStateStore implements ConsentStateStore
     #[\Override]
     public function park(#[\SensitiveParameter] string $handle, PendingConsent $pending): void
     {
+        $this->partition();
         $this->entries[$handle] = [
             'pending' => $pending,
             'expiresAt' => $this->clock->now()->getTimestamp() + PendingConsent::LIFETIME_SECONDS,
@@ -40,6 +46,7 @@ final class InMemoryConsentStateStore implements ConsentStateStore
     #[\Override]
     public function find(#[\SensitiveParameter] string $handle): ?PendingConsent
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
 
         return $entry !== null && $entry['expiresAt'] > $this->clock->now()->getTimestamp() ? $entry['pending'] : null;
@@ -48,6 +55,7 @@ final class InMemoryConsentStateStore implements ConsentStateStore
     #[\Override]
     public function claim(#[\SensitiveParameter] string $handle): ?PendingConsent
     {
+        $this->partition();
         $pending = $this->find($handle);
         unset($this->entries[$handle]);
 
@@ -56,6 +64,7 @@ final class InMemoryConsentStateStore implements ConsentStateStore
 
     public function count(): int
     {
+        $this->partition();
         return count($this->entries);
     }
 }

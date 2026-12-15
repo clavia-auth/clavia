@@ -61,26 +61,27 @@ final readonly class RedisSessionStore implements SessionStore
         LUA;
 
     /**
-     * KEYS[1] the account's index; ARGV[1] the sid, ARGV[2] the client id. Adds the client
-     * to the session's set, with the session's own remaining life, if the session exists.
+     * KEYS[1] the account's index; ARGV[1] the sid, ARGV[2] the client id, ARGV[3] and ARGV[4] the
+     * tenant's keys of a session and of its applications, up to the digest. Adds the client to the
+     * session's set, with the session's own remaining life, if the session exists.
      */
     private const string RECORD_CLIENT = <<<'LUA'
         local digest = redis.call('HGET', KEYS[1], ARGV[1])
         if not digest then
             return 0
         end
-        local session = 'session:' .. digest
+        local session = ARGV[3] .. digest
         local ttl = redis.call('PTTL', session)
         if ttl <= 0 then
             return 0
         end
-        local clients = 'session-clients:' .. digest
+        local clients = ARGV[4] .. digest
         redis.call('SADD', clients, ARGV[2])
         redis.call('PEXPIRE', clients, ttl)
         return 1
         LUA;
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -88,12 +89,12 @@ final readonly class RedisSessionStore implements SessionStore
     public function save(#[\SensitiveParameter] string $sessionId, Session $session, int $ttlSeconds): void
     {
         $digest = Digest::of($sessionId)->toString();
-        $index = Keys::forIdentifier(self::USER_PREFIX, $session->userId->toString());
+        $index = $this->keys->forIdentifier(self::USER_PREFIX, $session->userId->toString());
         $client = $this->redis->client();
 
         $client->multi();
         $client->setex(
-            Keys::forIdentifier(self::PREFIX, $digest),
+            $this->keys->forIdentifier(self::PREFIX, $digest),
             $ttlSeconds,
             json_encode([
                 'user_id' => $session->userId->toString(),
@@ -108,7 +109,7 @@ final readonly class RedisSessionStore implements SessionStore
             ], JSON_THROW_ON_ERROR),
         );
         // A new session has signed nobody in yet, whatever an identifier reused held before.
-        $client->del(Keys::forIdentifier(self::CLIENTS_PREFIX, $digest));
+        $client->del($this->keys->forIdentifier(self::CLIENTS_PREFIX, $digest));
         $client->eval(self::INDEX, [$index, $session->sid, $digest, (string) self::lifetime($session)], 1);
         $client->exec();
     }
@@ -130,8 +131,8 @@ final readonly class RedisSessionStore implements SessionStore
         $digest = Digest::of($sessionId)->toString();
         $client = $this->redis->client();
         $client->multi();
-        $client->expire(Keys::forIdentifier(self::PREFIX, $digest), $ttlSeconds);
-        $client->expire(Keys::forIdentifier(self::CLIENTS_PREFIX, $digest), $ttlSeconds);
+        $client->expire($this->keys->forIdentifier(self::PREFIX, $digest), $ttlSeconds);
+        $client->expire($this->keys->forIdentifier(self::CLIENTS_PREFIX, $digest), $ttlSeconds);
         $client->exec();
     }
 
@@ -156,7 +157,14 @@ final readonly class RedisSessionStore implements SessionStore
 
         $this->redis->client()->eval(
             self::RECORD_CLIENT,
-            [Keys::forIdentifier(self::USER_PREFIX, $userId->toString()), $sid, $client->value],
+            [
+                $this->keys->forIdentifier(self::USER_PREFIX, $userId->toString()),
+                $sid,
+                $client->value,
+                // The keys the digest completes, the tenant's: built here, never in the script.
+                $this->keys->forIdentifier(self::PREFIX, ''),
+                $this->keys->forIdentifier(self::CLIENTS_PREFIX, ''),
+            ],
             1,
         );
     }
@@ -192,7 +200,7 @@ final readonly class RedisSessionStore implements SessionStore
      */
     private function indexed(UserId $userId): array
     {
-        $index = Keys::forIdentifier(self::USER_PREFIX, $userId->toString());
+        $index = $this->keys->forIdentifier(self::USER_PREFIX, $userId->toString());
         $client = $this->redis->client();
         /** @var array<string, string>|false $entries */
         $entries = $client->hGetAll($index);
@@ -224,13 +232,13 @@ final readonly class RedisSessionStore implements SessionStore
     private function load(string $digest): ?Session
     {
         $client = $this->redis->client();
-        $raw = $client->get(Keys::forIdentifier(self::PREFIX, $digest));
+        $raw = $client->get($this->keys->forIdentifier(self::PREFIX, $digest));
         if (! is_string($raw)) {
             return null;
         }
 
         /** @var list<string>|false $clients */
-        $clients = $client->sMembers(Keys::forIdentifier(self::CLIENTS_PREFIX, $digest));
+        $clients = $client->sMembers($this->keys->forIdentifier(self::CLIENTS_PREFIX, $digest));
 
         return $this->decode($raw, is_array($clients) ? $clients : []);
     }
@@ -240,9 +248,12 @@ final readonly class RedisSessionStore implements SessionStore
     {
         $client = $this->redis->client();
         $client->multi();
-        $client->del(Keys::forIdentifier(self::PREFIX, $digest), Keys::forIdentifier(self::CLIENTS_PREFIX, $digest));
+        $client->del(
+            $this->keys->forIdentifier(self::PREFIX, $digest),
+            $this->keys->forIdentifier(self::CLIENTS_PREFIX, $digest),
+        );
         if ($session !== null) {
-            $client->hDel(Keys::forIdentifier(self::USER_PREFIX, $session->userId->toString()), $session->sid);
+            $client->hDel($this->keys->forIdentifier(self::USER_PREFIX, $session->userId->toString()), $session->sid);
         }
         $client->exec();
     }

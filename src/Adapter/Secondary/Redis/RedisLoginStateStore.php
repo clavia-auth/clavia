@@ -33,7 +33,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
     /** The application a request was for, kept a day under its own key: the client's id and nothing else. */
     private const string APPLICATION_PREFIX = 'login-state-application';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -41,7 +41,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
     public function put(#[\SensitiveParameter] string $handle, LoginState $state): void
     {
         $this->redis->client()->setex(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             LoginState::LIFETIME_SECONDS,
             json_encode(
                 [
@@ -56,7 +56,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
         );
         if ($state->clientId !== null) {
             $this->redis->client()->setex(
-                Keys::forSecret(self::APPLICATION_PREFIX, $handle),
+                $this->keys->forSecret(self::APPLICATION_PREFIX, $handle),
                 LoginState::APPLICATION_REMEMBERED_SECONDS,
                 $state->clientId->value,
             );
@@ -70,7 +70,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
             return null;
         }
 
-        $raw = $this->redis->client()->get(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->get($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_string($raw)) {
             return null;
         }
@@ -114,7 +114,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
     public function forget(#[\SensitiveParameter] string $handle): void
     {
         if ($handle !== '') {
-            $this->redis->client()->del(Keys::forSecret(self::PREFIX, $handle));
+            $this->redis->client()->del($this->keys->forSecret(self::PREFIX, $handle));
         }
     }
 
@@ -125,7 +125,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
             return null;
         }
 
-        $raw = $this->redis->client()->get(Keys::forSecret(self::APPLICATION_PREFIX, $handle));
+        $raw = $this->redis->client()->get($this->keys->forSecret(self::APPLICATION_PREFIX, $handle));
         try {
             return is_string($raw) ? ClientId::fromString($raw) : null;
         } catch (InvalidValue) {

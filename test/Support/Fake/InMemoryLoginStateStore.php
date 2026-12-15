@@ -21,6 +21,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryLoginStateStore implements LoginStateStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries', 'applications'];
+
     /** @var array<string, array{state: LoginState, expiresAt: int}> */
     private array $entries = [];
 
@@ -34,6 +39,7 @@ final class InMemoryLoginStateStore implements LoginStateStore
     #[\Override]
     public function put(#[\SensitiveParameter] string $handle, LoginState $state): void
     {
+        $this->partition();
         $this->entries[$handle] = [
             'state' => $state,
             'expiresAt' => $this->clock->now()->getTimestamp() + LoginState::LIFETIME_SECONDS,
@@ -49,6 +55,7 @@ final class InMemoryLoginStateStore implements LoginStateStore
     #[\Override]
     public function get(#[\SensitiveParameter] string $handle): ?LoginState
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
 
         return $entry !== null && $entry['expiresAt'] > $this->clock->now()->getTimestamp() ? $entry['state'] : null;
@@ -57,12 +64,14 @@ final class InMemoryLoginStateStore implements LoginStateStore
     #[\Override]
     public function forget(#[\SensitiveParameter] string $handle): void
     {
+        $this->partition();
         unset($this->entries[$handle]);
     }
 
     #[\Override]
     public function applicationOf(#[\SensitiveParameter] string $handle): ?ClientId
     {
+        $this->partition();
         $entry = $this->applications[$handle] ?? null;
 
         return $entry !== null && $entry['expiresAt'] > $this->clock->now()->getTimestamp() ? $entry['clientId'] : null;
@@ -70,6 +79,7 @@ final class InMemoryLoginStateStore implements LoginStateStore
 
     public function count(): int
     {
+        $this->partition();
         return count($this->entries);
     }
 }

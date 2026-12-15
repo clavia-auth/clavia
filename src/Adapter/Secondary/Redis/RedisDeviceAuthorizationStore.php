@@ -46,6 +46,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
 
     public function __construct(
         private RedisConnection $redis,
+        private Keys $keys,
         private Clock $clock,
     ) {
     }
@@ -56,14 +57,14 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
         $ttl = $authorization->retentionFrom($this->clock->now());
         $client = $this->redis->client();
 
-        $stored = $client->set(self::requestKey($authorization->userCode), self::encode($authorization), [
+        $stored = $client->set($this->requestKey($authorization->userCode), self::encode($authorization), [
             'NX',
             'EX' => $ttl,
         ]);
         if ($stored !== true) {
             return false;
         }
-        $client->setex(self::deviceKey($authorization->deviceCode), $ttl, $authorization->userCode->value);
+        $client->setex($this->deviceKey($authorization->deviceCode), $ttl, $authorization->userCode->value);
 
         return true;
     }
@@ -72,7 +73,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
     public function findByDeviceCode(Digest $deviceCode): ?DeviceAuthorization
     {
         /** @var mixed $userCode */
-        $userCode = $this->redis->client()->get(self::deviceKey($deviceCode));
+        $userCode = $this->redis->client()->get($this->deviceKey($deviceCode));
         if (! is_string($userCode)) {
             return null;
         }
@@ -89,14 +90,14 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
     #[\Override]
     public function findByUserCode(UserCode $userCode): ?DeviceAuthorization
     {
-        return self::decode($this->redis->client()->get(self::requestKey($userCode)));
+        return self::decode($this->redis->client()->get($this->requestKey($userCode)));
     }
 
     #[\Override]
     public function save(DeviceAuthorization $authorization): void
     {
         // Only while it is kept, and for no longer: a save never revives an expired entry.
-        $this->redis->client()->set(self::requestKey($authorization->userCode), self::encode($authorization), [
+        $this->redis->client()->set($this->requestKey($authorization->userCode), self::encode($authorization), [
             'XX',
             'KEEPTTL',
         ]);
@@ -106,20 +107,20 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
     public function consume(DeviceAuthorization $authorization): bool
     {
         $client = $this->redis->client();
-        $deleted = $client->del(self::requestKey($authorization->userCode));
-        $client->del(self::deviceKey($authorization->deviceCode));
+        $deleted = $client->del($this->requestKey($authorization->userCode));
+        $client->del($this->deviceKey($authorization->deviceCode));
 
         return $deleted === 1;
     }
 
-    private static function requestKey(UserCode $userCode): string
+    private function requestKey(UserCode $userCode): string
     {
-        return Keys::forSecret(self::REQUEST_PREFIX, $userCode->value);
+        return $this->keys->forSecret(self::REQUEST_PREFIX, $userCode->value);
     }
 
-    private static function deviceKey(Digest $deviceCode): string
+    private function deviceKey(Digest $deviceCode): string
     {
-        return Keys::forIdentifier(self::DEVICE_CODE_PREFIX, $deviceCode->toString());
+        return $this->keys->forIdentifier(self::DEVICE_CODE_PREFIX, $deviceCode->toString());
     }
 
     private static function encode(DeviceAuthorization $authorization): string

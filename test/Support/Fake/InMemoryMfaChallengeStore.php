@@ -20,6 +20,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryMfaChallengeStore implements MfaChallengeStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{challenge: MfaChallenge, expiresAt: int}> */
     private array $entries = [];
 
@@ -30,6 +35,7 @@ final class InMemoryMfaChallengeStore implements MfaChallengeStore
     #[\Override]
     public function open(#[\SensitiveParameter] string $handle, MfaChallenge $challenge, int $lifetimeSeconds): void
     {
+        $this->partition();
         $this->entries[$handle] = [
             'challenge' => $challenge,
             'expiresAt' => $this->clock->now()->getTimestamp() + $lifetimeSeconds,
@@ -39,6 +45,7 @@ final class InMemoryMfaChallengeStore implements MfaChallengeStore
     #[\Override]
     public function find(#[\SensitiveParameter] string $handle): ?MfaChallenge
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
         if ($entry === null) {
             return null;
@@ -55,6 +62,7 @@ final class InMemoryMfaChallengeStore implements MfaChallengeStore
     #[\Override]
     public function recordFailure(#[\SensitiveParameter] string $handle, int $maxAttempts): bool
     {
+        $this->partition();
         $challenge = $this->find($handle);
         if ($challenge === null) {
             return false;
@@ -80,11 +88,13 @@ final class InMemoryMfaChallengeStore implements MfaChallengeStore
     #[\Override]
     public function close(#[\SensitiveParameter] string $handle): void
     {
+        $this->partition();
         unset($this->entries[$handle]);
     }
 
     public function count(): int
     {
+        $this->partition();
         return count($this->entries);
     }
 }

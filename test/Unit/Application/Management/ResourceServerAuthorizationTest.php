@@ -41,6 +41,7 @@ use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\SecretGenerator;
 use Clavia\Domain\Shared\Url;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use ClaviaTest\Support\Contract\DecisionEngineContract;
 use ClaviaTest\Support\Fake\FakeDecisionEngine;
 use ClaviaTest\Support\Fake\FixedHosts;
@@ -51,6 +52,7 @@ use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\TestTenancy;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -334,14 +336,26 @@ final class ResourceServerAuthorizationTest extends TestCase
         bool $denialReasons = false,
         bool $available = true,
     ): ResourceServer {
-        return new ConfigureAuthorization(
+        $scope = TestTenancy::scope();
+        $configure = new ConfigureAuthorization(
             $this->apis,
             $this->clients,
             $this->engine,
             new InMemoryTransactionManager(),
             $this->events,
             $available,
-        )($id, AuthorizationModel::fromJson($model), $clients, $denialReasons);
+            $scope,
+        );
+
+        return $scope->within(
+            TenantIdentity::system(),
+            static fn (): ResourceServer => $configure(
+                $id,
+                AuthorizationModel::fromJson($model),
+                $clients,
+                $denialReasons,
+            ),
+        );
     }
 
     private function disable(): DisableAuthorization

@@ -22,7 +22,7 @@ final readonly class RedisSamlResponseStore implements SamlResponseStore
 {
     private const string PREFIX = 'saml-response';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -30,7 +30,7 @@ final readonly class RedisSamlResponseStore implements SamlResponseStore
     public function park(#[\SensitiveParameter] string $handle, ParkedSamlResponse $response): void
     {
         $this->redis->client()->setex(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             SamlResponseStore::TTL_SECONDS,
             json_encode([
                 'connection' => $response->connection->value,
@@ -47,7 +47,7 @@ final readonly class RedisSamlResponseStore implements SamlResponseStore
             return null;
         }
         /** @var mixed $raw */
-        $raw = $this->redis->client()->getDel(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->getDel($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_string($raw)) {
             return null;
         }

@@ -50,7 +50,7 @@ final readonly class RedisDpopNonces implements DpopNonces
         $window = $this->window();
         $client = $this->redis->client();
         foreach ([$window, $window - 1] as $candidate) {
-            $stored = $client->get(Keys::forIdentifier(self::PREFIX, (string) $candidate));
+            $stored = $client->get(Keys::instanceWideIdentifier(self::PREFIX, (string) $candidate));
             if (is_string($stored) && hash_equals($stored, $nonce)) {
                 return true;
             }
@@ -66,7 +66,7 @@ final readonly class RedisDpopNonces implements DpopNonces
 
     private function nonceOf(int $window): string
     {
-        $key = Keys::forIdentifier(self::PREFIX, (string) $window);
+        $key = Keys::instanceWideIdentifier(self::PREFIX, (string) $window);
         $client = $this->redis->client();
         $client->set($key, $this->secrets->token(), ['nx', 'ex' => $this->windowSeconds * 2]);
         $nonce = $client->get($key);

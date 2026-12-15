@@ -12,43 +12,64 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Shared\Clock;
+use Clavia\Domain\Tenancy\TenantId;
 
 /**
  * Failure counters kept in an array, each expiring against the clock it is given.
  */
 final class InMemoryAttemptCounter implements AttemptCounter
 {
-    /** @var array<string, array{count: int, expiresAt: int}> */
+    /** @var array<string, array{count: int, expiresAt: int}> By tenant and subject, or `*` and an address's. */
     private array $counters = [];
+
+    private ?TenantScope $scope = null;
 
     public function __construct(private readonly Clock $clock)
     {
     }
 
-    #[\Override]
-    public function count(string $subject): int
+    /** Count a tenant's subjects in the tenant in scope; without one, every subject is the system tenant's. */
+    public function inScopeOf(TenantScope $scope): self
     {
-        $counter = $this->counters[$subject] ?? null;
+        $this->scope = $scope;
+
+        return $this;
+    }
+
+    #[\Override]
+    public function count(AttemptSubject $subject): int
+    {
+        $counter = $this->counters[$this->key($subject)] ?? null;
 
         return $counter !== null && $counter['expiresAt'] > $this->now() ? $counter['count'] : 0;
     }
 
     #[\Override]
-    public function increment(string $subject, int $windowSeconds): void
+    public function increment(AttemptSubject $subject, int $windowSeconds): void
     {
-        $this->counters[$subject] = [
+        $this->counters[$this->key($subject)] = [
             'count' => $this->count($subject) + 1,
             'expiresAt' => $this->now() + $windowSeconds,
         ];
     }
 
     #[\Override]
-    public function reset(string ...$subjects): void
+    public function reset(AttemptSubject ...$subjects): void
     {
         foreach ($subjects as $subject) {
-            unset($this->counters[$subject]);
+            unset($this->counters[$this->key($subject)]);
         }
+    }
+
+    /** As the Redis adapter names them: a client address's across every tenant, any other in its tenant. */
+    private function key(AttemptSubject $subject): string
+    {
+        $tenant = $subject->instanceWide ? '*' : ($this->scope?->current()->id->value ?? TenantId::SYSTEM);
+
+        return $tenant . "\0" . $subject->name;
     }
 
     private function now(): int

@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Http\HttpClientKeySets;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisClientKeyCache;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Application\Port\ClientKeySets;
@@ -38,11 +39,15 @@ final class ClientKeySetsFactory
         $outbound = $container->get(OutboundUrlPolicy::class);
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
         /** @var LoggerInterface $logger */
         $logger = $container->get(LoggerInterface::class);
 
-        return new HttpClientKeySets($client, $requests, $outbound, new RedisClientKeyCache($redis), $clock, $logger);
+        $cache = new RedisClientKeyCache($redis, $keys);
+
+        return new HttpClientKeySets($client, $requests, $outbound, $cache, $clock, $logger);
     }
 }

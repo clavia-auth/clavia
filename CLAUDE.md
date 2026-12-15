@@ -347,6 +347,9 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   names the rebuilt key (`(tenant_id, id)`), an insert takes the column's default. Worker claims, purges and
   limits (twenty webhooks, the open-registration ceiling) are each tenant's. `TenantIsolationContract` holds
   the adapters and their doubles to it (`TenantPartitioned` keeps a double's arrays apart per tenant).
+- **Redis and OpenFGA** (#487): Redis keys of tenant state lead with the tenant id, and the counters per
+  client address are the instance's by name (see [Redis](#redis)); an API's OpenFGA store is named
+  `clavia-<tenant id>-<rs id>` when it is made.
 - **Keys per tenant** (#485): each tenant's signing, encryption and SAML keys are its own rows, so its JWKS
   and metadata name its keys alone. With a remote backend the provider's keys are the system tenant's, and
   every other tenant's are `postgres` (`PerTenantTokenSigner`, `PerTenantEncryptionKeys`,
@@ -1846,8 +1849,14 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 
 ### Redis
 
-Keys are `<prefix>:<identifier>`, built by `Redis\Keys`: `forSecret()` digests anything a browser
-could present (session ids, handles, device codes); `forIdentifier()` is for user ids and `sid`s.
+Keys are built by `Redis\Keys`, an object following the tenant scope: a tenant's state is
+`<prefix>:<tenant id>:<identifier>` (`forSecret()` digests anything a browser could present: session ids,
+handles, device codes; `forIdentifier()` is for user ids and `sid`s), so it is found in its tenant alone, and
+no key is built outside a scope. What is the instance's is named so (`Keys::instanceWide()`,
+`instanceWideIdentifier()`), one store at a time: the counters per client address, DPoP's nonces and replay
+cache, the caches of a provider's or an issuer's keys, the metrics. A counter's subject says which it is
+(`AttemptSubject::inTenant()`, or `perAddress()` with one of `AddressCounter`'s cases, which
+`AddressCounterTest` lists).
 A handle is claimed with `GETDEL`, so it works once. A handle that is unknown, spent, expired,
 someone else's or names something deleted gives the same "expired" page.
 

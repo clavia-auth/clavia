@@ -20,6 +20,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryWebAuthnChallengeStore implements WebAuthnChallengeStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{challenge: WebAuthnChallenge, expiresAt: int}> */
     private array $entries = [];
 
@@ -33,6 +38,7 @@ final class InMemoryWebAuthnChallengeStore implements WebAuthnChallengeStore
         WebAuthnChallenge $challenge,
         int $lifetimeSeconds,
     ): void {
+        $this->partition();
         $this->entries[$handle] = [
             'challenge' => $challenge,
             'expiresAt' => $this->clock->now()->getTimestamp() + $lifetimeSeconds,
@@ -42,6 +48,7 @@ final class InMemoryWebAuthnChallengeStore implements WebAuthnChallengeStore
     #[\Override]
     public function claim(#[\SensitiveParameter] string $handle): ?WebAuthnChallenge
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
         unset($this->entries[$handle]);
         if ($entry === null || $entry['expiresAt'] <= $this->clock->now()->getTimestamp()) {

@@ -23,6 +23,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemorySessionStore implements SessionStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{session: Session, expiresAt: int}> */
     private array $entries = [];
 
@@ -33,18 +38,21 @@ final class InMemorySessionStore implements SessionStore
     #[\Override]
     public function save(#[\SensitiveParameter] string $sessionId, Session $session, int $ttlSeconds): void
     {
+        $this->partition();
         $this->entries[$sessionId] = ['session' => $session, 'expiresAt' => $this->now() + $ttlSeconds];
     }
 
     #[\Override]
     public function find(#[\SensitiveParameter] string $sessionId): ?Session
     {
+        $this->partition();
         return $this->live($sessionId)['session'] ?? null;
     }
 
     #[\Override]
     public function extend(#[\SensitiveParameter] string $sessionId, int $ttlSeconds): void
     {
+        $this->partition();
         $entry = $this->live($sessionId);
         if ($entry !== null) {
             $this->entries[$sessionId] = ['session' => $entry['session'], 'expiresAt' => $this->now() + $ttlSeconds];
@@ -54,12 +62,14 @@ final class InMemorySessionStore implements SessionStore
     #[\Override]
     public function delete(#[\SensitiveParameter] string $sessionId): void
     {
+        $this->partition();
         unset($this->entries[$sessionId]);
     }
 
     #[\Override]
     public function recordClient(UserId $userId, string $sid, ClientId $client): void
     {
+        $this->partition();
         foreach (array_keys($this->entries) as $sessionId) {
             $entry = $this->live($sessionId);
             $session = $entry['session'] ?? null;
@@ -81,6 +91,7 @@ final class InMemorySessionStore implements SessionStore
     #[\Override]
     public function ofUser(UserId $userId): array
     {
+        $this->partition();
         $sessions = [];
         foreach (array_keys($this->entries) as $sessionId) {
             $session = $this->live($sessionId)['session'] ?? null;
@@ -96,6 +107,7 @@ final class InMemorySessionStore implements SessionStore
     #[\Override]
     public function endOfUser(UserId $userId, ?string $sid = null): array
     {
+        $this->partition();
         $ended = [];
         foreach (array_keys($this->entries) as $sessionId) {
             $session = $this->live($sessionId)['session'] ?? null;
@@ -111,6 +123,7 @@ final class InMemorySessionStore implements SessionStore
     /** Seconds the entry has left; null when it is gone. For assertions. */
     public function ttl(string $sessionId): ?int
     {
+        $this->partition();
         $entry = $this->live($sessionId);
 
         return $entry === null ? null : $entry['expiresAt'] - $this->now();
@@ -118,6 +131,7 @@ final class InMemorySessionStore implements SessionStore
 
     public function count(): int
     {
+        $this->partition();
         return count(array_filter($this->entries, fn (array $entry): bool => $entry['expiresAt'] > $this->now()));
     }
 

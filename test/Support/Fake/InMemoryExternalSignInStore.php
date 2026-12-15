@@ -20,6 +20,11 @@ use Clavia\Domain\Shared\Clock;
  */
 final class InMemoryExternalSignInStore implements ExternalSignInStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['entries'];
+
     /** @var array<string, array{pending: PendingExternalSignIn, expiresAt: int}> */
     private array $entries = [];
 
@@ -30,6 +35,7 @@ final class InMemoryExternalSignInStore implements ExternalSignInStore
     #[\Override]
     public function open(#[\SensitiveParameter] string $handle, PendingExternalSignIn $pending): void
     {
+        $this->partition();
         $this->entries[$handle] = [
             'pending' => $pending,
             'expiresAt' => $this->clock->now()->getTimestamp() + PendingExternalSignIn::LIFETIME_SECONDS,
@@ -39,6 +45,7 @@ final class InMemoryExternalSignInStore implements ExternalSignInStore
     #[\Override]
     public function claim(#[\SensitiveParameter] string $handle): ?PendingExternalSignIn
     {
+        $this->partition();
         $entry = $this->entries[$handle] ?? null;
         unset($this->entries[$handle]);
 
@@ -47,6 +54,7 @@ final class InMemoryExternalSignInStore implements ExternalSignInStore
 
     public function count(): int
     {
+        $this->partition();
         return count($this->entries);
     }
 }

@@ -20,6 +20,7 @@ use Clavia\Domain\Authentication\PasswordlessChallenge;
 use ClaviaTest\Support\Contract\PasswordlessChallengeStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisPasswordlessChallengeStoreTest extends IntegrationTestCase
 {
@@ -28,13 +29,16 @@ final class RedisPasswordlessChallengeStoreTest extends IntegrationTestCase
     #[\Override]
     protected function challenges(): PasswordlessChallengeStore
     {
-        return new RedisPasswordlessChallengeStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisPasswordlessChallengeStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testAChallengeLivesForItsLifetimeAndAFailureDoesNotExtendIt(): void
     {
         $this->challenges()->open('link-1', PasswordlessChallenge::forLink('jane@example.com', '/', null, null), 900);
-        $key = Keys::forSecret('passwordless', 'link-1');
+        $key = self::keys()->forSecret('passwordless', 'link-1');
         self::assertGreaterThan(895, $this->redis()->ttl($key));
 
         $this->redis()->expire($key, 100);
@@ -59,7 +63,7 @@ final class RedisPasswordlessChallengeStoreTest extends IntegrationTestCase
         self::assertIsArray($keys);
         self::assertCount(1, $keys);
         self::assertStringNotContainsString('the-plain-handle', implode('|', $keys));
-        $fields = $this->redis()->hGetAll(Keys::forSecret('passwordless', 'the-plain-handle'));
+        $fields = $this->redis()->hGetAll(self::keys()->forSecret('passwordless', 'the-plain-handle'));
         self::assertIsArray($fields);
         self::assertStringNotContainsString('424242', json_encode($fields, JSON_THROW_ON_ERROR));
     }
@@ -67,16 +71,25 @@ final class RedisPasswordlessChallengeStoreTest extends IntegrationTestCase
     public function testAnEntryThatCannotBeReadIsAnEntryThatIsNotThere(): void
     {
         $valid = ['email' => 'jane@example.com', 'mode' => 'link', 'code_digest' => '', 'next_url' => '/'];
-        $this->redis()->hMSet(Keys::forSecret('passwordless', 'bad-mode'), ['mode' => 'sms'] + $valid);
-        $this->redis()->hMSet(Keys::forSecret('passwordless', 'no-email'), ['email' => ''] + $valid);
-        $this->redis()->hMSet(Keys::forSecret('passwordless', 'code-without-digest'), ['mode' => 'code'] + $valid);
-        $this->redis()->hMSet(Keys::forSecret('passwordless', 'bad-digest'), ['code_digest' => 'zz'] + $valid);
-        $this->redis()->hMSet(Keys::forSecret('passwordless', 'bad-client'), ['client_id' => 'Not A Client'] + $valid);
+        $this->redis()->hMSet(self::keys()->forSecret('passwordless', 'bad-mode'), ['mode' => 'sms'] + $valid);
+        $this->redis()->hMSet(self::keys()->forSecret('passwordless', 'no-email'), ['email' => ''] + $valid);
+        $key = self::keys()->forSecret('passwordless', 'code-without-digest');
+        $this->redis()->hMSet($key, ['mode' => 'code'] + $valid);
+        $this->redis()->hMSet(self::keys()->forSecret('passwordless', 'bad-digest'), ['code_digest' => 'zz'] + $valid);
+        $key = self::keys()->forSecret('passwordless', 'bad-client');
+        $this->redis()->hMSet($key, ['client_id' => 'Not A Client'] + $valid);
 
         foreach (['bad-mode', 'no-email', 'code-without-digest', 'bad-digest', 'bad-client'] as $handle) {
             self::assertNull($this->challenges()->find($handle), $handle);
         }
         self::assertNull($this->challenges()->claim('bad-mode'));
-        self::assertSame(0, $this->redis()->exists(Keys::forSecret('passwordless', 'bad-mode')), 'Claimed anyway.');
+        $key = self::keys()->forSecret('passwordless', 'bad-mode');
+        self::assertSame(0, $this->redis()->exists($key), 'Claimed anyway.');
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

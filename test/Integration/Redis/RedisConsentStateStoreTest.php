@@ -22,6 +22,7 @@ use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\Contract\ConsentStateStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisConsentStateStoreTest extends IntegrationTestCase
 {
@@ -30,14 +31,17 @@ final class RedisConsentStateStoreTest extends IntegrationTestCase
     #[\Override]
     protected function consentStates(): ConsentStateStore
     {
-        return new RedisConsentStateStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisConsentStateStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testItIsStoredForItsLifetimeUnderTheHandlesDigest(): void
     {
         $this->consentStates()->park('the-plain-handle', self::minimal());
 
-        $ttl = $this->redis()->ttl(Keys::forSecret('consent-state', 'the-plain-handle'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('consent-state', 'the-plain-handle'));
         $keys = $this->redis()->keys('*');
 
         self::assertGreaterThan(PendingConsent::LIFETIME_SECONDS - 5, $ttl);
@@ -48,10 +52,10 @@ final class RedisConsentStateStoreTest extends IntegrationTestCase
 
     public function testAnEntryThatCannotBeReadIsAnEntryThatIsNotThere(): void
     {
-        $this->redis()->set(Keys::forSecret('consent-state', 'garbled'), '{not json');
-        $this->redis()->set(Keys::forSecret('consent-state', 'wrong-shape'), '{"resume_at":42}');
+        $this->redis()->set(self::keys()->forSecret('consent-state', 'garbled'), '{not json');
+        $this->redis()->set(self::keys()->forSecret('consent-state', 'wrong-shape'), '{"resume_at":42}');
         $this->redis()->set(
-            Keys::forSecret('consent-state', 'bad-user'),
+            self::keys()->forSecret('consent-state', 'bad-user'),
             '{"resume_at":"/","redirect_uri":"https://a/","user_id":"nope","client_id":"spa","scope":""}',
         );
 
@@ -71,5 +75,11 @@ final class RedisConsentStateStoreTest extends IntegrationTestCase
             ScopeSet::empty(),
             null,
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

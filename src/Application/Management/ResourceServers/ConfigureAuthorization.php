@@ -17,6 +17,7 @@ use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DecisionEngineFailed;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Authorization\AuthorizationModel;
 use Clavia\Domain\Authorization\AuthorizationModelId;
 use Clavia\Domain\Authorization\AuthorizationSettings;
@@ -63,6 +64,7 @@ final readonly class ConfigureAuthorization
         private TransactionManager $transactions,
         private DomainEvents $events,
         private bool $available,
+        private TenantScope $tenants,
     ) {
     }
 
@@ -93,7 +95,11 @@ final readonly class ConfigureAuthorization
         $this->assertEligible($clients);
 
         $current = $api->authorization;
-        $store = $current->store ?? $this->engine->createStore('clavia-' . $api->id->value);
+        // Named for an operator reading OpenFGA, the tenant's id first (docs/design/multi-tenancy.md §2): a
+        // store belongs to an API, so to its tenant.
+        $store = $current->store ?? $this->engine->createStore(
+            'clavia-' . $this->tenants->current()->id->value . '-' . $api->id->value,
+        );
 
         try {
             $modelId = $current !== null && self::sameModel($current->model, $model)

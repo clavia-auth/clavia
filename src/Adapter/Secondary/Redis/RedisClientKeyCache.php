@@ -27,7 +27,7 @@ final readonly class RedisClientKeyCache implements ClientKeyCache
     private const string PREFIX = 'client-jwks';
     private const string FETCH_PREFIX = 'client-jwks-fetch';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -35,7 +35,7 @@ final readonly class RedisClientKeyCache implements ClientKeyCache
     public function read(string $jwksUri): ?array
     {
         /** @var mixed $raw */
-        $raw = $this->redis->client()->get(self::key(self::PREFIX, $jwksUri));
+        $raw = $this->redis->client()->get($this->key(self::PREFIX, $jwksUri));
         if (! is_string($raw)) {
             return null;
         }
@@ -58,7 +58,7 @@ final readonly class RedisClientKeyCache implements ClientKeyCache
     public function write(string $jwksUri, string $document, int $fetchedAt, int $keepSeconds): void
     {
         $this->redis->client()->setex(
-            self::key(self::PREFIX, $jwksUri),
+            $this->key(self::PREFIX, $jwksUri),
             $keepSeconds,
             json_encode(['document' => $document, 'fetched_at' => $fetchedAt], JSON_THROW_ON_ERROR),
         );
@@ -67,14 +67,14 @@ final readonly class RedisClientKeyCache implements ClientKeyCache
     #[\Override]
     public function claimFetch(string $jwksUri, int $now, int $seconds): bool
     {
-        $key = self::key(self::FETCH_PREFIX, $jwksUri) . ':' . intdiv($now, $seconds);
+        $key = $this->key(self::FETCH_PREFIX, $jwksUri) . ':' . intdiv($now, $seconds);
 
         // Kept two windows, so a clock a little ahead of Redis's never finds its claim gone.
         return $this->redis->client()->set($key, '1', ['nx', 'ex' => 2 * $seconds]) === true;
     }
 
-    private static function key(string $prefix, string $jwksUri): string
+    private function key(string $prefix, string $jwksUri): string
     {
-        return Keys::forIdentifier($prefix, Digest::of($jwksUri)->toString());
+        return $this->keys->forIdentifier($prefix, Digest::of($jwksUri)->toString());
     }
 }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Passkey;
 
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\LoginState;
@@ -110,9 +111,9 @@ final readonly class OfferPasskey
         return $handle;
     }
 
-    private static function subject(Session $session): string
+    private static function subject(Session $session): AttemptSubject
     {
-        return self::COUNTER_PREFIX . $session->userId->value;
+        return AttemptSubject::inTenant(self::COUNTER_PREFIX . $session->userId->value);
     }
 
     private static function usedAPasskey(Session $session): bool

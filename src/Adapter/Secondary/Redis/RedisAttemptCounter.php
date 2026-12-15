@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Secondary\Redis;
 
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 
 /**
  * Failure counters in Redis: `login-attempts:<sha256 of the subject>` → an integer whose
@@ -21,22 +22,22 @@ final readonly class RedisAttemptCounter implements AttemptCounter
 {
     private const string PREFIX = 'login-attempts';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
     #[\Override]
-    public function count(string $subject): int
+    public function count(AttemptSubject $subject): int
     {
-        $value = $this->redis->client()->get(Keys::forSecret(self::PREFIX, $subject));
+        $value = $this->redis->client()->get($this->key($subject));
 
         return is_string($value) && ctype_digit($value) ? (int) $value : 0;
     }
 
     #[\Override]
-    public function increment(string $subject, int $windowSeconds): void
+    public function increment(AttemptSubject $subject, int $windowSeconds): void
     {
-        $key = Keys::forSecret(self::PREFIX, $subject);
+        $key = $this->key($subject);
 
         // One transaction: no moment in which the counter exists without an expiry.
         $client = $this->redis->client();
@@ -47,12 +48,18 @@ final readonly class RedisAttemptCounter implements AttemptCounter
     }
 
     #[\Override]
-    public function reset(string ...$subjects): void
+    public function reset(AttemptSubject ...$subjects): void
     {
         if ($subjects !== []) {
-            $this->redis->client()->del(
-                array_map(static fn (string $subject): string => Keys::forSecret(self::PREFIX, $subject), $subjects),
-            );
+            $this->redis->client()->del(array_map($this->key(...), $subjects));
         }
+    }
+
+    /** A client address's counter is the instance's; any other, the tenant in scope's. */
+    private function key(AttemptSubject $subject): string
+    {
+        return $subject->instanceWide
+            ? Keys::instanceWide(self::PREFIX, $subject->name)
+            : $this->keys->forSecret(self::PREFIX, $subject->name);
     }
 }

@@ -55,7 +55,7 @@ final readonly class RedisPasswordlessChallengeStore implements PasswordlessChal
         return fields
         LUA;
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -65,7 +65,7 @@ final readonly class RedisPasswordlessChallengeStore implements PasswordlessChal
         PasswordlessChallenge $challenge,
         int $lifetimeSeconds,
     ): void {
-        $key = Keys::forSecret(self::PREFIX, $handle);
+        $key = $this->keys->forSecret(self::PREFIX, $handle);
         $client = $this->redis->client();
         $client->multi();
         $client->hMSet($key, [
@@ -89,7 +89,7 @@ final readonly class RedisPasswordlessChallengeStore implements PasswordlessChal
         }
 
         /** @var array<string, string>|false $fields */
-        $fields = $this->redis->client()->hGetAll(Keys::forSecret(self::PREFIX, $handle));
+        $fields = $this->redis->client()->hGetAll($this->keys->forSecret(self::PREFIX, $handle));
 
         return is_array($fields) ? self::challenge($fields) : null;
     }
@@ -104,7 +104,7 @@ final readonly class RedisPasswordlessChallengeStore implements PasswordlessChal
         /** @var mixed $survives */
         $survives = $this->redis->client()->eval(
             self::RECORD_FAILURE,
-            [Keys::forSecret(self::PREFIX, $handle), (string) $maxAttempts],
+            [$this->keys->forSecret(self::PREFIX, $handle), (string) $maxAttempts],
             1,
         );
 
@@ -119,7 +119,7 @@ final readonly class RedisPasswordlessChallengeStore implements PasswordlessChal
         }
 
         /** @var mixed $flat */
-        $flat = $this->redis->client()->eval(self::CLAIM, [Keys::forSecret(self::PREFIX, $handle)], 1);
+        $flat = $this->redis->client()->eval(self::CLAIM, [$this->keys->forSecret(self::PREFIX, $handle)], 1);
         if (! is_array($flat)) {
             return null;
         }

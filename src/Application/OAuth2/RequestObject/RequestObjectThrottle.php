@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\RequestObject;
 
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 
 /**
  * How many encrypted request objects an address sent that did not stand once opened
@@ -46,8 +48,8 @@ final readonly class RequestObjectThrottle
         $this->counter->increment(self::subject($clientAddress), $this->windowSeconds);
     }
 
-    private static function subject(string $clientAddress): string
+    private static function subject(string $clientAddress): AttemptSubject
     {
-        return 'request-object:' . $clientAddress;
+        return AttemptSubject::perAddress(AddressCounter::RequestObject, $clientAddress);
     }
 }

@@ -22,6 +22,7 @@ use Clavia\Domain\Identity\UserId;
 use ClaviaTest\Support\Contract\MfaChallengeStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisMfaChallengeStoreTest extends IntegrationTestCase
 {
@@ -30,13 +31,16 @@ final class RedisMfaChallengeStoreTest extends IntegrationTestCase
     #[\Override]
     protected function challenges(): MfaChallengeStore
     {
-        return new RedisMfaChallengeStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisMfaChallengeStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testAChallengeLivesForItsLifetimeAndAFailureDoesNotExtendIt(): void
     {
         $this->challenges()->open('handle-1', $this->challenge(), 300);
-        $key = Keys::forSecret('mfa-challenge', 'handle-1');
+        $key = self::keys()->forSecret('mfa-challenge', 'handle-1');
         self::assertGreaterThan(295, $this->redis()->ttl($key));
 
         $this->redis()->expire($key, 100);
@@ -59,22 +63,22 @@ final class RedisMfaChallengeStoreTest extends IntegrationTestCase
 
     public function testAnEntryThatCannotBeReadIsAnEntryThatIsNotThere(): void
     {
-        $this->redis()->hMSet(Keys::forSecret('mfa-challenge', 'garbled'), [
+        $this->redis()->hMSet(self::keys()->forSecret('mfa-challenge', 'garbled'), [
             'user_id' => '0190a4f2-7c1e-7b3a-9c2d-5e6f7a8b9c0d',
             'next_url' => '/',
             'amr' => '{',
         ]);
-        $this->redis()->hMSet(Keys::forSecret('mfa-challenge', 'bad-user'), [
+        $this->redis()->hMSet(self::keys()->forSecret('mfa-challenge', 'bad-user'), [
             'user_id' => 'x',
             'next_url' => '/',
             'amr' => '["pwd"]',
         ]);
-        $this->redis()->hMSet(Keys::forSecret('mfa-challenge', 'bad-method'), [
+        $this->redis()->hMSet(self::keys()->forSecret('mfa-challenge', 'bad-method'), [
             'user_id' => '0190a4f2-7c1e-7b3a-9c2d-5e6f7a8b9c0d',
             'next_url' => '/',
             'amr' => '["nope"]',
         ]);
-        $this->redis()->hMSet(Keys::forSecret('mfa-challenge', 'no-url'), [
+        $this->redis()->hMSet(self::keys()->forSecret('mfa-challenge', 'no-url'), [
             'user_id' => '0190a4f2-7c1e-7b3a-9c2d-5e6f7a8b9c0d',
             'amr' => '["pwd"]',
         ]);
@@ -94,5 +98,11 @@ final class RedisMfaChallengeStoreTest extends IntegrationTestCase
             [AuthenticationMethod::Password],
             ConnectionName::defaultPool(),
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

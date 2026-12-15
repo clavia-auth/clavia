@@ -30,7 +30,7 @@ final readonly class RedisExternalSignInStore implements ExternalSignInStore
 {
     private const string PREFIX = 'external-sign-in';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -38,7 +38,7 @@ final readonly class RedisExternalSignInStore implements ExternalSignInStore
     public function open(#[\SensitiveParameter] string $handle, PendingExternalSignIn $pending): void
     {
         $this->redis->client()->setex(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             PendingExternalSignIn::LIFETIME_SECONDS,
             json_encode(
                 [
@@ -63,7 +63,7 @@ final readonly class RedisExternalSignInStore implements ExternalSignInStore
         }
 
         /** @var mixed $raw */
-        $raw = $this->redis->client()->getDel(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->getDel($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_string($raw)) {
             return null;
         }

@@ -20,6 +20,7 @@ use Clavia\Domain\OAuth2\PushedAuthorizationRequest;
 use ClaviaTest\Support\Contract\PushedAuthorizationRequestStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisPushedAuthorizationRequestStoreTest extends IntegrationTestCase
 {
@@ -28,14 +29,17 @@ final class RedisPushedAuthorizationRequestStoreTest extends IntegrationTestCase
     #[\Override]
     protected function pushedRequests(): PushedAuthorizationRequestStore
     {
-        return new RedisPushedAuthorizationRequestStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisPushedAuthorizationRequestStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testItIsKeptForItsLifetimeUnderTheDigestOfItsHandle(): void
     {
         $this->pushedRequests()->push('handle-1', new PushedAuthorizationRequest(ClientId::fromString('spa'), []), 60);
 
-        $ttl = $this->redis()->ttl(Keys::forSecret('pushed-request', 'handle-1'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('pushed-request', 'handle-1'));
 
         self::assertGreaterThan(55, $ttl);
         self::assertLessThanOrEqual(60, $ttl);
@@ -44,8 +48,15 @@ final class RedisPushedAuthorizationRequestStoreTest extends IntegrationTestCase
 
     public function testAnEntryThatCannotBeReadIsAnEntryThatIsNotThere(): void
     {
-        $this->redis()->set(Keys::forSecret('pushed-request', 'handle-1'), '{"client_id":"spa","parameters":[[1]]}');
+        $key = self::keys()->forSecret('pushed-request', 'handle-1');
+        $this->redis()->set($key, '{"client_id":"spa","parameters":[[1]]}');
 
         self::assertNull($this->pushedRequests()->find('handle-1'));
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

@@ -19,7 +19,7 @@ final readonly class RedisSamlAssertionReplayCache implements SamlAssertionRepla
 {
     private const string PREFIX = 'saml-assertion';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -28,7 +28,7 @@ final readonly class RedisSamlAssertionReplayCache implements SamlAssertionRepla
     {
         // A NUL cannot occur in a connection name: the pair is unambiguous.
         return $this->redis->client()->set(
-            Keys::forSecret(self::PREFIX, $connection->value . "\0" . $assertionId),
+            $this->keys->forSecret(self::PREFIX, $connection->value . "\0" . $assertionId),
             '1',
             ['nx', 'ex' => $ttlSeconds],
         ) === true;
