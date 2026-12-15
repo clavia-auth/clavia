@@ -12,12 +12,18 @@ declare(strict_types=1);
 namespace Clavia\Domain\Webhook\Event;
 
 use Clavia\Domain\Shared\DomainEvent;
+use Clavia\Domain\Webhook\WebhookDisabledReason;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 
-/** The endpoint failed every delivery for five days running, and was switched off. */
+/**
+ * The endpoint was switched off: by an operator, or by the worker once it had failed every delivery
+ * for {@see \Clavia\Domain\Webhook\WebhookEndpoint::DEAD_AFTER_DAYS} days running.
+ */
 final readonly class WebhookDisabled implements DomainEvent
 {
-    public function __construct(public WebhookEndpointId $id)
-    {
+    public function __construct(
+        public WebhookEndpointId $id,
+        public WebhookDisabledReason $reason,
+    ) {
     }
 }

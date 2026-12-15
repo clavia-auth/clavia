@@ -25,6 +25,7 @@ use Clavia\Domain\Webhook\DeliveryFailure;
 use Clavia\Domain\Webhook\Event\WebhookDisabled;
 use Clavia\Domain\Webhook\StandardWebhookSignature;
 use Clavia\Domain\Webhook\WebhookDelivery;
+use Clavia\Domain\Webhook\WebhookDisabledReason;
 use Clavia\Domain\Webhook\WebhookDeliveryRepository;
 use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
@@ -155,7 +156,7 @@ final readonly class DeliverWebhooks
             if (! $this->endpoints->disableIfFailingSince($id, WebhookEndpoint::deadIfFailingBefore($now), $now)) {
                 return false;
             }
-            $this->events->dispatch(new WebhookDisabled($id));
+            $this->events->dispatch(new WebhookDisabled($id, WebhookDisabledReason::Failing));
 
             return true;
         });

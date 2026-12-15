@@ -652,8 +652,8 @@ final class ManagementViews
     }
 
     /**
-     * An endpoint, never its secret: its URL, what it listens to, whether it is on, and until when
-     * the secret before the last rotation still signs.
+     * An endpoint, never its secret: its URL, what it listens to, whether it is on (and if not, why
+     * and since when), and until when the secret before the last rotation still signs.
      *
      * @return array<string, mixed>
      */
@@ -666,6 +666,7 @@ final class ManagementViews
             'events' => $endpoint->events->toStrings(),
             'is_enabled' => $endpoint->isEnabled,
             'disabled_reason' => $endpoint->disabledReason?->value,
+            'disabled_at' => $endpoint->disabledAt === null ? null : self::instant($endpoint->disabledAt),
             'failing_since' => $endpoint->failingSince === null ? null : self::instant($endpoint->failingSince),
             'previous_secret_until' => $endpoint->previousSecretUntil === null
                 ? null

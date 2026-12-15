@@ -263,6 +263,7 @@ final class WebhookDeliveryTest extends AcceptanceTestCase
         $off = self::webhook($this, $id);
         self::assertFalse($off['is_enabled']);
         self::assertSame('failing', $off['disabled_reason']);
+        self::assertSame('2026-03-09T09:00:00Z', $off['disabled_at'], 'When the worker switched it off.');
         /** @var array{items: list<array{actor: array{kind: string}, details: array<string, mixed>}>} $trail */
         $trail = self::document(
             $this->api(
@@ -275,13 +276,36 @@ final class WebhookDeliveryTest extends AcceptanceTestCase
         self::assertSame(['days' => 5, 'reason' => 'failing'], $trail['items'][0]['details']);
         self::assertStringContainsString('abandoned', $this->deliver(), 'Its pending deliveries end.');
 
+        $clock->advance(60);
         $on = $this->api(RequestMethodInterface::METHOD_PATCH, '/api/v1/webhooks/' . $id, ['is_enabled' => true]);
         self::assertSame(StatusCodeInterface::STATUS_OK, $on->getStatusCode());
-        self::assertSame([true, null, null], [
+        self::assertSame([true, null, null, null], [
             self::document($on)['is_enabled'],
             self::document($on)['disabled_reason'],
+            self::document($on)['disabled_at'],
             self::document($on)['failing_since'],
         ]);
+        self::assertNull(self::webhook($this, $id)['disabled_at']);
+        /** @var array{items: list<array{type: string, actor: array{kind: string}, details: array<string, mixed>}>} $since */
+        $since = self::document(
+            $this->api(
+                RequestMethodInterface::METHOD_GET,
+                '/api/v1/audit-events',
+                query: ['target_type' => 'webhook', 'target_id' => $id],
+            ),
+        );
+        self::assertSame(
+            [
+                ['webhook.enabled', 'application', []],
+                ['webhook.disabled', 'system', ['days' => 5, 'reason' => 'failing']],
+            ],
+            array_map(
+                static fn (array $event): array => [$event['type'], $event['actor']['kind'], $event['details']],
+                array_slice($since['items'], 0, 2),
+            ),
+            'Switched on by the operator, its own event: no webhook.updated.',
+        );
+        self::assertNotContains('webhook.updated', array_column($since['items'], 'type'));
     }
 
     /** @return array<string, mixed> */

@@ -97,6 +97,11 @@ enum AuditEventType: string
     case WebhookSecretRotated = 'webhook.secret_rotated';
     /** An operator asked for a test delivery: it goes to the endpoint tested, and no other. */
     case WebhookTested = 'webhook.tested';
-    /** Every delivery to it failed for five days running, so the worker switched it off. */
+    /**
+     * It was switched off: by an operator (`reason: operator`), or by the worker once every delivery
+     * to it had failed for five days running (`reason: failing`).
+     */
     case WebhookDisabled = 'webhook.disabled';
+    /** An operator switched it on again. */
+    case WebhookEnabled = 'webhook.enabled';
 }

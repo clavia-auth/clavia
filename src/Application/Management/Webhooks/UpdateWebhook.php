@@ -17,12 +17,22 @@ use Clavia\Application\Port\OutboundUrls;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Webhook\Event\WebhookChanged;
+use Clavia\Domain\Webhook\Event\WebhookDisabled;
+use Clavia\Domain\Webhook\Event\WebhookEnabled;
 use Clavia\Domain\Webhook\EventFilter;
+use Clavia\Domain\Webhook\WebhookDisabledReason;
 use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 
-/** `PATCH /api/v1/webhooks/{webhook_id}`: change what was sent, leave the rest. */
+/**
+ * `PATCH /api/v1/webhooks/{webhook_id}`: change what was sent, leave the rest.
+ *
+ * The trail says what happened (#448): the settings changed are `webhook.updated`, naming the fields
+ * and never their values; switching the endpoint off is `webhook.disabled` by an operator, and on
+ * `webhook.enabled`, each its own event, so the trail says which way it went. Asking for the state
+ * it is already in switches nothing and records nothing.
+ */
 final readonly class UpdateWebhook
 {
     public function __construct(
@@ -58,16 +68,27 @@ final readonly class UpdateWebhook
         if ($events !== null) {
             $endpoint = $endpoint->listeningTo(EventFilter::fromStrings($events), $now);
         }
+        $wasEnabled = $endpoint->isEnabled;
         if ($enabled !== null) {
             $endpoint = $endpoint->enabled($enabled, $now);
         }
         $this->endpoints->save($endpoint);
-        $this->events->dispatch(new WebhookChanged($endpoint->id, array_keys(array_filter([
+
+        $changed = array_keys(array_filter([
             'url' => $url !== null,
             'description' => $description !== null,
             'events' => $events !== null,
-            'is_enabled' => $enabled !== null,
-        ]))));
+        ]));
+        if ($changed !== []) {
+            $this->events->dispatch(new WebhookChanged($endpoint->id, $changed));
+        }
+        if ($endpoint->isEnabled !== $wasEnabled) {
+            $this->events->dispatch(
+                $endpoint->isEnabled
+                    ? new WebhookEnabled($endpoint->id)
+                    : new WebhookDisabled($endpoint->id, WebhookDisabledReason::Operator),
+            );
+        }
 
         return $endpoint;
     }

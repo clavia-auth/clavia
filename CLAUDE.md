@@ -1287,7 +1287,15 @@ it by name. Each attempt moves the endpoint's `failing_since` (a conditional wri
 failure, cleared by a success; `save()` resets it only when the endpoint is switched on or off);
 one failing `WebhookEndpoint::DEAD_AFTER_DAYS` (5) is switched off by the worker
 (`disableIfFailingSince()`, `disabled_reason: failing`, `WebhookDisabled`, `webhook.disabled` by the
-system) until an operator switches it on. The payload is in the contract as `WebhookPayload`, with
+system, `reason: failing` and `days`) until an operator switches it on. **The switch is its own event**
+(#448): an operator's `is_enabled` is never a field of `webhook.updated` (which lists only `url`,
+`description`, `events`), but `webhook.disabled` with `reason: operator` (`WebhookDisabledReason` on the
+event) or `webhook.enabled` (`WebhookEnabled`); restating the state it is in switches and records
+nothing (`enabled()` returns the endpoint unchanged). `disabled_at` says since when it is off, set by
+both paths (the worker's conditional write included), cleared when switched on, null while on (a
+database check) and for one an operator switched off before it was kept (migration `0068` filled only
+the worker's, from its `webhook.disabled`). Both events are deliverable like any other: neither is
+caused by a delivery, so a `*` subscriber cannot loop. The payload is in the contract as `WebhookPayload`, with
 a signed example `WebhookPayloadDocumentationTest` verifies.
 
 ### SCIM provisioning
