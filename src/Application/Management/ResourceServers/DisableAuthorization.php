@@ -45,22 +45,20 @@ final readonly class DisableAuthorization
      */
     public function __invoke(ResourceServerId $id, bool $deleteStore): void
     {
-        $api = $this->resourceServers->find($id) ?? throw NotFound::of('API');
-        $settings = $api->authorization ?? throw NotFound::of('fine-grained authorization on this API');
+        // Changed on the API as it is now, its row locked (#464): another change saved meanwhile is kept.
+        $this->transactions->transactional(function () use ($id, $deleteStore): void {
+            $api = $this->resourceServers->lockForChange($id) ?? throw NotFound::of('API');
+            $settings = $api->authorization ?? throw NotFound::of('fine-grained authorization on this API');
 
-        if (! $deleteStore) {
-            if (! $settings->enabled) {
+            if (! $deleteStore) {
+                if ($settings->enabled) {
+                    $this->resourceServers->save($api->withAuthorization($settings->disabled()));
+                    $this->events->dispatch(new AuthorizationDisabled($api->id, storeDeleted: false));
+                }
+
                 return;
             }
-            $this->transactions->transactional(function () use ($api, $settings): void {
-                $this->resourceServers->save($api->withAuthorization($settings->disabled()));
-                $this->events->dispatch(new AuthorizationDisabled($api->id, storeDeleted: false));
-            });
 
-            return;
-        }
-
-        $this->transactions->transactional(function () use ($api, $settings): void {
             $this->resourceServers->save($api->withoutAuthorization());
             $this->events->dispatch(new AuthorizationDisabled($api->id, storeDeleted: true));
             // Last, so a failure rolls the rest back.

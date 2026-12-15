@@ -51,7 +51,7 @@ final readonly class ClientConnections
     public function __invoke(ClientId $id, array $names): Client
     {
         return $this->transactions->transactional(function () use ($id, $names): Client {
-            $client = $this->clients->find($id) ?? throw NotFound::of('client');
+            $client = $this->clients->lockForChange($id) ?? throw NotFound::of('client');
 
             $updated = $client->withConnections($this->existing($names));
             $this->clients->save($updated);

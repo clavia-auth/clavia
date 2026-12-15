@@ -100,9 +100,19 @@ final readonly class ConfigureAuthorization
                 ? $current->modelId
                 : $this->writeModel($store, $model);
             $settings = AuthorizationSettings::of(true, $store, $modelId, $model, $clients, $denialReasons);
-            $configured = $api->withAuthorization($settings);
 
-            $this->transactions->transactional(function () use ($configured, $current, $settings): void {
+            // Saved on the API as it is now, its row locked (#464), unless its authorization changed meanwhile: the
+            // store and the model written above would then not be the ones it holds.
+            $configured = $this->transactions->transactional(function () use (
+                $api,
+                $current,
+                $settings,
+            ): ResourceServer {
+                $locked = $this->resourceServers->lockForChange($api->id) ?? throw NotFound::of('API');
+                if ($locked->authorization != $current) {
+                    throw new Conflict('Authorization on this API changed while this change was made: send it again.');
+                }
+                $configured = $locked->withAuthorization($settings);
                 $this->resourceServers->save($configured);
                 if ($current?->enabled !== true) {
                     $this->events->dispatch(new AuthorizationEnabled($configured->id, $settings->store));
@@ -114,6 +124,8 @@ final readonly class ConfigureAuthorization
                 if ($changed !== []) {
                     $this->events->dispatch(new ResourceServerChanged($configured->id, $changed));
                 }
+
+                return $configured;
             });
         } catch (Throwable $failure) {
             if ($current === null) {

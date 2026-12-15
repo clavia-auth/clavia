@@ -22,6 +22,12 @@ interface ConnectionRepository
     public function find(ConnectionName $name): ?Connection;
 
     /**
+     * The connection, its row locked until the transaction ends, for a change saved whole: another request's change
+     * waits for it, and is never saved over from an older copy (#464). Only inside a transaction.
+     */
+    public function lockForChange(ConnectionName $name): ?Connection;
+
+    /**
      * Every connection, by name. There are few: a deployment's ways to sign in.
      *
      * @return list<Connection>

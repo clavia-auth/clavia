@@ -27,6 +27,8 @@ use Clavia\Domain\Shared\AlreadyExists;
  */
 final class InMemoryScimGroupRepository implements ScimGroupRepository
 {
+    use LocksInsideATransaction;
+
     /** @var array<string, ScimGroup> By id. */
     private array $groups = [];
 
@@ -56,6 +58,14 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
         $group = $this->live($this->groups[$id->value] ?? null);
 
         return $group !== null && $group->connection->equals($connection) ? $group : null;
+    }
+
+    #[\Override]
+    public function lockForChange(ConnectionName $connection, ScimGroupId $id): ?ScimGroup
+    {
+        $this->assertLockable('A group');
+
+        return $this->find($connection, $id);
     }
 
     #[\Override]

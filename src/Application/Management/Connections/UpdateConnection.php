@@ -58,52 +58,67 @@ final readonly class UpdateConnection
         ?bool $requireProvisioning = null,
         ?bool $offerPasskeys = null,
     ): Connection {
-        $current = ReadConnections::find($this->connections, $name);
-        if (
-            $offerPasskeys === true
-            && $current->strategy !== ConnectionStrategy::Database
-            && $current->strategy !== ConnectionStrategy::Passwordless
-        ) {
-            throw OfferPasskeysRefused::forStrategy();
-        }
-        $connection = $current->switched(
+        $found = ReadConnections::find($this->connections, $name);
+
+        // Changed on the connection as it is now, its row locked (#464): another change saved meanwhile is kept. A new
+        // issuer's discovery is read under the lock; only another change to this connection waits for it, as sign-ins
+        // read without locking.
+        return $this->transactions->transactional(function () use (
+            $found,
+            $displayName,
             $isEnabled,
             $isDomainConnection,
-            $displayName,
+            $oidc,
             $allowSignUp,
             $requireVerifiedEmail,
             $requireProvisioning,
             $offerPasskeys,
-        );
+        ): Connection {
+            $current = $this->connections->lockForChange($found->name) ?? throw NotFound::of('connection');
+            if (
+                $offerPasskeys === true
+                && $current->strategy !== ConnectionStrategy::Database
+                && $current->strategy !== ConnectionStrategy::Passwordless
+            ) {
+                throw OfferPasskeysRefused::forStrategy();
+            }
+            $connection = $current->switched(
+                $isEnabled,
+                $isDomainConnection,
+                $displayName,
+                $allowSignUp,
+                $requireVerifiedEmail,
+                $requireProvisioning,
+                $offerPasskeys,
+            );
 
-        if ($oidc !== []) {
-            $current = $connection->oidc ?? throw new InvalidValue('Only an OIDC connection has OIDC settings.');
-            $connection = $connection->withOidc($this->oidc->settings(
-                $connection->name,
-                $oidc['issuer'] ?? $current->issuer->value,
-                $oidc['client_id'] ?? $current->clientId,
-                $oidc['client_secret'] ?? null,
-                $current->encryptedClientSecret,
-                $oidc['scope'] ?? $current->scope->toString(),
-            ));
-        }
-        $fields = array_merge(
-            array_keys(array_filter([
-                'display_name' => $displayName !== null,
-                'is_enabled' => $isEnabled !== null,
-                'is_domain_connection' => $isDomainConnection !== null,
-                'allow_sign_up' => $allowSignUp !== null,
-                'require_verified_email' => $requireVerifiedEmail !== null,
-                'require_provisioning' => $requireProvisioning !== null,
-                'offer_passkeys' => $offerPasskeys !== null,
-            ])),
-            array_map(static fn (string|int $field): string => 'oidc.' . $field, array_keys($oidc)),
-        );
-        $this->transactions->transactional(function () use ($connection, $fields): void {
+            if ($oidc !== []) {
+                $current = $connection->oidc ?? throw new InvalidValue('Only an OIDC connection has OIDC settings.');
+                $connection = $connection->withOidc($this->oidc->settings(
+                    $connection->name,
+                    $oidc['issuer'] ?? $current->issuer->value,
+                    $oidc['client_id'] ?? $current->clientId,
+                    $oidc['client_secret'] ?? null,
+                    $current->encryptedClientSecret,
+                    $oidc['scope'] ?? $current->scope->toString(),
+                ));
+            }
+            $fields = array_merge(
+                array_keys(array_filter([
+                    'display_name' => $displayName !== null,
+                    'is_enabled' => $isEnabled !== null,
+                    'is_domain_connection' => $isDomainConnection !== null,
+                    'allow_sign_up' => $allowSignUp !== null,
+                    'require_verified_email' => $requireVerifiedEmail !== null,
+                    'require_provisioning' => $requireProvisioning !== null,
+                    'offer_passkeys' => $offerPasskeys !== null,
+                ])),
+                array_map(static fn (string|int $field): string => 'oidc.' . $field, array_keys($oidc)),
+            );
             $this->connections->save($connection);
             $this->events->dispatch(new ConnectionChanged($connection->name, $fields));
-        });
 
-        return $connection;
+            return $connection;
+        });
     }
 }

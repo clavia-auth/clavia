@@ -31,6 +31,12 @@ interface RoleRepository
 {
     public function find(RoleId $id): ?Role;
 
+    /**
+     * The role, its row locked until the transaction ends, for a change saved whole: another request's change waits
+     * for it, and is never saved over from an older copy (#464). Only inside a transaction.
+     */
+    public function lockForChange(RoleId $id): ?Role;
+
     public function findByName(string $name): ?Role;
 
     /**

@@ -24,6 +24,12 @@ interface ResourceServerRepository
 {
     public function find(ResourceServerId $id): ?ResourceServer;
 
+    /**
+     * The API, its row locked until the transaction ends, for a change saved whole: another request's change waits
+     * for it, and is never saved over from an older copy (#464). Only inside a transaction.
+     */
+    public function lockForChange(ResourceServerId $id): ?ResourceServer;
+
     /** The API whose identifier is exactly `$identifier` — the `audience` a client names. */
     public function findByIdentifier(Audience $identifier): ?ResourceServer;
 

@@ -152,6 +152,9 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->provisioningTokens = new InMemoryProvisioningTokenRepository();
         $this->webhookEndpoints = new InMemoryWebhookEndpointRepository($this->transactions);
         $this->clientRegistrations = new InMemoryClientRegistrationRepository($this->clients);
+        foreach ([$this->clients, $this->connections, $this->resourceServers, $this->roles] as $lockable) {
+            $lockable->transactions = $this->transactions;
+        }
     }
 
     #[\Override]
@@ -187,7 +190,12 @@ final class InMemoryRepositoriesTest extends TestCase
     #[\Override]
     protected function scimGroups(): ScimGroupRepository
     {
-        return $this->scimGroups ??= new InMemoryScimGroupRepository($this->users());
+        if ($this->scimGroups === null) {
+            $this->scimGroups = new InMemoryScimGroupRepository($this->users());
+            $this->scimGroups->transactions = $this->transactions;
+        }
+
+        return $this->scimGroups;
     }
 
     #[\Override]

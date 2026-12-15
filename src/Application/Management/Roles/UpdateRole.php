@@ -52,7 +52,8 @@ final readonly class UpdateRole
 
     private function update(RoleId $id, RoleChanges $changes): Role
     {
-        $role = $this->roles->find($id) ?? throw NotFound::of('role');
+        // The role as it is now, its row locked (#464): another change saved meanwhile is kept.
+        $role = $this->roles->lockForChange($id) ?? throw NotFound::of('role');
         $before = $role;
 
         if ($changes->name !== null) {

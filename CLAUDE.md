@@ -1704,6 +1704,13 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   named constraint into `AlreadyExists`; nobody checks first and inserts second.
 - **Repositories return copies**: a change exists only once saved. In-memory doubles clone on the
   way in and out.
+- **A change saved whole is made on the aggregate as it is then.** A use case that reads an aggregate,
+  changes it and saves it reads it with its repository's `lockForChange()` (`FOR UPDATE`, refused
+  outside a transaction) in the transaction that saves it, so another request's change waits and is
+  never written over from an older copy (#451, #461, #464: webhooks, users, clients, connections,
+  APIs, roles, SCIM groups). Where slow work (an outbound fetch, a store in OpenFGA) must come
+  first, the use case checks under the lock that what it read has not moved, and answers a conflict
+  it documents (`409`) if it has; SCIM checks the version (`412`).
 - **Links are foreign keys**, cascading where the domain says so. A permission is a row a role
   references, so `PhpDbResourceServerRepository` reconciles permission rows instead of replacing
   them; the doubles apply the same cascades.

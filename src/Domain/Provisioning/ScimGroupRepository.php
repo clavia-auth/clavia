@@ -39,6 +39,12 @@ interface ScimGroupRepository
 
     public function find(ConnectionName $connection, ScimGroupId $id): ?ScimGroup;
 
+    /**
+     * The connection's group, its row locked until the transaction ends, for a change saved whole: another request's
+     * change waits for it, and is never saved over from an older copy (#464). Only inside a transaction.
+     */
+    public function lockForChange(ConnectionName $connection, ScimGroupId $id): ?ScimGroup;
+
     public function delete(ScimGroupId $id): void;
 
     /**

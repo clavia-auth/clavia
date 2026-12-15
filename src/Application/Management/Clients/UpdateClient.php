@@ -51,9 +51,21 @@ final readonly class UpdateClient
      */
     public function __invoke(ClientId $id, ClientChanges $changes): Client
     {
+        // Changed on the client as it is now, its row locked (#464): another change saved meanwhile (an operator's,
+        // or the client's own through RFC 7592) is kept, never written over from an older copy.
+        return $this->transactions->transactional(function () use ($id, $changes): Client {
+            $client = $this->clients->lockForChange($id) ?? throw NotFound::of('client');
+            $updated = $this->changed($client, $changes);
+            $this->clients->save($updated);
+            $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
 
-        $client = $this->clients->find($id) ?? throw NotFound::of('client');
+            return $updated;
+        });
+    }
 
+    /** The client with the changes asked for. */
+    private function changed(Client $client, ClientChanges $changes): Client
+    {
         $updated = $client->reconfigure(
             $changes->name ?? $client->name,
             $changes->redirectUris === null
@@ -136,11 +148,6 @@ final readonly class UpdateClient
                     : $pinned?->encryption?->value,
             ));
         }
-        $this->transactions->transactional(function () use ($updated, $changes): void {
-            $this->clients->save($updated);
-            $this->events->dispatch(new ClientChanged($updated->id, self::fields($changes)));
-        });
-
         return $updated;
     }
 

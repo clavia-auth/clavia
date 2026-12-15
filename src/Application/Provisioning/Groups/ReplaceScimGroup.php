@@ -51,23 +51,32 @@ final readonly class ReplaceScimGroup
         ScimGroupResource $resource,
         ?array $ifMatch = null,
     ): ScimGroup|AttributeTaken|VersionMismatch|null {
-        $current = $this->read->find($caller, $id);
-        if ($current === null) {
+        $found = $this->read->find($caller, $id);
+        if ($found === null) {
             return null;
         }
-        if (! $current->isAt($ifMatch)) {
-            return new VersionMismatch();
-        }
-        $changed = $current->changedTo($resource, $this->members->of($caller, $resource), $this->clock->now());
+        $members = $this->members->of($caller, $resource);
         try {
-            $this->transactions->transactional(function () use ($current, $changed): void {
-                $this->groups->save($changed);
-                $this->roles->reconcile([...$current->members, ...$changed->members]);
-            });
+            // Replaced on the group as it is now, its row locked and its version checked again (#464): a change
+            // saved since is never written over, and an If-Match it outdated is refused.
+            return $this->transactions->transactional(
+                function () use ($caller, $id, $found, $resource, $members, $ifMatch): ScimGroup|VersionMismatch|null {
+                    $current = $this->groups->lockForChange($caller->connection->name, $found->id);
+                    if ($current === null) {
+                        return null;
+                    }
+                    if (! $current->isAt($ifMatch)) {
+                        return new VersionMismatch();
+                    }
+                    $changed = $current->changedTo($resource, $members, $this->clock->now());
+                    $this->groups->save($changed);
+                    $this->roles->reconcile([...$current->members, ...$changed->members]);
+
+                    return $changed;
+                },
+            );
         } catch (AlreadyExists $conflict) {
             return CreateScimGroup::taken($conflict);
         }
-
-        return $changed;
     }
 }

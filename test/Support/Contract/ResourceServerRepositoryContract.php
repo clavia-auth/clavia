@@ -33,6 +33,7 @@ use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -41,6 +42,34 @@ use PHPUnit\Framework\Attributes\Test;
 trait ResourceServerRepositoryContract
 {
     abstract protected function resourceServers(): ResourceServerRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function anApiIsLockedForAChangeInsideATransaction(): void
+    {
+        $api = $this->anApi('https://lockable.example/api/', ['read:things']);
+        $this->resourceServers()->save($api);
+
+        self::assertNotNull($this->transactional(
+            fn (): ?ResourceServer => $this->resourceServers()->lockForChange($api->id),
+        ));
+        $nowhere = ResourceServerId::fromString('rs_0000000000000000');
+        self::assertNull($this->transactional(
+            fn (): ?ResourceServer => $this->resourceServers()->lockForChange($nowhere),
+        ));
+    }
+
+    #[Test]
+    public function lockingAnApiOutsideATransactionIsRefused(): void
+    {
+        $api = $this->anApi('https://lockable.example/api/', ['read:things']);
+        $this->resourceServers()->save($api);
+
+        $this->expectException(LogicException::class);
+
+        $this->resourceServers()->lockForChange($api->id);
+    }
 
     abstract protected function clientGrants(): ClientGrantRepository;
 

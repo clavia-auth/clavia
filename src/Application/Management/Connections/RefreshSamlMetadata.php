@@ -48,13 +48,20 @@ final readonly class RefreshSamlMetadata
                 'This connection was registered from a metadata document: there is no URL to read again.',
             );
         }
-        $refreshed = $connection->withSaml($this->configuration->refreshed($saml));
-        // The metadata is read before, so no transaction stays open through the fetch.
-        $this->transactions->transactional(function () use ($refreshed): void {
+        // The metadata is read before, so no row stays locked through the fetch; then set on the connection as it is
+        // now (#464), unless its SAML settings changed meanwhile, which the metadata read would then not answer.
+        $settings = $this->configuration->refreshed($saml);
+
+        return $this->transactions->transactional(function () use ($connection, $saml, $settings): Connection {
+            $current = $this->connections->lockForChange($connection->name) ?? throw NotFound::of('connection');
+            if ($current->saml != $saml) {
+                throw new Conflict('The connection changed while its metadata was read: refresh it again.');
+            }
+            $refreshed = $current->withSaml($settings);
             $this->connections->save($refreshed);
             $this->events->dispatch(new ConnectionChanged($refreshed->name, ['saml.metadata']));
-        });
 
-        return $refreshed;
+            return $refreshed;
+        });
     }
 }

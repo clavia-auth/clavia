@@ -35,6 +35,7 @@ use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Url;
+use LogicException;
 
 /**
  * Clients in the `oauth2_clients` table — the lists of URIs and types as `jsonb` arrays of
@@ -61,6 +62,22 @@ final readonly class PhpDbClientRepository implements ClientRepository
     {
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM oauth2_clients WHERE client_id = :client_id',
+            ['client_id' => $id->value],
+        );
+
+        return $row === null ? null : $this->hydrate($row);
+    }
+
+    #[\Override]
+    public function lockForChange(ClientId $id): ?Client
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved over
+        // whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A client can only be locked inside a transaction.');
+        }
+        $row = $this->database->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients WHERE client_id = :client_id FOR UPDATE',
             ['client_id' => $id->value],
         );
 

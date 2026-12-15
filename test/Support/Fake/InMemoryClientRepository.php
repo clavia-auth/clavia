@@ -24,6 +24,8 @@ use LogicException;
  */
 final class InMemoryClientRepository implements ClientRepository
 {
+    use LocksInsideATransaction;
+
     private ?InMemoryClientRegistrationRepository $registrations = null;
 
     /** @var array<string, Client> */
@@ -33,6 +35,14 @@ final class InMemoryClientRepository implements ClientRepository
     public function find(ClientId $id): ?Client
     {
         return $this->clients[$id->value] ?? null;
+    }
+
+    #[\Override]
+    public function lockForChange(ClientId $id): ?Client
+    {
+        $this->assertLockable('A client');
+
+        return $this->find($id);
     }
 
     #[\Override]

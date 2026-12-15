@@ -57,12 +57,35 @@ final readonly class DeleteScimUser
         }
         $user = $current->user;
         if ($caller->token->deleteDeactivates) {
-            if ($user->isActive()) {
-                $user->deactivate($this->clock->now());
-                $this->transactions->transactional(function () use ($user): void {
-                    $this->users->save($user);
-                    $this->events->dispatch(new UserChanged($user->id, ['is_active'], true));
-                });
+            // Deactivated on the account as it is now, its row locked and its version checked again (#464): a change
+            // saved since is never written over, and an If-Match it outdated is refused.
+            $outcome = $this->transactions->transactional(
+                function () use ($caller, $id, $ifMatch, $user): bool|VersionMismatch|null {
+                    if ($this->users->lockForChange($user->id) === null) {
+                        return null;
+                    }
+                    $fresh = $this->read->find($caller, $id);
+                    if ($fresh === null) {
+                        return null;
+                    }
+                    if (! $fresh->isAt($ifMatch)) {
+                        return new VersionMismatch();
+                    }
+                    $account = $fresh->user;
+                    if (! $account->isActive()) {
+                        return false;
+                    }
+                    $account->deactivate($this->clock->now());
+                    $this->users->save($account);
+                    $this->events->dispatch(new UserChanged($account->id, ['is_active'], true));
+
+                    return true;
+                },
+            );
+            if ($outcome === null || $outcome instanceof VersionMismatch) {
+                return $outcome;
+            }
+            if ($outcome) {
                 // Sessions live in Redis, which no transaction covers: ended once the change has committed.
                 ($this->signOut)($user->id);
             }

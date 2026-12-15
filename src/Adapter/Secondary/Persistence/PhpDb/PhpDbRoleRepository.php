@@ -24,6 +24,7 @@ use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Scope;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
+use LogicException;
 use Throwable;
 
 /**
@@ -50,6 +51,18 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     public function find(RoleId $id): ?Role
     {
         return $this->one('id = :key', $id->value);
+    }
+
+    #[\Override]
+    public function lockForChange(RoleId $id): ?Role
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved over
+        // whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A role can only be locked inside a transaction.');
+        }
+
+        return $this->one('id = :key FOR UPDATE', $id->value);
     }
 
     #[\Override]
