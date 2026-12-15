@@ -327,7 +327,9 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   policy binds it. The settings refuse one role for both; `db:migrate` refuses a missing application role,
   then grants it rows' privileges (tables, sequences, default privileges; never `schema_migrations`) on every
   run; creating it is the operator's (docs/PRODUCTION.md §3.1; the Compose files' `db` runs
-  `docker/postgres/application-role.sh` on a new volume). `Database::application()` follows the scope (it
+  `docker/postgres/application-role.sh` on a new volume). The owner's credentials reach the migrations
+  alone: the production Compose kit blanks them in `php` and `scheduler`, the chart gives
+  `migrations.existingSecret` to the migrate Job only. `Database::application()` follows the scope (it
   sets `clavia.tenant_id` before a statement when the scope's tenant is not the connection's, to nothing
   outside a scope, and forgets what it set when a transaction rolls back, which undoes it) and refuses, at
   its first statement, a superuser, a `BYPASSRLS` role or one owning a table, a member of the owner's role

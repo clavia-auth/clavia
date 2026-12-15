@@ -115,7 +115,11 @@ else (a managed database, a volume older than 0.17), create it once, as a role t
 CREATE ROLE clavia_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
 ```
 
-Never grant it the owner's role. `bin/clavia db:migrate` grants it what the application does with rows
+Never grant it the owner's role, and keep the owner's credentials where the migrations run alone: the
+Compose kit blanks them in `php` and `scheduler`, and the chart gives `migrations.existingSecret` to the
+migrate Job only. A server that holds them is one compromise away from every tenant's rows.
+
+`bin/clavia db:migrate` grants the application's role what the application does with rows
 (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, the sequences), on the tables of today and, by default
 privileges, of tomorrow, and nothing of the migration history; it does so on every run, and refuses to
 migrate while the role is missing.
@@ -248,12 +252,15 @@ kubectl create namespace clavia
 kubectl -n clavia create secret generic clavia \
   --from-literal=CLAVIA_SECRET_ENCRYPTION_KEY='…' \
   --from-literal=CLAVIA_DATABASE_URL='postgresql://clavia_app:…@db:5432/clavia?sslmode=require' \
-  --from-literal=CLAVIA_DATABASE_MIGRATION_URL='postgresql://clavia:…@db:5432/clavia?sslmode=require' \
   --from-literal=CLAVIA_REDIS_URL='rediss://:…@redis:6379/0' \
   --from-literal=CLAVIA_SMTP_PASSWORD='…'
+# The tables' owner, for the migrate Job alone (§3.1)
+kubectl -n clavia create secret generic clavia-migrations \
+  --from-literal=CLAVIA_DATABASE_MIGRATION_URL='postgresql://clavia:…@db:5432/clavia?sslmode=require'
 helm install clavia deploy/helm/clavia -n clavia \
   --set rootDomain=example.com \
   --set existingSecret=clavia \
+  --set migrations.existingSecret=clavia-migrations \
   --set dashboard.enabled=false \
   --set ingress.className=nginx \
   --set ingress.tlsSecretName=clavia-tls \

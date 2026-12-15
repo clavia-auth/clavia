@@ -17,6 +17,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
      and `CLAVIA_POSTGRES_PASSWORD`) as the owner, which `db:migrate` uses and which grants the new role on every
      run.
 
+  The owner's credentials belong to the migrations alone: the Compose kit blanks them in `php` and `scheduler`, and
+  the Helm chart now **requires `migrations.existingSecret`**, a Secret with `CLAVIA_DATABASE_MIGRATION_URL` that only
+  the migrate Job receives (keep it out of `existingSecret`).
+
   The server refuses, at its first query, to work as a role that bypasses the policies, and refuses to start when
   both connections name the same role. The Compose kit's `db` service creates the role on a new volume only. In
   development, `make reset` makes it (and deletes the development data), or run the same SQL as
