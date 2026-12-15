@@ -18,6 +18,13 @@ interface WebhookEndpointRepository
 {
     public function find(WebhookEndpointId $id): ?WebhookEndpoint;
 
+    /**
+     * The endpoint, its row locked until the transaction ends, for a change saved whole (an operator's edit, a
+     * rotation): the worker's conditional writes (`recordFailure()`, `disableIfFailingSince()`) wait for it, and it
+     * never saves over one of theirs from a stale copy (#451). Only inside a transaction.
+     */
+    public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint;
+
     /** @return list<WebhookEndpoint> Every endpoint, oldest first: there are at most twenty. */
     public function all(): array;
 

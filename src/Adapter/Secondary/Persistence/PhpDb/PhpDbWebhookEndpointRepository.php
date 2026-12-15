@@ -18,6 +18,7 @@ use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * Webhook endpoints in `webhook_endpoints`, their secrets as the sealed text the application gave:
@@ -44,6 +45,24 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
         /** @var EndpointRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE id = :id',
+            ['id' => $id->value],
+        );
+
+        return $row === null ? null : self::hydrate($row);
+    }
+
+    #[\Override]
+    public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint
+    {
+        // Outside a transaction the lock would end with the statement, and the worker could switch the endpoint
+        // off between this read and the save that follows.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A webhook endpoint can only be locked inside a transaction.');
+        }
+
+        /** @var EndpointRow|null $row */
+        $row = $this->database->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE id = :id FOR UPDATE',
             ['id' => $id->value],
         );
 

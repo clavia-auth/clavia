@@ -1291,7 +1291,8 @@ system, `reason: failing` and `days`) until an operator switches it on. **The sw
 (#448): an operator's `is_enabled` is never a field of `webhook.updated` (which lists only `url`,
 `description`, `events`), but `webhook.disabled` with `reason: operator` (`WebhookDisabledReason` on the
 event) or `webhook.enabled` (`WebhookEnabled`); restating the state it is in switches and records
-nothing (`enabled()` returns the endpoint unchanged). `disabled_at` says since when it is off, set by
+nothing (`enabled()` returns the endpoint unchanged). An operator's change and a rotation read the endpoint locked (`lockForChange()`) and save it in
+one transaction, so the worker's switch-off is never saved over by an older copy (#451). `disabled_at` says since when it is off, set by
 both paths (the worker's conditional write included), cleared when switched on, null while on (a
 database check) and for one an operator switched off before it was kept (migration `0068` filled only
 the worker's, from its `webhook.disabled`). Both events are deliverable like any other: neither is
