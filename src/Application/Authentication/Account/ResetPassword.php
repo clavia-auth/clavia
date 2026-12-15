@@ -21,6 +21,7 @@ use Clavia\Domain\Authentication\Event\SessionEndReason;
 use Clavia\Domain\Authentication\Event\SessionsEnded;
 use Clavia\Domain\Identity\AccountLinkPurpose;
 use Clavia\Domain\Identity\Event\PasswordReset;
+use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
 
@@ -74,13 +75,25 @@ final readonly class ResetPassword
         }
 
         $hash = $this->hasher->hash($accepted);
-        $this->transactions->transactional(function () use ($user, $hash): void {
+        // Changed on the account as it is now, its row locked, never on the copy read before the password was
+        // hashed: a deactivation, or a change of address or password, saved meanwhile kills the link, and is
+        // kept.
+        $user = $this->transactions->transactional(function () use ($link, $user, $hash): ?User {
+            $current = $this->users->lockForChange($user->id);
+            if ($current === null || ! $link->stillMatches($current)) {
+                return null;
+            }
             $now = $this->clock->now();
-            $user->changePassword($hash, $now);
-            $user->recordEmailVerification(true, $now);
-            $this->users->save($user);
-            $this->events->dispatch(new PasswordReset($user->id));
+            $current->changePassword($hash, $now);
+            $current->recordEmailVerification(true, $now);
+            $this->users->save($current);
+            $this->events->dispatch(new PasswordReset($current->id));
+
+            return $current;
         });
+        if ($user === null) {
+            return new AccountLinkRefused();
+        }
         $ended = $this->sessions->endEverywhere($user->id);
         $this->events->dispatch(new SessionsEnded(SessionEndReason::PasswordReset, $ended));
 

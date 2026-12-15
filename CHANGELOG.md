@@ -13,6 +13,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **A password reset, an address confirmation and a password removed for passkeys act on the account as it is then**:
+  each read the account when it began and saved it whole, so a deactivation or another change made meanwhile could be
+  written over. Each now locks the account's row and checks it again before saving; a link the change killed is
+  refused, as it would have been a moment later.
+
 - **An operator's change no longer undoes a webhook the worker has just switched off** (#451). Changing a webhook
   (`PATCH /api/v1/webhooks/{id}`) or rotating its secret read it without a lock and saved it whole, so a change made
   while `webhooks:deliver` switched the endpoint off for failing switched it back on and cleared why. Both now hold

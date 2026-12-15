@@ -17,6 +17,7 @@ use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\AccountLinkPurpose;
 use Clavia\Domain\Identity\Event\EmailVerified;
+use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\Clock;
 
@@ -57,11 +58,24 @@ final readonly class ConfirmEmail
         }
 
         if (! $user->isEmailVerified()) {
-            $this->transactions->transactional(function () use ($user): void {
-                $user->recordEmailVerification(true, $this->clock->now());
-                $this->users->save($user);
-                $this->events->dispatch(new EmailVerified($user->id));
+            // Marked on the account as it is now, its row locked: a deactivation or a change of address saved
+            // meanwhile kills the link, and is kept.
+            $user = $this->transactions->transactional(function () use ($link, $user): ?User {
+                $current = $this->users->lockForChange($user->id);
+                if ($current === null || ! $link->stillMatches($current)) {
+                    return null;
+                }
+                if (! $current->isEmailVerified()) {
+                    $current->recordEmailVerification(true, $this->clock->now());
+                    $this->users->save($current);
+                    $this->events->dispatch(new EmailVerified($current->id));
+                }
+
+                return $current;
             });
+            if ($user === null) {
+                return new AccountLinkRefused();
+            }
         }
 
         return new EmailConfirmed($user->email, $this->stillPending($link->loginState));

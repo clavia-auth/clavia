@@ -89,6 +89,25 @@ final class RemovePasswordTest extends TestCase
         self::assertCount(1, $this->events->ofType(PasswordRemoved::class));
     }
 
+    public function testAnAccountDeactivatedMeanwhileKeepsItsPasswordAndStaysDeactivated(): void
+    {
+        // An operator deactivates the account after the rule was first asked, before the password goes.
+        $this->users->beforeLock = function (): void {
+            $account = $this->users->find($this->user->id);
+            self::assertNotNull($account);
+            $account->deactivate($this->clock->now());
+            $this->users->save($account);
+        };
+
+        $outcome = $this->remove()($this->session([M::SoftwareKey, M::MultipleFactors]));
+
+        self::assertSame(PasswordRemoval::Kept, $outcome);
+        $stored = $this->users->find($this->user->id);
+        self::assertFalse($stored?->isActive(), 'The deactivation was undone.');
+        self::assertSame('$hash$', $stored?->passwordHash());
+        self::assertSame([], $this->events->ofType(PasswordRemoved::class));
+    }
+
     public function testASessionThatTypedThePasswordSignsInAgain(): void
     {
         self::assertInstanceOf(SignInAgain::class, $this->remove()($this->session([M::Password])));
