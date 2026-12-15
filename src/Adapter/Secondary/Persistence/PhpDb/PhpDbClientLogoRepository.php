@@ -32,7 +32,7 @@ final readonly class PhpDbClientLogoRepository implements ClientLogoRepository
             <<<'SQL'
                 INSERT INTO client_logos (client_id, media_type, content, version)
                 VALUES (:client_id, :media_type, decode(:content, 'base64'), :version)
-                ON CONFLICT (client_id) DO UPDATE SET
+                ON CONFLICT (tenant_id, client_id) DO UPDATE SET
                     media_type = EXCLUDED.media_type,
                     content = EXCLUDED.content,
                     version = EXCLUDED.version
@@ -51,7 +51,8 @@ final readonly class PhpDbClientLogoRepository implements ClientLogoRepository
     {
         /** @var array{content: string}|null $row */
         $row = $this->database->fetchOne(
-            "SELECT encode(content, 'base64') AS content FROM client_logos WHERE client_id = :client_id",
+            "SELECT encode(content, 'base64') AS content FROM client_logos"
+            . ' WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $clientId->value],
         );
 
@@ -63,7 +64,7 @@ final readonly class PhpDbClientLogoRepository implements ClientLogoRepository
     {
         /** @var non-empty-string|null $version */
         $version = $this->database->fetchValue(
-            'SELECT version FROM client_logos WHERE client_id = :client_id',
+            'SELECT version FROM client_logos WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $clientId->value],
         );
 
@@ -78,8 +79,8 @@ final readonly class PhpDbClientLogoRepository implements ClientLogoRepository
         }
         /** @var list<array{client_id: string, version: non-empty-string}> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT client_id, version FROM client_logos WHERE client_id IN (SELECT jsonb_array_elements_text('
-            . 'CAST(:ids AS jsonb)))',
+            'SELECT client_id, version FROM client_logos WHERE tenant_id = :tenant'
+            . ' AND client_id IN (SELECT jsonb_array_elements_text(CAST(:ids AS jsonb)))',
             ['ids' => json_encode(
                 array_map(static fn (ClientId $id): string => $id->value, $clientIds),
                 JSON_THROW_ON_ERROR,
@@ -97,7 +98,7 @@ final readonly class PhpDbClientLogoRepository implements ClientLogoRepository
     public function delete(ClientId $clientId): bool
     {
         return $this->database->execute(
-            'DELETE FROM client_logos WHERE client_id = :client_id',
+            'DELETE FROM client_logos WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $clientId->value],
         ) > 0;
     }

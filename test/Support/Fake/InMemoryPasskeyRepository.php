@@ -26,12 +26,18 @@ use Clavia\Domain\Shared\AlreadyExists;
  */
 final class InMemoryPasskeyRepository implements PasskeyRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['passkeys'];
+
     /** @var array<string, Passkey> By id. */
     private array $passkeys = [];
 
     #[\Override]
     public function save(Passkey $passkey): void
     {
+        $this->partition();
         foreach ($this->passkeys as $other) {
             if ($other->credentialId->equals($passkey->credentialId) && ! $other->id->equals($passkey->id)) {
                 throw new AlreadyExists('This credential is already registered.');
@@ -51,6 +57,7 @@ final class InMemoryPasskeyRepository implements PasskeyRepository
     #[\Override]
     public function recordUse(Passkey $passkey, int $previousSignCount): bool
     {
+        $this->partition();
         $stored = $this->passkeys[$passkey->id->value] ?? null;
         if ($stored === null || $stored->signCount !== $previousSignCount) {
             return false;
@@ -63,6 +70,7 @@ final class InMemoryPasskeyRepository implements PasskeyRepository
     #[\Override]
     public function ofCredentialId(CredentialId $credentialId): ?Passkey
     {
+        $this->partition();
         foreach ($this->passkeys as $passkey) {
             if ($passkey->credentialId->equals($credentialId)) {
                 return clone $passkey;
@@ -75,6 +83,7 @@ final class InMemoryPasskeyRepository implements PasskeyRepository
     #[\Override]
     public function ofUser(UserId $userId): array
     {
+        $this->partition();
         $passkeys = array_values(array_filter(
             $this->passkeys,
             static fn (Passkey $passkey): bool => $passkey->userId->equals($userId),
@@ -91,24 +100,28 @@ final class InMemoryPasskeyRepository implements PasskeyRepository
     #[\Override]
     public function one(PasskeyId $id): ?Passkey
     {
+        $this->partition();
         return isset($this->passkeys[$id->value]) ? clone $this->passkeys[$id->value] : null;
     }
 
     #[\Override]
     public function delete(PasskeyId $id): void
     {
+        $this->partition();
         unset($this->passkeys[$id->value]);
     }
 
     #[\Override]
     public function countOf(UserId $userId): int
     {
+        $this->partition();
         return count($this->ofUser($userId));
     }
 
     #[\Override]
     public function countsAmong(array $userIds): array
     {
+        $this->partition();
         $counts = [];
         foreach ($userIds as $userId) {
             $count = $this->countOf($userId);

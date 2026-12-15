@@ -28,6 +28,11 @@ use DateTimeImmutable;
  */
 final class InMemoryAccessTokenRepository implements AccessTokenRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['tokens', 'jwtAudiences'];
+
     /** @var array<string, AccessToken> Keyed by digest. */
     private array $tokens = [];
 
@@ -37,24 +42,28 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     #[\Override]
     public function add(AccessToken $token): void
     {
+        $this->partition();
         $this->tokens[$token->digest->toString()] = $token;
     }
 
     #[\Override]
     public function findByDigest(Digest $digest): ?AccessToken
     {
+        $this->partition();
         return $this->tokens[$digest->toString()] ?? null;
     }
 
     #[\Override]
     public function revoke(AccessTokenId $id, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(static fn (AccessToken $token): bool => $token->id->equals($id), $now);
     }
 
     #[\Override]
     public function revokeIssuedFrom(AuthorizationCodeId $code, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->authorizationCodeId?->equals($code) === true,
             $now,
@@ -68,6 +77,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         DateTimeImmutable $activeUntil,
         DateTimeImmutable $now,
     ): int {
+        $this->partition();
         return $this->revokeWhere(
             fn (AccessToken $token): bool => $this->recordedWith($kid, $token, $now)
                 || $this->issuedWhileActive($activeFrom, $activeUntil, $token, $now),
@@ -82,6 +92,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         DateTimeImmutable $activeUntil,
         DateTimeImmutable $now,
     ): SignedAccessTokens {
+        $this->partition();
         $exact = 0;
         $estimated = 0;
         foreach ($this->tokens as $token) {
@@ -101,6 +112,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
      */
     public function apiTakesJwts(Audience $audience): void
     {
+        $this->partition();
         $this->jwtAudiences[] = $audience->value;
     }
 
@@ -133,6 +145,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     #[\Override]
     public function revokeIssuedToClient(ClientId $client, Audience $audience, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->userId === null
                 && $token->clientId->equals($client)
@@ -145,6 +158,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     #[\Override]
     public function revokeHeldForPeople(ClientId $client, Audience $audience, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->userId !== null
                 && $token->clientId->equals($client)
@@ -157,6 +171,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     #[\Override]
     public function revokeHeldForPeopleExcept(Audience $audience, array $kept, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->userId !== null
                 && $token->audience?->equals($audience) === true
@@ -173,6 +188,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         ScopeSet $scopes,
         DateTimeImmutable $now,
     ): int {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->userId !== null
                 && $token->clientId->equals($client)
@@ -186,6 +202,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
     #[\Override]
     public function revokeFamily(RefreshTokenId $family, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (AccessToken $token): bool => $token->refreshFamilyId?->equals($family) === true,
             $now,
@@ -197,6 +214,7 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
      */
     public function all(): array
     {
+        $this->partition();
         return array_values($this->tokens);
     }
 

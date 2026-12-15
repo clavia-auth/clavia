@@ -31,7 +31,11 @@ use DateTimeImmutable;
  */
 final class InMemoryRoleRepository implements RoleRepository
 {
+    use TenantPartitioned;
     use LocksInsideATransaction;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['roles', 'assignments', 'throughGroups'];
 
     /** @var array<string, Role> By id. */
     private array $roles = [];
@@ -51,6 +55,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function find(RoleId $id): ?Role
     {
+        $this->partition();
         $role = $this->roles[$id->value] ?? null;
 
         return $role === null ? null : $this->current($role);
@@ -59,6 +64,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function lockForChange(RoleId $id): ?Role
     {
+        $this->partition();
         $this->assertLockable('A role');
 
         return $this->find($id);
@@ -67,6 +73,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function findByName(string $name): ?Role
     {
+        $this->partition();
         foreach ($this->roles as $role) {
             if ($role->name === $name) {
                 return $this->current($role);
@@ -79,6 +86,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function save(Role $role): void
     {
+        $this->partition();
         $other = $this->findByName($role->name);
         if ($other !== null && ! $other->id->equals($role->id)) {
             throw new AlreadyExists('A role with this name already exists.');
@@ -90,6 +98,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function delete(RoleId $id): void
     {
+        $this->partition();
         unset($this->roles[$id->value]);
         foreach (array_keys($this->assignments) as $user) {
             unset($this->assignments[$user][$id->value]);
@@ -99,6 +108,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function page(PageRequest $request, ?array $ids = null, ?ResourceServerId $resourceServer = null): Page
     {
+        $this->partition();
         $roles = array_map($this->current(...), array_values($this->roles));
         if ($ids !== null) {
             $among = array_map(static fn (RoleId $id): string => $id->value, $ids);
@@ -126,6 +136,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function all(): array
     {
+        $this->partition();
         $roles = array_map($this->current(...), array_values($this->roles));
         usort($roles, static fn (Role $a, Role $b): int => strcmp($a->name, $b->name));
 
@@ -135,6 +146,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function assign(RoleId $role, UserId $user, DateTimeImmutable $at): void
     {
+        $this->partition();
         $this->assignments[$user->value][$role->value] ??= $at;
         unset($this->throughGroups[$user->value][$role->value]);
     }
@@ -142,12 +154,14 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function unassign(RoleId $role, UserId $user): void
     {
+        $this->partition();
         unset($this->assignments[$user->value][$role->value], $this->throughGroups[$user->value][$role->value]);
     }
 
     #[\Override]
     public function grantThroughGroup(RoleId $role, UserId $user, DateTimeImmutable $at): bool
     {
+        $this->partition();
         if (isset($this->assignments[$user->value][$role->value])) {
             return false;
         }
@@ -160,6 +174,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function withdrawGroupGrant(RoleId $role, UserId $user): bool
     {
+        $this->partition();
         if (! isset($this->throughGroups[$user->value][$role->value])) {
             return false;
         }
@@ -171,6 +186,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function rolesThroughGroups(UserId $user): array
     {
+        $this->partition();
         $ids = array_keys(array_filter(
             $this->throughGroups[$user->value] ?? [],
             fn (bool $_, string $role): bool => isset($this->roles[$role], $this->assignments[$user->value][$role]),
@@ -184,6 +200,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function replaceRolesOf(UserId $user, array $roles, DateTimeImmutable $at): void
     {
+        $this->partition();
         $kept = [];
         foreach ($roles as $role) {
             $kept[$role->value] = $this->assignments[$user->value][$role->value] ?? $at;
@@ -196,6 +213,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function rolesOf(UserId $user): array
     {
+        $this->partition();
         if (! $this->exists($user)) {
             return [];
         }
@@ -215,6 +233,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function holders(RoleId $role, PageRequest $request): Page
     {
+        $this->partition();
         /** @var list<array{UserId, DateTimeImmutable}> $holders */
         $holders = [];
         foreach ($this->assignments as $user => $roles) {
@@ -233,6 +252,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function holderCounts(array $roles): HolderCounts
     {
+        $this->partition();
         $counts = [];
         foreach ($roles as $role) {
             $held = $this->holders($role, PageRequest::of())->total;
@@ -247,6 +267,7 @@ final class InMemoryRoleRepository implements RoleRepository
     #[\Override]
     public function permissionsHeld(UserId $user, ResourceServerId $resourceServer): ScopeSet
     {
+        $this->partition();
         $held = ScopeSet::empty();
         foreach ($this->rolesOf($user) as $role) {
             $held = $held->union($role->grantsOn($resourceServer));

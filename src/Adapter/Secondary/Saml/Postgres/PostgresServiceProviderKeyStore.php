@@ -151,7 +151,8 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
         }
 
         return ServiceProviderKeyRow::set($this->database->fetchAll(
-            'SELECT ' . ServiceProviderKeyRow::COLUMNS . ' FROM saml_service_provider_keys ORDER BY kid FOR UPDATE',
+            'SELECT ' . ServiceProviderKeyRow::COLUMNS
+            . ' FROM saml_service_provider_keys WHERE tenant_id = :tenant ORDER BY kid FOR UPDATE',
         ));
     }
 
@@ -162,7 +163,7 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
             <<<'SQL'
                 UPDATE saml_service_provider_keys
                 SET status = :status, promoted_at = :promoted_at, retired_at = :retired_at
-                WHERE kid = :kid
+                WHERE tenant_id = :tenant AND kid = :kid
                 SQL,
             [
                 'kid' => $key->kid,
@@ -176,14 +177,17 @@ final readonly class PostgresServiceProviderKeyStore implements ServiceProviderK
     #[\Override]
     public function delete(string $kid): void
     {
-        $this->database->execute('DELETE FROM saml_service_provider_keys WHERE kid = :kid', ['kid' => $kid]);
+        $this->database->execute(
+            'DELETE FROM saml_service_provider_keys WHERE tenant_id = :tenant AND kid = :kid',
+            ['kid' => $kid],
+        );
     }
 
     #[\Override]
     public function all(): ServiceProviderKeySet
     {
         return ServiceProviderKeyRow::set($this->database->fetchAll(
-            'SELECT ' . ServiceProviderKeyRow::COLUMNS . ' FROM saml_service_provider_keys',
+            'SELECT ' . ServiceProviderKeyRow::COLUMNS . ' FROM saml_service_provider_keys WHERE tenant_id = :tenant',
         ));
     }
 

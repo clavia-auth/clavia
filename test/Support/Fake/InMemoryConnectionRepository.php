@@ -28,7 +28,11 @@ use DateTimeImmutable;
  */
 final class InMemoryConnectionRepository implements ConnectionRepository
 {
+    use TenantPartitioned;
     use LocksInsideATransaction;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['connections'];
 
     /** @var array<string, Connection> By name. */
     private array $connections = [];
@@ -59,12 +63,14 @@ final class InMemoryConnectionRepository implements ConnectionRepository
     #[\Override]
     public function find(ConnectionName $name): ?Connection
     {
+        $this->partition();
         return $this->connections[$name->value] ?? null;
     }
 
     #[\Override]
     public function lockForChange(ConnectionName $name): ?Connection
     {
+        $this->partition();
         $this->assertLockable('A connection');
 
         return $this->find($name);
@@ -73,6 +79,7 @@ final class InMemoryConnectionRepository implements ConnectionRepository
     #[\Override]
     public function all(): array
     {
+        $this->partition();
         $connections = $this->connections;
         ksort($connections, SORT_STRING);
 
@@ -82,6 +89,7 @@ final class InMemoryConnectionRepository implements ConnectionRepository
     #[\Override]
     public function add(Connection $connection): void
     {
+        $this->partition();
         if (isset($this->connections[$connection->name->value])) {
             throw new AlreadyExists('A connection with this name already exists.');
         }
@@ -92,12 +100,14 @@ final class InMemoryConnectionRepository implements ConnectionRepository
     #[\Override]
     public function save(Connection $connection): void
     {
+        $this->partition();
         $this->connections[$connection->name->value] = $connection;
     }
 
     #[\Override]
     public function delete(ConnectionName $name): void
     {
+        $this->partition();
         unset($this->connections[$name->value]);
         $clients = $this->clients;
         if ($clients === null) {

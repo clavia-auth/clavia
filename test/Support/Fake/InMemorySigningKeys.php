@@ -35,6 +35,11 @@ use LogicException;
  */
 final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['keys'];
+
     /** @var array<string, array{key: SigningKey, index: int}> By kid, in creation order. */
     private array $keys = [];
 
@@ -47,6 +52,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function create(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey
     {
+        $this->partition();
         if ($this->find(SigningKeyStatus::Active) !== null) {
             throw new LogicException('A second active signing key: retire the first one before creating one.');
         }
@@ -60,6 +66,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function prepare(SigningAlgorithm $algorithm, DateTimeImmutable $now): SigningKey
     {
+        $this->partition();
         if ($this->find(SigningKeyStatus::Next) !== null) {
             throw new LogicException('A second next signing key: promote the first one before preparing one.');
         }
@@ -73,6 +80,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function lockActive(): ?SigningKey
     {
+        $this->partition();
         $active = $this->find(SigningKeyStatus::Active);
 
         return $active === null ? null : clone $active;
@@ -81,6 +89,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function lockNext(): ?SigningKey
     {
+        $this->partition();
         $next = $this->find(SigningKeyStatus::Next);
 
         return $next === null ? null : clone $next;
@@ -89,6 +98,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function lockByKid(string $kid): ?SigningKey
     {
+        $this->partition();
         $entry = $this->keys[$kid] ?? null;
 
         return $entry === null ? null : clone $entry['key'];
@@ -97,6 +107,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function save(SigningKey $key): void
     {
+        $this->partition();
         if (! isset($this->keys[$key->kid()])) {
             return;
         }
@@ -114,6 +125,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function all(): array
     {
+        $this->partition();
         $keys = array_reverse(
             array_map(static fn (array $entry): SigningKey => clone $entry['key'], array_values($this->keys)),
         );
@@ -126,6 +138,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function activeKey(): SigningKeyReference
     {
+        $this->partition();
         $active = $this->find(SigningKeyStatus::Active) ?? throw NoActiveSigningKey::create();
 
         return new SigningKeyReference($active->kid(), $active->algorithm());
@@ -134,6 +147,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function nextKey(): ?SigningKeyReference
     {
+        $this->partition();
         $next = $this->find(SigningKeyStatus::Next);
 
         return $next === null ? null : new SigningKeyReference($next->kid(), $next->algorithm());
@@ -142,12 +156,14 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function sign(SigningKeyReference $key, string $signingInput): string
     {
+        $this->partition();
         return $this->signWith($key, [SigningKeyStatus::Active], $signingInput);
     }
 
     #[\Override]
     public function signCertificate(SigningKeyReference $key, string $tbsCertificate): string
     {
+        $this->partition();
         if ($tbsCertificate === '' || $tbsCertificate[0] !== "\x30") {
             throw new SigningFailed('Only a DER SEQUENCE, a TBSCertificate, is signed this way.');
         }
@@ -158,6 +174,7 @@ final class InMemorySigningKeys implements SigningKeyStore, TokenSigner
     #[\Override]
     public function publicKeys(): array
     {
+        $this->partition();
         $now = $this->clock->now();
         $keys = $this->all();
         // The JWKS's order: the active key first, then the next key, then the retired ones.

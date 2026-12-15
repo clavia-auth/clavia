@@ -41,7 +41,7 @@ final readonly class PhpDbUserRepository implements UserRepository
     public function find(UserId $id): ?User
     {
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM users WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -57,7 +57,7 @@ final readonly class PhpDbUserRepository implements UserRepository
             throw new LogicException('An account can only be locked inside a transaction.');
         }
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM users WHERE id = :id FOR UPDATE',
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE tenant_id = :tenant AND id = :id FOR UPDATE',
             ['id' => $id->value],
         );
 
@@ -68,7 +68,8 @@ final readonly class PhpDbUserRepository implements UserRepository
     public function findByEmail(ConnectionName $connection, string $email): ?User
     {
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM users WHERE connection = :connection AND email = :email',
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE tenant_id = :tenant AND connection = :connection'
+            . ' AND email = :email',
             ['connection' => $connection->value, 'email' => $email],
         );
 
@@ -89,7 +90,7 @@ final readonly class PhpDbUserRepository implements UserRepository
         }
 
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM users WHERE lower(email) = lower(:email)'
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE tenant_id = :tenant AND lower(email) = lower(:email)'
             . ' AND connection IN (' . implode(', ', $placeholders) . ') ORDER BY created_at, id',
             $parameters,
         );
@@ -102,7 +103,7 @@ final readonly class PhpDbUserRepository implements UserRepository
     {
         /** @var int|string $count */
         $count = $this->database->fetchValue(
-            'SELECT count(*) FROM users WHERE connection = :connection',
+            'SELECT count(*) FROM users WHERE tenant_id = :tenant AND connection = :connection',
             ['connection' => $connection->value],
         );
 
@@ -113,7 +114,7 @@ final readonly class PhpDbUserRepository implements UserRepository
     public function inConnection(ConnectionName $connection, ?UserId $after, int $limit): array
     {
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM users WHERE connection = :connection'
+            'SELECT ' . self::COLUMNS . ' FROM users WHERE tenant_id = :tenant AND connection = :connection'
             . ($after === null ? '' : ' AND id > :after') . ' ORDER BY id LIMIT :limit',
             ['connection' => $connection->value, 'limit' => $limit]
                 + ($after === null ? [] : ['after' => $after->value]),
@@ -141,7 +142,7 @@ final readonly class PhpDbUserRepository implements UserRepository
     #[\Override]
     public function delete(UserId $id): void
     {
-        $this->database->execute('DELETE FROM users WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute('DELETE FROM users WHERE tenant_id = :tenant AND id = :id', ['id' => $id->value]);
     }
 
     #[\Override]
@@ -193,7 +194,7 @@ final readonly class PhpDbUserRepository implements UserRepository
                     :family_name, :nickname, :picture, :locale, :created_at, :updated_at,
                     CAST(:app_metadata AS jsonb), :password_changed_at
                 )
-                ON CONFLICT (id) DO UPDATE SET
+                ON CONFLICT (tenant_id, id) DO UPDATE SET
                     email = EXCLUDED.email,
                     password_hash = EXCLUDED.password_hash,
                     email_verified = EXCLUDED.email_verified,

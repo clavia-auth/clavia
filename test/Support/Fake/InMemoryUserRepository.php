@@ -27,6 +27,11 @@ use LogicException;
  */
 final class InMemoryUserRepository implements UserRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['users'];
+
     /** @var array<string, User> */
     private array $users = [];
 
@@ -46,6 +51,7 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function lockForChange(UserId $id): ?User
     {
+        $this->partition();
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException('An account can only be locked inside a transaction.');
         }
@@ -61,12 +67,14 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function find(UserId $id): ?User
     {
+        $this->partition();
         return isset($this->users[$id->value]) ? clone $this->users[$id->value] : null;
     }
 
     #[\Override]
     public function findByEmail(ConnectionName $connection, string $email): ?User
     {
+        $this->partition();
         $match = array_find(
             $this->users,
             static fn (User $user): bool => $user->connection->equals($connection) && $user->email === $email,
@@ -78,6 +86,7 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function matchingEmail(string $email, array $connections): array
     {
+        $this->partition();
         $matches = array_filter(
             $this->users,
             static fn (User $user): bool => mb_strtolower($user->email) === mb_strtolower($email)
@@ -91,6 +100,7 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function countIn(ConnectionName $connection): int
     {
+        $this->partition();
         return count(array_filter(
             $this->users,
             static fn (User $user): bool => $user->connection->equals($connection),
@@ -100,6 +110,7 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function inConnection(ConnectionName $connection, ?UserId $after, int $limit): array
     {
+        $this->partition();
         $found = array_filter(
             $this->users,
             static fn (User $user): bool => $user->connection->equals($connection)
@@ -113,6 +124,7 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function save(User $user): void
     {
+        $this->partition();
         $other = $this->findByEmail($user->connection, $user->email);
         if ($other !== null && ! $other->id->equals($user->id)) {
             throw new AlreadyExists('Another account in this connection uses this address.');
@@ -124,12 +136,14 @@ final class InMemoryUserRepository implements UserRepository
     #[\Override]
     public function delete(UserId $id): void
     {
+        $this->partition();
         unset($this->users[$id->value]);
     }
 
     #[\Override]
     public function page(PageRequest $request, UserQuery $query = new UserQuery()): Page
     {
+        $this->partition();
         return InMemoryPaging::page(
             array_map(
                 static fn (User $user): User => clone $user,

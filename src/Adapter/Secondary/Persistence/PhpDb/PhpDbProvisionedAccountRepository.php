@@ -24,8 +24,8 @@ use Throwable;
 
 /**
  * Provisioned accounts in `provisioned_accounts`. The two unique constraints are the arbiters of
- * `userName` (by its case-folded key) and `externalId`, per connection; a filter is turned into
- * conditions on bound parameters, the address read from `users`.
+ * `userName` (by its case-folded key) and `externalId`, per connection within the tenant; a filter is
+ * turned into conditions on bound parameters, the address read from `users`.
  *
  * @psalm-type AccountRow = array{user_id: string, connection: string, user_name: string,
  *                                external_id: string|null, provisioning_token_id: string,
@@ -81,7 +81,7 @@ final readonly class PhpDbProvisionedAccountRepository implements ProvisionedAcc
                         user_name_key = :user_name_key,
                         external_id = :external_id,
                         updated_at = :updated_at
-                    WHERE user_id = :user_id AND connection = :connection
+                    WHERE tenant_id = :tenant AND user_id = :user_id AND connection = :connection
                     SQL,
                 [
                     'user_id' => $account->userId->value,
@@ -115,7 +115,7 @@ final readonly class PhpDbProvisionedAccountRepository implements ProvisionedAcc
         /** @var AccountRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM provisioned_accounts pa '
-            . 'WHERE pa.connection = :connection AND pa.user_id = :user_id',
+            . 'WHERE pa.tenant_id = :tenant AND pa.connection = :connection AND pa.user_id = :user_id',
             ['connection' => $connection->value, 'user_id' => $userId->value],
         );
 
@@ -125,7 +125,7 @@ final readonly class PhpDbProvisionedAccountRepository implements ProvisionedAcc
     #[\Override]
     public function matching(ConnectionName $connection, ?ScimFilter $filter, int $offset, int $limit): array
     {
-        $conditions = ['pa.connection = :connection'];
+        $conditions = ['pa.tenant_id = :tenant', 'pa.connection = :connection'];
         $parameters = ['connection' => $connection->value];
         foreach ($filter->conditions ?? [] as $index => [$attribute, $value]) {
             $name = 'v' . $index;
@@ -149,7 +149,8 @@ final readonly class PhpDbProvisionedAccountRepository implements ProvisionedAcc
                 ? ProvisionedAccount::keyOf($value)
                 : $value;
         }
-        $from = 'FROM provisioned_accounts pa JOIN users u ON u.id = pa.user_id WHERE ' . implode(' AND ', $conditions);
+        $from = 'FROM provisioned_accounts pa JOIN users u ON u.tenant_id = pa.tenant_id AND u.id = pa.user_id WHERE '
+            . implode(' AND ', $conditions);
         /** @var int|string $total */
         $total = $this->database->fetchValue('SELECT count(*) ' . $from, $parameters);
         if ($limit === 0) {

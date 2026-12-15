@@ -24,7 +24,7 @@ use Clavia\Domain\Shared\PageRequest;
  */
 final readonly class Search
 {
-    /** `WHERE` and every condition joined by `AND`; empty when there is none. */
+    /** `WHERE` and every condition joined by `AND`: the tenant's rows at least. */
     public string $where;
 
     /**
@@ -43,8 +43,11 @@ final readonly class Search
      */
     public static function across(PageRequest $request, array $columns): self
     {
+        // The tenant first (docs/design/multi-tenancy.md §2): a list is the scope's tenant's, whatever else
+        // narrows it. `:tenant` is the database's to give.
+        $tenant = 'tenant_id = :' . Database::TENANT;
         if ($request->search === '') {
-            return new self([], []);
+            return new self([$tenant], []);
         }
 
         $alternatives = array_map(
@@ -53,7 +56,7 @@ final readonly class Search
         );
 
         return new self(
-            ['(' . implode(' OR ', $alternatives) . ')'],
+            [$tenant, '(' . implode(' OR ', $alternatives) . ')'],
             ['search' => '%' . addcslashes($request->search, '\\%_') . '%'],
         );
     }

@@ -70,7 +70,7 @@ final readonly class PhpDbProvisioningTokenRepository implements ProvisioningTok
     {
         /** @var TokenRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -82,7 +82,8 @@ final readonly class PhpDbProvisioningTokenRepository implements ProvisioningTok
     {
         /** @var TokenRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens WHERE token_hash = :token_hash',
+            'SELECT ' . self::COLUMNS . ' FROM provisioning_tokens WHERE tenant_id = :tenant'
+            . ' AND token_hash = :token_hash',
             ['token_hash' => $digest->toString()],
         );
 
@@ -93,7 +94,7 @@ final readonly class PhpDbProvisioningTokenRepository implements ProvisioningTok
     public function save(ProvisioningToken $token): void
     {
         $this->database->execute(
-            'UPDATE provisioning_tokens SET revoked_at = :revoked_at WHERE id = :id',
+            'UPDATE provisioning_tokens SET revoked_at = :revoked_at WHERE tenant_id = :tenant AND id = :id',
             [
                 'id' => $token->id->value,
                 'revoked_at' => $token->revokedAt === null ? null : Timestamp::toDatabase($token->revokedAt),

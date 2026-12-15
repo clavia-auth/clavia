@@ -17,18 +17,25 @@ use Clavia\Domain\Oidc\SigningKeyCertificate;
 /** Token signing keys' certificates in memory; the first one kept wins, as in the database. */
 final class InMemorySigningKeyCertificateStore implements SigningKeyCertificateStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['certificates'];
+
     /** @var array<string, SigningKeyCertificate> By kid. */
     private array $certificates = [];
 
     #[\Override]
     public function get(string $kid): ?SigningKeyCertificate
     {
+        $this->partition();
         return $this->certificates[$kid] ?? null;
     }
 
     #[\Override]
     public function putIfAbsent(string $kid, SigningKeyCertificate $certificate): SigningKeyCertificate
     {
+        $this->partition();
         return $this->certificates[$kid] ??= $certificate;
     }
 }

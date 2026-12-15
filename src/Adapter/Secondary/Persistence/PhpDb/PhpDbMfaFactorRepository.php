@@ -32,7 +32,8 @@ final readonly class PhpDbMfaFactorRepository implements MfaFactorRepository
     public function find(UserId $userId): ?MfaFactor
     {
         return $this->one(
-            'SELECT ' . self::COLUMNS . ' FROM mfa_factors WHERE user_id = :user_id AND type = :type',
+            'SELECT ' . self::COLUMNS . ' FROM mfa_factors WHERE tenant_id = :tenant AND user_id = :user_id'
+            . ' AND type = :type',
             $userId,
         );
     }
@@ -47,7 +48,8 @@ final readonly class PhpDbMfaFactorRepository implements MfaFactorRepository
         }
 
         return $this->one(
-            'SELECT ' . self::COLUMNS . ' FROM mfa_factors WHERE user_id = :user_id AND type = :type FOR UPDATE',
+            'SELECT ' . self::COLUMNS . ' FROM mfa_factors WHERE tenant_id = :tenant AND user_id = :user_id'
+            . ' AND type = :type FOR UPDATE',
             $userId,
         );
     }
@@ -59,7 +61,7 @@ final readonly class PhpDbMfaFactorRepository implements MfaFactorRepository
             <<<'SQL'
                 INSERT INTO mfa_factors (user_id, type, secret_encrypted, confirmed_at, last_used_step, created_at)
                 VALUES (:user_id, :type, :secret_encrypted, :confirmed_at, :last_used_step, :created_at)
-                ON CONFLICT (user_id, type) DO UPDATE SET
+                ON CONFLICT (tenant_id, user_id, type) DO UPDATE SET
                     secret_encrypted = EXCLUDED.secret_encrypted,
                     confirmed_at = EXCLUDED.confirmed_at,
                     last_used_step = EXCLUDED.last_used_step
@@ -78,7 +80,10 @@ final readonly class PhpDbMfaFactorRepository implements MfaFactorRepository
     #[\Override]
     public function removeAll(UserId $userId): void
     {
-        $this->database->execute('DELETE FROM mfa_factors WHERE user_id = :user_id', ['user_id' => $userId->value]);
+        $this->database->execute(
+            'DELETE FROM mfa_factors WHERE tenant_id = :tenant AND user_id = :user_id',
+            ['user_id' => $userId->value],
+        );
     }
 
     #[\Override]
@@ -94,7 +99,8 @@ final readonly class PhpDbMfaFactorRepository implements MfaFactorRepository
         }
         /** @var list<array{user_id: string}> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT user_id FROM mfa_factors WHERE confirmed_at IS NOT NULL AND user_id IN ('
+            'SELECT user_id FROM mfa_factors WHERE tenant_id = :tenant AND confirmed_at IS NOT NULL'
+            . ' AND user_id IN ('
             . implode(', ', array_map(static fn (string $name): string => ':' . $name, array_keys($parameters)))
             . ')',
             $parameters,

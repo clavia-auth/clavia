@@ -26,7 +26,7 @@ use LogicException;
 use Throwable;
 
 /**
- * Connections in `connections`, the built-in ones seeded by the schema.
+ * Connections in `connections`, a name unique within the tenant, the built-in ones seeded by the schema.
  *
  * @psalm-type ConnectionRow = array{name: string, display_name: string, strategy: string, is_enabled: bool,
  *     is_domain_connection: bool, oidc_issuer: string|null, oidc_client_id: string|null,
@@ -58,7 +58,7 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
     {
         /** @var ConnectionRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM connections WHERE name = :name',
+            'SELECT ' . self::COLUMNS . ' FROM connections WHERE tenant_id = :tenant AND name = :name',
             ['name' => $name->value],
         );
 
@@ -75,7 +75,7 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
         }
         /** @var ConnectionRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM connections WHERE name = :name FOR UPDATE',
+            'SELECT ' . self::COLUMNS . ' FROM connections WHERE tenant_id = :tenant AND name = :name FOR UPDATE',
             ['name' => $name->value],
         );
 
@@ -86,7 +86,9 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
     public function all(): array
     {
         /** @var list<ConnectionRow> $rows */
-        $rows = $this->database->fetchAll('SELECT ' . self::COLUMNS . ' FROM connections ORDER BY name');
+        $rows = $this->database->fetchAll(
+            'SELECT ' . self::COLUMNS . ' FROM connections WHERE tenant_id = :tenant ORDER BY name',
+        );
 
         return array_map(self::hydrate(...), $rows);
     }
@@ -142,7 +144,7 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
                     saml_options = CAST(:saml_options AS jsonb),
                     require_provisioning = :require_provisioning,
                     offer_passkeys = :offer_passkeys
-                WHERE name = :name
+                WHERE tenant_id = :tenant AND name = :name
                 SQL,
             $parameters,
         );
@@ -151,7 +153,10 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
     #[\Override]
     public function delete(ConnectionName $name): void
     {
-        $this->database->execute('DELETE FROM connections WHERE name = :name', ['name' => $name->value]);
+        $this->database->execute(
+            'DELETE FROM connections WHERE tenant_id = :tenant AND name = :name',
+            ['name' => $name->value],
+        );
     }
 
     /**

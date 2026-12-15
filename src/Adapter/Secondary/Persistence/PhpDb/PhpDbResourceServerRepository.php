@@ -40,8 +40,8 @@ use Throwable;
  * (or of the caller's), so an API is never seen with half its permissions. Reconciles
  * rather than replaces: roles hold a permission by a foreign key onto its row, so a row
  * deleted and inserted again would have taken every role's grant of it along. The speaking clients
- * are replaced: nothing refers to their rows, and the table's key, the client, is what keeps a client
- * speaking for one API at most ({@see AlreadyExists}).
+ * are replaced: nothing refers to their rows, and the table's key, the client within the tenant, is what
+ * keeps a client speaking for one API at most ({@see AlreadyExists}).
  *
  * @psalm-type ResourceServerRow = array{id: string, identifier: string, name: string, is_system: bool,
  *     enforce_policies: bool, allow_skipping_consent: bool, access_token_format: string,
@@ -105,7 +105,10 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     #[\Override]
     public function delete(ResourceServerId $id): void
     {
-        $this->database->execute('DELETE FROM resource_servers WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute(
+            'DELETE FROM resource_servers WHERE tenant_id = :tenant AND id = :id',
+            ['id' => $id->value],
+        );
     }
 
     #[\Override]
@@ -132,7 +135,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     {
         /** @var list<ResourceServerRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM resource_servers WHERE fga_store_id IS NOT NULL ORDER BY created_at, id',
+            'SELECT ' . self::COLUMNS . ' FROM resource_servers WHERE tenant_id = :tenant AND fga_store_id IS NOT NULL'
+            . ' ORDER BY created_at, id',
         );
 
         return array_map($this->hydrate(...), $rows);
@@ -142,7 +146,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     public function spokenForBy(ClientId $client): ?ResourceServer
     {
         return $this->one(
-            'id = (SELECT resource_server_id FROM authorization_clients WHERE client_id = :key)',
+            'id = (SELECT resource_server_id FROM authorization_clients'
+            . ' WHERE tenant_id = :tenant AND client_id = :key)',
             $client->value,
         );
     }
@@ -161,7 +166,7 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
                     :access_token_format, :mfa_policy, :created_at, CAST(:claims AS jsonb), :authorization_enabled,
                     :fga_store_id, :fga_model_id, :authorization_model, :authorization_denial_reasons,
                     :allow_openly_registered_clients, :user_access)
-                ON CONFLICT (id) DO UPDATE SET
+                ON CONFLICT (tenant_id, id) DO UPDATE SET
                     name = EXCLUDED.name,
                     is_system = EXCLUDED.is_system,
                     enforce_policies = EXCLUDED.enforce_policies,
@@ -209,13 +214,13 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
         );
         /** @var list<string> $existing */
         $existing = array_column($this->database->fetchAll(
-            'SELECT value FROM permissions WHERE resource_server_id = :id',
+            'SELECT value FROM permissions WHERE tenant_id = :tenant AND resource_server_id = :id',
             ['id' => $resourceServer->id->value],
         ), 'value');
         foreach (array_diff($existing, $wanted) as $dropped) {
             // Cascades to every role that granted it.
             $this->database->execute(
-                'DELETE FROM permissions WHERE resource_server_id = :id AND value = :value',
+                'DELETE FROM permissions WHERE tenant_id = :tenant AND resource_server_id = :id AND value = :value',
                 ['id' => $resourceServer->id->value, 'value' => $dropped],
             );
         }
@@ -224,7 +229,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
                 <<<'SQL'
                     INSERT INTO permissions (resource_server_id, value, description)
                     VALUES (:id, :value, :description)
-                    ON CONFLICT (resource_server_id, value) DO UPDATE SET description = EXCLUDED.description
+                    ON CONFLICT (tenant_id, resource_server_id, value)
+                        DO UPDATE SET description = EXCLUDED.description
                     SQL,
                 [
                     'id' => $resourceServer->id->value,
@@ -235,7 +241,7 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
         }
 
         $this->database->execute(
-            'DELETE FROM authorization_clients WHERE resource_server_id = :id',
+            'DELETE FROM authorization_clients WHERE tenant_id = :tenant AND resource_server_id = :id',
             ['id' => $resourceServer->id->value],
         );
         foreach ($authorization->clients ?? [] as $position => $client) {
@@ -251,7 +257,7 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     {
         /** @var ResourceServerRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM resource_servers WHERE ' . $condition,
+            'SELECT ' . self::COLUMNS . ' FROM resource_servers WHERE tenant_id = :tenant AND ' . $condition,
             ['key' => $key],
         );
 
@@ -265,7 +271,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     {
         /** @var list<array{value: string, description: string}> $permissions */
         $permissions = $this->database->fetchAll(
-            'SELECT value, description FROM permissions WHERE resource_server_id = :id ORDER BY value',
+            'SELECT value, description FROM permissions WHERE tenant_id = :tenant AND resource_server_id = :id'
+            . ' ORDER BY value',
             ['id' => $row['id']],
         );
 
@@ -303,7 +310,8 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
         }
         /** @var list<string> $clients */
         $clients = array_column($this->database->fetchAll(
-            'SELECT client_id FROM authorization_clients WHERE resource_server_id = :id ORDER BY position',
+            'SELECT client_id FROM authorization_clients WHERE tenant_id = :tenant AND resource_server_id = :id'
+            . ' ORDER BY position',
             ['id' => $row['id']],
         ), 'client_id');
 

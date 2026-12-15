@@ -87,7 +87,10 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     #[\Override]
     public function delete(RoleId $id): void
     {
-        $this->database->execute('DELETE FROM roles WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute(
+            'DELETE FROM roles WHERE tenant_id = :tenant AND id = :id',
+            ['id' => $id->value],
+        );
     }
 
     #[\Override]
@@ -101,7 +104,8 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             // `ix_role_permissions_permission` leads with the API. A permission the API stops defining leaves
             // every role (a cascade), so a role found here grants something the API still defines.
             $search = $search->narrowedBy(
-                'id IN (SELECT role_id FROM role_permissions WHERE resource_server_id = :resource_server_id)',
+                'id IN (SELECT role_id FROM role_permissions'
+                . ' WHERE tenant_id = :tenant AND resource_server_id = :resource_server_id)',
                 ['resource_server_id' => $resourceServer->value],
             );
         }
@@ -121,7 +125,9 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     public function all(): array
     {
         /** @var list<RoleRow> $rows */
-        $rows = $this->database->fetchAll('SELECT ' . self::COLUMNS . ' FROM roles ORDER BY name');
+        $rows = $this->database->fetchAll(
+            'SELECT ' . self::COLUMNS . ' FROM roles WHERE tenant_id = :tenant ORDER BY name',
+        );
 
         return array_map($this->hydrate(...), $rows);
     }
@@ -133,7 +139,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             <<<'SQL'
                 INSERT INTO user_roles (user_id, role_id, assigned_at, by_hand)
                 VALUES (:user_id, :role_id, :assigned_at, true)
-                ON CONFLICT (user_id, role_id) DO UPDATE SET by_hand = true
+                ON CONFLICT (tenant_id, user_id, role_id) DO UPDATE SET by_hand = true
                 SQL,
             ['user_id' => $user->value, 'role_id' => $role->value, 'assigned_at' => Timestamp::toDatabase($at)],
         );
@@ -146,7 +152,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             <<<'SQL'
                 INSERT INTO user_roles (user_id, role_id, assigned_at, by_hand)
                 VALUES (:user_id, :role_id, :assigned_at, false)
-                ON CONFLICT (user_id, role_id) DO NOTHING
+                ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING
                 SQL,
             ['user_id' => $user->value, 'role_id' => $role->value, 'assigned_at' => Timestamp::toDatabase($at)],
         ) === 1;
@@ -156,7 +162,8 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     public function withdrawGroupGrant(RoleId $role, UserId $user): bool
     {
         return $this->database->execute(
-            'DELETE FROM user_roles WHERE user_id = :user_id AND role_id = :role_id AND NOT by_hand',
+            'DELETE FROM user_roles WHERE tenant_id = :tenant AND user_id = :user_id AND role_id = :role_id'
+            . ' AND NOT by_hand',
             ['user_id' => $user->value, 'role_id' => $role->value],
         ) === 1;
     }
@@ -166,7 +173,8 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     {
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
-            'SELECT role_id FROM user_roles WHERE user_id = :user_id AND NOT by_hand ORDER BY role_id',
+            'SELECT role_id FROM user_roles WHERE tenant_id = :tenant AND user_id = :user_id AND NOT by_hand'
+            . ' ORDER BY role_id',
             ['user_id' => $user->value],
         ), 'role_id');
 
@@ -177,7 +185,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     public function unassign(RoleId $role, UserId $user): void
     {
         $this->database->execute(
-            'DELETE FROM user_roles WHERE user_id = :user_id AND role_id = :role_id',
+            'DELETE FROM user_roles WHERE tenant_id = :tenant AND user_id = :user_id AND role_id = :role_id',
             ['user_id' => $user->value, 'role_id' => $role->value],
         );
     }
@@ -190,7 +198,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
         $this->transactions->transactional(function () use ($user, $roles, $wanted, $at): void {
             /** @var list<string> $held */
             $held = array_column($this->database->fetchAll(
-                'SELECT role_id FROM user_roles WHERE user_id = :user_id FOR UPDATE',
+                'SELECT role_id FROM user_roles WHERE tenant_id = :tenant AND user_id = :user_id FOR UPDATE',
                 ['user_id' => $user->value],
             ), 'role_id');
             foreach (array_diff($held, $wanted) as $dropped) {
@@ -209,8 +217,9 @@ final readonly class PhpDbRoleRepository implements RoleRepository
         $rows = $this->database->fetchAll(
             <<<'SQL'
                 SELECT roles.id, roles.name, roles.description, roles.created_at, roles.provisionable
-                FROM roles JOIN user_roles ON user_roles.role_id = roles.id
-                WHERE user_roles.user_id = :user_id
+                FROM roles
+                JOIN user_roles ON user_roles.tenant_id = roles.tenant_id AND user_roles.role_id = roles.id
+                WHERE roles.tenant_id = :tenant AND user_roles.user_id = :user_id
                 ORDER BY roles.name
                 SQL,
             ['user_id' => $user->value],
@@ -224,13 +233,13 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     {
         /** @var int|string $total */
         $total = $this->database->fetchValue(
-            'SELECT count(*) FROM user_roles WHERE role_id = :role_id',
+            'SELECT count(*) FROM user_roles WHERE tenant_id = :tenant AND role_id = :role_id',
             ['role_id' => $role->value],
         );
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
             <<<'SQL'
-                SELECT user_id FROM user_roles WHERE role_id = :role_id
+                SELECT user_id FROM user_roles WHERE tenant_id = :tenant AND role_id = :role_id
                 ORDER BY assigned_at DESC, user_id LIMIT :limit OFFSET :offset
                 SQL,
             ['role_id' => $role->value, 'limit' => $request->perPage, 'offset' => $request->offset()],
@@ -255,7 +264,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
         $rows = $this->database->fetchAll(
             <<<'SQL'
                 SELECT role_id, count(*) AS holders FROM user_roles
-                WHERE role_id IN (SELECT jsonb_array_elements_text(CAST(:roles AS jsonb)))
+                WHERE tenant_id = :tenant AND role_id IN (SELECT jsonb_array_elements_text(CAST(:roles AS jsonb)))
                 GROUP BY role_id
                 SQL,
             ['roles' => Jsonb::encode(array_map(static fn (RoleId $role): string => $role->value, $roles))],
@@ -276,8 +285,12 @@ final readonly class PhpDbRoleRepository implements RoleRepository
         $values = array_column($this->database->fetchAll(
             <<<'SQL'
                 SELECT DISTINCT role_permissions.value
-                FROM user_roles JOIN role_permissions ON role_permissions.role_id = user_roles.role_id
-                WHERE user_roles.user_id = :user_id AND role_permissions.resource_server_id = :resource_server_id
+                FROM user_roles
+                JOIN role_permissions
+                    ON role_permissions.tenant_id = user_roles.tenant_id
+                    AND role_permissions.role_id = user_roles.role_id
+                WHERE user_roles.tenant_id = :tenant AND user_roles.user_id = :user_id
+                    AND role_permissions.resource_server_id = :resource_server_id
                 SQL,
             ['user_id' => $user->value, 'resource_server_id' => $resourceServer->value],
         ), 'value');
@@ -291,7 +304,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             <<<'SQL'
                 INSERT INTO roles (id, name, description, created_at, provisionable)
                 VALUES (:id, :name, :description, :created_at, :provisionable)
-                ON CONFLICT (id) DO UPDATE SET
+                ON CONFLICT (tenant_id, id) DO UPDATE SET
                     name = EXCLUDED.name,
                     description = EXCLUDED.description,
                     provisionable = EXCLUDED.provisionable
@@ -306,7 +319,10 @@ final readonly class PhpDbRoleRepository implements RoleRepository
         );
 
         // Nothing points at a role's grants, so replacing them whole is safe.
-        $this->database->execute('DELETE FROM role_permissions WHERE role_id = :id', ['id' => $role->id->value]);
+        $this->database->execute(
+            'DELETE FROM role_permissions WHERE tenant_id = :tenant AND role_id = :id',
+            ['id' => $role->id->value],
+        );
         foreach ($role->permissions as $permission) {
             $this->database->execute(
                 <<<'SQL'
@@ -326,7 +342,7 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     {
         /** @var RoleRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM roles WHERE ' . $condition,
+            'SELECT ' . self::COLUMNS . ' FROM roles WHERE tenant_id = :tenant AND ' . $condition,
             ['key' => $key],
         );
 
@@ -343,8 +359,10 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             <<<'SQL'
                 SELECT role_permissions.resource_server_id, role_permissions.value, resource_servers.is_system
                 FROM role_permissions
-                JOIN resource_servers ON resource_servers.id = role_permissions.resource_server_id
-                WHERE role_permissions.role_id = :id
+                JOIN resource_servers
+                    ON resource_servers.tenant_id = role_permissions.tenant_id
+                    AND resource_servers.id = role_permissions.resource_server_id
+                WHERE role_permissions.tenant_id = :tenant AND role_permissions.role_id = :id
                 SQL,
             ['id' => $row['id']],
         );

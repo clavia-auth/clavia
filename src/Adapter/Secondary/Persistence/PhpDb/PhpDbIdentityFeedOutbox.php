@@ -21,7 +21,8 @@ use DateTimeImmutable;
  * The identity feed's outbox in `fga_outbox`. Queuing is an `INSERT … ON CONFLICT` on the API and
  * the subject, so a subject waiting already is due now at its next generation; claiming takes rows
  * with `FOR UPDATE SKIP LOCKED` and marks them claimed for a while, so two workers never send the
- * same one and no transaction stays open while the engine is called.
+ * same one and no transaction stays open while the engine is called. Every statement is the scope's
+ * tenant's: a worker claims its entries only.
  *
  * An entry is queued only for an API that still exists, read with `FOR KEY SHARE`: under READ
  * COMMITTED the feed may have read an API another transaction then deletes, and the insert would
@@ -45,8 +46,9 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
             $this->database->execute(
                 <<<'SQL'
                     INSERT INTO fga_outbox (resource_server_id, subject, next_attempt_at, created_at)
-                    SELECT id, :subject, :now, :now FROM resource_servers WHERE id = :api FOR KEY SHARE
-                    ON CONFLICT (resource_server_id, subject) DO UPDATE SET
+                    SELECT id, :subject, :now, :now FROM resource_servers
+                    WHERE tenant_id = :tenant AND id = :api FOR KEY SHARE
+                    ON CONFLICT (tenant_id, resource_server_id, subject) DO UPDATE SET
                         generation = fga_outbox.generation + 1,
                         next_attempt_at = LEAST(fga_outbox.next_attempt_at, EXCLUDED.next_attempt_at)
                     SQL,
@@ -61,15 +63,20 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
         /** @var list<EntryRow> $rows */
         $rows = $this->database->fetchAll(
             <<<'SQL'
-                UPDATE fga_outbox SET claimed_until = :until
-                WHERE id IN (
+                WITH claimed AS (
+                    -- A CTE holding a lock runs once: as an IN subquery the planner may run it again per row,
+                    -- each run skipping what the last locked, and claim past the limit.
                     SELECT id FROM fga_outbox
-                    WHERE next_attempt_at <= :due AND (claimed_until IS NULL OR claimed_until < :free)
+                    WHERE tenant_id = :tenant AND next_attempt_at <= :due
+                        AND (claimed_until IS NULL OR claimed_until < :free)
                     ORDER BY next_attempt_at, id
                     LIMIT :limit
                     FOR UPDATE SKIP LOCKED
                 )
-                RETURNING id, resource_server_id, subject, generation, attempts
+                UPDATE fga_outbox o SET claimed_until = :until
+                FROM claimed
+                WHERE o.tenant_id = :tenant AND o.id = claimed.id
+                RETURNING o.id, o.resource_server_id, o.subject, o.generation, o.attempts
                 SQL,
             [
                 'until' => Timestamp::toDatabase($until),
@@ -88,13 +95,16 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
     public function settle(FeedEntry $entry): bool
     {
         $deleted = $this->database->execute(
-            'DELETE FROM fga_outbox WHERE id = :id AND generation = :generation',
+            'DELETE FROM fga_outbox WHERE tenant_id = :tenant AND id = :id AND generation = :generation',
             ['id' => $entry->id, 'generation' => $entry->generation],
         );
         if ($deleted === 1) {
             return true;
         }
-        $this->database->execute('UPDATE fga_outbox SET claimed_until = NULL WHERE id = :id', ['id' => $entry->id]);
+        $this->database->execute(
+            'UPDATE fga_outbox SET claimed_until = NULL WHERE tenant_id = :tenant AND id = :id',
+            ['id' => $entry->id],
+        );
 
         return false;
     }
@@ -105,7 +115,7 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
         $this->database->execute(
             <<<'SQL'
                 UPDATE fga_outbox SET attempts = attempts + 1, next_attempt_at = :next, claimed_until = NULL
-                WHERE id = :id
+                WHERE tenant_id = :tenant AND id = :id
                 SQL,
             ['id' => $entry->id, 'next' => Timestamp::toDatabase($next)],
         );
@@ -115,7 +125,7 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
     public function pending(): int
     {
         /** @var int|string $count */
-        $count = $this->database->fetchValue('SELECT count(*) FROM fga_outbox');
+        $count = $this->database->fetchValue('SELECT count(*) FROM fga_outbox WHERE tenant_id = :tenant');
 
         return max(0, (int) $count);
     }

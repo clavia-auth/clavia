@@ -127,16 +127,19 @@ final class TestStorage
     /**
      * Put back the connections `0019_connections.sql` and `0020_passwordless.sql` seed,
      * which the truncation took: every account belongs to one, and a deployment always has
-     * them. Kept in step with those migrations by hand.
+     * them. Kept in step with those migrations by hand. The system tenant's, named: the owner's
+     * connection works for no tenant.
      */
     private static function seedBuiltInConnections(): void
     {
         self::owner()->executeScript(
-            'INSERT INTO connections (name, display_name, strategy, is_enabled, is_domain_connection, created_at)'
-            . " VALUES ('password', 'Username-Password', 'database', true, true, now()),"
+            'INSERT INTO connections (tenant_id, name, display_name, strategy, is_enabled, is_domain_connection, '
+            . 'created_at) SELECT id, c.* FROM tenants, (VALUES '
+            . " ('password', 'Username-Password', 'database', true, true, now()),"
             . " ('email', 'Email', 'passwordless', true, false, now()),"
             . " ('google', 'Google', 'social', true, false, now()),"
-            . " ('github', 'GitHub', 'social', true, false, now())",
+            . " ('github', 'GitHub', 'social', true, false, now())"
+            . ') AS c WHERE is_system',
         );
     }
 }

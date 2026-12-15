@@ -30,7 +30,8 @@ final readonly class PhpDbSigningKeyCertificateStore implements SigningKeyCertif
     {
         /** @var array{certificate: string, valid_until: string}|null $row */
         $row = $this->database->fetchOne(
-            'SELECT certificate, valid_until FROM oidc_signing_key_certificates WHERE kid = :kid',
+            'SELECT certificate, valid_until FROM oidc_signing_key_certificates'
+            . ' WHERE tenant_id = :tenant AND kid = :kid',
             ['kid' => $kid],
         );
 
@@ -47,7 +48,7 @@ final readonly class PhpDbSigningKeyCertificateStore implements SigningKeyCertif
             <<<'SQL'
                 INSERT INTO oidc_signing_key_certificates (kid, certificate, valid_until)
                 VALUES (:kid, :certificate, :valid_until)
-                ON CONFLICT (kid) DO NOTHING
+                ON CONFLICT (tenant_id, kid) DO NOTHING
                 SQL,
             [
                 'kid' => $kid,

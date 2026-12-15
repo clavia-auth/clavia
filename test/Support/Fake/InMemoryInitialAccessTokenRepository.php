@@ -25,24 +25,32 @@ use DateTimeImmutable;
  */
 final class InMemoryInitialAccessTokenRepository implements InitialAccessTokenRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['tokens'];
+
     /** @var array<string, InitialAccessToken> By id. */
     private array $tokens = [];
 
     #[\Override]
     public function add(InitialAccessToken $token): void
     {
+        $this->partition();
         $this->tokens[$token->id->value] = $token;
     }
 
     #[\Override]
     public function find(InitialAccessTokenId $id): ?InitialAccessToken
     {
+        $this->partition();
         return $this->tokens[$id->value] ?? null;
     }
 
     #[\Override]
     public function findByDigest(Digest $digest): ?InitialAccessToken
     {
+        $this->partition();
         foreach ($this->tokens as $token) {
             if ($token->digest->equals($digest)) {
                 return $token;
@@ -55,6 +63,7 @@ final class InMemoryInitialAccessTokenRepository implements InitialAccessTokenRe
     #[\Override]
     public function save(InitialAccessToken $token): void
     {
+        $this->partition();
         $stored = $this->tokens[$token->id->value] ?? null;
         if ($stored !== null) {
             // As in storage: only the revocation is written; the uses stay what they are.
@@ -67,6 +76,7 @@ final class InMemoryInitialAccessTokenRepository implements InitialAccessTokenRe
     #[\Override]
     public function page(PageRequest $request, DateTimeImmutable $now, ?InitialAccessTokenState $state = null): Page
     {
+        $this->partition();
         return InMemoryPaging::page(
             array_values(array_filter(
                 $this->tokens,
@@ -81,6 +91,7 @@ final class InMemoryInitialAccessTokenRepository implements InitialAccessTokenRe
     #[\Override]
     public function spendOne(Digest $digest, DateTimeImmutable $now): ?InitialAccessTokenId
     {
+        $this->partition();
         foreach ($this->tokens as $key => $token) {
             if ($token->digest->equals($digest) && $token->isUsableAt($now)) {
                 $this->tokens[$key] = InitialAccessToken::reconstitute(

@@ -22,6 +22,11 @@ use DateTimeImmutable;
  */
 final class InMemoryUserJobRepository implements UserJobRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['jobs', 'outputs'];
+
     /** @var array<string, UserJob> By id, in insertion order. */
     private array $jobs = [];
 
@@ -31,12 +36,14 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function add(UserJob $job): void
     {
+        $this->partition();
         $this->jobs[$job->id->value] = clone $job;
     }
 
     #[\Override]
     public function find(UserJobId $id): ?UserJob
     {
+        $this->partition();
         $job = $this->jobs[$id->value] ?? null;
 
         return $job === null ? null : clone $job;
@@ -45,6 +52,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function save(UserJob $job): void
     {
+        $this->partition();
         if (isset($this->jobs[$job->id->value])) {
             $this->jobs[$job->id->value] = clone $job;
         }
@@ -53,6 +61,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function claimNext(DateTimeImmutable $now): ?UserJob
     {
+        $this->partition();
         $queued = array_filter($this->jobs, static fn (UserJob $job): bool => $job->status() === UserJobStatus::Queued);
         uasort($queued, static fn (UserJob $a, UserJob $b): int => $a->createdAt <=> $b->createdAt);
         $next = reset($queued);
@@ -67,6 +76,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function runningSince(DateTimeImmutable $startedBefore): array
     {
+        $this->partition();
         return array_values(array_map(static fn (UserJob $job): UserJob => clone $job, array_filter(
             $this->jobs,
             static fn (UserJob $job): bool => $job->status() === UserJobStatus::Running
@@ -77,6 +87,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function purgeFinishedBefore(DateTimeImmutable $before): int
     {
+        $this->partition();
         $purged = 0;
         foreach ($this->jobs as $key => $job) {
             if ($job->isFinished() && $job->finishedAt() < $before) {
@@ -91,6 +102,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function writeOutput(UserJobId $id, string $content): void
     {
+        $this->partition();
         if (isset($this->jobs[$id->value])) {
             $this->outputs[$id->value] = $content;
         }
@@ -99,6 +111,7 @@ final class InMemoryUserJobRepository implements UserJobRepository
     #[\Override]
     public function output(UserJobId $id): ?string
     {
+        $this->partition();
         return $this->outputs[$id->value] ?? null;
     }
 }

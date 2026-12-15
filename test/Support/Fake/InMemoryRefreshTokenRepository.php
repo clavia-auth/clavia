@@ -25,6 +25,11 @@ use LogicException;
  */
 final class InMemoryRefreshTokenRepository implements RefreshTokenRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['tokens'];
+
     /** @var array<string, RefreshToken> Keyed by digest. */
     private array $tokens = [];
 
@@ -39,12 +44,14 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository
     #[\Override]
     public function add(RefreshToken $token): void
     {
+        $this->partition();
         $this->tokens[$token->digest->toString()] = clone $token;
     }
 
     #[\Override]
     public function findByDigest(Digest $digest): ?RefreshToken
     {
+        $this->partition();
         $token = $this->tokens[$digest->toString()] ?? null;
 
         return $token === null ? null : clone $token;
@@ -53,6 +60,7 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository
     #[\Override]
     public function lockForRefresh(Digest $digest): ?RefreshToken
     {
+        $this->partition();
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException('A refresh token can only be locked inside a transaction.');
         }
@@ -63,18 +71,21 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository
     #[\Override]
     public function save(RefreshToken $token): void
     {
+        $this->partition();
         $this->tokens[$token->digest->toString()] = clone $token;
     }
 
     #[\Override]
     public function revokeFamily(RefreshTokenId $family, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(static fn (RefreshToken $token): bool => $token->familyId->equals($family), $now);
     }
 
     #[\Override]
     public function revokeIssuedFrom(AuthorizationCodeId $code, DateTimeImmutable $now): int
     {
+        $this->partition();
         return $this->revokeWhere(
             static fn (RefreshToken $token): bool => $token->authorizationCodeId?->equals($code) === true,
             $now,
@@ -86,6 +97,7 @@ final class InMemoryRefreshTokenRepository implements RefreshTokenRepository
      */
     public function all(): array
     {
+        $this->partition();
         return array_values(array_map(static fn (RefreshToken $token): RefreshToken => clone $token, $this->tokens));
     }
 

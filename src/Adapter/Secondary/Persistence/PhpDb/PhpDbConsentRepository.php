@@ -39,7 +39,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
         /** @var ConsentRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM user_consents'
-            . ' WHERE user_id = :user_id AND client_id = :client_id'
+            . ' WHERE tenant_id = :tenant AND user_id = :user_id AND client_id = :client_id'
             // `IS NOT DISTINCT FROM`, so that a null API matches the null API.
             . ' AND resource_server_id IS NOT DISTINCT FROM CAST(:resource_server_id AS varchar)',
             [
@@ -79,7 +79,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
     {
         /** @var list<ConsentRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM user_consents WHERE user_id = :user_id'
+            'SELECT ' . self::COLUMNS . ' FROM user_consents WHERE tenant_id = :tenant AND user_id = :user_id'
             . ' ORDER BY granted_at, client_id, resource_server_id NULLS FIRST',
             ['user_id' => $userId->value],
         );
@@ -91,7 +91,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
     public function withdraw(UserId $userId, ClientId $clientId): void
     {
         $this->database->execute(
-            'DELETE FROM user_consents WHERE user_id = :user_id AND client_id = :client_id',
+            'DELETE FROM user_consents WHERE tenant_id = :tenant AND user_id = :user_id AND client_id = :client_id',
             ['user_id' => $userId->value, 'client_id' => $clientId->value],
         );
     }
@@ -100,7 +100,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
     public function withdrawAllFor(ClientId $clientId): void
     {
         $this->database->execute(
-            'DELETE FROM user_consents WHERE client_id = :client_id',
+            'DELETE FROM user_consents WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $clientId->value],
         );
     }

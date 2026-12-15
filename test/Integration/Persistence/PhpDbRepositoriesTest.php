@@ -36,6 +36,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserJobRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbWebhookEndpointRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\CoseAlgorithm;
@@ -69,6 +70,9 @@ use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -77,6 +81,7 @@ use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Url;
+use Clavia\Domain\Tenancy\TenantSlug;
 use Clavia\Domain\Webhook\EventFilter;
 use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
@@ -97,10 +102,12 @@ use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantIsolationContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
 use ClaviaTest\Support\Contract\WebhookEndpointRepositoryContract;
+use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
@@ -136,6 +143,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use ClientRegistrationRepositoryContract;
     use UserJobRepositoryContract;
     use TenantRepositoryContract;
+    use TenantIsolationContract;
 
     #[\Override]
     protected function connections(): ConnectionRepository
@@ -236,6 +244,27 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     protected function tenants(): TenantRepository
     {
         return new PhpDbTenantRepository(TestStorage::database());
+    }
+
+    #[\Override]
+    protected function isolationScope(): TenantScope
+    {
+        return TestStorage::scope();
+    }
+
+    #[\Override]
+    protected function aTenant(string $slug): TenantIdentity
+    {
+        // From the system tenant's scope, which holds the test: only it writes tenants.
+        $tenant = Tenant::create(
+            TenantSlug::fromString($slug),
+            TenantName::fromString(ucfirst($slug)),
+            new FrozenClock(),
+            new SeededRandomSource(crc32($slug)),
+        );
+        $this->tenants()->add($tenant);
+
+        return $tenant->identity();
     }
 
     #[\Override]

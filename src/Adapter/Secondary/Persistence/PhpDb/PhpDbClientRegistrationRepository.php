@@ -59,7 +59,8 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var RegistrationRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM client_registrations WHERE client_id = :client_id',
+            'SELECT ' . self::COLUMNS . ' FROM client_registrations'
+            . ' WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $clientId->value],
         );
 
@@ -71,7 +72,8 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var RegistrationRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM client_registrations WHERE access_token_hash = :hash',
+            'SELECT ' . self::COLUMNS . ' FROM client_registrations'
+            . ' WHERE tenant_id = :tenant AND access_token_hash = :hash',
             ['hash' => $digest->toString()],
         );
 
@@ -86,8 +88,8 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
         }
         /** @var list<RegistrationRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM client_registrations '
-            . 'WHERE client_id IN (SELECT jsonb_array_elements_text(CAST(:client_ids AS jsonb)))',
+            'SELECT ' . self::COLUMNS . ' FROM client_registrations WHERE tenant_id = :tenant'
+            . ' AND client_id IN (SELECT jsonb_array_elements_text(CAST(:client_ids AS jsonb)))',
             ['client_ids' => Jsonb::encode(array_map(static fn (ClientId $id): string => $id->value, $clientIds))],
         );
 
@@ -98,7 +100,8 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     public function save(ClientRegistration $registration): void
     {
         $this->database->execute(
-            'UPDATE client_registrations SET access_token_hash = :hash WHERE client_id = :client_id',
+            'UPDATE client_registrations SET access_token_hash = :hash'
+            . ' WHERE tenant_id = :tenant AND client_id = :client_id',
             ['hash' => $registration->accessTokenDigest->toString(), 'client_id' => $registration->clientId->value],
         );
     }
@@ -112,7 +115,7 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
             <<<'SQL'
                 UPDATE client_registrations
                 SET first_used_at = COALESCE(first_used_at, :at), last_used_at = :at
-                WHERE client_id = :client_id
+                WHERE tenant_id = :tenant AND client_id = :client_id
                     AND (last_used_at IS NULL OR last_used_at < CAST(:at AS timestamptz) - interval '1 day')
                 SQL,
             ['at' => Timestamp::toDatabase($at), 'client_id' => $clientId->value],
@@ -124,8 +127,9 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
-            "SELECT client_id FROM client_registrations WHERE access = 'protected' AND first_used_at IS NULL "
-            . 'AND registered_at < :before ORDER BY registered_at, client_id',
+            'SELECT client_id FROM client_registrations WHERE tenant_id = :tenant'
+            . " AND access = 'protected' AND first_used_at IS NULL"
+            . ' AND registered_at < :before ORDER BY registered_at, client_id',
             ['before' => Timestamp::toDatabase($before)],
         ), 'client_id');
 
@@ -137,7 +141,8 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var mixed $count */
         $count = $this->database->fetchValue(
-            "SELECT count(*) FROM client_registrations WHERE access = 'open' AND first_used_at IS NULL",
+            'SELECT count(*) FROM client_registrations WHERE tenant_id = :tenant'
+            . " AND access = 'open' AND first_used_at IS NULL",
         );
 
         return is_numeric($count) ? (int) $count : 0;
@@ -148,8 +153,9 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
-            "SELECT client_id FROM client_registrations WHERE access = 'open' AND first_used_at IS NULL "
-            . 'AND registered_at < :before ORDER BY registered_at, client_id',
+            'SELECT client_id FROM client_registrations WHERE tenant_id = :tenant'
+            . " AND access = 'open' AND first_used_at IS NULL"
+            . ' AND registered_at < :before ORDER BY registered_at, client_id',
             ['before' => Timestamp::toDatabase($before)],
         ), 'client_id');
 
@@ -161,8 +167,9 @@ final readonly class PhpDbClientRegistrationRepository implements ClientRegistra
     {
         /** @var list<string> $ids */
         $ids = array_column($this->database->fetchAll(
-            "SELECT client_id FROM client_registrations WHERE access = 'open' AND last_used_at < :before "
-            . 'ORDER BY last_used_at, client_id',
+            'SELECT client_id FROM client_registrations WHERE tenant_id = :tenant'
+            . " AND access = 'open' AND last_used_at < :before"
+            . ' ORDER BY last_used_at, client_id',
             ['before' => Timestamp::toDatabase($before)],
         ), 'client_id');
 

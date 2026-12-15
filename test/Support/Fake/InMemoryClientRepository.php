@@ -24,7 +24,11 @@ use LogicException;
  */
 final class InMemoryClientRepository implements ClientRepository
 {
+    use TenantPartitioned;
     use LocksInsideATransaction;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['clients'];
 
     private ?InMemoryClientRegistrationRepository $registrations = null;
 
@@ -34,12 +38,14 @@ final class InMemoryClientRepository implements ClientRepository
     #[\Override]
     public function find(ClientId $id): ?Client
     {
+        $this->partition();
         return $this->clients[$id->value] ?? null;
     }
 
     #[\Override]
     public function lockForChange(ClientId $id): ?Client
     {
+        $this->partition();
         $this->assertLockable('A client');
 
         return $this->find($id);
@@ -48,6 +54,7 @@ final class InMemoryClientRepository implements ClientRepository
     #[\Override]
     public function findByName(string $name): ?Client
     {
+        $this->partition();
         $named = array_filter($this->clients, static fn (Client $client): bool => $client->name === $name);
         usort(
             $named,
@@ -60,6 +67,7 @@ final class InMemoryClientRepository implements ClientRepository
     #[\Override]
     public function registersRedirectOrigin(string $origin): bool
     {
+        $this->partition();
         return array_any(
             $this->clients,
             static fn (Client $client): bool => in_array($origin, $client->redirectOrigins(), true),
@@ -69,12 +77,14 @@ final class InMemoryClientRepository implements ClientRepository
     #[\Override]
     public function save(Client $client): void
     {
+        $this->partition();
         $this->clients[$client->id->value] = $client;
     }
 
     #[\Override]
     public function delete(ClientId $id): void
     {
+        $this->partition();
         unset($this->clients[$id->value]);
     }
 
@@ -84,6 +94,7 @@ final class InMemoryClientRepository implements ClientRepository
         ?RegistrationAccess $registration = null,
         ?array $ids = null,
     ): Page {
+        $this->partition();
         $clients = array_values($this->clients);
         if ($ids !== null) {
             $among = array_map(static fn (ClientId $id): string => $id->value, $ids);
@@ -112,6 +123,7 @@ final class InMemoryClientRepository implements ClientRepository
     /** The registrations a filter by how clients came in reads. */
     public function knowsRegistrations(InMemoryClientRegistrationRepository $registrations): void
     {
+        $this->partition();
         $this->registrations = $registrations;
     }
 
@@ -120,6 +132,7 @@ final class InMemoryClientRepository implements ClientRepository
      */
     public function all(): array
     {
+        $this->partition();
         return array_values($this->clients);
     }
 }

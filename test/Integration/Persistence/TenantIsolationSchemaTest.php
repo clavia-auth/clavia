@@ -19,70 +19,21 @@ use ClaviaTest\Support\TestStorage;
  * row-level security on, and its one policy; every unique index and every foreign key leads with
  * `tenant_id`, so that no constraint answers across tenants and no row references another tenant's.
  *
- * The tables move in slices (§9, 4 to 8). Until the last, {@see self::STILL_TO_MOVE} lists those that
- * have not, and it **only shrinks**: a table on it that keeps every rule fails the test until it is
- * taken off, and a table off it, a new one included, keeps every rule.
+ * A new table is a tenant's unless it is listed in {@see self::INSTANCE_TABLES}, so it keeps every
+ * rule from its first migration.
  */
 final class TenantIsolationSchemaTest extends IntegrationTestCase
 {
     /** Not a tenant's: the tenants themselves, and the migration history. */
     private const array INSTANCE_TABLES = ['schema_migrations', 'tenants'];
 
-    private const array STILL_TO_MOVE = [
-        'audit_events',
-        'authorization_clients',
-        'client_connections',
-        'client_grants',
-        'client_logos',
-        'client_registrations',
-        'connections',
-        'external_identities',
-        'fga_outbox',
-        'initial_access_tokens',
-        'mfa_factors',
-        'mfa_recovery_codes',
-        'oauth2_access_tokens',
-        'oauth2_authorization_codes',
-        'oauth2_clients',
-        'oauth2_refresh_tokens',
-        'oidc_encryption_keys',
-        'oidc_signing_key_certificates',
-        'oidc_signing_keys',
-        'passkeys',
-        'permissions',
-        'provisioned_accounts',
-        'provisioning_tokens',
-        'resource_servers',
-        'role_permissions',
-        'roles',
-        'saml_remote_certificates',
-        'saml_service_provider_keys',
-        'scim_group_members',
-        'scim_groups',
-        'user_consents',
-        'user_job_outputs',
-        'user_jobs',
-        'user_roles',
-        'users',
-        'webhook_deliveries',
-        'webhook_endpoints',
-    ];
-
-    public function testEveryTenantTableIsIsolatedOrStillListedToMove(): void
+    public function testEveryTenantTableIsIsolated(): void
     {
-        foreach ($this->tables() as $table) {
-            $broken = $this->rulesBroken($table);
-            if (in_array($table, self::STILL_TO_MOVE, true)) {
-                self::assertNotSame([], $broken, $table . ' keeps every rule now: take it off STILL_TO_MOVE.');
-            } else {
-                self::assertSame([], $broken, $table . ' is a tenant\'s table.');
-            }
+        $tables = $this->tables();
+        self::assertNotSame([], $tables);
+        foreach ($tables as $table) {
+            self::assertSame([], $this->rulesBroken($table), $table . ' is a tenant\'s table.');
         }
-    }
-
-    public function testTheListNamesOnlyTablesThatExist(): void
-    {
-        self::assertSame([], array_values(array_diff(self::STILL_TO_MOVE, $this->tables())));
     }
 
     public function testTheTenantsTableIsBehindItsPolicies(): void
