@@ -75,6 +75,9 @@ use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Url;
+use Clavia\Domain\Webhook\EventFilter;
+use Clavia\Domain\Webhook\WebhookEndpoint;
+use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use ClaviaTest\Support\Contract\AuthorizationCodeRepositoryContract;
 use ClaviaTest\Support\Contract\ClientLogoRepositoryContract;
@@ -503,6 +506,30 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
             } catch (Throwable $refused) {
                 self::assertStringContainsString($constraint, $this->messages($refused));
             }
+        }
+    }
+
+    /** #448: an endpoint that is on was never switched off; the table holds no instant for it. */
+    public function testAWebhookThatIsOnHasNoInstantOfBeingSwitchedOff(): void
+    {
+        $endpoint = WebhookEndpoint::register(
+            WebhookEndpointId::generate(new SeededRandomSource(41)),
+            Url::fromString('https://hooks.example/audit'),
+            'SIEM',
+            EventFilter::all(),
+            'sealed',
+            new DateTimeImmutable('2026-03-04T09:00:00Z'),
+        );
+        $this->webhookEndpoints()->save($endpoint);
+
+        try {
+            TestStorage::database()->execute(
+                'UPDATE webhook_endpoints SET disabled_at = now() WHERE id = :id',
+                ['id' => $endpoint->id->value],
+            );
+            self::fail('The table accepted an instant of being off for an endpoint that is on.');
+        } catch (Throwable $refused) {
+            self::assertStringContainsString('ck_webhook_endpoints_disabled_at', $this->messages($refused));
         }
     }
 

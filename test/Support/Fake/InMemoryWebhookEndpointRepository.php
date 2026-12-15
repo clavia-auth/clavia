@@ -55,7 +55,13 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
         // As the database does: only switching it on or off resets the failure clock.
         $this->endpoints[$endpoint->id->value] = $stored === null || $stored->isEnabled !== $endpoint->isEnabled
             ? $endpoint
-            : self::with($endpoint, $stored->failingSince, $endpoint->isEnabled, $endpoint->disabledReason);
+            : self::with(
+                $endpoint,
+                $stored->failingSince,
+                $endpoint->isEnabled,
+                $endpoint->disabledReason,
+                $endpoint->disabledAt,
+            );
     }
 
     #[\Override]
@@ -63,7 +69,13 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     {
         $endpoint = $this->endpoints[$id->value] ?? null;
         if ($endpoint !== null && $endpoint->failingSince === null) {
-            $this->endpoints[$id->value] = self::with($endpoint, $now, $endpoint->isEnabled, $endpoint->disabledReason);
+            $this->endpoints[$id->value] = self::with(
+                $endpoint,
+                $now,
+                $endpoint->isEnabled,
+                $endpoint->disabledReason,
+                $endpoint->disabledAt,
+            );
         }
     }
 
@@ -72,7 +84,13 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     {
         $endpoint = $this->endpoints[$id->value] ?? null;
         if ($endpoint !== null) {
-            $this->endpoints[$id->value] = self::with($endpoint, null, $endpoint->isEnabled, $endpoint->disabledReason);
+            $this->endpoints[$id->value] = self::with(
+                $endpoint,
+                null,
+                $endpoint->isEnabled,
+                $endpoint->disabledReason,
+                $endpoint->disabledAt,
+            );
         }
     }
 
@@ -97,6 +115,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
             false,
             WebhookDisabledReason::Failing,
             $now,
+            $now,
         );
 
         return true;
@@ -107,6 +126,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
         ?DateTimeImmutable $failingSince,
         bool $enabled,
         ?WebhookDisabledReason $reason,
+        ?DateTimeImmutable $disabledAt,
         ?DateTimeImmutable $updatedAt = null,
     ): WebhookEndpoint {
         return WebhookEndpoint::reconstitute(
@@ -122,6 +142,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
             $updatedAt ?? $endpoint->updatedAt,
             $failingSince,
             $reason,
+            $disabledAt,
         );
     }
 

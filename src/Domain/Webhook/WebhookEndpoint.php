@@ -47,6 +47,7 @@ final readonly class WebhookEndpoint
         public DateTimeImmutable $updatedAt,
         public ?DateTimeImmutable $failingSince = null,
         public ?WebhookDisabledReason $disabledReason = null,
+        public ?DateTimeImmutable $disabledAt = null,
     ) {
     }
 
@@ -78,7 +79,8 @@ final readonly class WebhookEndpoint
     }
 
     /**
-     * Rebuild an endpoint from storage.
+     * Rebuild an endpoint from storage. A switched-off endpoint may not know when it was switched
+     * off (one from before that was recorded); a switched-on one never has an instant.
      *
      * @param non-empty-string      $sealedSecret
      * @param non-empty-string|null $sealedPreviousSecret
@@ -96,6 +98,7 @@ final readonly class WebhookEndpoint
         DateTimeImmutable $updatedAt,
         ?DateTimeImmutable $failingSince = null,
         ?WebhookDisabledReason $disabledReason = null,
+        ?DateTimeImmutable $disabledAt = null,
     ): self {
         return new self(
             $id,
@@ -110,6 +113,7 @@ final readonly class WebhookEndpoint
             $updatedAt,
             $failingSince,
             $isEnabled ? null : ($disabledReason ?? WebhookDisabledReason::Operator),
+            $isEnabled ? null : $disabledAt,
         );
     }
 
@@ -131,19 +135,21 @@ final readonly class WebhookEndpoint
     }
 
     /**
-     * Switched on or off by an operator. Switching it on forgets why it was off and how long it had
-     * been failing: it is given five days again.
+     * Switched on or off by an operator. Switching it off says when; switching it on forgets why and
+     * when it was off, and how long it had been failing: it is given five days again. Asking for the
+     * state it is already in changes nothing: nothing was switched.
      */
     public function enabled(bool $enabled, DateTimeImmutable $now): self
     {
         if ($enabled === $this->isEnabled) {
-            return clone($this, ['updatedAt' => $now]);
+            return $this;
         }
 
         return clone($this, [
             'isEnabled' => $enabled,
             'failingSince' => null,
             'disabledReason' => $enabled ? null : WebhookDisabledReason::Operator,
+            'disabledAt' => $enabled ? null : $now,
             'updatedAt' => $now,
         ]);
     }

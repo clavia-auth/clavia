@@ -225,6 +225,73 @@ final class ManagementWebhooksTest extends AcceptanceTestCase
         );
     }
 
+    /** #448: which way an operator switched it, and since when it is off. */
+    public function testAnOperatorsSwitchSaysWhichWayAndWhen(): void
+    {
+        $clock = $this->freezeClock('2026-03-04T09:00:00Z');
+        $this->adminToken();
+        $endpoint = $this->anEndpoint(1);
+        $path = '/api/v1/webhooks/' . $endpoint->id->value;
+
+        $off = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['is_enabled' => false]);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $off->getStatusCode(), (string) $off->getBody());
+        $clock->advance(600);
+        $read = self::document($this->api(RequestMethodInterface::METHOD_GET, $path));
+        self::assertSame([false, 'operator', '2026-03-04T09:00:00Z'], [
+            $read['is_enabled'],
+            $read['disabled_reason'],
+            $read['disabled_at'],
+        ]);
+        self::assertSame(
+            [['webhook.disabled', 'application', ['reason' => 'operator']]],
+            $this->trailOf($endpoint),
+            'Its own event, by the operator; not a field of webhook.updated.',
+        );
+
+        $again = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['is_enabled' => false]);
+        self::assertSame('2026-03-04T09:00:00Z', self::document($again)['disabled_at'], 'Off since the first time.');
+        self::assertCount(1, $this->trailOf($endpoint), 'Restating the switch switches nothing.');
+
+        $clock->advance(600);
+        $on = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['is_enabled' => true, 'description' => 'SIEM']);
+        self::assertSame([true, null, null], [
+            self::document($on)['is_enabled'],
+            self::document($on)['disabled_reason'],
+            self::document($on)['disabled_at'],
+        ]);
+        self::assertNull(self::document($this->api(RequestMethodInterface::METHOD_GET, $path))['disabled_at']);
+        $trail = $this->trailOf($endpoint);
+        self::assertCount(3, $trail);
+        self::assertEqualsCanonicalizing(
+            [
+                ['webhook.enabled', 'application', []],
+                ['webhook.updated', 'application', ['fields' => ['description']]],
+            ],
+            array_slice($trail, 0, 2),
+            'The other fields are webhook.updated; the switch is its own event, at the same instant.',
+        );
+    }
+
+    /**
+     * The endpoint's trail, newest first, through the Management API.
+     *
+     * @return list<array{string, string, array<string, mixed>}> Each event's type, actor kind and details.
+     */
+    private function trailOf(WebhookEndpoint $endpoint): array
+    {
+        /** @var array{items: list<array{type: string, actor: array{kind: string}, details: array<string, mixed>}>} $page */
+        $page = self::document($this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/audit-events',
+            query: ['target_type' => 'webhook', 'target_id' => $endpoint->id->value],
+        ));
+
+        return array_map(
+            static fn (array $event): array => [$event['type'], $event['actor']['kind'], $event['details']],
+            $page['items'],
+        );
+    }
+
     private function anEndpoint(int $seed): WebhookEndpoint
     {
         $endpoint = WebhookEndpoint::register(

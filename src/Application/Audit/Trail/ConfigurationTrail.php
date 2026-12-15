@@ -50,8 +50,10 @@ use Clavia\Domain\Webhook\Event\WebhookChanged;
 use Clavia\Domain\Webhook\Event\WebhookCreated;
 use Clavia\Domain\Webhook\Event\WebhookDeleted;
 use Clavia\Domain\Webhook\Event\WebhookDisabled;
+use Clavia\Domain\Webhook\Event\WebhookEnabled;
 use Clavia\Domain\Webhook\Event\WebhookSecretRotated;
 use Clavia\Domain\Webhook\Event\WebhookTested;
+use Clavia\Domain\Webhook\WebhookDisabledReason;
 use Clavia\Domain\Webhook\WebhookEndpoint;
 
 /**
@@ -108,6 +110,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
             WebhookSecretRotated::class => $this->webhookSecretRotated(...),
             WebhookTested::class => $this->webhookTested(...),
             WebhookDisabled::class => $this->webhookDisabled(...),
+            WebhookEnabled::class => $this->webhookEnabled(...),
         ];
     }
 
@@ -399,11 +402,20 @@ final readonly class ConfigurationTrail implements EventSubscriber
         $this->audit->record(AuditEventType::WebhookTested, AuditTarget::webhook($event->id));
     }
 
+    /** Why it went off: an operator's switch, or the worker's after five days of failures. */
     private function webhookDisabled(WebhookDisabled $event): void
     {
-        $this->audit->record(AuditEventType::WebhookDisabled, AuditTarget::webhook($event->id), [
-            'reason' => 'failing',
-            'days' => WebhookEndpoint::DEAD_AFTER_DAYS,
-        ]);
+        $this->audit->record(
+            AuditEventType::WebhookDisabled,
+            AuditTarget::webhook($event->id),
+            $event->reason === WebhookDisabledReason::Failing
+                ? ['reason' => $event->reason->value, 'days' => WebhookEndpoint::DEAD_AFTER_DAYS]
+                : ['reason' => $event->reason->value],
+        );
+    }
+
+    private function webhookEnabled(WebhookEnabled $event): void
+    {
+        $this->audit->record(AuditEventType::WebhookEnabled, AuditTarget::webhook($event->id));
     }
 }

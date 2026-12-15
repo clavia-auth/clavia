@@ -52,8 +52,32 @@ trait WebhookEndpointRepositoryContract
         self::assertSame('sealed-1', $rotated->previousSecretAt($now));
         self::assertNull($rotated->previousSecretAt(new DateTimeImmutable('2026-01-17T10:00:01Z')));
         self::assertFalse($rotated->isEnabled);
+        self::assertEquals($now, $rotated->disabledAt);
         self::assertSame(['*'], $rotated->events->toStrings());
         self::assertEquals($now, $rotated->updatedAt);
+    }
+
+    #[Test]
+    public function whenAnOperatorSwitchedItOffIsKeptUntilItIsSwitchedOn(): void
+    {
+        $endpoint = $this->anEndpoint(4, '2026-01-15T10:00:00Z');
+        $repository = $this->webhookEndpoints();
+        $repository->save($endpoint);
+        $offAt = new DateTimeImmutable('2026-01-16T10:00:00.123456Z');
+
+        $repository->save($endpoint->enabled(false, $offAt));
+        $off = $repository->find($endpoint->id);
+        self::assertNotNull($off);
+        self::assertEquals($offAt, $off->disabledAt, 'To the microsecond.');
+
+        $repository->save($off->described('Paused', $offAt->modify('+1 day')));
+        self::assertEquals($offAt, $repository->find($endpoint->id)?->disabledAt, 'Another change keeps it.');
+
+        $repository->save($off->enabled(true, $offAt->modify('+2 days')));
+        $on = $repository->find($endpoint->id);
+        self::assertNotNull($on);
+        self::assertTrue($on->isEnabled);
+        self::assertNull($on->disabledAt);
     }
 
     #[Test]
@@ -99,12 +123,14 @@ trait WebhookEndpointRepositoryContract
         self::assertNotNull($off);
         self::assertFalse($off->isEnabled);
         self::assertSame(WebhookDisabledReason::Failing, $off->disabledReason);
+        self::assertEquals($start->modify('+5 days'), $off->disabledAt, 'When the worker switched it off.');
 
         $repository->save($off->enabled(true, $start->modify('+6 days')));
         $on = $repository->find($endpoint->id);
         self::assertNotNull($on);
         self::assertTrue($on->isEnabled);
         self::assertNull($on->disabledReason);
+        self::assertNull($on->disabledAt);
         self::assertNull($on->failingSince, 'Switched on again, it is given five days again.');
     }
 

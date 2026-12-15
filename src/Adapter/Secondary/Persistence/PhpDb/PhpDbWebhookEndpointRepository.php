@@ -26,12 +26,13 @@ use DateTimeImmutable;
  * @psalm-type EndpointRow = array{id: string, url: string, description: string, events: string,
  *     is_enabled: bool, secret_sealed: string, previous_secret_sealed: string|null,
  *     previous_secret_until: string|null, created_at: string, updated_at: string, failing_since: string|null,
- *     disabled_reason: string|null}
+ *     disabled_reason: string|null, disabled_at: string|null}
  */
 final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRepository
 {
     private const string COLUMNS = 'id, url, description, events, is_enabled, secret_sealed, '
-        . 'previous_secret_sealed, previous_secret_until, created_at, updated_at, failing_since, disabled_reason';
+        . 'previous_secret_sealed, previous_secret_until, created_at, updated_at, failing_since, disabled_reason, '
+        . 'disabled_at';
 
     public function __construct(private Database $database)
     {
@@ -76,10 +77,10 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
             <<<'SQL'
                 INSERT INTO webhook_endpoints (id, url, description, events, is_enabled, secret_sealed,
                     previous_secret_sealed, previous_secret_until, created_at, updated_at, failing_since,
-                    disabled_reason)
+                    disabled_reason, disabled_at)
                 VALUES (:id, :url, :description, CAST(:events AS jsonb), :is_enabled, :secret_sealed,
                     :previous_secret_sealed, :previous_secret_until, :created_at, :updated_at, :failing_since,
-                    :disabled_reason)
+                    :disabled_reason, :disabled_at)
                 ON CONFLICT (id) DO UPDATE SET
                     url = EXCLUDED.url,
                     description = EXCLUDED.description,
@@ -90,6 +91,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
                     previous_secret_until = EXCLUDED.previous_secret_until,
                     updated_at = EXCLUDED.updated_at,
                     disabled_reason = EXCLUDED.disabled_reason,
+                    disabled_at = EXCLUDED.disabled_at,
                     -- Only switching it on or off resets the failure clock: any other change keeps
                     -- what the worker recorded meanwhile.
                     failing_since = CASE WHEN webhook_endpoints.is_enabled IS DISTINCT FROM EXCLUDED.is_enabled
@@ -112,6 +114,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
                     ? null
                     : Timestamp::toDatabase($endpoint->failingSince),
                 'disabled_reason' => $endpoint->disabledReason?->value,
+                'disabled_at' => $endpoint->disabledAt === null ? null : Timestamp::toDatabase($endpoint->disabledAt),
             ],
         );
     }
@@ -143,7 +146,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
         return $this->database->execute(
             <<<'SQL'
                 UPDATE webhook_endpoints
-                SET is_enabled = false, disabled_reason = 'failing', updated_at = :now
+                SET is_enabled = false, disabled_reason = 'failing', disabled_at = :now, updated_at = :now
                 WHERE id = :id AND is_enabled AND failing_since <= :before
                 SQL,
             ['id' => $id->value, 'before' => Timestamp::toDatabase($before), 'now' => Timestamp::toDatabase($now)],
@@ -176,6 +179,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
             Timestamp::fromDatabase($row['updated_at']),
             $row['failing_since'] === null ? null : Timestamp::fromDatabase($row['failing_since']),
             $row['disabled_reason'] === null ? null : WebhookDisabledReason::from($row['disabled_reason']),
+            $row['disabled_at'] === null ? null : Timestamp::fromDatabase($row['disabled_at']),
         );
     }
 }

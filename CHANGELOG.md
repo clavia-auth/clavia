@@ -6,7 +6,24 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **When a webhook was switched off** (#448): a webhook in the Management API carries `disabled_at`, the time it was
+  switched off, by an operator or by Clavia after five days of failures. It is cleared when the webhook is switched on
+  again, and `null` while it is on, or when it is not known.
+  - **Migration `0068`** runs on start: the column, filled for webhooks Clavia switched off from the audit trail's
+    `webhook.disabled`. A webhook an operator switched off, or whose events were purged, stays `null`: the trail never
+    said which way an operator switched it, so the time is unknown, never guessed.
+- **`webhook.enabled`** in the audit trail (#448): an operator switched a webhook on. Like every event type, a webhook
+  can subscribe to it, and `GET /api/v1/audit-events?type=webhook.enabled` finds it.
+
 ### Changed
+
+- **An operator switching a webhook off or on is its own audit event** (#448): off is `webhook.disabled` with
+  `reason: operator` (Clavia's own keeps `reason: failing` and `days`), on is `webhook.enabled`. `webhook.updated` no
+  longer lists `is_enabled`: it names only the other fields a request changed, and is not recorded when the switch was
+  the only change. Asking for the state a webhook is already in records nothing. A SIEM or a webhook that read the
+  switch from `webhook.updated` may need a look.
 
 - **With `CLAVIA_BREACHED_PASSWORD_CHECK` on, the sign-up and password reset pages say so** (#439): under the new
   password field, "At least 8 characters." is followed by "Passwords found in known data breaches are refused." (in

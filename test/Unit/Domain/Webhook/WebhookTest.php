@@ -142,8 +142,63 @@ final class WebhookTest extends TestCase
         self::assertTrue($on->isEnabled);
         self::assertNull($on->failingSince);
         self::assertNull($on->disabledReason);
+        self::assertNull($on->disabledAt);
         self::assertSame(WebhookDisabledReason::Operator, $on->enabled(false, $now)->disabledReason);
         self::assertEquals($now->modify('-5 days'), WebhookEndpoint::deadIfFailingBefore($now));
+    }
+
+    public function testSwitchingAnEndpointOffSaysWhenAndOnForgetsIt(): void
+    {
+        $registered = self::endpoint();
+        self::assertNull($registered->disabledAt, 'On, it has no instant.');
+
+        $later = new DateTimeImmutable('2026-03-04T09:00:00Z');
+        $off = $registered->enabled(false, $later);
+        self::assertFalse($off->isEnabled);
+        self::assertEquals($later, $off->disabledAt);
+        self::assertEquals($later, $off->updatedAt);
+
+        $on = $off->enabled(true, $later->modify('+1 day'));
+        self::assertTrue($on->isEnabled);
+        self::assertNull($on->disabledAt);
+    }
+
+    public function testAskingForTheStateItIsInSwitchesNothing(): void
+    {
+        $off = self::endpoint()->enabled(false, new DateTimeImmutable('2026-03-04T09:00:00Z'));
+
+        $again = $off->enabled(false, new DateTimeImmutable('2026-03-05T09:00:00Z'));
+
+        self::assertSame($off, $again, 'Still off since the first time, unchanged.');
+        $on = self::endpoint();
+        self::assertSame($on, $on->enabled(true, new DateTimeImmutable('2026-03-05T09:00:00Z')));
+    }
+
+    public function testAnEndpointOnHasNoInstantOfBeingOffWhateverStorageSays(): void
+    {
+        $now = new DateTimeImmutable('2026-03-04T09:00:00Z');
+        $id = WebhookEndpointId::generate(new SeededRandomSource(1));
+        $url = Url::fromString('https://hooks.example/');
+        $events = EventFilter::all();
+        $read = static fn (bool $enabled, ?DateTimeImmutable $at): WebhookEndpoint => WebhookEndpoint::reconstitute(
+            $id,
+            $url,
+            '',
+            $events,
+            $enabled,
+            'sealed',
+            null,
+            null,
+            $now,
+            $now,
+            null,
+            $enabled ? null : WebhookDisabledReason::Operator,
+            $at,
+        );
+
+        self::assertNull($read(true, $now)->disabledAt);
+        self::assertEquals($now, $read(false, $now)->disabledAt);
+        self::assertNull($read(false, null)->disabledAt, 'Off since an instant nobody kept.');
     }
 
     private static function endpoint(string $url = 'https://hooks.example/audit'): WebhookEndpoint
