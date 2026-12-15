@@ -362,11 +362,34 @@ final class PasswordlessSignInTest extends TestCase
             $this->users->save($account);
         };
 
-        ($this->follow)($this->token(), null);
+        $outcome = ($this->follow)($this->token(), null);
 
+        self::assertEquals(self::refused(PasswordlessFailure::Expired), $outcome, 'Signed in, the address unproved.');
         $stored = $this->users->find($user->id);
         self::assertSame('someone-else@example.com', $stored?->email, 'The change of address was undone.');
         self::assertFalse($stored?->isEmailVerified(), 'An address nobody proved was marked verified.');
+    }
+
+    public function testAnAccountDeletedAsItsAddressIsVerifiedSignsNobodyIn(): void
+    {
+        $user = User::registerFromProvider(
+            UserId::generate(new SeededRandomSource(9)),
+            'jane@example.com',
+            ConnectionName::email(),
+            $this->clock->now(),
+        );
+        $user->recordEmailVerification(false, $this->clock->now());
+        $this->users->save($user);
+        $this->startWith('jane@example.com', 'link');
+        // An operator deletes the account after it was found, before its address is marked verified.
+        $this->users->beforeLock = function () use ($user): void {
+            $this->users->delete($user->id);
+        };
+
+        $outcome = ($this->follow)($this->token(), null);
+
+        self::assertEquals(self::refused(PasswordlessFailure::Expired), $outcome, 'Signed in as a deleted account.');
+        self::assertNull($this->users->find($user->id));
     }
 
     public function testAnAccountWhoseAddressAnOperatorCapitalizedIsStillFound(): void

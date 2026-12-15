@@ -72,6 +72,11 @@ final readonly class FinishPasswordlessSignIn
         }
 
         $account = $this->account($challenge->email);
+        if ($account === null) {
+            // The account went, or moved to another address, while the address was verified: the code proves
+            // nothing about it any more. Starting again looks the address up afresh.
+            return new PasswordlessRefused(PasswordlessFailure::Expired);
+        }
         if (! $account->isActive()) {
             return new PasswordlessRefused(PasswordlessFailure::AccountDisabled);
         }
@@ -101,7 +106,7 @@ final readonly class FinishPasswordlessSignIn
      *
      * @param non-empty-string $email
      */
-    private function account(string $email): User
+    private function account(string $email): ?User
     {
         $now = $this->clock->now();
         $user = $this->existing($email);
@@ -129,14 +134,15 @@ final readonly class FinishPasswordlessSignIn
      * by the address may be older than a deactivation or a change of address made since, which saving it whole
      * would undo. An address that changed is not the one the code was mailed to, and stays as it is.
      */
-    private function verified(User $found, DateTimeImmutable $now): User
+    private function verified(User $found, DateTimeImmutable $now): ?User
     {
-        return $this->transactions->transactional(function () use ($found, $now): User {
+        return $this->transactions->transactional(function () use ($found, $now): ?User {
             $current = $this->users->lockForChange($found->id);
-            if ($current === null) {
-                return $found;
+            if ($current === null || $current->email !== $found->email) {
+                // Fail closed: never the copy read before the lock, never an account at another address.
+                return null;
             }
-            if ($current->isActive() && ! $current->isEmailVerified() && $current->email === $found->email) {
+            if ($current->isActive() && ! $current->isEmailVerified()) {
                 $current->recordEmailVerification(true, $now);
                 $this->users->save($current);
             }

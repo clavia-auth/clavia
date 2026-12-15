@@ -13,6 +13,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **An emailed sign-in code fails closed when its account changes as it is used.** An account deleted, or moved to
+  another address, between being found by the address and being marked verified is no longer signed in: the code
+  proves nothing about it any more, and the person is sent back to start again, which looks the address up afresh.
+
 - **Limits hold when two requests reach them at once** (#467): the twenty webhook endpoints, the passkeys an account
   may hold (`CLAVIA_PASSKEY_MAX_PER_USER`), and the last passkey of a pool account with no other way in. Each was
   counted, then acted on, with nothing held between, so two requests at once could both pass: twenty-one endpoints,
