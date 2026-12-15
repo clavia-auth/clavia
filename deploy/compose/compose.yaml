@@ -11,7 +11,9 @@
 #               every minute, audit:purge and clients:purge-unused daily
 #   dashboard   the administration dashboard, from ghcr.io/clavia-auth/clavia-dashboard
 #   db, redis   PostgreSQL 17 and Redis 7. Point the settings at managed services instead and
-#               delete these two services (and their depends_on) to keep storage elsewhere.
+#               delete these two services (and their depends_on) to keep storage elsewhere. The
+#               application connects to PostgreSQL as a role of its own (CLAVIA_POSTGRES_APP_USER),
+#               the migrations as the owner (CLAVIA_POSTGRES_USER).
 #   openfga     with `--profile fga` only: OpenFGA, the decision engine of fine-grained
 #               authorization, with its own PostgreSQL (openfga-db) and its migration
 #               (openfga-migrate). Set CLAVIA_FGA_URL and CLAVIA_FGA_API_KEY in .env to turn the
@@ -137,8 +139,13 @@ services:
       POSTGRES_USER: ${CLAVIA_POSTGRES_USER:-clavia}
       POSTGRES_PASSWORD: ${CLAVIA_POSTGRES_PASSWORD:?set CLAVIA_POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${CLAVIA_POSTGRES_DB:-clavia}
+      # The role Clavia connects as, made when the volume is first initialised; on a volume made before
+      # 0.17, create it with docs/PRODUCTION.md's SQL.
+      CLAVIA_POSTGRES_APP_USER: ${CLAVIA_POSTGRES_APP_USER:-clavia_app}
+      CLAVIA_POSTGRES_APP_PASSWORD: ${CLAVIA_POSTGRES_APP_PASSWORD:?set CLAVIA_POSTGRES_APP_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ../../docker/postgres/application-role.sh:/docker-entrypoint-initdb.d/10-application-role.sh:ro
     networks: [clavia]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${CLAVIA_POSTGRES_USER:-clavia} -d ${CLAVIA_POSTGRES_DB:-clavia}"]

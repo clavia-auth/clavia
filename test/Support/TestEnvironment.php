@@ -42,6 +42,13 @@ final class TestEnvironment
 
     private const string DEFAULT_DATABASE_URL = 'postgresql://clavia:clavia@localhost:5434/clavia_test';
 
+    /**
+     * The role the suite's application connects as, which {@see TestStorage::migrate()} creates with the
+     * owner's connection: one the policies bind (docs/design/multi-tenancy.md §3), as in production. Its
+     * own name, so that it never meets a development role on a shared server.
+     */
+    public const string APPLICATION_ROLE = 'clavia_test_app';
+
     private const string DEFAULT_REDIS_URL = 'redis://localhost:6379/1';
 
     private function __construct()
@@ -59,6 +66,7 @@ final class TestEnvironment
             'CLAVIA_ENV' => 'development',
             'CLAVIA_ROOT_DOMAIN' => self::ROOT_DOMAIN,
             'CLAVIA_DATABASE_URL' => self::databaseUrl(),
+            'CLAVIA_DATABASE_MIGRATION_URL' => self::ownerDatabaseUrl(),
             'CLAVIA_REDIS_URL' => self::redisUrl(),
             'CLAVIA_SECRET_ENCRYPTION_KEY' => self::SECRET_ENCRYPTION_KEY,
             // The suite exercises the postgres backend; a developer's KMS configuration
@@ -68,9 +76,26 @@ final class TestEnvironment
     }
 
     /**
+     * The test database as the application role ({@see self::APPLICATION_ROLE}): the owner's URL with
+     * another user.
+     *
      * @throws LogicException When the URL does not name a database that is safe to wipe.
      */
     public static function databaseUrl(): string
+    {
+        $owner = self::ownerDatabaseUrl();
+        $role = rawurlencode(self::APPLICATION_ROLE);
+
+        return (string) preg_replace('#^(postgres(?:ql)?://)[^@/]*@#', '$1' . $role . ':' . $role . '@', $owner, 1);
+    }
+
+    /**
+     * The test database as its owner (`CLAVIA_TEST_DATABASE_URL`): what migrates it, empties it, and
+     * creates the application role.
+     *
+     * @throws LogicException When the URL does not name a database that is safe to wipe.
+     */
+    public static function ownerDatabaseUrl(): string
     {
         $url = self::fromEnvironment('CLAVIA_TEST_DATABASE_URL') ?? self::DEFAULT_DATABASE_URL;
 

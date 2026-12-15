@@ -48,7 +48,7 @@ final class DatabaseTest extends IntegrationTestCase
     public function testBuildingItOpensNoConnection(): void
     {
         // Nothing listens there; only using the connection would find out.
-        $unreachable = new Database(PostgresUrl::parse('postgresql://nobody@127.0.0.1:1/nothing?connect_timeout=1'));
+        $unreachable = Database::owner(PostgresUrl::parse('postgresql://nobody@127.0.0.1:1/nothing?connect_timeout=1'));
 
         self::assertFalse($unreachable->inTransaction());
 

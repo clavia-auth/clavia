@@ -201,14 +201,14 @@ final class SettingsBuilder
             'webauthnRpId' => $this->relyingPartyId($settings, $issuer, $rootDomain),
             'webauthnRpName' => trim($settings->webauthnRpName) !== '' ? trim($settings->webauthnRpName) : $rootDomain,
             'trustedProxies' => $this->trustedProxies($settings->trustedProxies),
-            'databaseUrl' => $settings->databaseUrl !== '' ? $settings->databaseUrl : sprintf(
-                'postgresql://%s:%s@%s:%d/%s',
-                rawurlencode($settings->postgresUser),
-                rawurlencode($settings->postgresPassword),
-                $settings->postgresHost,
-                $settings->postgresPort,
-                rawurlencode($settings->postgresDb),
+            'databaseUrl' => $settings->databaseUrl !== '' ? $settings->databaseUrl : $this->databaseUrl(
+                $settings,
+                $settings->postgresAppUser,
+                $this->applicationPassword($settings),
             ),
+            'databaseMigrationUrl' => $settings->databaseMigrationUrl !== ''
+                ? $settings->databaseMigrationUrl
+                : $this->databaseUrl($settings, $settings->postgresUser, $settings->postgresPassword),
             'redisUrl' => $settings->redisUrl !== '' ? $settings->redisUrl : sprintf(
                 'redis://%s:%d/%d',
                 $settings->redisHost,
@@ -216,6 +216,58 @@ final class SettingsBuilder
                 $settings->redisDb,
             ),
         ]);
+    }
+
+    private function databaseUrl(Settings $settings, string $user, string $password): string
+    {
+        return sprintf(
+            'postgresql://%s:%s@%s:%d/%s',
+            rawurlencode($user),
+            rawurlencode($password),
+            $settings->postgresHost,
+            $settings->postgresPort,
+            rawurlencode($settings->postgresDb),
+        );
+    }
+
+    /**
+     * The application role's password: a known one in development, where the Compose file creates
+     * the role with it; anywhere else one the operator chose.
+     *
+     * @throws InvalidSettings
+     */
+    private function applicationPassword(Settings $settings): string
+    {
+        if ($settings->postgresAppPassword !== '') {
+            return $settings->postgresAppPassword;
+        }
+        if ($settings->env === Environment::Development) {
+            return 'clavia_app';
+        }
+
+        throw new InvalidSettings(
+            'CLAVIA_POSTGRES_APP_PASSWORD is required (or CLAVIA_DATABASE_URL): the password of the role the '
+            . 'application connects as (docs/PRODUCTION.md).',
+        );
+    }
+
+    /**
+     * The application and the migrations connect as two roles: row-level security does not bind the
+     * tables' owner, so the application connecting as it would bind nothing.
+     *
+     * @throws InvalidSettings
+     */
+    private function refuseOneRoleForBoth(Settings $settings): void
+    {
+        $application = Uri::parse($settings->databaseUrl)?->getUsername();
+        $migrations = Uri::parse($settings->databaseMigrationUrl)?->getUsername();
+        $sameRole = $application !== null && rawurldecode($application) === rawurldecode((string) $migrations);
+        if ($sameRole && $application !== '') {
+            throw new InvalidSettings(
+                'CLAVIA_DATABASE_URL and CLAVIA_DATABASE_MIGRATION_URL name the same role: the application '
+                . 'connects as a role of its own, which does not own the tables (docs/PRODUCTION.md).',
+            );
+        }
     }
 
     /**
@@ -367,6 +419,7 @@ final class SettingsBuilder
     {
         $env = $this->quote($settings->env->value);
 
+        $this->refuseOneRoleForBoth($settings);
         $this->refuseUnusableSamlKeys($settings);
         $this->refuseUnknownLanguages($settings);
         $this->refuseUnusableDecisionEngine($settings);

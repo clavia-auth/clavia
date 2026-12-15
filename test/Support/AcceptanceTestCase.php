@@ -139,6 +139,22 @@ abstract class AcceptanceTestCase extends TestCase
         return $clock;
     }
 
+    /**
+     * Each test runs in the system tenant's scope, as a console command does with no `--tenant`
+     * (docs/design/multi-tenancy.md §5.2): what it does through {@see TestStorage::database()} is the
+     * system tenant's.
+     *
+     * @param array<mixed> $testArguments
+     */
+    #[\Override]
+    protected function invokeTestMethod(string $methodName, array $testArguments): mixed
+    {
+        return TestStorage::scope()->within(
+            TenantIdentity::system(),
+            fn (): mixed => parent::invokeTestMethod($methodName, $testArguments),
+        );
+    }
+
     protected function application(): Application
     {
         return $this->application ?? $this->boot();

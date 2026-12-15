@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 
@@ -23,7 +24,10 @@ final class DatabaseFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+
         // Lazy: this opens no connection. A request that needs no database never opens one.
-        return new Database(PostgresUrl::parse($settings->databaseUrl));
+        return Database::application(PostgresUrl::parse($settings->databaseUrl), $scope);
     }
 }

@@ -73,7 +73,12 @@ any of these:
 - `CLAVIA_EMAIL_BACKEND=console`;
 - `CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES=true`;
 - `CLAVIA_DEV_AUTOLOGIN_EMAIL`;
-- `CLAVIA_AWS_KMS_ENDPOINT_URL`.
+- `CLAVIA_AWS_KMS_ENDPOINT_URL`;
+- no `CLAVIA_POSTGRES_APP_PASSWORD` (or `CLAVIA_DATABASE_URL`), or the same role for the application and
+  the migrations.
+
+And it refuses to work, at its first query, as a database role that row-level security would not bind
+(§3.1).
 
 It warns about the postgres signing backend. `bin/clavia config` prints every setting as the server
 sees it, with secrets masked.
@@ -83,7 +88,8 @@ sees it, with secrets masked.
 | `CLAVIA_ROOT_DOMAIN` | The domain. The issuer is `https://auth.{domain}` |
 | `CLAVIA_ENV` | `production` |
 | `CLAVIA_SECRET_ENCRYPTION_KEY` | Seals the secrets stored in the database: signing keys with the postgres backend, OpenID Connect client secrets, webhook secrets, TOTP seeds. `bin/clavia secrets:generate-key` prints a whole `CLAVIA_SECRET_ENCRYPTION_KEY=…` line. **Keep a copy out of the server and out of its backups**: without it, what it sealed cannot be read back, and with a backup it opens everything |
-| `CLAVIA_DATABASE_URL` | `postgresql://user:password@host:5432/clavia`. Add `?sslmode=verify-full&sslrootcert=/path/to/ca.pem` for TLS to the database. Or the separate `CLAVIA_POSTGRES_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_DB` |
+| `CLAVIA_DATABASE_URL` | The application's connection, as its own role (§3.1): `postgresql://clavia_app:password@host:5432/clavia`. Add `?sslmode=verify-full&sslrootcert=/path/to/ca.pem` for TLS to the database. Or the separate `CLAVIA_POSTGRES_HOST`, `_PORT`, `_DB`, with `CLAVIA_POSTGRES_APP_USER` (`clavia_app`) and `CLAVIA_POSTGRES_APP_PASSWORD` |
+| `CLAVIA_DATABASE_MIGRATION_URL` | The migrations' connection (`db:migrate`, `db:status`), as the owner of the tables. Or `CLAVIA_POSTGRES_USER` and `CLAVIA_POSTGRES_PASSWORD` with the same host parts |
 | `CLAVIA_REDIS_URL` | `redis://[user:password@]host:6379/0`, or `rediss://` for TLS |
 | `CLAVIA_EMAIL_BACKEND`, `CLAVIA_EMAIL_FROM`, `CLAVIA_SMTP_*` | `smtp`, or `none` |
 | `CLAVIA_TRUSTED_PROXIES` | Leave empty: Caddy reports the client address to PHP itself |
@@ -91,6 +97,28 @@ sees it, with secrets masked.
 
 Keep secrets in a secret store: Compose's `.env` file, readable by root only, or a Kubernetes
 Secret. Never put them in a values file, an image or a repository.
+
+### 3.1 The application's database role
+
+Clavia keeps each tenant's rows apart with PostgreSQL's row-level security, which binds neither a
+superuser, nor a role with `BYPASSRLS`, nor the owner of a table (or a member of the owner's role). So
+two roles connect:
+
+- **the owner**, which creates the tables: the migrations alone use it (`CLAVIA_DATABASE_MIGRATION_URL`);
+- **the application's role**, which owns nothing and is bound by every policy (`CLAVIA_DATABASE_URL`).
+  Clavia refuses to work as any other: its first query fails, naming why.
+
+The Compose kit's `db` service creates the application's role when its volume is first made. Anywhere
+else (a managed database, a volume older than 0.17), create it once, as a role that may create roles:
+
+```sql
+CREATE ROLE clavia_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+```
+
+Never grant it the owner's role. `bin/clavia db:migrate` grants it what the application does with rows
+(`SELECT`, `INSERT`, `UPDATE`, `DELETE`, the sequences), on the tables of today and, by default
+privileges, of tomorrow, and nothing of the migration history; it does so on every run, and refuses to
+migrate while the role is missing.
 
 ## 4. Signing keys
 
@@ -179,7 +207,7 @@ git clone https://github.com/clavia-auth/clavia.git && cd clavia/deploy/compose
 cp env.example .env && cp dashboard.env.example dashboard.env
 chmod 600 .env dashboard.env
 docker compose run --rm --no-deps php php bin/clavia secrets:generate-key   # into .env
-# fill in .env: CLAVIA_ROOT_DOMAIN, the database password, mail, the signing backend
+# fill in .env: CLAVIA_ROOT_DOMAIN, the database passwords (the owner's, the application's), mail, the signing backend
 docker compose up -d db redis migrate php scheduler caddy
 ```
 
@@ -213,13 +241,14 @@ The chart runs:
 - **One Ingress** for both hosts.
 
 PostgreSQL and Redis are yours: a managed service, or an operator. So is OpenFGA, if your APIs use
-fine-grained authorization (§8).
+fine-grained authorization (§8). Create the application's database role first (§3.1).
 
 ```bash
 kubectl create namespace clavia
 kubectl -n clavia create secret generic clavia \
   --from-literal=CLAVIA_SECRET_ENCRYPTION_KEY='…' \
-  --from-literal=CLAVIA_DATABASE_URL='postgresql://clavia:…@db:5432/clavia?sslmode=require' \
+  --from-literal=CLAVIA_DATABASE_URL='postgresql://clavia_app:…@db:5432/clavia?sslmode=require' \
+  --from-literal=CLAVIA_DATABASE_MIGRATION_URL='postgresql://clavia:…@db:5432/clavia?sslmode=require' \
   --from-literal=CLAVIA_REDIS_URL='rediss://:…@redis:6379/0' \
   --from-literal=CLAVIA_SMTP_PASSWORD='…'
 helm install clavia deploy/helm/clavia -n clavia \

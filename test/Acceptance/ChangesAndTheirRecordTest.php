@@ -36,7 +36,7 @@ final class ChangesAndTheirRecordTest extends AcceptanceTestCase
     #[\Override]
     protected function tearDown(): void
     {
-        TestStorage::database()->executeScript(
+        TestStorage::owner()->executeScript(
             'DROP TRIGGER IF EXISTS refuse_role_deleted ON audit_events;
              DROP FUNCTION IF EXISTS refuse_role_deleted();',
         );
@@ -49,7 +49,7 @@ final class ChangesAndTheirRecordTest extends AcceptanceTestCase
         $created = $this->api(RequestMethodInterface::METHOD_POST, self::ROLES, ['name' => 'Support']);
         self::assertSame(StatusCodeInterface::STATUS_CREATED, $created->getStatusCode(), (string) $created->getBody());
         $id = (string) self::document($created)['id'];
-        TestStorage::database()->executeScript(
+        TestStorage::owner()->executeScript(
             "CREATE FUNCTION refuse_role_deleted() RETURNS trigger LANGUAGE plpgsql AS \$\$
              BEGIN
                  IF NEW.type = 'role.deleted' THEN

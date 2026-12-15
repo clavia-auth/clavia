@@ -86,7 +86,7 @@ final class ClientGrantIssuanceLockTest extends IntegrationTestCase
         );
         new PhpDbResourceServerRepository($database, new PhpDbTransactionManager($database))->save($this->api);
         self::grants($database)->save($this->grant('reports:read reports:write'));
-        $this->other = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $this->other = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
     }
 
     #[\Override]

@@ -16,7 +16,9 @@ image:
 imagePullSecrets: []
 
 # A Secret in the release's namespace with Clavia's secret settings, passed whole as environment
-# variables: CLAVIA_SECRET_ENCRYPTION_KEY, CLAVIA_DATABASE_URL, CLAVIA_REDIS_URL, CLAVIA_SMTP_PASSWORD,
+# variables: CLAVIA_SECRET_ENCRYPTION_KEY, CLAVIA_DATABASE_URL (the application's own role) and
+# CLAVIA_DATABASE_MIGRATION_URL (the tables' owner, for the migrate Job; docs/PRODUCTION.md), CLAVIA_REDIS_URL,
+# CLAVIA_SMTP_PASSWORD,
 # and any other secret setting (a KMS's credentials, a social provider's client secret, OpenFGA's
 # preshared key CLAVIA_FGA_API_KEY). Required.
 existingSecret: ""
