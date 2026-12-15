@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Users;
 
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\Connections\ReadConnections;
 use Clavia\Application\Management\NotFound;
@@ -40,6 +41,7 @@ final readonly class UnlinkIdentity
         private ConnectionRepository $connections,
         private TransactionManager $transactions,
         private DomainEvents $events,
+        private WaysIn $waysIn,
     ) {
     }
 
@@ -49,10 +51,13 @@ final readonly class UnlinkIdentity
      */
     public function __invoke(UserId $userId, string $connection): void
     {
-        $user = $this->users->find($userId) ?? throw NotFound::of('user');
+        $this->users->find($userId) ?? throw NotFound::of('user');
         $provider = ReadConnections::find($this->connections, $connection)->name;
 
-        $this->transactions->transactional(function () use ($user, $provider): void {
+        // Asked of the account with its row locked (#471), as removing a passkey or the password is: of two removals
+        // racing for an account's last ways in, the second counts after the first, and is refused.
+        $this->transactions->transactional(function () use ($userId, $provider): void {
+            $user = $this->users->lockForChange($userId) ?? throw NotFound::of('user');
             $identities = $this->identities->ofUser($user->id);
             $through = array_filter(
                 $identities,
@@ -62,12 +67,10 @@ final readonly class UnlinkIdentity
                 throw NotFound::of('identity');
             }
 
-            $hasPassword = $user->passwordHash() !== null
-                && ($this->connections->find($user->connection)?->isDatabase() ?? false);
-            if (! $hasPassword && count($through) === count($identities)) {
+            if (! $this->waysIn->remainWithoutIdentitiesAt($user, $provider)) {
                 throw new Conflict(
-                    "This identity is the account's only way in: it has no password and nothing else linked. "
-                    . 'Delete the account instead, or give it another way in first.',
+                    "This identity is the account's only way in: it has no password, no passkey and nothing else "
+                    . 'linked. Delete the account instead, or give it another way in first.',
                 );
             }
 

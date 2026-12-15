@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authentication\Account\PasswordRemovalRule;
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
@@ -31,6 +32,9 @@ final class PasswordRemovalRuleFactory
         /** @var ConnectionRepository $connections */
         $connections = $container->get(ConnectionRepository::class);
 
-        return new PasswordRemovalRule($passkeys, $factors, $connections, $settings->passkeySatisfiesMfa);
+        /** @var WaysIn $waysIn */
+        $waysIn = $container->get(WaysIn::class);
+
+        return new PasswordRemovalRule($passkeys, $factors, $connections, $settings->passkeySatisfiesMfa, $waysIn);
     }
 }

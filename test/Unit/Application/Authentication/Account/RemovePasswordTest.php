@@ -14,6 +14,7 @@ namespace ClaviaTest\Unit\Application\Authentication\Account;
 use Clavia\Application\Authentication\Account\PasswordRemoval;
 use Clavia\Application\Authentication\Account\PasswordRemovalRule;
 use Clavia\Application\Authentication\Account\RemovePassword;
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\Mfa\TotpSeeds;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Passkey\SignInAgain;
@@ -37,6 +38,7 @@ use ClaviaTest\Support\Fake\FakeSecretCipher;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryExternalIdentityRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -188,6 +190,11 @@ final class RemovePasswordTest extends TestCase
             $this->factors,
             $this->connections,
             $satisfiesMfa,
+            new WaysIn(
+                $passkeysOn ? $this->passkeys : null,
+                new InMemoryExternalIdentityRepository(),
+                $this->connections,
+            ),
         );
     }
 

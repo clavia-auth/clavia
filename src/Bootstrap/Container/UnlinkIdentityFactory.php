@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Management\Users\UnlinkIdentity;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
@@ -34,6 +35,9 @@ final class UnlinkIdentityFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new UnlinkIdentity($users, $identities, $connections, $transactions, $events);
+        /** @var WaysIn $waysIn */
+        $waysIn = $container->get(WaysIn::class);
+
+        return new UnlinkIdentity($users, $identities, $connections, $transactions, $events, $waysIn);
     }
 }

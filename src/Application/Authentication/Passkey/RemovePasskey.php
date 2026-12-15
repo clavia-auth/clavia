@@ -11,15 +11,13 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication\Passkey;
 
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Event\PasskeyRemoved;
 use Clavia\Domain\Authentication\Passkey\Passkey;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Session;
-use Clavia\Domain\Connection\ConnectionRepository;
-use Clavia\Domain\Identity\ExternalIdentityRepository;
-use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 
 /**
@@ -35,8 +33,7 @@ final readonly class RemovePasskey
     public function __construct(
         private PasskeyRepository $passkeys,
         private UserRepository $users,
-        private ConnectionRepository $connections,
-        private ExternalIdentityRepository $identities,
+        private WaysIn $waysIn,
         private DomainEvents $events,
         private RecentSignIn $recentSignIn,
         private TransactionManager $transactions,
@@ -56,7 +53,8 @@ final readonly class RemovePasskey
         // Asked with the account's row locked (#467): of two removals racing for the last two passkeys, the second
         // counts after the first has gone, and is refused, rather than both seeing two and leaving none.
         return $this->transactions->transactional(function () use ($passkey): PasskeyChange {
-            if ($this->isTheOnlyWayIn($this->users->lockForChange($passkey->userId))) {
+            $user = $this->users->lockForChange($passkey->userId);
+            if ($user !== null && ! $this->waysIn->remainWithoutAPasskey($user)) {
                 return PasskeyChange::LastWayIn;
             }
             $this->passkeys->delete($passkey->id);
@@ -64,17 +62,5 @@ final readonly class RemovePasskey
 
             return PasskeyChange::Done;
         });
-    }
-
-    private function isTheOnlyWayIn(?User $user): bool
-    {
-        if ($user === null || $user->passwordHash() !== null || $this->passkeys->countOf($user->id) > 1) {
-            return false;
-        }
-
-        // An external connection's account signs in through its provider, and a passwordless one
-        // by email: only a pool's account can be left with nothing.
-        return ($this->connections->find($user->connection)?->isDatabase() ?? false)
-            && $this->identities->ofUser($user->id) === [];
     }
 }

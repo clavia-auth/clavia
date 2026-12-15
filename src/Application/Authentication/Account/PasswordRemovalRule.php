@@ -38,6 +38,7 @@ final readonly class PasswordRemovalRule
         private MfaFactorRepository $factors,
         private ConnectionRepository $connections,
         private bool $passkeySatisfiesMfa,
+        private WaysIn $waysIn,
     ) {
     }
 
@@ -49,6 +50,7 @@ final readonly class PasswordRemovalRule
             || ! $user->isActive()
             || ! ($this->connections->find($user->connection)?->isDatabase() ?? false)
             || $this->passkeys->countOf($user->id) === 0
+            || ! $this->waysIn->remainWithoutThePassword($user)
         ) {
             return false;
         }

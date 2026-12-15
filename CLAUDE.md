@@ -693,8 +693,11 @@ applies however the person signed in.
   `CLAVIA_PASSKEY_SATISFIES_MFA` (on by default) a verified passkey is multi-factor by itself
   (`amr` `hwk` or `swk`, then `mfa`); off, the second factor follows, and it cannot be a passkey
   (`MfaChallenge::firstFactorWasAPasskey()`): one device would count twice. An authenticator app
-  or a recovery code finishes it. The last passkey of a pool
-  account with no password and no linked identity cannot be removed: it is the only way in.
+  or a recovery code finishes it. An account is never left with no way in (`Account\WaysIn`, #471:
+  a password in a pool, a passkey while passkeys are on, or a linked identity; an `email` account
+  always has its address): removing a passkey, removing the password and an operator's unlinking of
+  an identity each ask it of the account they hold locked, so two at once are counted one after the
+  other.
 - **Second factor** (`CompleteSecondFactor`, `CompletePasskeySecondFactor`): asked of an account
   with a confirmed authenticator app or a passkey. The challenge asks for the factor the person
   carries; a **recovery code is a recovery procedure, not a second way in** (#299), so it is reached

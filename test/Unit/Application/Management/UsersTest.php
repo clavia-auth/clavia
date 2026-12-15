@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\Management;
 
 use Clavia\Application\Authentication\Account\PasswordScreen;
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\Mfa\DisableMfa;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Authentication\SignOutEverywhere;
@@ -406,6 +407,50 @@ final class UsersTest extends TestCase
         self::assertCount(1, $this->identities->ofUser($user->id));
     }
 
+    /** #471: a passkey is a way in, so an account holding one can lose its last identity. */
+    public function testAnAccountWithAPasskeyCanLoseItsLastIdentity(): void
+    {
+        $user = User::registerFromProvider(
+            UserId::generate(new SeededRandomSource(32)),
+            'grace@example.com',
+            ConnectionName::fromString('google'),
+            $this->clock->now(),
+        );
+        $this->users->save($user);
+        $this->link($user, 'google', 'g-1');
+        $this->passkeys->save($this->passkeyOf($user->id, 'grace'));
+
+        $this->unlink()($user->id, 'google');
+
+        self::assertSame([], $this->identities->ofUser($user->id));
+    }
+
+    /** #471: unlinking counts with the account locked, after a passkey's removal that committed first. */
+    public function testAnUnlinkRacingThePasskeysRemovalIsRefused(): void
+    {
+        $user = User::registerFromProvider(
+            UserId::generate(new SeededRandomSource(33)),
+            'hopper@example.com',
+            ConnectionName::fromString('google'),
+            $this->clock->now(),
+        );
+        $this->users->save($user);
+        $this->link($user, 'google', 'g-1');
+        $passkey = $this->passkeyOf($user->id, 'hopper');
+        $this->passkeys->save($passkey);
+        // The person removes their passkey, which commits first: the identity is then the last way in.
+        $this->users->beforeLock = function () use ($passkey): void {
+            $this->passkeys->delete($passkey->id);
+        };
+
+        try {
+            $this->unlink()($user->id, 'google');
+            self::fail('Both of the last two ways in went.');
+        } catch (Conflict) {
+            self::assertCount(1, $this->identities->ofUser($user->id));
+        }
+    }
+
     public function testUnlinkingWhatIsNotLinkedIsNotFound(): void
     {
         $user = $this->create(new NewUser('ada@example.com', 'a-good-password'));
@@ -497,6 +542,7 @@ final class UsersTest extends TestCase
             $this->connections,
             $this->transactions,
             new InMemoryDomainEvents(),
+            new WaysIn($this->passkeys, $this->identities, $this->connections),
         );
     }
 
