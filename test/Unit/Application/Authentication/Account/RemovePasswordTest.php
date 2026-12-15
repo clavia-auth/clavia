@@ -108,6 +108,23 @@ final class RemovePasswordTest extends TestCase
         self::assertSame([], $this->events->ofType(PasswordRemoved::class));
     }
 
+    public function testAPasswordSetMeanwhileIsKept(): void
+    {
+        // A reset lands after the person asked to do without the password they had.
+        $this->users->beforeLock = function (): void {
+            $account = $this->users->find($this->user->id);
+            self::assertNotNull($account);
+            $account->changePassword('$reset$', $this->clock->now());
+            $this->users->save($account);
+        };
+
+        $outcome = $this->remove()($this->session([M::SoftwareKey, M::MultipleFactors]));
+
+        self::assertSame(PasswordRemoval::Kept, $outcome);
+        self::assertSame('$reset$', $this->users->find($this->user->id)?->passwordHash());
+        self::assertSame([], $this->events->ofType(PasswordRemoved::class));
+    }
+
     public function testASessionThatTypedThePasswordSignsInAgain(): void
     {
         self::assertInstanceOf(SignInAgain::class, $this->remove()($this->session([M::Password])));
