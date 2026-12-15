@@ -24,10 +24,22 @@ final class FakeWebhookSender implements WebhookSender
     /** @var list<SendOutcome> Answers in turn; once exhausted, a 200. */
     public array $answers = [];
 
+    /**
+     * Run once after the next send: what an operator changes while the worker is sending.
+     *
+     * @var (\Closure(): void)|null
+     */
+    public ?\Closure $afterSend = null;
+
     #[\Override]
     public function send(Url $url, array $headers, string $body): SendOutcome
     {
         $this->sent[] = ['url' => $url->value, 'headers' => $headers, 'body' => $body];
+        $meanwhile = $this->afterSend;
+        $this->afterSend = null;
+        if ($meanwhile !== null) {
+            $meanwhile();
+        }
 
         return array_shift($this->answers) ?? SendOutcome::accepted(200, 12);
     }

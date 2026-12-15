@@ -163,6 +163,50 @@ final class WebhookDeliveryTest extends AcceptanceTestCase
         );
     }
 
+    /** #460: the worker reads the endpoint again before each attempt of a run. */
+    public function testAUrlChangedDuringARunIsUsedFromTheNextDelivery(): void
+    {
+        $this->adminToken();
+        $this->registerWebhook(['user.updated']);
+        $user = '/api/v1/users/' . $this->user()->id->value;
+        $this->api(RequestMethodInterface::METHOD_PATCH, $user, ['name' => 'Ada King']);
+        $this->api(RequestMethodInterface::METHOD_PATCH, $user, ['name' => 'Ada Lovelace']);
+        $id = (string) TestStorage::database()->fetchValue('SELECT id FROM webhook_endpoints');
+        $this->wire->afterSend = function () use ($id): void {
+            $this->api(
+                RequestMethodInterface::METHOD_PATCH,
+                '/api/v1/webhooks/' . $id,
+                ['url' => 'https://siem-next.acme.example/hooks'],
+            );
+        };
+
+        self::assertStringContainsString('Delivered 2;', $this->deliver());
+
+        self::assertSame(
+            ['https://siem.acme.example/hooks', 'https://siem-next.acme.example/hooks'],
+            array_column($this->wire->sent, 'url'),
+        );
+    }
+
+    /** #460: switched off while the worker sends, the endpoint is sent nothing more in that run. */
+    public function testAnEndpointSwitchedOffDuringARunIsSentNothingMore(): void
+    {
+        $this->adminToken();
+        $this->registerWebhook(['user.updated']);
+        $user = '/api/v1/users/' . $this->user()->id->value;
+        $this->api(RequestMethodInterface::METHOD_PATCH, $user, ['name' => 'Ada King']);
+        $this->api(RequestMethodInterface::METHOD_PATCH, $user, ['name' => 'Ada Lovelace']);
+        $id = (string) TestStorage::database()->fetchValue('SELECT id FROM webhook_endpoints');
+        $this->wire->afterSend = function () use ($id): void {
+            $this->api(RequestMethodInterface::METHOD_PATCH, '/api/v1/webhooks/' . $id, ['is_enabled' => false]);
+        };
+
+        self::assertStringContainsString('Delivered 1; 0 failed and will be retried; 1 abandoned', $this->deliver());
+
+        self::assertCount(1, $this->wire->sent);
+        self::assertSame(1, self::deliveryCount("WHERE status = 'abandoned' AND last_failure = 'disabled'"));
+    }
+
     public function testATestEventGoesToTheEndpointTestedAloneAndShowsInItsLog(): void
     {
         $clock = $this->freezeClock('2026-03-04T09:30:00Z');

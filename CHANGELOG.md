@@ -28,6 +28,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   account's row and checks it again before saving. A password sign-in that loses that race is refused like a wrong
   password.
 
+- **A webhook changed while `webhooks:deliver` is sending to it is obeyed at once** (#460). The worker read each
+  endpoint once per run, so a new URL, or a switch-off, made during a run took effect only at the next one: up to the
+  rest of that run's deliveries still went to the old URL, or to an endpoint switched off. It now reads the endpoint
+  again before each attempt.
+
 ## [0.15.0] - 2026-12-15
 
 **Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,

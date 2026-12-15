@@ -1272,7 +1272,8 @@ filter matches, in the same transaction (one `INSERT … SELECT`): a rolled-back
 nothing, a committed one is never lost. `bin/clavia webhooks:deliver` (`DeliverWebhooks`, every
 minute, a 50-second budget) claims **endpoints**, not deliveries (`FOR UPDATE SKIP LOCKED`, a
 30-second claim), so one worker sends an endpoint's deliveries one at a time; a failure stops that
-endpoint for the run. The body is the audit event as `AuditEventDocument` renders it (the
+endpoint for the run. The endpoint is read again before each attempt, never held locked across a send, so a new
+URL or a switch-off applies from the next delivery of the run (#460). The body is the audit event as `AuditEventDocument` renders it (the
 Management API's own), in a Standard Webhooks envelope (`{type, timestamp, data}`), with
 `webhook-id` (the audit event's id), `webhook-timestamp` and `webhook-signature`
 (`StandardWebhookSignature`: both secrets during a rotation). `HttpWebhookSender` holds the URL to
