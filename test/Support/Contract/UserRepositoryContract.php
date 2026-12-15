@@ -18,6 +18,7 @@ use Clavia\Domain\Identity\AppMetadata;
 use Clavia\Domain\Identity\Profile;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserQuery;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\PageRequest;
@@ -253,18 +254,67 @@ trait UserRepositoryContract
         $nobody = UserId::generate(new SeededRandomSource(699));
         $emails = static fn (array $users): array => array_map(static fn (User $u): string => $u->email, $users);
 
-        $page = $this->users()->page(PageRequest::of(), [$ids[0], $nobody, $ids[2]]);
+        $page = $this->users()->page(PageRequest::of(), new UserQuery(ids: [$ids[0], $nobody, $ids[2]]));
         self::assertSame(2, $page->total);
         self::assertSame(['carol@clavia.dev', 'alice@clavia.dev'], $emails($page->items));
         // The search and the page still apply.
+        $among = new UserQuery(ids: [$ids[0], $ids[2]]);
         self::assertSame(
             ['alice@clavia.dev'],
-            $emails($this->users()->page(PageRequest::of(search: 'ALICE'), [$ids[0], $ids[2]])->items),
+            $emails($this->users()->page(PageRequest::of(search: 'ALICE'), $among)->items),
         );
-        $first = $this->users()->page(PageRequest::of(1, 1), [$ids[0], $ids[2]]);
+        $first = $this->users()->page(PageRequest::of(1, 1), $among);
         self::assertSame([2, ['carol@clavia.dev']], [$first->total, $emails($first->items)]);
-        self::assertSame(0, $this->users()->page(PageRequest::of(), [])->total);
+        self::assertSame(0, $this->users()->page(PageRequest::of(), new UserQuery(ids: []))->total);
         self::assertSame(3, $this->users()->page(PageRequest::of())->total);
+    }
+
+    #[Test]
+    public function usersAreListedByWhenTheyWereCreated(): void
+    {
+        $monday = new DateTimeImmutable('2026-03-02T00:00:00Z');
+        $created = [
+            'before@clavia.dev' => '-1 microsecond',
+            'monday@clavia.dev' => '+0 seconds',
+            'friday@clavia.dev' => '+4 days',
+            'sunday@clavia.dev' => '+7 days -1 microsecond',
+            'next-monday@clavia.dev' => '+7 days',
+        ];
+        $seed = 600;
+        foreach ($created as $email => $offset) {
+            $this->users()->save(User::register(
+                UserId::generate(new SeededRandomSource($seed++)),
+                $email,
+                null,
+                $monday->modify($offset),
+            ));
+        }
+        $emails = static fn (array $users): array => array_map(static fn (User $u): string => $u->email, $users);
+
+        // From the start, included, up to the end, excluded: consecutive weeks count each account once.
+        $week = $this->users()->page(PageRequest::of(), new UserQuery($monday, $monday->modify('+7 days')));
+        self::assertSame(['sunday@clavia.dev', 'friday@clavia.dev', 'monday@clavia.dev'], $emails($week->items));
+        self::assertSame(3, $week->total);
+
+        self::assertSame(
+            ['next-monday@clavia.dev', 'sunday@clavia.dev', 'friday@clavia.dev', 'monday@clavia.dev'],
+            $emails($this->users()->page(PageRequest::of(), new UserQuery(createdSince: $monday))->items),
+        );
+        self::assertSame(
+            ['before@clavia.dev'],
+            $emails($this->users()->page(PageRequest::of(), new UserQuery(createdUntil: $monday))->items),
+        );
+        // Instants compare as instants, whatever the offset they are written in.
+        self::assertSame(3, $this->users()->page(PageRequest::of(1, 1), new UserQuery(
+            new DateTimeImmutable('2026-03-02T01:00:00+01:00'),
+            new DateTimeImmutable('2026-03-08T19:00:00-05:00'),
+        ))->total);
+        // The search and the period both hold.
+        self::assertSame(
+            ['friday@clavia.dev'],
+            $emails($this->users()->page(PageRequest::of(search: 'FRI'), new UserQuery(createdSince: $monday))->items),
+        );
+        self::assertSame(0, $this->users()->page(PageRequest::of(search: 'before'), new UserQuery($monday))->total);
     }
 
     #[Test]

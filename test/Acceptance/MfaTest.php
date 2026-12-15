@@ -256,6 +256,33 @@ final class MfaTest extends AcceptanceTestCase
         self::assertNull($this->cookie(self::MFA_COOKIE));
     }
 
+    public function testTheTrailCountsTheSignInsASecondFactorCompleted(): void
+    {
+        $this->user();
+        // A sign-in with the password alone, which turns the app on…
+        $secret = $this->enroll();
+        $this->post('/auth/logout');
+        // …then one the app's code completes.
+        $this->submitLogin();
+        $this->clock->advance(Totp::PERIOD);
+        $this->answer(Totp::codeAt($secret, $this->clock->now()));
+        $this->adminToken(['read:audit_events']);
+
+        // The dashboard's figure (#449): two totals, each one call with a page of one.
+        /** @param array<string, string> $query */
+        $count = fn (array $query): mixed => self::document($this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/audit-events',
+            query: ['type' => 'authentication.succeeded', 'per_page' => '1'] + $query,
+        ))['total'];
+        self::assertSame(2, $count([]));
+        self::assertSame(1, $count(['amr' => 'mfa']));
+        self::assertSame(1, $count(['amr' => 'otp']));
+        self::assertSame(2, $count(['amr' => 'pwd']));
+        self::assertSame(0, $count(['amr' => 'hwk']));
+        self::assertSame(1, $count(['since' => $this->clock->now()->format(DATE_RFC3339)]));
+    }
+
     public function testACodeIsSingleUse(): void
     {
         $this->user();

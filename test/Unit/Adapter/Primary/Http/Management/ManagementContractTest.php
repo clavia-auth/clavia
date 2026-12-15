@@ -20,6 +20,7 @@ use Clavia\Application\Management\ManagementPermission;
 use Clavia\Bootstrap\Container\ManagementContractFactory;
 use Clavia\Domain\Audit\AuditEventType;
 use Clavia\Domain\Audit\TargetType;
+use Clavia\Domain\Authentication\AuthenticationMethod;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response;
@@ -81,6 +82,19 @@ final class ManagementContractTest extends TestCase
         self::assertEqualsCanonicalizing(
             array_map(static fn (TargetType $type): string => $type->value, TargetType::cases()),
             self::schema('AuditTargetType', 'enum'),
+        );
+    }
+
+    public function testTheAuthenticationMethodsAreTheDomainsOwn(): void
+    {
+        // The `amr` filter of the audit trail (#449) and a session's `amr`: a method the server records
+        // and the document leaves out is a filter it refuses and an answer it cannot give.
+        self::assertEqualsCanonicalizing(
+            array_map(
+                static fn (AuthenticationMethod $method): string => $method->value,
+                AuthenticationMethod::cases(),
+            ),
+            self::schema('AuthenticationMethod', 'enum'),
         );
     }
 

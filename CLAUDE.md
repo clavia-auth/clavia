@@ -322,7 +322,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | Context | Holds | Key rules |
 |---|---|---|
 | `Shared` | `Clock`, `RandomSource`, `SecretGenerator`, `Digest`, `Scope`/`ScopeSet`, `Audience`, `Url`, `UuidId`, `Base64Url`, `PageRequest`/`Page`, `InvalidValue`, `AlreadyExists`, `DomainEvent` | Secrets are 43-character tokens; codes and tokens are stored as their SHA-256 `Digest`; URLs are kept byte for byte and compared exactly |
-| `Identity` | `User`, `Profile`, `AppMetadata`, `PasswordPolicy`, `ExternalIdentity`, `AssertedIdentity`, `AccountLink` | Every account belongs to one connection; an address is unique within it; a changed address is unverified; an emailed link dies with the address or password it was issued against; when the password was last set (`password_changed_at`) moves only when one is chosen (sign-up, an operator, a reset, an import's hash), never at a rehash (`rehashPassword()`), and goes with it; application metadata is a JSON object only operators write (16 KiB, five levels, keys sorted), replaced whole |
+| `Identity` | `User`, `UserQuery`, `Profile`, `AppMetadata`, `PasswordPolicy`, `ExternalIdentity`, `AssertedIdentity`, `AccountLink` | Every account belongs to one connection; an address is unique within it; a changed address is unverified; an emailed link dies with the address or password it was issued against; when the password was last set (`password_changed_at`) moves only when one is chosen (sign-up, an operator, a reset, an import's hash), never at a rehash (`rehashPassword()`), and goes with it; application metadata is a JSON object only operators write (16 KiB, five levels, keys sorted), replaced whole |
 | `Client` | `Client`, `ClientId`, `ClientType`, `ClientAuthMethod`, `GrantType`, `ResponseType`, `Ownership`, `BackChannelLogout`, `AccentColor`, `ClientLogo`, `InitiateLoginUri`, `ClientJwk`, `ClientJwks`, `Registration\InitialAccessToken` | Type, auth method and secret agree; the code flow needs a redirect URI; `client_credentials` needs a confidential client; `tpc_…` ids are third-party; an accent colour is `#` and six hex digits, its text colour and its link colour per `ColorScheme` worked out by WCAG contrast; a logo is PNG, JPEG or WebP by its content (never SVG), 16–1024 px a side, 256 KiB; a client's keys (`jwks`, docs/design/signed-authorization-requests.md), or the https URL it publishes them at (`jwks_uri`, `JwksUri`; never both), are public RSA (2048–8192 bits, an odd exponent of at most four bytes), EC P-256 or OKP Ed25519 keys, one to ten, 16 KiB, `kid`s unique, a private member refused (never stripped), only what a verification reads kept; a pinned `request_object_signing_alg` (`RequestObjectAlgorithm`: ES256, Ed25519, EdDSA, RS256, never PS256) is one a key suits; `require_signed_request_object` needs keys (either kind); what it encrypts its request objects with (`RequestObjectEncryption`: `request_object_encryption_alg`, `_enc` only beside it, which alone means `A128CBC-HS256`, OIDC Registration §2) |
 | `Connection` | `Connection`, `ConnectionName`, `ConnectionStrategy` (database, social, OIDC, passwordless, SAML), `OidcSettings`, `BuiltInConnection`, `Saml\*` (`SamlSettings`, `SamlCertificate`, `SamlOptions`, `SamlRequestId`, `ServiceProviderKey[Set]`) | The default pool, social providers and `email` are switched, never created or deleted; only a pool takes sign-ups or requires a verified address; only an OIDC or SAML connection requires provisioning; a SAML connection, and only one, has SAML settings: 1 to 3 pinned RSA certificates, https endpoints |
 | `ResourceServer` | `ResourceServer` (an API: `rs_…` id, audience, permissions, `AccessTokenFormat`, `UserAccess`, its `AuthorizationSettings`), `Permission`, `ClientGrant` (with its `SubjectType`) | A system API (the Management API, the Authorization API) can be renamed, never deleted, always enforces roles, and takes no fine-grained authorization; tokens are opaque unless the API takes JWTs |
@@ -1167,10 +1167,16 @@ The middleware maps expected refusals: `NotFound` is 404; `Conflict`, `AlreadyEx
 `detail`, `errors[]` with a `pointer` or `parameter`); bearer refusals stay RFC 6750 documents.
 No error repeats the value at fault (a `409` names the kind of thing taken, never its name or
 address: `ConflictMessagesTest`), and nothing is cacheable. Lists are
-`{items, total, page, per_page}`, newest first, with a case-insensitive literal search. The lists of
+`{items, total, page, per_page}`, newest first, with a case-insensitive literal search. A list's
+own filters are joined to the search in its repository (`Search::narrowedBy()`), each in its double too;
+a period is two `format: date-time` parameters (`since`/`until`, `created_since`/`created_until`,
+read by `ManagementRequest::instant()`), the start included and the end excluded, `422` when it
+ends before it starts (`AuditQuery`, `UserQuery`). `total` counts every match, so `per_page=1`
+counts (#449: the accounts created in a period; the sign-ins whose `amr` lists `mfa`). The lists of
 users, clients and roles take `ids` (#453: at most 100, none twice, an unknown one left out, the other
-parameters applying; `Paging::ids()`, each repository's `page(…, $ids)`), an exploded query array
-(`?ids=a&ids=b`), never comma-joined, since a client id may hold a comma. A
+parameters applying; `Paging::ids()`, `Search::among()`, `UserQuery::$ids` and the clients' and roles'
+`page(…, $ids)`), an exploded query array (`?ids=a&ids=b`), never comma-joined, since a client id may
+hold a comma. A
 collection small by nature (an account's roles) is a plain array. Acceptance tests check every
 response against the document (`ManagementFixtures::api()`).
 
@@ -1440,7 +1446,10 @@ back-channel logout. The port is implemented on PSR-14 (`Adapter\Secondary\Event
   `token`, `credential`, `assertion`, `verifier`, `private` or `cookie` are refused with a
   `LogicException`. A change lists the fields it touched, not their values.
 - **The trail is append-only**: a database trigger refuses `UPDATE`, and the only deletion is
-  `audit:purge`, by age. It is read at `GET /api/v1/audit-events` (`read:audit_events`).
+  `audit:purge`, by age. It is read at `GET /api/v1/audit-events` (`read:audit_events`), filtered
+  by type, actor, client, target, outcome, period and `amr` (a method `details.amr` lists, by
+  containment and `ix_audit_events_amr`; the contract's `AuthenticationMethod` enum, kept the
+  domain's by `ManagementContractTest`, never free text).
 - **Every domain event is recorded by exactly one trail.** `AuditTrailsTest` fails otherwise.
 
 ### Signing keys

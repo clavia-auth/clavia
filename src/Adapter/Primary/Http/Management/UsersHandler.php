@@ -15,6 +15,8 @@ use Clavia\Application\Management\Users\CreateUser;
 use Clavia\Application\Management\Users\NewUser;
 use Clavia\Application\Management\Users\ReadUsers;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserQuery;
+use Clavia\Domain\Shared\InvalidValue;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -22,8 +24,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/users`: `GET` lists users (`listUsers`), every one or those `ids` names, `POST` creates one
- * (`createUser`).
+ * `/api/v1/users`: `GET` lists users (`listUsers`), searched by `q`, filtered by when they were created
+ * (`created_since`, `created_until`) and to those `ids` names; `POST` creates one (`createUser`).
  */
 final readonly class UsersHandler implements RequestHandlerInterface
 {
@@ -41,15 +43,28 @@ final readonly class UsersHandler implements RequestHandlerInterface
 
         return match ($request->getMethod()) {
             RequestMethodInterface::METHOD_GET => $this->responder->json(ManagementViews::page(
-                $this->read->page(
-                    Paging::fromRequest($management),
-                    Paging::ids($management, UserId::fromString(...)),
-                ),
+                $this->read->page(Paging::fromRequest($management), self::query($management)),
                 ManagementViews::user(...),
             )),
             RequestMethodInterface::METHOD_POST => $this->create($management->body),
             default => throw new LogicException('Routed with a method the handler does not serve.'),
         };
+    }
+
+    /**
+     * The accounts created from `created_since` (included) to `created_until` (excluded), read as the
+     * audit trail's `since` and `until` are.
+     *
+     * @throws MalformedParameter A date PHP cannot read: 400.
+     * @throws InvalidValue When the period ends before it starts: a rule, 422.
+     */
+    private static function query(ManagementRequest $request): UserQuery
+    {
+        return new UserQuery(
+            $request->instant('created_since'),
+            $request->instant('created_until'),
+            Paging::ids($request, UserId::fromString(...)),
+        );
     }
 
     private function create(JsonObject $body): ResponseInterface

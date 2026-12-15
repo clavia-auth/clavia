@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Audit;
 
+use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\InvalidValue;
@@ -28,6 +29,9 @@ final readonly class AuditQuery
      * @param AuditTarget|null     $target      What it was about.
      * @param DateTimeImmutable|null $since     From this instant, included.
      * @param DateTimeImmutable|null $until     Up to this instant, excluded.
+     * @param AuthenticationMethod|null $method The events whose `amr` detail lists this method (RFC 8176 §2):
+     *                                          the sign-ins and step-ups it took part in. An event that
+     *                                          records no `amr` never matches.
      *
      * @throws InvalidValue When the period ends before it starts.
      */
@@ -39,6 +43,7 @@ final readonly class AuditQuery
         public ?Outcome $outcome = null,
         public ?DateTimeImmutable $since = null,
         public ?DateTimeImmutable $until = null,
+        public ?AuthenticationMethod $method = null,
     ) {
         if ($since !== null && $until !== null && $until <= $since) {
             throw new InvalidValue('The period of an audit query ends after it starts.');

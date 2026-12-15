@@ -78,10 +78,44 @@ not wildcards. It is at most 200 characters. It looks at:
 A few lists take filters of their own, listed with each operation in the reference:
 
 - **The audit trail** (`GET /api/v1/audit-events`) filters on `type`, `outcome`, `actor_user_id`,
-  `client_id`, `target_type` and `target_id`, between `since` and `until`.
+  `client_id`, `target_type` and `target_id`, between `since` and `until`, and on `amr`: the events
+  whose `details.amr` lists a way of signing in (RFC 8176), one of `pwd`, `otp`, `hwk`, `swk`, `user`,
+  `ext` and `mfa`, exactly as written.
+- **Users** (`GET /api/v1/users`) filter on when they were created, between `created_since` and
+  `created_until`.
+- **Clients** (`GET /api/v1/clients`) filter on how they registered themselves: `registration=open`
+  or `protected`.
 - **Provisioning tokens** filter on their `connection`.
 
-Filters combine: an event must match all of them to be listed.
+Filters combine: an item must match all of them to be listed. A period runs from its start, included,
+to its end, excluded, so consecutive periods count each item once. Its instants are RFC 3339
+date-times with an offset (`2026-03-02T00:00:00Z`, `2026-03-02T01:00:00+01:00`); anything else is
+`400`, and a period that ends before it starts is `422`.
+
+## Counting
+
+`total` counts every item matching, whatever the page, so a page of one item answers "how many" in one
+call. How many accounts joined in a week:
+
+```bash
+curl -s 'https://management.example.com/api/v1/users?created_since=2026-03-02T00:00:00Z&created_until=2026-03-09T00:00:00Z&per_page=1' \
+  -H "Authorization: Bearer $TOKEN" | jq .total
+```
+
+And the share of the week's sign-ins a second factor completed, two totals over the same period:
+
+```bash
+since=2026-03-02T00:00:00Z
+all=$(curl -s "https://management.example.com/api/v1/audit-events?type=authentication.succeeded&since=$since&per_page=1" \
+  -H "Authorization: Bearer $TOKEN" | jq .total)
+mfa=$(curl -s "https://management.example.com/api/v1/audit-events?type=authentication.succeeded&amr=mfa&since=$since&per_page=1" \
+  -H "Authorization: Bearer $TOKEN" | jq .total)
+echo "$mfa of $all"
+```
+
+`mfa` is in `amr` whenever more than one factor was used: a password and an app's code, or a passkey
+that checked who held it. The trail keeps events for `CLAVIA_AUDIT_RETENTION_DAYS`, so it counts no
+further back.
 
 ## Several by id
 

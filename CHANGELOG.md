@@ -13,6 +13,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
   An id naming nothing is left out, not refused, and the other parameters still apply. It names the subjects of a page
   of an API's relationships (`user:<id>`, `client:<id>`, `role:<id>#member`) in one request per kind, where the
   dashboard read them one by one. Ids are repeated, never joined with commas: a client id may hold one.
+- **Two counts for the dashboard's overview, each one call with `per_page=1` and its `total`** (#449).
+  `GET /api/v1/audit-events?amr=mfa` lists the events whose `details.amr` names a method: one of the methods sign-ins
+  record (`pwd`, `ext`, `otp`, `mfa`, `hwk`, `swk`, `user`), anything else `400`. The share of sign-ins completed by a
+  second factor is the total with `type=authentication.succeeded&amr=mfa` over the total without `amr`.
+  `GET /api/v1/users?created_since=…&created_until=…` lists the accounts created in a period, read as the audit
+  trail's `since` and `until` are: the start included, the end excluded, a period ending before it starts `422`. The
+  paging guide says how to count with them. Migration `0069` adds an index for each (`ix_users_created_at`,
+  `ix_audit_events_amr`); it locks writes to `users` and `audit_events` while it builds them, which takes a moment
+  on a large audit trail.
 
 ### Changed
 

@@ -17,11 +17,10 @@ use Clavia\Domain\Audit\AuditQuery;
 use Clavia\Domain\Audit\AuditTarget;
 use Clavia\Domain\Audit\Outcome;
 use Clavia\Domain\Audit\TargetType;
+use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\InvalidValue;
-use DateTimeImmutable;
-use Exception;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -31,8 +30,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Filters combine: `type` (several, comma-separated), `actor_user_id`, `client_id` (the
  * application that acted or was acted through), `target_type` with `target_id`,
- * `outcome`, and the period `since` (included) to `until` (excluded). The contract has
- * already checked each one's shape.
+ * `outcome`, the period `since` (included) to `until` (excluded), and `amr`, a method the
+ * event's `amr` detail lists (the sign-ins a second factor completed, with `mfa`). The contract
+ * has already checked each one's shape, and `amr` against the methods there are.
  */
 final readonly class AuditEventsHandler implements RequestHandlerInterface
 {
@@ -65,6 +65,7 @@ final readonly class AuditEventsHandler implements RequestHandlerInterface
         $targetType = self::text($request, 'target_type');
         $targetId = self::text($request, 'target_id');
         $outcome = self::text($request, 'outcome');
+        $method = self::text($request, 'amr');
         if (($targetType === null) !== ($targetId === null)) {
             throw new MalformedParameter(
                 $targetType === null ? 'target_type' : 'target_id',
@@ -80,8 +81,9 @@ final readonly class AuditEventsHandler implements RequestHandlerInterface
                 ? null
                 : AuditTarget::of(TargetType::from($targetType), $targetId),
             $outcome === null ? null : Outcome::from($outcome),
-            self::instant($request, 'since'),
-            self::instant($request, 'until'),
+            $request->instant('since'),
+            $request->instant('until'),
+            $method === null ? null : AuthenticationMethod::from($method),
         );
     }
 
@@ -97,22 +99,5 @@ final readonly class AuditEventsHandler implements RequestHandlerInterface
         $value = $request->query($name);
 
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    /**
-     * @throws MalformedParameter
-     */
-    private static function instant(ManagementRequest $request, string $name): ?DateTimeImmutable
-    {
-        $value = self::text($request, $name);
-        if ($value === null) {
-            return null;
-        }
-
-        try {
-            return new DateTimeImmutable($value);
-        } catch (Exception) {
-            throw new MalformedParameter($name, sprintf("'%s' is an RFC 3339 date-time.", $name));
-        }
     }
 }

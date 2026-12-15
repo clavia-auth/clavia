@@ -170,8 +170,14 @@ paths:
       operationId: listUsers
       summary: List users
       description: |
-        List users, newest first, optionally searching the email address, or only those `ids` names:
-        the people a relationship's subjects (`user:<id>`) point at, say, named in one request.
+        List users, newest first, optionally searching the email address, those created in a
+        period (from `created_since`, included, up to `created_until`, excluded, as the audit trail's
+        `since` and `until` are read), and only those `ids` names: the people a relationship's subjects
+        (`user:<id>`) point at, say, named in one request. Every filter given must hold.
+
+        `total` counts every account matching, so `per_page=1` counts them in one call: the accounts
+        that joined this week are `created_since` the start of the week's `total`. A period that ends
+        before it starts is `422`.
       security:
         - managementToken: [read:users]
       parameters:
@@ -179,6 +185,20 @@ paths:
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/UserIdsFilter'
+        - name: created_since
+          in: query
+          description: Accounts created from this instant, included.
+          schema:
+            type: string
+            format: date-time
+          example: '2026-03-02T00:00:00Z'
+        - name: created_until
+          in: query
+          description: Accounts created before this instant.
+          schema:
+            type: string
+            format: date-time
+          example: '2026-03-09T00:00:00Z'
       responses:
         '200':
           description: One page of users.
@@ -189,12 +209,16 @@ paths:
               examples:
                 UserPage:
                   $ref: '#/components/examples/UserPage'
+                UserCount:
+                  $ref: '#/components/examples/UserCount'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
     post:
       tags: [users]
       operationId: createUser
@@ -3464,7 +3488,14 @@ paths:
         Read the audit trail, newest first.
 
         Every filter given must hold. `client_id` matches the application that acted or that
-        a person acted through; `target_type` and `target_id` go together.
+        a person acted through; `target_type` and `target_id` go together. `amr` matches the
+        events whose `details.amr` lists the method: the sign-ins (`authentication.succeeded`)
+        and step-ups (`session.stepped_up`) it took part in.
+
+        `total` counts every event matching, so `per_page=1` counts them in one call: the share
+        of the week's sign-ins completed by a second factor is the `total` of
+        `type=authentication.succeeded&amr=mfa` over that of `type=authentication.succeeded`,
+        both `since` the start of the week. A period that ends before it starts is `422`.
       security:
         - managementToken: [read:audit_events]
       parameters:
@@ -3514,6 +3545,12 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: amr
+          in: query
+          description: A method the event's `details.amr` lists (RFC 8176), such as `mfa`.
+          schema:
+            $ref: '#/components/schemas/AuthenticationMethod'
+          example: mfa
       responses:
         '200':
           description: One page of audit events.
@@ -3524,6 +3561,8 @@ paths:
               examples:
                 AuditEventPage:
                   $ref: '#/components/examples/AuditEventPage'
+                AuditEventCount:
+                  $ref: '#/components/examples/AuditEventCount'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4056,6 +4095,34 @@ components:
         total: 2
         page: 1
         per_page: 50
+    UserCount:
+      summary: Counting the accounts created in a week
+      description: |
+        `GET /api/v1/users?created_since=2026-03-02T00:00:00Z&created_until=2026-03-09T00:00:00Z&per_page=1`:
+        the newest of them, and `total`, how many joined.
+      value:
+        items:
+          - id: "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"
+            connection: "password"
+            email: "grace@example.com"
+            email_verified: false
+            is_active: true
+            has_password: false
+            password_changed_at: null
+            mfa_enrolled: false
+            passkey_count: 0
+            name: "Grace Hopper"
+            given_name: "Grace"
+            family_name: "Hopper"
+            nickname: null
+            picture: null
+            locale: null
+            created_at: "2026-03-06T14:00:00Z"
+            updated_at: "2026-03-06T14:00:00Z"
+            app_metadata: {}
+        total: 64
+        page: 1
+        per_page: 1
     UserCreate:
       summary: A person invited to choose a password
       value:
@@ -5294,6 +5361,34 @@ components:
         total: 1
         page: 1
         per_page: 50
+    AuditEventCount:
+      summary: Counting the sign-ins a second factor completed
+      description: |
+        `GET /api/v1/audit-events?type=authentication.succeeded&amr=mfa&since=2026-03-02T00:00:00Z&per_page=1`:
+        the newest such sign-in, and `total`, how many there were.
+      value:
+        items:
+          - id: "4b3a2918-0716-4f5e-8d4c-3b2a19087f6e"
+            type: "authentication.succeeded"
+            occurred_at: "2026-03-04T08:59:12Z"
+            outcome: "success"
+            actor:
+              kind: "person"
+              user_id: "3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f"
+              client_id: null
+              provisioning_token_id: null
+            target:
+              type: "user"
+              id: "3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f"
+            details:
+              amr: ["pwd", "otp", "mfa"]
+              connection: "password"
+              sid: "Hq3Lx8Vb2Nc6Mt0Kw4Pz9Rd1"
+            client_address: "203.0.113.42"
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15"
+        total: 71
+        page: 1
+        per_page: 1
     MissingToken:
       summary: "No token at all: a bare challenge"
       value:
@@ -5816,6 +5911,15 @@ components:
     AuditOutcome:
       type: string
       enum: [success, failure]
+
+    AuthenticationMethod:
+      type: string
+      description: |
+        How a person signed in, as an Authentication Method Reference (RFC 8176 §2): `pwd` a password,
+        `otp` a one-time code (an authenticator app, or a code or link mailed), `hwk` and `swk` a passkey
+        held in hardware or in software, `user` a passkey's presence alone, `mfa` more than one factor.
+        `ext` is this server's own: another provider vouched for the person.
+      enum: [pwd, ext, otp, mfa, hwk, swk, user]
 
     AuditTargetType:
       type: string
@@ -8375,7 +8479,7 @@ components:
         amr:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/AuthenticationMethod'
         connection:
           $ref: '#/components/schemas/ConnectionName'
         clients:

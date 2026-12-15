@@ -176,6 +176,14 @@ final class AuditTrailTest extends AcceptanceTestCase
             $refused = $this->api(RequestMethodInterface::METHOD_GET, self::EVENTS, query: [$parameter => $value]);
             self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode(), $parameter);
         }
+
+        // `amr` is one of the methods there are, exactly, never text matched against the details (#449).
+        foreach (['sms', 'MFA', 'mfa,otp'] as $method) {
+            $refused = $this->api(RequestMethodInterface::METHOD_GET, self::EVENTS, query: ['amr' => $method]);
+            self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode(), $method);
+            self::assertSame('amr', self::document($refused)['errors'][0]['parameter'] ?? null, $method);
+            self::assertStringNotContainsString($method, (string) $refused->getBody(), $method);
+        }
     }
 
     /**
