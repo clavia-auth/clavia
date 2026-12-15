@@ -16,7 +16,9 @@ use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\ChooseUserAccessCommand;
 use Clavia\Adapter\Primary\Cli\CreateMachineClientCommand;
 use Clavia\Adapter\Primary\Cli\CreateRoleCommand;
+use Clavia\Adapter\Primary\Cli\CreateTenantCommand;
 use Clavia\Adapter\Primary\Cli\DatabaseStatusCommand;
+use Clavia\Adapter\Primary\Cli\DeleteTenantCommand;
 use Clavia\Adapter\Primary\Cli\DeliverWebhooksCommand;
 use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeyCommand;
 use Clavia\Adapter\Primary\Cli\GenerateServiceProviderKeysCommand;
@@ -30,6 +32,7 @@ use Clavia\Adapter\Primary\Cli\ListRolesCommand;
 use Clavia\Adapter\Primary\Cli\ListServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListSigningKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListEncryptionKeysCommand;
+use Clavia\Adapter\Primary\Cli\ListTenantsCommand;
 use Clavia\Adapter\Primary\Cli\MailOutboxCommand;
 use Clavia\Adapter\Primary\Cli\MigrateDatabaseCommand;
 use Clavia\Adapter\Primary\Cli\PurgeAuditEventsCommand;
@@ -116,6 +119,8 @@ use Clavia\Adapter\Primary\Http\Management\RotateClientSecretHandler;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserExportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserHandler;
@@ -291,6 +296,7 @@ use Clavia\Application\Connection\Saml\SamlServiceProviderEndpoints;
 use Clavia\Application\Development\BuildAuthorizationUrl;
 use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
+use Clavia\Application\Development\SeedDevelopmentTenant;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Event\EventSubscriber;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
@@ -486,10 +492,15 @@ use Clavia\Application\Provisioning\Users\PatchScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Secrets\GenerateEncryptionKey;
+use Clavia\Application\Tenancy\CreateTenant;
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Application\Tenancy\DeleteTenant;
 use Clavia\Application\Tenancy\KeyCustody;
+use Clavia\Application\Tenancy\ReadTenants;
+use Clavia\Application\Tenancy\RenameTenant;
 use Clavia\Application\Tenancy\ResolveTenant;
 use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Application\Tenancy\TenantSetUp;
 use Clavia\Application\Webhooks\DeliverWebhooks;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Audit\AuditLog;
@@ -556,6 +567,9 @@ final class ConfigProvider
         'config' => ShowConfigCommand::class,
         'db:migrate' => MigrateDatabaseCommand::class,
         'db:status' => DatabaseStatusCommand::class,
+        'tenants:create' => CreateTenantCommand::class,
+        'tenants:list' => ListTenantsCommand::class,
+        'tenants:delete' => DeleteTenantCommand::class,
         'secrets:generate-key' => GenerateEncryptionKeyCommand::class,
         'seed-dev' => SeedDevelopmentDataCommand::class,
         'authorize-url' => AuthorizeUrlCommand::class,
@@ -688,6 +702,17 @@ final class ConfigProvider
                     PasswordScreeningHandler::class => Container\PasswordScreeningHandlerFactory::class,
                     ProvisioningTokensHandler::class => Container\ProvisioningTokensHandlerFactory::class,
                     ProvisioningTokenHandler::class => Container\ProvisioningTokenHandlerFactory::class,
+                    TenantsHandler::class => Container\TenantsHandlerFactory::class,
+                    CreateTenantCommand::class => Container\CreateTenantCommandFactory::class,
+                    ListTenantsCommand::class => Container\ListTenantsCommandFactory::class,
+                    DeleteTenantCommand::class => Container\DeleteTenantCommandFactory::class,
+                    TenantHandler::class => Container\TenantHandlerFactory::class,
+                    TenantSetUp::class => Container\TenantSetUpFactory::class,
+                    SeedDevelopmentTenant::class => Container\SeedDevelopmentTenantFactory::class,
+                    CreateTenant::class => Container\CreateTenantFactory::class,
+                    ReadTenants::class => Container\ReadTenantsFactory::class,
+                    RenameTenant::class => Container\RenameTenantFactory::class,
+                    DeleteTenant::class => Container\DeleteTenantFactory::class,
                     ProvisioningMiddleware::class => Container\ProvisioningMiddlewareFactory::class,
                     ScimResponder::class => Container\ScimResponderFactory::class,
                     ServiceProviderConfigHandler::class => Container\ServiceProviderConfigHandlerFactory::class,

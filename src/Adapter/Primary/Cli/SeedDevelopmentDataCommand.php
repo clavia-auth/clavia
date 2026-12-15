@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Development\SeedDashboardClient;
 use Clavia\Application\Development\SeedDevelopmentData;
+use Clavia\Application\Development\SeedDevelopmentTenant;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Tenancy\CurrentHosts;
@@ -44,6 +45,7 @@ final class SeedDevelopmentDataCommand extends Command
         private readonly SeedDevelopmentData $seed,
         private readonly SeedManagementAccess $seedManagementAccess,
         private readonly SeedDashboardClient $seedDashboard,
+        private readonly SeedDevelopmentTenant $seedTenant,
         private readonly string $rootDomain,
         private readonly CurrentHosts $tenant,
     ) {
@@ -87,6 +89,8 @@ final class SeedDevelopmentDataCommand extends Command
             $seeded = ($this->seed)($email, $password, $redirectUri);
             $management = ($this->seedManagementAccess)($email);
             $dashboard = ($this->seedDashboard)($this->tenant->hosts()->managementHost);
+            // A second tenant, made from the system tenant's scope alone (`seed-dev --tenant=acme` seeds acme).
+            $acme = $this->tenant->hosts()->system ? ($this->seedTenant)($email) : null;
         } catch (LogicException | InvalidValue | NotFound $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
 
@@ -128,6 +132,19 @@ final class SeedDevelopmentDataCommand extends Command
             $dashboard->created ? 'Created' : 'Kept',
             $dashboard->clientId->value,
         ));
+        if ($acme !== null) {
+            $output->writeln(sprintf(
+                'Created tenant %s at %s; bootstrap client %s, secret %s (shown this once)',
+                SeedDevelopmentTenant::SLUG,
+                $acme->hosts->issuer,
+                $acme->bootstrapClient->client->id->value,
+                $acme->bootstrapClient->secret,
+            ), OutputInterface::OUTPUT_RAW);
+            $output->writeln(sprintf(
+                '%s is invited as its administrator: `clavia mail:outbox` has the link',
+                $email,
+            ), OutputInterface::OUTPUT_RAW);
+        }
         $output->writeln('');
         $output->writeln("The dashboard's .env.local (clavia-dashboard) for this deployment:");
         $output->writeln('');

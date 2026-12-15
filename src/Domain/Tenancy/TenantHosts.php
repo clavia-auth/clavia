@@ -34,6 +34,7 @@ final readonly class TenantHosts
      * @param non-empty-string $managementApiAudience
      * @param non-empty-string $authorizationApiAudience
      * @param non-empty-string $scimBaseUrl
+     * @param bool             $system      Whether these are the system tenant's, which manages the others.
      */
     private function __construct(
         public string $authHost,
@@ -45,6 +46,7 @@ final readonly class TenantHosts
         public string $managementApiAudience,
         public string $authorizationApiAudience,
         public string $scimBaseUrl,
+        public bool $system = false,
     ) {
     }
 
@@ -66,6 +68,7 @@ final readonly class TenantHosts
                     ?? 'https://' . $managementHost . '/api/v1/',
                 authorizationApiAudience: 'https://' . $managementHost . '/access',
                 scimBaseUrl: 'https://' . $managementHost . '/scim/v2',
+                system: true,
             );
         }
 

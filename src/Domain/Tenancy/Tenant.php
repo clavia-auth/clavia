@@ -59,6 +59,12 @@ final readonly class Tenant
         return new self($id, $slug, $name, $createdAt);
     }
 
+    /** The same tenant under another display name: its id and slug never change. */
+    public function renamed(TenantName $name): self
+    {
+        return new self($this->id, $this->slug, $name, $this->createdAt);
+    }
+
     public function isSystem(): bool
     {
         return $this->slug === null;

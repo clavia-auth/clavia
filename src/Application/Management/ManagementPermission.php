@@ -95,6 +95,14 @@ enum ManagementPermission: string
     case CreateWebhooks = 'create:webhooks';
     case UpdateWebhooks = 'update:webhooks';
     case DeleteWebhooks = 'delete:webhooks';
+    /**
+     * The tenants of the instance (docs/design/multi-tenancy.md §6.1): the system tenant's Management API
+     * alone holds these four, and their operations answer on its management host alone.
+     */
+    case ReadTenants = 'read:tenants';
+    case CreateTenants = 'create:tenants';
+    case UpdateTenants = 'update:tenants';
+    case DeleteTenants = 'delete:tenants';
 
     /** A sentence for the permission, shown wherever one is assigned. */
     /**
@@ -106,6 +114,16 @@ enum ManagementPermission: string
     public function isRequiredByAField(): bool
     {
         return $this === self::UpdateUsersAppMetadata;
+    }
+
+    /** Whether only the system tenant's Management API holds this permission: the tenants' lifecycle. */
+    public function isTheSystemTenants(): bool
+    {
+        return in_array(
+            $this,
+            [self::ReadTenants, self::CreateTenants, self::UpdateTenants, self::DeleteTenants],
+            true,
+        );
     }
 
     public function description(): string
@@ -130,6 +148,7 @@ enum ManagementPermission: string
             'webhooks' => 'the endpoints audit events are sent to',
             'provisioning_tokens' => 'the tokens directories provision accounts with',
             'relationships' => 'the relationships of APIs, and what they decide',
+            'tenants' => 'the tenants of this instance',
             default => 'APIs',
         };
     }

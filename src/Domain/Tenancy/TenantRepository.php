@@ -12,6 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Domain\Tenancy;
 
 use Clavia\Domain\Shared\AlreadyExists;
+use Clavia\Domain\Shared\Page;
+use Clavia\Domain\Shared\PageRequest;
+use LogicException;
 
 /**
  * The tenants of this instance ({@see Tenant}).
@@ -26,5 +29,29 @@ interface TenantRepository
      */
     public function add(Tenant $tenant): void;
 
+    public function find(TenantId $id): ?Tenant;
+
     public function bySlug(TenantSlug $slug): ?Tenant;
+
+    /**
+     * The tenant, its row locked until the transaction ends, so that a change is made from it as it is then.
+     *
+     * @throws LogicException Outside a transaction.
+     */
+    public function lockForChange(TenantId $id): ?Tenant;
+
+    /** Save a change to a tenant: its name, the one thing that changes. */
+    public function save(Tenant $tenant): void;
+
+    /** Delete the tenant, and with it every row of it (each table's key to it cascades). */
+    public function delete(TenantId $id): void;
+
+    /**
+     * Every tenant, newest first, the system tenant included; `q` searches the slug and the name.
+     *
+     * @param list<TenantId>|null $ids Only these, when given.
+     *
+     * @return Page<Tenant>
+     */
+    public function page(PageRequest $request, ?array $ids = null): Page;
 }

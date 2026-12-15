@@ -104,4 +104,9 @@ enum AuditEventType: string
     case WebhookDisabled = 'webhook.disabled';
     /** An operator switched it on again. */
     case WebhookEnabled = 'webhook.enabled';
+    /** A tenant was made, in the system tenant's trail (docs/design/multi-tenancy.md §4). */
+    case TenantCreated = 'tenant.created';
+    case TenantUpdated = 'tenant.updated';
+    /** A tenant and everything of it were deleted. */
+    case TenantDeleted = 'tenant.deleted';
 }

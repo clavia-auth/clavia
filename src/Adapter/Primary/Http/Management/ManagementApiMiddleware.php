@@ -94,6 +94,11 @@ final readonly class ManagementApiMiddleware implements MiddlewareInterface
             $request->getMethod(),
             $request->getUri()->getPath(),
         ));
+        // The tenants' lifecycle exists on the system tenant's management host alone (docs/design/
+        // multi-tenancy.md §6.1): on another tenant's it is no operation, whatever the caller holds.
+        if (! $hosts->system && $this->contract->requiredPermission($operation)->isTheSystemTenants()) {
+            return $this->responder->problem(new Problem(StatusCodeInterface::STATUS_NOT_FOUND, 'Not Found'));
+        }
 
         $credentials = null;
         try {

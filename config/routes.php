@@ -74,6 +74,8 @@ use Clavia\Adapter\Primary\Http\Management\RotateClientSecretHandler;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserExportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserHandler;
@@ -488,6 +490,18 @@ return static function (Application $app, ContainerInterface $container): void {
         $management(ProvisioningTokenHandler::class),
         [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_DELETE],
         'api.provisioning-token',
+    );
+    // The tenants' lifecycle: the middleware answers 404 for these on any tenant's host but the system one's.
+    $app->route('/api/v1/tenants', $management(TenantsHandler::class), $getAndPost, 'api.tenants');
+    $app->route(
+        '/api/v1/tenants/{tenant_id}',
+        $management(TenantHandler::class),
+        [
+            RequestMethodInterface::METHOD_GET,
+            RequestMethodInterface::METHOD_PATCH,
+            RequestMethodInterface::METHOD_DELETE,
+        ],
+        'api.tenant',
     );
     $app->route('/api/v1/webhooks', $management(WebhooksHandler::class), $getAndPost, 'api.webhooks');
     $app->route(

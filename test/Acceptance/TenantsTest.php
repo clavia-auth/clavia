@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Port\MailOutbox;
 use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\TenantScope;
@@ -30,9 +31,14 @@ use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Rbac\Role;
+use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantName;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\FrozenClock;
@@ -329,6 +335,231 @@ final class TenantsTest extends AcceptanceTestCase
         self::assertSame(64, $console->run($unknown, ['capture_stderr_separately' => true]));
         self::assertStringContainsString('No tenant has that slug.', $console->getErrorOutput());
         self::assertSame('', $console->getDisplay(), 'The command did not run.');
+    }
+
+    /** §5.3, §6.1, slice 10: the system tenant's operator makes, reads, renames and deletes a tenant. */
+    public function testATenantIsCreatedReadRenamedAndDeleted(): void
+    {
+        $this->adminToken();
+
+        $created = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', [
+            'slug' => 'globex',
+            'name' => 'Globex',
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $created->getStatusCode(), (string) $created->getBody());
+        $tenant = self::json($created);
+        self::assertIsString($tenant['id']);
+        self::assertSame('/api/v1/tenants/' . $tenant['id'], $created->getHeaderLine('Location'));
+        self::assertSame('globex', $tenant['slug']);
+        self::assertFalse($tenant['system']);
+        self::assertSame('https://auth.globex.clavia.test', $tenant['issuer']);
+        self::assertSame(
+            ['auth' => 'auth.globex.clavia.test', 'management' => 'management.globex.clavia.test'],
+            $tenant['hosts'],
+        );
+        self::assertNull($tenant['invitation'], 'Nobody was asked for.');
+        $path = '/api/v1/tenants/' . $tenant['id'];
+
+        $read = self::json($this->api(RequestMethodInterface::METHOD_GET, $path));
+        self::assertSame('Globex', $read['name']);
+        self::assertArrayNotHasKey('bootstrap_client', $read, 'Its secret was shown once.');
+        $listed = self::json($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/tenants'));
+        self::assertSame(2, $listed['total'], 'The system tenant is listed too.');
+        self::assertSame(
+            1,
+            self::json(
+                $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/tenants', query: ['q' => 'glob']),
+            )['total'],
+        );
+
+        $renamed = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['name' => 'Globex Corporation']);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $renamed->getStatusCode());
+        self::assertSame('Globex Corporation', self::json($renamed)['name']);
+        self::assertSame('globex', self::json($renamed)['slug'], 'A slug never changes.');
+
+        $unconfirmed = $this->api(RequestMethodInterface::METHOD_DELETE, $path);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $unconfirmed->getStatusCode());
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->globexHealth(),
+        );
+
+        $deleted = $this->api(RequestMethodInterface::METHOD_DELETE, $path, query: ['confirm' => 'delete']);
+        self::assertSame(StatusCodeInterface::STATUS_NO_CONTENT, $deleted->getStatusCode());
+        self::assertSame(
+            StatusCodeInterface::STATUS_NOT_FOUND,
+            $this->api(RequestMethodInterface::METHOD_GET, $path)->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_NOT_FOUND,
+            $this->globexHealth(),
+            'Its hosts name no tenant any more.',
+        );
+
+        $audit = $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/audit-events', query: [
+            'target_type' => 'tenant',
+            'target_id' => $tenant['id'],
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $audit->getStatusCode(), (string) $audit->getBody());
+        /** @var array{items: list<array{type: string}>} $events */
+        $events = self::json($audit);
+        $trail = array_map(static fn (array $event): string => $event['type'], $events['items']);
+        self::assertSame(['tenant.deleted', 'tenant.updated', 'tenant.created'], $trail);
+    }
+
+    /** §5.3 steps 1, 2: the system tenant is never deleted; a slug is checked, and taken once. */
+    public function testTheSystemTenantStaysAndASlugIsRefusedAtTheMember(): void
+    {
+        $this->adminToken();
+
+        $system = $this->api(
+            RequestMethodInterface::METHOD_DELETE,
+            '/api/v1/tenants/' . TenantId::system()->value,
+            query: ['confirm' => 'delete'],
+        );
+        self::assertSame(StatusCodeInterface::STATUS_CONFLICT, $system->getStatusCode());
+
+        foreach (['auth', 'xn--acme', 'Acme', 'ab'] as $slug) {
+            $refused = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', [
+                'slug' => $slug,
+                'name' => 'Refused',
+            ]);
+            self::assertSame(StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatusCode(), $slug);
+            /** @var array{errors: list<array{pointer: string}>} $problem */
+            $problem = self::document($refused);
+            self::assertSame('/slug', $problem['errors'][0]['pointer'], $slug);
+        }
+
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', ['slug' => 'globex', 'name' => 'Globex']);
+        $taken = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', [
+            'slug' => 'globex',
+            'name' => 'Another',
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_CONFLICT, $taken->getStatusCode());
+        self::assertSame(2, self::json($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/tenants'))['total']);
+    }
+
+    /**
+     * §5.3 step 3, §7 rule 2: the bootstrap client's token reaches its tenant's Management API, and nothing of
+     * the system tenant's; the tenants' scopes exist on the system tenant's API alone.
+     */
+    public function testTheBootstrapClientReachesItsTenantAndNothingElse(): void
+    {
+        $this->adminToken();
+        $created = self::json($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', [
+            'slug' => 'globex',
+            'name' => 'Globex',
+        ]));
+        $bootstrap = $created['bootstrap_client'];
+        self::assertIsArray($bootstrap);
+        self::assertIsString($bootstrap['client_id']);
+        self::assertIsString($bootstrap['client_secret']);
+        $credentials = [$bootstrap['client_id'], $bootstrap['client_secret']];
+        $globexApi = 'https://management.globex.clavia.test/api/v1/';
+
+        $issued = $this->post(
+            '/oauth2/token',
+            ['grant_type' => 'client_credentials', 'audience' => $globexApi],
+            $credentials,
+            host: 'auth.globex.clavia.test',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_OK, $issued->getStatusCode(), (string) $issued->getBody());
+        $token = self::json($issued)['access_token'];
+        self::assertIsString($token);
+        $scopes = explode(' ', (string) self::json($issued)['scope']);
+        self::assertContains('read:users', $scopes);
+        self::assertNotContains('read:tenants', $scopes, 'No other tenant defines the tenants\' scopes.');
+
+        $own = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            ['Authorization' => 'Bearer ' . $token],
+            'management.globex.clavia.test',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_OK, $own->getStatusCode(), (string) $own->getBody());
+        self::assertSame(0, self::json($own)['total'], 'None of the system tenant\'s accounts.');
+
+        $theSystemTenants = $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users',
+            ['Authorization' => 'Bearer ' . $token],
+            self::MANAGEMENT_HOST,
+        );
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $theSystemTenants->getStatusCode());
+
+        $elsewhere = $this->post(
+            '/oauth2/token',
+            ['grant_type' => 'client_credentials', 'audience' => self::MANAGEMENT_API],
+            $credentials,
+        );
+        self::assertSame(StatusCodeInterface::STATUS_UNAUTHORIZED, $elsewhere->getStatusCode(), 'An unknown client.');
+
+        $widened = $this->post(
+            '/oauth2/token',
+            ['grant_type' => 'client_credentials', 'audience' => $globexApi, 'scope' => 'read:tenants'],
+            $credentials,
+            host: 'auth.globex.clavia.test',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $widened->getStatusCode());
+        self::assertSame('invalid_scope', self::json($widened)['error']);
+
+        foreach (['/api/v1/tenants', '/api/v1/tenants/' . TenantId::system()->value] as $path) {
+            $absent = $this->request(
+                RequestMethodInterface::METHOD_GET,
+                $path,
+                ['Authorization' => 'Bearer ' . $token],
+                'management.globex.clavia.test',
+            );
+            self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $absent->getStatusCode(), $path);
+        }
+    }
+
+    /** §5.3 steps 3, 4: an administrator is made in the new tenant and invited from it, after the commit. */
+    public function testTheAdministratorIsInvitedFromTheNewTenant(): void
+    {
+        $this->adminToken();
+
+        $created = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', [
+            'slug' => 'globex',
+            'name' => 'Globex',
+            'administrator' => ['email' => 'grace@globex.example'],
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_CREATED, $created->getStatusCode(), (string) $created->getBody());
+        self::assertSame('sent', self::json($created)['invitation']);
+
+        /** @var MailOutbox $outbox */
+        $outbox = $this->container()->get(MailOutbox::class);
+        $mail = $outbox->recent(1)[0] ?? null;
+        self::assertNotNull($mail);
+        self::assertSame('grace@globex.example', $mail->to);
+        self::assertStringContainsString('https://auth.globex.clavia.test/auth/', $mail->text);
+
+        $tenant = $this->container()->get(TenantRepository::class)->bySlug(TenantSlug::fromString('globex'));
+        self::assertNotNull($tenant);
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+        $scope->within($tenant->identity(), function (): void {
+            $roles = $this->container()->get(RoleRepository::class);
+            $administrator = $this->container()->get(UserRepository::class)
+                ->findByEmail(ConnectionName::defaultPool(), 'grace@globex.example');
+            self::assertNotNull($administrator);
+            self::assertSame(
+                ['Administrator'],
+                array_map(static fn (Role $role): string => $role->name, $roles->rolesOf($administrator->id)),
+            );
+        });
+
+        self::assertSame(
+            0,
+            self::json($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/users'))['total'],
+            'The system tenant has no such account.',
+        );
+    }
+
+    private function globexHealth(): int
+    {
+        return $this->request(RequestMethodInterface::METHOD_GET, '/healthz', [], 'auth.globex.clavia.test')
+            ->getStatusCode();
     }
 
     private function aTenant(string $slug): Tenant

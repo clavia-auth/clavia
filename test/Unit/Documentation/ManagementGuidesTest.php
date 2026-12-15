@@ -34,8 +34,12 @@ final class ManagementGuidesTest extends TestCase
     private const string AUTHORIZATION_API = __DIR__ . '/../../../docs/openapi/authorization-api.yaml';
     private const string PAGE = __DIR__ . '/../../../docs/site/guide.html';
 
-    /** Hosts a guide may name: the reader's own (example.com), a partner's, the specifications and OpenFGA's. */
-    private const string ALLOWED_HOSTS = '/^(?:(?:auth|management)\.example\.com|reports\.acme\.example|'
+    /**
+     * Hosts a guide may name: the reader's own (example.com, a tenant's under it), a partner's, the specifications
+     * and OpenFGA's.
+     */
+    private const string ALLOWED_HOSTS = '/^(?:(?:auth|management)\.(?:[a-z0-9-]+\.)?example\.com'
+        . '|reports\.acme\.example|'
         . 'www\.rfc-editor\.org|github\.com|(?:schemas\.)?openid\.net|openfga\.dev)$/D';
 
     public function testTheIndexListsEveryGuideInItsOrder(): void

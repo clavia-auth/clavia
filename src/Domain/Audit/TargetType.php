@@ -25,4 +25,5 @@ enum TargetType: string
     case InitialAccessToken = 'initial_access_token';
     case ProvisioningToken = 'provisioning_token';
     case Webhook = 'webhook';
+    case Tenant = 'tenant';
 }

@@ -53,15 +53,23 @@ final readonly class RegisterManagementApi
 
     public function __invoke(): ResourceServer
     {
+        $hosts = $this->tenant->hosts();
+        // The tenants' lifecycle is the system tenant's to manage: no other tenant's API defines those scopes
+        // (docs/design/multi-tenancy.md §6.1), so none of its tokens can ever carry them.
+        $permissions = array_values(array_filter(
+            ManagementPermission::cases(),
+            static fn (ManagementPermission $permission): bool => $hosts->system || ! $permission->isTheSystemTenants(),
+        ));
+
         return $this->registration->register(
-            $this->tenant->hosts()->managementApi(),
+            $hosts->managementApi(),
             self::NAME,
             array_map(
                 static fn (ManagementPermission $permission): Permission => Permission::of(
                     $permission->value,
                     $permission->description(),
                 ),
-                ManagementPermission::cases(),
+                $permissions,
             ),
         );
     }

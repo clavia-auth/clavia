@@ -17,7 +17,8 @@ A scope is a verb on a resource:
 
 The resources are `users`, `clients`, `resource_servers` (the APIs tokens are issued for), `roles`,
 `connections`, `audit_events`, `signing_keys`, `initial_access_tokens`, `provisioning_tokens`,
-`webhooks` and `relationships` (an API's fine-grained authorization data). Not every verb exists for every resource: the reference lists them all, and so does
+`webhooks`, `relationships` (an API's fine-grained authorization data) and `tenants` (the system
+tenant's alone: see [Tenants](tenants.md)). Not every verb exists for every resource: the reference lists them all, and so does
 `$CLAVIA management-api:scopes`.
 
 A few scopes are worth knowing before you grant them:
