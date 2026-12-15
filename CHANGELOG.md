@@ -19,6 +19,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **An account is never left with no way in, and a passkey counts as one** (#471). Removing a passkey, removing the
+  password for passkeys, and an operator's unlinking of an identity (`DELETE /api/v1/users/{id}/identities/{connection}`)
+  each decided "the last way in" their own way, and the unlinking read the account without a lock, so an unlinking and
+  a passkey's removal at once could both go through. They now ask one rule of the account they hold locked. Unlinking
+  also stops refusing an account that still holds a passkey.
+
 - **An emailed sign-in code fails closed when its account changes as it is used.** An account deleted, or moved to
   another address, between being found by the address and being marked verified is no longer signed in: the code
   proves nothing about it any more, and the person is sent back to start again, which looks the address up afresh.

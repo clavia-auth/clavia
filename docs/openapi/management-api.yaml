@@ -612,7 +612,7 @@ paths:
 
         Signing in through that provider again makes a new account, or links by address as
         a first sign-in would. Refused (409) when it is the account's only way in: no
-        password it could use and nothing else linked.
+        password it could use, no passkey and nothing else linked.
       security:
         - managementToken: [update:users]
       responses:

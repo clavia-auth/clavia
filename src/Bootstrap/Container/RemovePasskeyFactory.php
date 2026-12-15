@@ -11,13 +11,12 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
-use Clavia\Domain\Connection\ConnectionRepository;
-use Clavia\Domain\Identity\ExternalIdentityRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Psr\Container\ContainerInterface;
 
@@ -29,10 +28,6 @@ final class RemovePasskeyFactory
         $passkeys = $container->get(PasskeyRepository::class);
         /** @var UserRepository $users */
         $users = $container->get(UserRepository::class);
-        /** @var ConnectionRepository $connections */
-        $connections = $container->get(ConnectionRepository::class);
-        /** @var ExternalIdentityRepository $identities */
-        $identities = $container->get(ExternalIdentityRepository::class);
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
         /** @var RecentSignIn $recentSignIn */
@@ -40,6 +35,9 @@ final class RemovePasskeyFactory
         /** @var TransactionManager $transactions */
         $transactions = $container->get(TransactionManager::class);
 
-        return new RemovePasskey($passkeys, $users, $connections, $identities, $events, $recentSignIn, $transactions);
+        /** @var WaysIn $waysIn */
+        $waysIn = $container->get(WaysIn::class);
+
+        return new RemovePasskey($passkeys, $users, $waysIn, $events, $recentSignIn, $transactions);
     }
 }

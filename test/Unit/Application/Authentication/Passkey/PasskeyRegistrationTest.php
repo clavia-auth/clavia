@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Application\Authentication\Passkey;
 
 use Clavia\Application\Authentication\Account\AccountMail;
 use Clavia\Application\Authentication\Account\SendAccountLink;
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\EmailSendLimit;
 use Clavia\Application\Authentication\Mfa\EnrolmentNotice;
 use Clavia\Application\Authentication\Passkey\BeginPasskeyRegistration;
@@ -510,8 +511,7 @@ final class PasskeyRegistrationTest extends TestCase
         return new RemovePasskey(
             $this->passkeys,
             $this->users,
-            new InMemoryConnectionRepository(),
-            $this->identities,
+            new WaysIn($this->passkeys, $this->identities, new InMemoryConnectionRepository()),
             $this->events,
             $recent,
             new InMemoryTransactionManager(),
