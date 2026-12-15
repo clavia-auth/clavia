@@ -19,6 +19,11 @@ use Clavia\Domain\Connection\ConnectionName;
 /** The ACS handles and the assertion replay cache, in memory. Time-to-live is not kept. */
 final class InMemorySamlStores implements SamlResponseStore, SamlAssertionReplayCache
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['parked', 'claimed'];
+
     /** @var array<string, ParkedSamlResponse> */
     private array $parked = [];
 
@@ -28,12 +33,14 @@ final class InMemorySamlStores implements SamlResponseStore, SamlAssertionReplay
     #[\Override]
     public function park(#[\SensitiveParameter] string $handle, ParkedSamlResponse $response): void
     {
+        $this->partition();
         $this->parked[$handle] = $response;
     }
 
     #[\Override]
     public function claim(#[\SensitiveParameter] string $handle): ?ParkedSamlResponse
     {
+        $this->partition();
         $response = $this->parked[$handle] ?? null;
         unset($this->parked[$handle]);
 
@@ -43,6 +50,7 @@ final class InMemorySamlStores implements SamlResponseStore, SamlAssertionReplay
     #[\Override]
     public function claimAssertion(ConnectionName $connection, string $assertionId, int $ttlSeconds): bool
     {
+        $this->partition();
         $key = $connection->value . "\0" . $assertionId;
         if (isset($this->claimed[$key])) {
             return false;

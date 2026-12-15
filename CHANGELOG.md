@@ -7,6 +7,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
 ## [Unreleased]
 
 **Upgrading**:
+- **Redis keys of tenant state now carry the tenant** (#487): sessions, sign-in handles, codes and the counters per
+  account written before the upgrade are not found after it. Everyone signs in again, and requests in flight start
+  over; nothing durable is lost.
 - **Migration `0071` gives every table a tenant id** (#482 to #486): the column (the system tenant's for every row
   there is, a catalogue change that rewrites no row), every key, unique index and foreign key rebuilt with it first,
   and row-level security on each table. Rebuilding the keys locks each table while its indexes are made again: on a
@@ -53,6 +56,9 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
+- **Each tenant its own Redis state** (#487): a session, a sign-in handle, a device code or a counter per account is
+  found in its tenant alone; the counters per client address stay one per address across every tenant. A new API's
+  OpenFGA store is named `clavia-<tenant id>-<api id>`.
 - **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
   base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
   in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system

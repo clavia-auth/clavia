@@ -14,8 +14,23 @@ namespace ClaviaTest\Acceptance;
 use Clavia\Adapter\Primary\Cli\TenantConsole;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Authentication\AuthenticationMethod;
+use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\Session;
+use Clavia\Domain\Client\Client;
+use Clavia\Domain\Client\ClientAuthMethod;
+use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientRepository;
+use Clavia\Domain\Client\ClientType;
+use Clavia\Domain\Client\GrantType;
+use Clavia\Domain\Connection\ConnectionName;
+use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -26,6 +41,7 @@ use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
+use DateTimeImmutable;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use Symfony\Component\Console\Application as ConsoleApplication;
@@ -134,6 +150,57 @@ final class TenantsTest extends AcceptanceTestCase
         /** @var TokenSigner $signer */
         $signer = $this->container()->get(TokenSigner::class);
         self::assertNotContains($this->inSystemTenant($signer->activeKey(...))->kid, $acmes);
+    }
+
+    /**
+     * §2, *Redis*; §9 slice 9: a session id, a sign-in handle and a device code are their tenant's alone,
+     * however a browser or a device presents them to another tenant.
+     */
+    public function testASessionAHandleAndADeviceCodeMeanNothingToAnotherTenant(): void
+    {
+        $acme = $this->aTenant('acme')->identity();
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+        /** @var SessionStore $sessions */
+        $sessions = $this->container()->get(SessionStore::class);
+        /** @var LoginStateStore $loginStates */
+        $loginStates = $this->container()->get(LoginStateStore::class);
+        /** @var DeviceAuthorizationStore $devices */
+        $devices = $this->container()->get(DeviceAuthorizationStore::class);
+
+        $this->container()->get(ClientRepository::class)->save(Client::register(
+            ClientId::fromString('tv-app'),
+            'Living room TV',
+            ClientType::Public,
+            ClientAuthMethod::None,
+            null,
+            [],
+            [GrantType::DeviceCode],
+            [],
+            new DateTimeImmutable(),
+        ));
+        $started = self::json($this->post('/oauth2/device/code', ['client_id' => 'tv-app', 'scope' => 'openid']));
+        self::assertIsString($started['device_code']);
+        $deviceCode = Digest::of($started['device_code']);
+        $this->inSystemTenant(function () use ($sessions, $loginStates): void {
+            $sessions->save('a-session-id', Session::establish(
+                UserId::fromString('6a7f3c1e-2b4d-4e5f-8a9b-0c1d2e3f4a5b'),
+                [AuthenticationMethod::Password],
+                ConnectionName::defaultPool(),
+                'a-sid',
+                new DateTimeImmutable(),
+                3600,
+            ), 3600);
+            $loginStates->put('a-handle', new LoginState('/oauth2/authorize?x'));
+        });
+
+        $found = static fn (): array => [
+            $sessions->find('a-session-id') !== null,
+            $loginStates->get('a-handle') !== null,
+            $devices->findByDeviceCode($deviceCode) !== null,
+        ];
+        self::assertSame([true, true, true], $this->inSystemTenant($found));
+        self::assertSame([false, false, false], $scope->within($acme, $found));
     }
 
     /** §5.1 step 4: PHP keeps the machine planes off the sign-in origin, whatever Caddy routes. */

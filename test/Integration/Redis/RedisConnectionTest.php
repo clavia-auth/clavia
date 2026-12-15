@@ -13,8 +13,14 @@ namespace ClaviaTest\Integration\Redis;
 
 use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
+use Clavia\Application\Tenancy\NoTenantInScope;
+use Clavia\Domain\Tenancy\TenantId;
+use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantSlug;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
+use ClaviaTest\Support\TestTenancy;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -51,9 +57,9 @@ final class RedisConnectionTest extends IntegrationTestCase
 
     public function testWhatIsStoredExpiresOnItsOwn(): void
     {
-        $this->redis()->setex(Keys::forSecret('session', 'cookie-value'), 60, 'payload');
+        $this->redis()->setex(self::keys()->forSecret('session', 'cookie-value'), 60, 'payload');
 
-        $ttl = $this->redis()->ttl(Keys::forSecret('session', 'cookie-value'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('session', 'cookie-value'));
 
         self::assertGreaterThan(0, $ttl);
         self::assertLessThanOrEqual(60, $ttl);
@@ -66,17 +72,43 @@ final class RedisConnectionTest extends IntegrationTestCase
 
     public function testASecretNeverAppearsInAKey(): void
     {
-        $key = Keys::forSecret('session', 'the-cookie-value');
+        $keys = new Keys(TestStorage::scope());
+        $key = $keys->forSecret('session', 'the-cookie-value');
 
-        self::assertMatchesRegularExpression('/^session:[0-9a-f]{64}$/D', $key);
+        self::assertMatchesRegularExpression('/^session:' . TenantId::SYSTEM . ':[0-9a-f]{64}$/D', $key);
         self::assertStringNotContainsString('the-cookie-value', $key);
-        self::assertSame($key, Keys::forSecret('session', 'the-cookie-value'));
-        self::assertNotSame($key, Keys::forSecret('login-state', 'the-cookie-value'));
+        self::assertSame($key, $keys->forSecret('session', 'the-cookie-value'));
+        self::assertNotSame($key, $keys->forSecret('login-state', 'the-cookie-value'));
+        $instanceWide = Keys::instanceWide('login-attempts', 'a');
+        self::assertMatchesRegularExpression('/^login-attempts:[0-9a-f]{64}$/D', $instanceWide);
     }
 
     public function testAnIdentifierThatIsNotASecretIsKeptReadable(): void
     {
-        self::assertSame('user-sessions:42', Keys::forIdentifier('user-sessions', '42'));
+        self::assertSame(
+            'user-sessions:' . TenantId::SYSTEM . ':42',
+            self::keys()->forIdentifier('user-sessions', '42'),
+        );
+        self::assertSame('metrics:requests', Keys::instanceWideIdentifier('metrics', 'requests'));
+    }
+
+    /**
+     * docs/design/multi-tenancy.md §2, *Redis*: a tenant's state is found in its tenant alone, and outside a
+     * scope no key is built.
+     */
+    public function testATenantsKeysAreItsOwn(): void
+    {
+        $scope = TestTenancy::scope();
+        $keys = new Keys($scope);
+        $acme = TenantIdentity::of(
+            TenantId::fromString('6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b'),
+            TenantSlug::fromString('acme'),
+        );
+        $of = static fn (): string => $keys->forSecret('session', 'the-cookie-value');
+
+        self::assertNotSame($scope->within(TenantIdentity::system(), $of), $scope->within($acme, $of));
+        $this->expectException(NoTenantInScope::class);
+        $of();
     }
 
     /**
@@ -96,5 +128,11 @@ final class RedisConnectionTest extends IntegrationTestCase
         $this->expectException(InvalidArgumentException::class);
 
         new RedisConnection($url)->client();
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

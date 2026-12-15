@@ -18,6 +18,11 @@ use Clavia\Domain\Shared\Clock;
 
 final class InMemoryNonceRegistry implements NonceRegistry
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['used'];
+
     /** @var array<string, int> Expiry, in seconds since the epoch, by client and nonce. */
     private array $used = [];
 
@@ -28,12 +33,14 @@ final class InMemoryNonceRegistry implements NonceRegistry
     #[\Override]
     public function isUsed(ClientId $client, Nonce $nonce): bool
     {
+        $this->partition();
         return ($this->used[self::key($client, $nonce)] ?? 0) > $this->clock->now()->getTimestamp();
     }
 
     #[\Override]
     public function claim(ClientId $client, Nonce $nonce, int $ttlSeconds): bool
     {
+        $this->partition();
         if ($this->isUsed($client, $nonce)) {
             return false;
         }

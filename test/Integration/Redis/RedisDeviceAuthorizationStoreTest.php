@@ -24,6 +24,7 @@ use ClaviaTest\Support\Contract\DeviceAuthorizationStoreContract;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisDeviceAuthorizationStoreTest extends IntegrationTestCase
 {
@@ -36,6 +37,7 @@ final class RedisDeviceAuthorizationStoreTest extends IntegrationTestCase
     {
         return new RedisDeviceAuthorizationStore(
             new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
             $this->deviceClock(),
         );
     }
@@ -70,7 +72,7 @@ final class RedisDeviceAuthorizationStoreTest extends IntegrationTestCase
     {
         $request = $this->aRequest();
         $this->deviceRequests()->open($request);
-        $key = Keys::forSecret('device-request', 'BCDF-GHJK');
+        $key = self::keys()->forSecret('device-request', 'BCDF-GHJK');
         $this->redis()->expire($key, 100);
 
         $request->poll($this->deviceClock()->now());
@@ -81,8 +83,8 @@ final class RedisDeviceAuthorizationStoreTest extends IntegrationTestCase
 
     public function testAnEntryThatCannotBeReadIsNoRequest(): void
     {
-        $this->redis()->set(Keys::forSecret('device-request', 'BCDF-GHJK'), '{not json');
-        $this->redis()->set(Keys::forIdentifier('device-code', Digest::of('x')->toString()), 'BCDF-GHJK');
+        $this->redis()->set(self::keys()->forSecret('device-request', 'BCDF-GHJK'), '{not json');
+        $this->redis()->set(self::keys()->forIdentifier('device-code', Digest::of('x')->toString()), 'BCDF-GHJK');
 
         self::assertNull($this->deviceRequests()->findByUserCode(UserCode::fromTyped('BCDF-GHJK')));
         self::assertNull($this->deviceRequests()->findByDeviceCode(Digest::of('x')));
@@ -100,5 +102,11 @@ final class RedisDeviceAuthorizationStoreTest extends IntegrationTestCase
             600,
             5,
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

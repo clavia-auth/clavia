@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisDeviceAuthorizationStore;
 use Clavia\Domain\Shared\Clock;
@@ -22,9 +23,11 @@ final class DeviceAuthorizationStoreFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
 
-        return new RedisDeviceAuthorizationStore($redis, $clock);
+        return new RedisDeviceAuthorizationStore($redis, $keys, $clock);
     }
 }

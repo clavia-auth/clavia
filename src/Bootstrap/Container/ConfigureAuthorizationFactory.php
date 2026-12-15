@@ -15,6 +15,7 @@ use Clavia\Application\Management\ResourceServers\ConfigureAuthorization;
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -36,6 +37,8 @@ final class ConfigureAuthorizationFactory
         $events = $container->get(DomainEvents::class);
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
+        /** @var TenantScope $tenants */
+        $tenants = $container->get(TenantScope::class);
 
         return new ConfigureAuthorization(
             $resourceServers,
@@ -44,6 +47,7 @@ final class ConfigureAuthorizationFactory
             $transactions,
             $events,
             $settings->fineGrainedAuthorization(),
+            $tenants,
         );
     }
 }

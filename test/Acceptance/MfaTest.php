@@ -488,7 +488,8 @@ final class MfaTest extends AcceptanceTestCase
 
         // Redis keeps time on its own: let the entry lapse as its TTL would.
         $this->clock->advance(Totp::PERIOD);
-        TestStorage::redis()->del(Keys::forSecret('mfa-challenge', (string) $this->cookie(self::MFA_COOKIE)));
+        $key = new Keys(TestStorage::scope())->forSecret('mfa-challenge', (string) $this->cookie(self::MFA_COOKIE));
+        TestStorage::redis()->del($key);
         $response = $this->post('/auth/mfa', [
             'code' => Totp::codeAt($secret, $this->clock->now()),
             'csrf_token' => self::csrfTokenFrom($page),

@@ -43,6 +43,6 @@ final readonly class RedisJwksCache implements JwksCache
 
     private static function key(string $jwksUri): string
     {
-        return Keys::forIdentifier(self::PREFIX, Digest::of($jwksUri)->toString());
+        return Keys::instanceWideIdentifier(self::PREFIX, Digest::of($jwksUri)->toString());
     }
 }

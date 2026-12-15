@@ -20,6 +20,7 @@ use Clavia\Domain\Oidc\Nonce;
 use ClaviaTest\Support\Contract\NonceRegistryContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisNonceRegistryTest extends IntegrationTestCase
 {
@@ -28,14 +29,17 @@ final class RedisNonceRegistryTest extends IntegrationTestCase
     #[\Override]
     protected function nonces(): NonceRegistry
     {
-        return new RedisNonceRegistry(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisNonceRegistry(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testAClaimExpiresOnItsOwn(): void
     {
         self::assertTrue($this->nonces()->claim(ClientId::fromString('spa'), Nonce::fromString('n-1'), 600));
 
-        $ttl = $this->redis()->ttl(Keys::forSecret('nonce', 'spa:n-1'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('nonce', 'spa:n-1'));
 
         self::assertGreaterThan(595, $ttl);
         self::assertLessThanOrEqual(600, $ttl);
@@ -55,5 +59,11 @@ final class RedisNonceRegistryTest extends IntegrationTestCase
         self::assertCount(1, $keys);
         self::assertStringNotContainsString('the-client', $keys[0]);
         self::assertStringNotContainsString('the-nonce-value', $keys[0]);
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

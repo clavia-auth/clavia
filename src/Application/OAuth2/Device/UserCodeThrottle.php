@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\Device;
 
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Domain\Identity\UserId;
 
 /**
@@ -42,7 +44,7 @@ final readonly class UserCodeThrottle
     {
         return array_any(
             $this->subjects($person, $clientAddress),
-            fn (string $subject): bool => $this->counter->count($subject) >= $this->maxAttempts,
+            fn (AttemptSubject $subject): bool => $this->counter->count($subject) >= $this->maxAttempts,
         );
     }
 
@@ -54,10 +56,13 @@ final readonly class UserCodeThrottle
     }
 
     /**
-     * @return list<string>
+     * @return list<AttemptSubject>
      */
     private function subjects(UserId $person, string $clientAddress): array
     {
-        return ['device-person:' . $person->value, 'device-address:' . $clientAddress];
+        return [
+            AttemptSubject::inTenant('device-person:' . $person->value),
+            AttemptSubject::perAddress(AddressCounter::DeviceUserCode, $clientAddress),
+        ];
     }
 }

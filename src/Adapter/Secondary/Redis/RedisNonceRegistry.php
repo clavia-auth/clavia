@@ -27,14 +27,14 @@ final readonly class RedisNonceRegistry implements NonceRegistry
 {
     private const string PREFIX = 'nonce';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
     #[\Override]
     public function isUsed(ClientId $client, Nonce $nonce): bool
     {
-        $exists = $this->redis->client()->exists(self::key($client, $nonce));
+        $exists = $this->redis->client()->exists($this->key($client, $nonce));
 
         return is_int($exists) && $exists > 0;
     }
@@ -43,11 +43,11 @@ final readonly class RedisNonceRegistry implements NonceRegistry
     public function claim(ClientId $client, Nonce $nonce, int $ttlSeconds): bool
     {
         // SET NX EX: the check and the write are one operation, with the expiry attached.
-        return $this->redis->client()->set(self::key($client, $nonce), '1', ['nx', 'ex' => $ttlSeconds]) === true;
+        return $this->redis->client()->set($this->key($client, $nonce), '1', ['nx', 'ex' => $ttlSeconds]) === true;
     }
 
-    private static function key(ClientId $client, Nonce $nonce): string
+    private function key(ClientId $client, Nonce $nonce): string
     {
-        return Keys::forSecret(self::PREFIX, $client->value . ':' . $nonce->value);
+        return $this->keys->forSecret(self::PREFIX, $client->value . ':' . $nonce->value);
     }
 }

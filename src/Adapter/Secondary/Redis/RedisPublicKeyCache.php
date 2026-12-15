@@ -101,11 +101,11 @@ final readonly class RedisPublicKeyCache implements PublicKeyCache
 
     private static function encryptionKeyOf(string $reference): string
     {
-        return Keys::forIdentifier(self::ENCRYPTION_PREFIX, Digest::of($reference)->toString());
+        return Keys::instanceWideIdentifier(self::ENCRYPTION_PREFIX, Digest::of($reference)->toString());
     }
 
     private static function key(string $reference, SigningAlgorithm $algorithm): string
     {
-        return Keys::forIdentifier(self::PREFIX, Digest::of($algorithm->value . ' ' . $reference)->toString());
+        return Keys::instanceWideIdentifier(self::PREFIX, Digest::of($algorithm->value . ' ' . $reference)->toString());
     }
 }

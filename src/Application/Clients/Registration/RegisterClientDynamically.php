@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Application\Clients\Registration;
 
 use Clavia\Application\Audit\AuditContext;
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Application\Port\TransactionManager;
@@ -106,7 +108,7 @@ final readonly class RegisterClientDynamically
         ?bool $carriesCredentials = null,
     ): ClientRegisteredItself {
         $address = RegistrationAddress::of($clientAddress);
-        $subject = 'client-registration-address:' . $address;
+        $subject = AttemptSubject::perAddress(AddressCounter::ClientRegistration, $address);
         if ($this->counter->count($subject) >= $this->limit) {
             throw new TooManyRegistrations($this->windowSeconds);
         }
@@ -155,7 +157,7 @@ final readonly class RegisterClientDynamically
     private function openly(array $members, string $address): ClientRegisteredItself
     {
         // Successes only: a developer fixing a refused request is not counted against.
-        $subject = 'client-registration-open:' . $address;
+        $subject = AttemptSubject::perAddress(AddressCounter::OpenClientRegistration, $address);
         if ($this->counter->count($subject) >= $this->open->perAddress) {
             throw new TooManyRegistrations($this->open->windowSeconds);
         }

@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Application\Port;
 
 /**
- * Counts recent failures per subject — an account, a client address — within a window.
+ * Counts recent failures per subject — an account, a client address — within a window: a
+ * tenant's subject in the tenant in scope, a client address across every tenant
+ * ({@see AttemptSubject}).
  *
  * Storage never holds a subject in plaintext: a list of which addresses tried which
  * accounts would be a small directory of who signs in from where.
@@ -22,7 +24,7 @@ interface AttemptCounter
     /**
      * Failures counted for the subject within its current window; zero when none.
      */
-    public function count(string $subject): int;
+    public function count(AttemptSubject $subject): int;
 
     /**
      * Count one more failure and restart the window, so sustained guessing stays
@@ -30,7 +32,7 @@ interface AttemptCounter
      *
      * @param positive-int $windowSeconds
      */
-    public function increment(string $subject, int $windowSeconds): void;
+    public function increment(AttemptSubject $subject, int $windowSeconds): void;
 
-    public function reset(string ...$subjects): void;
+    public function reset(AttemptSubject ...$subjects): void;
 }

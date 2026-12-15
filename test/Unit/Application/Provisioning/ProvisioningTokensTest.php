@@ -18,6 +18,8 @@ use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
 use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientFailureThrottle;
 use Clavia\Application\OAuth2\ClientAuthentication\TooManyFailedRequests;
+use Clavia\Application\Port\AddressCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Application\Provisioning\AuthenticateProvisioningToken;
 use Clavia\Domain\Audit\ActorKind;
 use Clavia\Domain\Connection\ConnectionName;
@@ -154,7 +156,7 @@ final class ProvisioningTokensTest extends TestCase
             self::assertNull($this->authenticate()($secret, self::ADDRESS));
         }
 
-        self::assertSame(3, $this->counter->count('oauth-address:' . self::ADDRESS));
+        self::assertSame(3, $this->counter->count(self::addressCounted()));
     }
 
     public function testPastTheLimitEvenAGoodTokenIsRefusedBeforeAnyLookup(): void
@@ -182,7 +184,7 @@ final class ProvisioningTokensTest extends TestCase
             self::assertNotNull($this->authenticate()($issued->secret, self::ADDRESS));
         }
 
-        self::assertSame(0, $this->counter->count('oauth-address:' . self::ADDRESS));
+        self::assertSame(0, $this->counter->count(self::addressCounted()));
     }
 
     public function testATokenWhoseConnectionIsGoneIsRefusedWithoutCounting(): void
@@ -191,7 +193,7 @@ final class ProvisioningTokensTest extends TestCase
         $this->connections->delete(ConnectionName::fromString('password'));
 
         self::assertNull($this->authenticate()($issued->secret, self::ADDRESS));
-        self::assertSame(0, $this->counter->count('oauth-address:' . self::ADDRESS), 'A genuine token, not a guess.');
+        self::assertSame(0, $this->counter->count(self::addressCounted()), 'A genuine token, not a guess.');
     }
 
     private function issue(): IssueProvisioningToken
@@ -217,5 +219,11 @@ final class ProvisioningTokensTest extends TestCase
             new ClientFailureThrottle($this->counter, 3, 300),
             $this->clock,
         );
+    }
+
+    /** The address's failures, counted across every tenant. */
+    private static function addressCounted(): AttemptSubject
+    {
+        return AttemptSubject::perAddress(AddressCounter::ClientAuthentication, self::ADDRESS);
     }
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
@@ -455,7 +456,7 @@ final class LoginTest extends AcceptanceTestCase
         $this->user();
         $this->submitLogin();
         $sessionId = (string) $this->cookie(self::SESSION_COOKIE);
-        $key = 'session:' . hash('sha256', $sessionId);
+        $key = new Keys(TestStorage::scope())->forIdentifier('session', hash('sha256', $sessionId));
 
         self::assertGreaterThan(28800 - 5, TestStorage::redis()->ttl($key));
 

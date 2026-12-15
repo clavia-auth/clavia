@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication;
 
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 
 /**
  * How many emails of one kind may go out, per hour.
@@ -52,8 +54,12 @@ final readonly class EmailSendLimit
      */
     public function allowOne(string $email, string $clientAddress): bool
     {
-        $subjects = [$this->namespace . '-email:' . $email, $this->namespace . '-address:' . $clientAddress];
-        if (array_any($subjects, fn (string $subject): bool => $this->counter->count($subject) >= $this->limit)) {
+        $subjects = [
+            AttemptSubject::inTenant($this->namespace . '-email:' . $email),
+            AttemptSubject::perAddress(AddressCounter::from($this->namespace . '-address'), $clientAddress),
+        ];
+        $spent = fn (AttemptSubject $subject): bool => $this->counter->count($subject) >= $this->limit;
+        if (array_any($subjects, $spent)) {
             return false;
         }
         foreach ($subjects as $subject) {

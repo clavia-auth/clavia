@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Authentication;
 
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 
 /**
  * Failed-sign-in throttling.
@@ -45,7 +47,7 @@ final readonly class LoginThrottle
     {
         return array_any(
             $this->subjects($email, $clientAddress),
-            fn (string $subject): bool => $this->counter->count($subject) >= $this->maxAttempts,
+            fn (AttemptSubject $subject): bool => $this->counter->count($subject) >= $this->maxAttempts,
         );
     }
 
@@ -81,19 +83,19 @@ final readonly class LoginThrottle
         $this->counter->reset(self::address($clientAddress));
     }
 
-    private static function address(string $clientAddress): string
+    private static function address(string $clientAddress): AttemptSubject
     {
-        return 'address:' . $clientAddress;
+        return AttemptSubject::perAddress(AddressCounter::SignIn, $clientAddress);
     }
 
     /**
      * The account counter ignores case: `Jane@Example.com` and `jane@example.com` are
      * one target for whoever is guessing, whatever the account lookup makes of them.
      *
-     * @return list<string>
+     * @return list<AttemptSubject>
      */
     private function subjects(string $email, string $clientAddress): array
     {
-        return ['account:' . mb_strtolower($email), self::address($clientAddress)];
+        return [AttemptSubject::inTenant('account:' . mb_strtolower($email)), self::address($clientAddress)];
     }
 }

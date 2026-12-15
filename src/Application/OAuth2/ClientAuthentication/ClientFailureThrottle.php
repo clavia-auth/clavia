@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2\ClientAuthentication;
 
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 
@@ -74,20 +76,20 @@ final readonly class ClientFailureThrottle
     }
 
     /**
-     * @return list<string>
+     * @return list<AttemptSubject>
      */
     private static function subjects(string $clientAddress, ?Client $client): array
     {
         $subjects = [self::addressSubject($clientAddress)];
         if ($client !== null && $client->authMethod !== ClientAuthMethod::None) {
-            $subjects[] = 'oauth-client:' . $client->id->value;
+            $subjects[] = AttemptSubject::inTenant('oauth-client:' . $client->id->value);
         }
 
         return $subjects;
     }
 
-    private static function addressSubject(string $clientAddress): string
+    private static function addressSubject(string $clientAddress): AttemptSubject
     {
-        return 'oauth-address:' . $clientAddress;
+        return AttemptSubject::perAddress(AddressCounter::ClientAuthentication, $clientAddress);
     }
 }

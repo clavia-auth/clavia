@@ -38,7 +38,7 @@ final readonly class RedisWebAuthnChallengeStore implements WebAuthnChallengeSto
 
     private const string INSTANT = 'Y-m-d\\TH:i:s.uP';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -49,7 +49,7 @@ final readonly class RedisWebAuthnChallengeStore implements WebAuthnChallengeSto
         int $lifetimeSeconds,
     ): void {
         $this->redis->client()->set(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             json_encode([
                 'challenge' => Base64Url::encode($challenge->challenge),
                 'purpose' => $challenge->purpose->value,
@@ -69,7 +69,7 @@ final readonly class RedisWebAuthnChallengeStore implements WebAuthnChallengeSto
         }
 
         /** @var mixed $raw */
-        $raw = $this->redis->client()->getDel(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->getDel($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_string($raw)) {
             return null;
         }

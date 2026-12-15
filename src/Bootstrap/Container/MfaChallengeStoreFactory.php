@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisMfaChallengeStore;
 use Clavia\Application\Port\MfaChallengeStore;
@@ -22,7 +23,9 @@ final class MfaChallengeStoreFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
 
-        return new RedisMfaChallengeStore($redis);
+        return new RedisMfaChallengeStore($redis, $keys);
     }
 }

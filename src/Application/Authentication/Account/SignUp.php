@@ -17,7 +17,9 @@ use Clavia\Application\Authentication\SignIn\SecondFactorRequired;
 use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Connection\ConnectionAccess;
+use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\PasswordHasher;
@@ -103,7 +105,7 @@ final readonly class SignUp
             return new SignUpRefused(SignUpFailure::PasswordRejected, $email, PasswordRefusal::Policy);
         }
 
-        $subject = 'sign-up-address:' . $request->clientAddress;
+        $subject = AttemptSubject::perAddress(AddressCounter::SignUp, $request->clientAddress);
         if ($this->counter->count($subject) >= $this->limit) {
             return new SignUpRefused(SignUpFailure::TooManySignUps, $email);
         }

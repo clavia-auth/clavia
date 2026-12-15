@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisAccountLinkStore;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Psr\Container\ContainerInterface;
@@ -21,9 +22,9 @@ final class AccountLinkStoreFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
 
-        return new RedisAccountLinkStore(
-            $redis,
-        );
+        return new RedisAccountLinkStore($redis, $keys);
     }
 }

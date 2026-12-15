@@ -31,7 +31,7 @@ final readonly class RedisDpopReplayCache implements DpopReplayCache
     {
         // A NUL cannot occur in a thumbprint: the pair is unambiguous.
         $set = $this->redis->client()->set(
-            Keys::forSecret(self::PREFIX, $key->value . "\0" . $jti),
+            Keys::instanceWide(self::PREFIX, $key->value . "\0" . $jti),
             '1',
             ['nx', 'ex' => $ttlSeconds],
         );

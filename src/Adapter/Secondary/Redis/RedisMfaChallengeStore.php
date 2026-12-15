@@ -52,14 +52,14 @@ final readonly class RedisMfaChallengeStore implements MfaChallengeStore
         return 1
         LUA;
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
     #[\Override]
     public function open(#[\SensitiveParameter] string $handle, MfaChallenge $challenge, int $lifetimeSeconds): void
     {
-        $key = Keys::forSecret(self::PREFIX, $handle);
+        $key = $this->keys->forSecret(self::PREFIX, $handle);
         $client = $this->redis->client();
         $client->multi();
         $client->hMSet($key, [
@@ -89,7 +89,7 @@ final readonly class RedisMfaChallengeStore implements MfaChallengeStore
         }
 
         /** @var array<string, string>|false $fields */
-        $fields = $this->redis->client()->hGetAll(Keys::forSecret(self::PREFIX, $handle));
+        $fields = $this->redis->client()->hGetAll($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_array($fields) || $fields === []) {
             return null;
         }
@@ -134,7 +134,7 @@ final readonly class RedisMfaChallengeStore implements MfaChallengeStore
         /** @var mixed $survives */
         $survives = $this->redis->client()->eval(
             self::RECORD_FAILURE,
-            [Keys::forSecret(self::PREFIX, $handle), (string) $maxAttempts],
+            [$this->keys->forSecret(self::PREFIX, $handle), (string) $maxAttempts],
             1,
         );
 
@@ -145,7 +145,7 @@ final readonly class RedisMfaChallengeStore implements MfaChallengeStore
     public function close(#[\SensitiveParameter] string $handle): void
     {
         if ($handle !== '') {
-            $this->redis->client()->del(Keys::forSecret(self::PREFIX, $handle));
+            $this->redis->client()->del($this->keys->forSecret(self::PREFIX, $handle));
         }
     }
 }

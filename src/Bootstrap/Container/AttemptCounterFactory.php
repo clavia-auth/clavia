@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap\Container;
 
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisAttemptCounter;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Psr\Container\ContainerInterface;
@@ -24,7 +25,9 @@ final class AttemptCounterFactory
     {
         /** @var RedisConnection $redis */
         $redis = $container->get(RedisConnection::class);
+        /** @var Keys $keys */
+        $keys = $container->get(Keys::class);
 
-        return new RedisAttemptCounter($redis);
+        return new RedisAttemptCounter($redis, $keys);
     }
 }

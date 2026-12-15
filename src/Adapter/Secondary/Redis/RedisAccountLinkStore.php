@@ -35,14 +35,14 @@ final readonly class RedisAccountLinkStore implements AccountLinkStore
         return fields
         LUA;
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
     #[\Override]
     public function open(#[\SensitiveParameter] string $token, AccountLink $link, int $lifetimeSeconds): void
     {
-        $key = Keys::forSecret(self::PREFIX, $token);
+        $key = $this->keys->forSecret(self::PREFIX, $token);
         $client = $this->redis->client();
         $client->multi();
         $client->hMSet($key, [
@@ -63,7 +63,7 @@ final readonly class RedisAccountLinkStore implements AccountLinkStore
             return null;
         }
         /** @var array<string, string>|false $fields */
-        $fields = $this->redis->client()->hGetAll(Keys::forSecret(self::PREFIX, $token));
+        $fields = $this->redis->client()->hGetAll($this->keys->forSecret(self::PREFIX, $token));
 
         return is_array($fields) ? self::link($fields) : null;
     }
@@ -75,7 +75,7 @@ final readonly class RedisAccountLinkStore implements AccountLinkStore
             return null;
         }
         /** @var mixed $flat */
-        $flat = $this->redis->client()->eval(self::CLAIM, [Keys::forSecret(self::PREFIX, $token)], 1);
+        $flat = $this->redis->client()->eval(self::CLAIM, [$this->keys->forSecret(self::PREFIX, $token)], 1);
         if (! is_array($flat)) {
             return null;
         }

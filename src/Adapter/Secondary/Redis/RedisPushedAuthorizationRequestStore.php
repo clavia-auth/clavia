@@ -25,7 +25,7 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
 {
     private const string PREFIX = 'pushed-request';
 
-    public function __construct(private RedisConnection $redis)
+    public function __construct(private RedisConnection $redis, private Keys $keys)
     {
     }
 
@@ -36,7 +36,7 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
         int $ttlSeconds,
     ): void {
         $this->redis->client()->setex(
-            Keys::forSecret(self::PREFIX, $handle),
+            $this->keys->forSecret(self::PREFIX, $handle),
             $ttlSeconds,
             json_encode(
                 [
@@ -55,7 +55,7 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
         if ($handle === '') {
             return null;
         }
-        $raw = $this->redis->client()->get(Keys::forSecret(self::PREFIX, $handle));
+        $raw = $this->redis->client()->get($this->keys->forSecret(self::PREFIX, $handle));
         if (! is_string($raw)) {
             return null;
         }
@@ -101,6 +101,6 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
             return false;
         }
 
-        return $this->redis->client()->del(Keys::forSecret(self::PREFIX, $handle)) === 1;
+        return $this->redis->client()->del($this->keys->forSecret(self::PREFIX, $handle)) === 1;
     }
 }

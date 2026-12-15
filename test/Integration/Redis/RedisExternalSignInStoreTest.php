@@ -23,6 +23,7 @@ use ClaviaTest\Support\Contract\ExternalSignInStoreContract;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisExternalSignInStoreTest extends IntegrationTestCase
 {
@@ -31,7 +32,10 @@ final class RedisExternalSignInStoreTest extends IntegrationTestCase
     #[\Override]
     protected function pendingSignIns(): ExternalSignInStore
     {
-        return new RedisExternalSignInStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisExternalSignInStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testItIsStoredForItsLifetimeUnderADigestOfTheState(): void
@@ -39,7 +43,7 @@ final class RedisExternalSignInStoreTest extends IntegrationTestCase
         $this->pendingSignIns()->open('the-plain-state', $this->pending());
 
         $keys = $this->redis()->keys('*');
-        $ttl = $this->redis()->ttl(Keys::forSecret('external-sign-in', 'the-plain-state'));
+        $ttl = $this->redis()->ttl(self::keys()->forSecret('external-sign-in', 'the-plain-state'));
 
         self::assertIsArray($keys);
         self::assertCount(1, $keys);
@@ -57,7 +61,7 @@ final class RedisExternalSignInStoreTest extends IntegrationTestCase
             'bad-verifier' => '{"provider":"google","code_verifier":"short","next_url":"/"}',
         ];
         foreach ($entries as $handle => $value) {
-            $this->redis()->set(Keys::forSecret('external-sign-in', $handle), $value);
+            $this->redis()->set(self::keys()->forSecret('external-sign-in', $handle), $value);
         }
 
         foreach (array_keys($entries) as $handle) {
@@ -76,5 +80,11 @@ final class RedisExternalSignInStoreTest extends IntegrationTestCase
             null,
             Nonce::fromString('nonce-1'),
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

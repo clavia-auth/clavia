@@ -21,6 +21,7 @@ use Clavia\Domain\Identity\UserId;
 use ClaviaTest\Support\Contract\AccountLinkStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 use DateTimeImmutable;
 
 final class RedisAccountLinkStoreTest extends IntegrationTestCase
@@ -30,14 +31,17 @@ final class RedisAccountLinkStoreTest extends IntegrationTestCase
     #[\Override]
     protected function links(): AccountLinkStore
     {
-        return new RedisAccountLinkStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisAccountLinkStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     public function testALinkLivesForItsLifetimeAndItsTokenIsNotStored(): void
     {
         $this->links()->open('the-plain-token', AccountLink::verifyEmail(self::jane(), null), 900);
 
-        $key = Keys::forSecret('account-link', 'the-plain-token');
+        $key = self::keys()->forSecret('account-link', 'the-plain-token');
         self::assertGreaterThan(895, $this->redis()->ttl($key));
         $keys = $this->redis()->keys('*');
         self::assertIsArray($keys);
@@ -61,11 +65,12 @@ final class RedisAccountLinkStoreTest extends IntegrationTestCase
             'bad-fingerprint' => ['purpose' => 'reset_password', 'password_fingerprint' => 'zz'] + $valid,
         ];
         foreach ($broken as $token => $fields) {
-            $this->redis()->hMSet(Keys::forSecret('account-link', $token), $fields);
+            $this->redis()->hMSet(self::keys()->forSecret('account-link', $token), $fields);
             self::assertNull($this->links()->find($token), $token);
         }
         self::assertNull($this->links()->claim('bad-purpose'));
-        self::assertSame(0, $this->redis()->exists(Keys::forSecret('account-link', 'bad-purpose')), 'Claimed anyway.');
+        $key = self::keys()->forSecret('account-link', 'bad-purpose');
+        self::assertSame(0, $this->redis()->exists($key), 'Claimed anyway.');
     }
 
     private static function jane(): User
@@ -76,5 +81,11 @@ final class RedisAccountLinkStoreTest extends IntegrationTestCase
             null,
             new DateTimeImmutable('2026-01-15T10:00:00Z'),
         );
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

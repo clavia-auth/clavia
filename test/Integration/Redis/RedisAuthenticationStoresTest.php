@@ -16,13 +16,16 @@ use Clavia\Adapter\Secondary\Redis\RedisAttemptCounter;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Redis\RedisSessionStore;
 use Clavia\Application\Port\AttemptCounter;
+use Clavia\Application\Port\AttemptSubject;
 use Clavia\Application\Port\SessionStore;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Shared\Digest;
 use ClaviaTest\Support\Contract\AttemptCounterContract;
 use ClaviaTest\Support\Contract\SessionStoreContract;
 use ClaviaTest\Support\IntegrationTestCase;
 use ClaviaTest\Support\TestEnvironment;
+use ClaviaTest\Support\TestStorage;
 
 final class RedisAuthenticationStoresTest extends IntegrationTestCase
 {
@@ -32,19 +35,31 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
     #[\Override]
     protected function sessions(): SessionStore
     {
-        return new RedisSessionStore(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisSessionStore(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
     }
 
     #[\Override]
     protected function counter(): AttemptCounter
     {
-        return new RedisAttemptCounter(new RedisConnection(TestEnvironment::redisUrl()));
+        return new RedisAttemptCounter(
+            new RedisConnection(TestEnvironment::redisUrl()),
+            new Keys(TestStorage::scope()),
+        );
+    }
+
+    #[\Override]
+    protected function counterScope(): TenantScope
+    {
+        return TestStorage::scope();
     }
 
     public function testASessionLivesForItsTimeToLiveAndExtendingRestartsIt(): void
     {
         $this->sessions()->save('session-1', $this->aSession(), 600);
-        $key = Keys::forSecret('session', 'session-1');
+        $key = self::keys()->forSecret('session', 'session-1');
         self::assertGreaterThan(595, $this->redis()->ttl($key));
 
         $this->redis()->expire($key, 10);
@@ -58,7 +73,8 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
         $session = $this->aSession();
         $this->sessions()->save('session-1', $session, 600);
         $this->sessions()->recordClient($session->userId, $session->sid, ClientId::fromString('spa'));
-        $clients = 'session-clients:' . Digest::of('session-1')->toString();
+        $keys = new Keys(TestStorage::scope());
+        $clients = $keys->forIdentifier('session-clients', Digest::of('session-1')->toString());
         self::assertGreaterThan(595, $this->redis()->ttl($clients));
 
         $this->redis()->expire($clients, 10);
@@ -73,7 +89,7 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
     public function testNeitherTheSessionIdentifierNorACountedSubjectAppearsInAKey(): void
     {
         $this->sessions()->save('the-plain-session-id', $this->aSession(), 600);
-        $this->counter()->increment('account:jane@example.com', 900);
+        $this->counter()->increment(AttemptSubject::inTenant('account:jane@example.com'), 900);
 
         $keys = $this->redis()->keys('*');
 
@@ -86,14 +102,14 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
 
     public function testAFailureWindowIsTheGivenOneAndRestartsWithEachFailure(): void
     {
-        $this->counter()->increment('a', 900);
-        $key = Keys::forSecret('login-attempts', 'a');
+        $this->counter()->increment(AttemptSubject::inTenant('a'), 900);
+        $key = self::keys()->forSecret('login-attempts', 'a');
         $this->redis()->expire($key, 10);
 
-        $this->counter()->increment('a', 900);
+        $this->counter()->increment(AttemptSubject::inTenant('a'), 900);
 
         self::assertGreaterThan(895, $this->redis()->ttl($key));
-        self::assertSame(2, $this->counter()->count('a'));
+        self::assertSame(2, $this->counter()->count(AttemptSubject::inTenant('a')));
     }
 
     public function testASessionEntryThatCannotBeReadIsNoSession(): void
@@ -122,7 +138,7 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
         ];
         foreach ($variants as $name => $value) {
             $this->redis()->set(
-                Keys::forSecret('session', $name),
+                self::keys()->forSecret('session', $name),
                 is_string($value) ? $value : json_encode($value, JSON_THROW_ON_ERROR),
             );
         }
@@ -133,5 +149,11 @@ final class RedisAuthenticationStoresTest extends IntegrationTestCase
                 self::assertNull($this->sessions()->find($name), $name);
             }
         }
+    }
+
+    /** The keys of the tenant the test runs in: the system tenant's. */
+    private static function keys(): Keys
+    {
+        return new Keys(TestStorage::scope());
     }
 }

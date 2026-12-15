@@ -22,6 +22,11 @@ use Clavia\Domain\Shared\Digest;
  */
 final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['byUserCode', 'byDeviceCode'];
+
     /** @var array<string, array{authorization: DeviceAuthorization, until: int}> By user code. */
     private array $byUserCode = [];
 
@@ -35,6 +40,7 @@ final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
     #[\Override]
     public function open(DeviceAuthorization $authorization): bool
     {
+        $this->partition();
         if ($this->live($authorization->userCode->value) !== null) {
             return false;
         }
@@ -52,6 +58,7 @@ final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
     #[\Override]
     public function findByDeviceCode(Digest $deviceCode): ?DeviceAuthorization
     {
+        $this->partition();
         $userCode = $this->byDeviceCode[$deviceCode->toString()] ?? null;
         $found = $userCode === null ? null : $this->live($userCode);
 
@@ -61,6 +68,7 @@ final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
     #[\Override]
     public function findByUserCode(UserCode $userCode): ?DeviceAuthorization
     {
+        $this->partition();
         $found = $this->live($userCode->value);
 
         return $found === null ? null : clone $found;
@@ -69,6 +77,7 @@ final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
     #[\Override]
     public function save(DeviceAuthorization $authorization): void
     {
+        $this->partition();
         $key = $authorization->userCode->value;
         if ($this->live($key) !== null) {
             $this->byUserCode[$key]['authorization'] = clone $authorization;
@@ -78,6 +87,7 @@ final class InMemoryDeviceAuthorizationStore implements DeviceAuthorizationStore
     #[\Override]
     public function consume(DeviceAuthorization $authorization): bool
     {
+        $this->partition();
         $key = $authorization->userCode->value;
         $found = $this->live($key);
         unset($this->byUserCode[$key], $this->byDeviceCode[$authorization->deviceCode->toString()]);

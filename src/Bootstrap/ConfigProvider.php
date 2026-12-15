@@ -180,6 +180,7 @@ use Clavia\Adapter\Secondary\IdentityProvider\JwksCache;
 use Clavia\Adapter\Secondary\IdentityProvider\ProviderHttp;
 use Clavia\Adapter\Secondary\Messages\IcuMessages;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
+use Clavia\Adapter\Secondary\Redis\Keys;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 use Clavia\Adapter\Secondary\Signing\Jose\JoseSignatureVerifier;
@@ -984,6 +985,7 @@ final class ConfigProvider
                     TransactionManager::class => Container\TransactionManagerFactory::class,
                     SchemaMigrator::class => Container\SchemaMigratorFactory::class,
                     RedisConnection::class => Container\RedisConnectionFactory::class,
+                    Keys::class => Container\KeysFactory::class,
                     SecretCipher::class => Container\SecretCipherFactory::class,
                     UserRepository::class => Container\UserRepositoryFactory::class,
                     ClientRepository::class => Container\ClientRepositoryFactory::class,
