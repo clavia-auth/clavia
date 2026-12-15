@@ -13,6 +13,7 @@ namespace Clavia\Application\Management\Webhooks;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Webhook\Event\WebhookSecretRotated;
 use Clavia\Domain\Webhook\WebhookEndpoint;
@@ -31,17 +32,26 @@ final readonly class RotateWebhookSecret
         private WebhookSecrets $secrets,
         private Clock $clock,
         private DomainEvents $events,
+        private TransactionManager $transactions,
     ) {
     }
 
     /** @throws NotFound */
     public function __invoke(WebhookEndpointId $id): WebhookWithSecret
     {
-        $endpoint = $this->endpoints->find($id) ?? throw NotFound::of('webhook');
         $secret = $this->secrets->generate();
-        $rotated = $endpoint->rotatedTo($this->secrets->seal($id, $secret), $this->clock->now());
-        $this->endpoints->save($rotated);
-        $this->events->dispatch(new WebhookSecretRotated($id));
+        $sealed = $this->secrets->seal($id, $secret);
+
+        // Read locked and saved in one transaction: the worker switching the endpoint off meanwhile is never
+        // undone by this rotation's older copy (#451).
+        $rotated = $this->transactions->transactional(function () use ($id, $sealed): WebhookEndpoint {
+            $endpoint = $this->endpoints->lockForChange($id) ?? throw NotFound::of('webhook');
+            $rotated = $endpoint->rotatedTo($sealed, $this->clock->now());
+            $this->endpoints->save($rotated);
+            $this->events->dispatch(new WebhookSecretRotated($id));
+
+            return $rotated;
+        });
 
         return new WebhookWithSecret($rotated, $secret);
     }

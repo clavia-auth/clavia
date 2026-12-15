@@ -150,7 +150,7 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->consents = new InMemoryConsentRepository($this->users, $this->clients, $this->resourceServers);
         $this->initialAccessTokens = new InMemoryInitialAccessTokenRepository();
         $this->provisioningTokens = new InMemoryProvisioningTokenRepository();
-        $this->webhookEndpoints = new InMemoryWebhookEndpointRepository();
+        $this->webhookEndpoints = new InMemoryWebhookEndpointRepository($this->transactions);
         $this->clientRegistrations = new InMemoryClientRegistrationRepository($this->clients);
     }
 

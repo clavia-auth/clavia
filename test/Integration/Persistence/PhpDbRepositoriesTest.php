@@ -549,6 +549,47 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
         return new PhpDbWebhookEndpointRepository(TestStorage::database());
     }
 
+    /**
+     * #451: an operator's change holds the endpoint's row, so the worker's conditional write waits for it and is
+     * never saved over by the operator's older copy.
+     */
+    #[Test]
+    public function aLockedWebhookHoldsOffTheWorkerSwitchingItOff(): void
+    {
+        $endpoint = WebhookEndpoint::register(
+            WebhookEndpointId::generate(new SeededRandomSource(43)),
+            Url::fromString('https://hooks.example/audit'),
+            'SIEM',
+            EventFilter::all(),
+            'sealed',
+            new DateTimeImmutable('2026-03-04T09:00:00Z'),
+        );
+        $this->webhookEndpoints()->save($endpoint);
+        $failingSince = new DateTimeImmutable('2026-03-05T09:00:00Z');
+        $this->webhookEndpoints()->recordFailure($endpoint->id, $failingSince);
+        $worker = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $worker->execute("SET lock_timeout = '150ms'");
+        $now = new DateTimeImmutable('2026-03-11T09:00:00Z');
+
+        $outcome = $this->transactional(function () use ($endpoint, $worker, $failingSince, $now): string {
+            self::assertNotNull($this->webhookEndpoints()->lockForChange($endpoint->id));
+
+            try {
+                new PhpDbWebhookEndpointRepository($worker)->disableIfFailingSince($endpoint->id, $failingSince, $now);
+
+                return 'the worker switched it off under the lock';
+            } catch (Throwable $blocked) {
+                return $this->messages($blocked);
+            }
+        });
+
+        self::assertStringContainsString('lock timeout', $outcome);
+        self::assertTrue(
+            new PhpDbWebhookEndpointRepository($worker)->disableIfFailingSince($endpoint->id, $failingSince, $now),
+            'Once the change has committed the worker gets through.',
+        );
+    }
+
     /** docs/design/scim-provisioning.md §7: the database refuses it too, whichever row comes first. */
     #[Test]
     public function theDatabaseRefusesAProvisionableRoleOnASystemApi(): void

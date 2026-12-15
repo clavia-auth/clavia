@@ -16,12 +16,28 @@ use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use DateTimeImmutable;
+use LogicException;
 
 /** Webhook endpoints in memory, in the order they were added, as storage orders them. */
 final class InMemoryWebhookEndpointRepository implements WebhookEndpointRepository
 {
     /** @var array<string, WebhookEndpoint> By id; keys are for lookup only. */
     private array $endpoints = [];
+
+    /** With a transaction manager, locking outside a transaction is refused, as the real adapter refuses it. */
+    public function __construct(private readonly ?InMemoryTransactionManager $transactions = null)
+    {
+    }
+
+    #[\Override]
+    public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint
+    {
+        if ($this->transactions !== null && ! $this->transactions->isActive()) {
+            throw new LogicException('A webhook endpoint can only be locked inside a transaction.');
+        }
+
+        return $this->find($id);
+    }
 
     #[\Override]
     public function find(WebhookEndpointId $id): ?WebhookEndpoint

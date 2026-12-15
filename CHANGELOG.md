@@ -11,6 +11,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **The deploy kits default to dashboard 0.15.2**, which names a webhook switched on and says since when one is off:
   the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 
+### Fixed
+
+- **An operator's change no longer undoes a webhook the worker has just switched off** (#451). Changing a webhook
+  (`PATCH /api/v1/webhooks/{id}`) or rotating its secret read it without a lock and saved it whole, so a change made
+  while `webhooks:deliver` switched the endpoint off for failing switched it back on and cleared why. Both now hold
+  the endpoint's row until they commit, and the worker waits for them.
+
 ## [0.15.0] - 2026-12-15
 
 **Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,

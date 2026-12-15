@@ -20,12 +20,45 @@ use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /** What every {@see WebhookEndpointRepository} keeps of an endpoint, the double and PostgreSQL alike. */
 trait WebhookEndpointRepositoryContract
 {
     abstract protected function webhookEndpoints(): WebhookEndpointRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function anEndpointIsLockedForAChangeInsideATransaction(): void
+    {
+        $endpoint = $this->anEndpoint(1, '2026-01-15T10:00:00Z');
+        $this->webhookEndpoints()->save($endpoint);
+
+        $locked = $this->transactional(
+            fn (): ?WebhookEndpoint => $this->webhookEndpoints()->lockForChange($endpoint->id),
+        );
+
+        self::assertNotNull($locked);
+        self::assertSame('sealed-1', $locked->sealedSecret);
+        self::assertNull($this->transactional(
+            fn (): ?WebhookEndpoint => $this->webhookEndpoints()->lockForChange(
+                WebhookEndpointId::generate(new SeededRandomSource(999)),
+            ),
+        ));
+    }
+
+    #[Test]
+    public function lockingAnEndpointOutsideATransactionIsRefused(): void
+    {
+        $endpoint = $this->anEndpoint(1, '2026-01-15T10:00:00Z');
+        $this->webhookEndpoints()->save($endpoint);
+
+        $this->expectException(LogicException::class);
+
+        $this->webhookEndpoints()->lockForChange($endpoint->id);
+    }
 
     #[Test]
     public function anEndpointIsKeptWholeThroughARotation(): void

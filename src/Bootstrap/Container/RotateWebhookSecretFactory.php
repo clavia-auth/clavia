@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Webhooks\RotateWebhookSecret;
 use Clavia\Application\Management\Webhooks\WebhookSecrets;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use Psr\Container\ContainerInterface;
@@ -31,6 +32,9 @@ final class RotateWebhookSecretFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new RotateWebhookSecret($endpoints, $secrets, $clock, $events);
+        /** @var TransactionManager $transactions */
+        $transactions = $container->get(TransactionManager::class);
+
+        return new RotateWebhookSecret($endpoints, $secrets, $clock, $events, $transactions);
     }
 }
