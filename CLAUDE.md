@@ -97,7 +97,8 @@ The console is `bin/clavia`:
 | `seed-dev`, `authorize-url` | Development only |
 
 `bin/clavia` refuses every command on an invalid configuration (exit 78), and prints
-`Settings::warnings()` to stderr.
+`Settings::warnings()` to stderr. Every command runs in one tenant's scope (`TenantConsole`): the one
+`--tenant=<slug>` names, the system tenant without it; a slug no tenant has is exit 64.
 
 ## Repository map
 
@@ -109,9 +110,10 @@ src/
   Domain/                   pure PHP: aggregates, value objects, policies, repository interfaces
     Shared/  Identity/  Client/  Connection/  ResourceServer/  Rbac/  Consent/
     OAuth2/  Oidc/  Authentication/  Audit/  Claims/  Webhook/  Provisioning/  Authorization/
+    Tenancy/
   Application/              use cases, by context, and the technical ports
     OAuth2/  Oidc/  Authentication/  Management/  Connection/  Clients/  Audit/
-    Event/  Secrets/  Development/  Port/
+    Event/  Secrets/  Development/  Tenancy/  Port/
   Adapter/
     Primary/                what calls the application
       Http/{OAuth2,Oidc,Auth,Management,OpenApi,Scim,Shared}/   Cli/
@@ -221,10 +223,11 @@ A violation is a build failure, not a review comment.
 - **HTTP**: `public/index.php` builds the container (`config/container.php`,
   laminas-servicemanager), pipes the middleware (`config/pipeline.php`) and the routes
   (`config/routes.php`), runs the request, then calls `fastcgi_finish_request()` and runs the
-  deferred tasks (`System\AfterResponseTasks`). It sets, whatever php.ini says, `display_errors` off
+  deferred tasks (`System\AfterResponseTasks`), each in the scope of the tenant that deferred it. It sets, whatever php.ini says, `display_errors` off
   and `default_mimetype` empty: a response with no content says no `Content-Type` (`EntryPointTest`).
-- **The pipeline**: `ErrorHandler` → `AuditContextMiddleware` → routing → `MetricsMiddleware` →
-  405 → dispatch → 404. There is no implicit `HEAD` or `OPTIONS`: a route answers the methods it lists. Mezzio's
+- **The pipeline**: `ErrorHandler` → `TenantMiddleware` → `AuditContextMiddleware` → routing →
+  `MetricsMiddleware` → 405 → dispatch → 404. `TenantMiddleware` runs the rest in the scope of the
+  tenant the host names (see [Tenants](#tenants)); a host no tenant has is a bare `404` before routing. There is no implicit `HEAD` or `OPTIONS`: a route answers the methods it lists. Mezzio's
   `ImplicitHeadMiddleware` is absent on purpose, because it would answer `HEAD
   /oauth2/authorize` by running the handler, which mints a code.
 - **Per-surface authentication** is attached to route groups in `config/routes.php`, never
@@ -270,7 +273,8 @@ through Bonjour at seconds per lookup, and never a real suffix such as `.dev`.
 `/access/v1/*` on `management.*`, to PHP-FPM (all three answer `404` on `auth.*`)
 (`index.php` is the only script it runs), and reverse-proxies `/dashboard` to
 `CLAVIA_DASHBOARD_UPSTREAM` with the `Host` header kept. No `X-Forwarded-*` header is trusted
-unless `CLAVIA_TRUSTED_PROXIES` names the proxy, and the host never comes from a header. In
+unless `CLAVIA_TRUSTED_PROXIES` names the proxy, and the host never comes from a header: the `Host`
+header only selects a tenant among the hosts Clavia derives, and nothing is built from its text. In
 production (`deploy/helm/clavia/files/Caddyfile`, for Compose and Helm alike) Caddy is the edge with
 ACME, or plain HTTP behind an Ingress whose `X-Forwarded-For` it alone believes
 (`CLAVIA_CADDY_TRUSTED_PROXIES`), passing `{client_ip}` as `REMOTE_ADDR`; any other host is `404`, and
@@ -280,6 +284,31 @@ Compose file (development, end to end, production) runs OpenFGA otherwise than t
 image, migrated first, its own database, the preshared key, caches and playground off, no port
 published. The production kit runs it only under the `fga` profile; the chart names an external one
 (`env.CLAVIA_FGA_URL`, the key in its Secret), as it does PostgreSQL and Redis.
+
+### Tenants
+
+Being built (`docs/design/multi-tenancy.md`, #27, milestone 0.17): one instance serves several
+isolated tenants, each its own OpenID provider. Today's deployment is the **system tenant**: no slug,
+the hosts above, its issuer unchanged (`CLAVIA_ISSUER_URL`, `CLAVIA_WEBAUTHN_RP_ID` and
+`CLAVIA_MANAGEMENT_API_IDENTIFIER` are its own). Every other tenant has a **slug**, one DNS label
+(`TenantSlug`: 3 to 40 of `a-z0-9-`, no `xn--`, never a reserved label such as `auth`, `management`,
+`www`), never changed, and is served at `auth.{slug}.{domain}` and `management.{slug}.{domain}`,
+its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts`).
+
+- **Resolution** (`ResolveTenant`): the request URI's host, lower-cased, compared exactly with the
+  system tenant's hosts (and its issuer's), or `auth.`/`management.` + a slug of an existing tenant +
+  the root; a trailing dot, an extra label or a label no slug can be names nothing. The system tenant
+  is known without reading the database. The internal listener (`CLAVIA_LISTENER=internal`) serves
+  the instance, not a tenant: `/healthz` and `/metrics` run in no scope.
+- **The scope** (`Application\Tenancy\TenantScope`): the edge (`TenantMiddleware`, `TenantConsole`)
+  runs the work in `within(TenantIdentity, callable)`; use cases, repositories and stores read
+  `current()` and `hosts()`, which throw `NoTenantInScope` outside a scope. Scopes nest only to the
+  same tenant or from the system tenant's. A plain class, so secondary adapters may read it.
+- **Storage**: `tenants` (`0070_tenants`), the system tenant's row with the fixed id
+  `00000000-0000-4000-8000-000000000000`, readable by everyone, written only from the system tenant's
+  scope (row-level security, which bites once the application connects as its own role, #481);
+  `clavia_current_tenant()` reads the connection's `clavia.tenant_id`. The domain's aggregates carry
+  no tenant: a tenant is the world a use case runs in.
 
 ### Six surfaces, six authentication mechanisms
 
@@ -336,6 +365,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Webhook` | `WebhookEndpoint`, `WebhookEndpointId`, `WebhookSecret`, `EventFilter`, `WebhookEndpointRepository` | An endpoint is https, at most twenty, listening to known audit event types or `*`; its secret (`whsec_`, 32 random bytes) is the server's, shown once, sealed (`webhook:<id>:secret`), never hashed; after a rotation the previous one signs beside it for a day |
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
+| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
 `Management`, `Connection`, `Audit`…). `Application\Port` holds the technical ports: signing
@@ -1995,6 +2025,6 @@ Tests state behaviour from the specifications, and name the RFC section where it
   and [clavia-php](https://github.com/clavia-auth/clavia-php) (`clavia-auth/clavia-php`). They know this server by
   its discovery document and OpenAPI documents only, and test against `test/e2e`'s stack; a need one of them finds
   is an issue here, not a workaround there.
-- **Not built**: multi-tenancy. If it comes, the infrastructure subdomains (`auth`,
-  `management`, `www`…) are reserved labels on any domain, and a new host stays a database row,
-  not a redeploy.
+- **Multi-tenancy is being built** ([Tenants](#tenants)): the infrastructure labels (`auth`,
+  `management`, `www`…) are reserved slugs, and a new tenant's hosts are a database row, not a
+  redeploy.

@@ -30,6 +30,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRecoveryCodeRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbResourceServerRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRoleRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbScimGroupRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTransactionManager;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserJobRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserRepository;
@@ -68,6 +69,7 @@ use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -95,6 +97,7 @@ use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
 use ClaviaTest\Support\Contract\WebhookEndpointRepositoryContract;
@@ -132,6 +135,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use WebhookEndpointRepositoryContract;
     use ClientRegistrationRepositoryContract;
     use UserJobRepositoryContract;
+    use TenantRepositoryContract;
 
     #[\Override]
     protected function connections(): ConnectionRepository
@@ -229,6 +233,12 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     }
 
     #[\Override]
+    protected function tenants(): TenantRepository
+    {
+        return new PhpDbTenantRepository(TestStorage::database());
+    }
+
+    #[\Override]
     protected function clients(): ClientRepository
     {
         return new PhpDbClientRepository(
@@ -287,6 +297,35 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
         ));
 
         return $id;
+    }
+
+    public function testTheSystemTenantIsThereAloneAndKeepsItsShape(): void
+    {
+        $database = TestStorage::database();
+        self::assertSame(
+            [['id' => '00000000-0000-4000-8000-000000000000', 'slug' => null, 'is_system' => true]],
+            $database->fetchAll('SELECT id, slug, is_system FROM tenants'),
+            '0070_tenants.sql makes today\'s deployment the system tenant, and resetting keeps it.',
+        );
+
+        foreach (
+            [
+                'a second system tenant' => "('00000000-0000-4000-8000-000000000000', NULL, 'Again', true, now())",
+                'a tenant without a slug' => "('11111111-1111-4111-8111-111111111111', NULL, 'Nameless', false, now())",
+                'a slug that is no label' => "('11111111-1111-4111-8111-111111111111', '-acme', 'Acme', false, now())",
+            ] as $case => $values
+        ) {
+            try {
+                $database->execute('INSERT INTO tenants (id, slug, name, is_system, created_at) VALUES ' . $values);
+                self::fail('The database accepted ' . $case . '.');
+            } catch (Throwable $refused) {
+                self::assertMatchesRegularExpression(
+                    '/tenants_pkey|ck_tenants_system|ck_tenants_slug|uq_tenants_system/',
+                    $this->messages($refused),
+                    $case,
+                );
+            }
+        }
     }
 
     public function testAnApiIdentifierIsUniqueAndImmutable(): void

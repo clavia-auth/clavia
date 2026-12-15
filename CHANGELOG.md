@@ -6,6 +6,19 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+**Upgrading**:
+- **Migration `0070`** runs on start: a `tenants` table holding the system tenant, which today's deployment becomes,
+  on the hosts and with the issuer it has now. Nothing else changes yet.
+- **A request to a host no tenant has is `404`** before anything else reads it: only `auth.{root}`, `management.{root}`
+  and the issuer's own host are served until other tenants exist. A proxy or a probe that reached Clavia under another
+  name must use one of them; the internal listener (`:8081`, `/healthz` and `/metrics`) is unchanged.
+
+### Added
+
+- **Tenants, the foundation** (#479, docs/design/multi-tenancy.md): every request runs in the scope of the tenant its
+  host names, and every console command in the one `--tenant=<slug>` names (the system tenant without it; an unknown
+  slug exits 64). Tasks deferred until after the response run in the tenant that deferred them.
+
 ## [0.16.0] - 2026-12-15
 
 **What the dashboard needs to know, and changes that no longer undo each other.** The Management API counts what the

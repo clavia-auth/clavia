@@ -158,6 +158,7 @@ use Clavia\Adapter\Primary\Http\Scim\ScimUserHandler;
 use Clavia\Adapter\Primary\Http\Scim\ScimUsersHandler;
 use Clavia\Adapter\Primary\Http\Scim\ServiceProviderConfigHandler;
 use Clavia\Adapter\Primary\Http\Shared\AuditContextMiddleware;
+use Clavia\Adapter\Primary\Http\Shared\TenantMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Adapter\Primary\Http\Shared\BrandingChoice;
 use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
@@ -483,6 +484,8 @@ use Clavia\Application\Provisioning\Users\PatchScimUser;
 use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Secrets\GenerateEncryptionKey;
+use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Application\Webhooks\DeliverWebhooks;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Audit\AuditLog;
@@ -492,6 +495,8 @@ use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
 use Clavia\Domain\Client\ClientLogoRepository;
+use Clavia\Domain\Tenancy\InstanceAddresses;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
@@ -732,6 +737,9 @@ final class ConfigProvider
                     BackChannelLogout::class => Container\BackChannelLogoutFactory::class,
                     BackChannelLogoutDelivery::class => Container\BackChannelLogoutDeliveryFactory::class,
                     AfterResponseTasks::class => Container\AfterResponseTasksFactory::class,
+                    TenantScope::class => Container\TenantScopeFactory::class,
+                    ResolveTenant::class => Container\ResolveTenantFactory::class,
+                    InstanceAddresses::class => Container\InstanceAddressesFactory::class,
                     UserSessions::class => Container\UserSessionsFactory::class,
                     BackChannelLogoutRegistration::class => Container\BackChannelLogoutRegistrationFactory::class,
                     KeySetUrlRegistration::class => Container\KeySetUrlRegistrationFactory::class,
@@ -976,6 +984,7 @@ final class ConfigProvider
                     UserRepository::class => Container\UserRepositoryFactory::class,
                     ClientRepository::class => Container\ClientRepositoryFactory::class,
                     ClientLogoRepository::class => Container\ClientLogoRepositoryFactory::class,
+                    TenantRepository::class => Container\TenantRepositoryFactory::class,
                     ConnectionRepository::class => Container\ConnectionRepositoryFactory::class,
                     AuthorizationCodeRepository::class => Container\AuthorizationCodeRepositoryFactory::class,
                     AccessTokenRepository::class => Container\AccessTokenRepositoryFactory::class,
@@ -1015,6 +1024,7 @@ final class ConfigProvider
                     ReadAuditEvents::class => Container\ReadAuditEventsFactory::class,
                     PurgeAuditEvents::class => Container\PurgeAuditEventsFactory::class,
                     AuditContextMiddleware::class => Container\AuditContextMiddlewareFactory::class,
+                    TenantMiddleware::class => Container\TenantMiddlewareFactory::class,
                     AuditEventsHandler::class => Container\AuditEventsHandlerFactory::class,
                     PurgeAuditEventsCommand::class => Container\PurgeAuditEventsCommandFactory::class,
                     PublicKeyCache::class => Container\PublicKeyCacheFactory::class,
