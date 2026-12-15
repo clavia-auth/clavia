@@ -267,7 +267,7 @@ trait ConnectionRepositoryContract
             ['password'],
             array_map(
                 static fn (ConnectionName $name): string => $name->value,
-                $this->clients()->find($client->id)?->connections ?? [],
+                $this->clients()->find($client->id)->connections ?? [],
             ),
         );
     }

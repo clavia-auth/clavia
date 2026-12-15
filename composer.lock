@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "aa59f88580b05898f2190d4781774c0f",
+    "content-hash": "c19818147985338486985f18120b6d7a",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -9055,7 +9055,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
@@ -12383,12 +12384,20 @@
     "platform": {
         "php": "~8.5.0",
         "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-filter": "*",
+        "ext-intl": "*",
         "ext-openssl": "*",
         "ext-pdo": "*",
         "ext-pdo_pgsql": "*",
         "ext-redis": "*",
-        "ext-uri": "*"
+        "ext-uri": "*",
+        "ext-zlib": "*"
     },
-    "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "platform-dev": {
+        "ext-libxml": "*",
+        "ext-sodium": "*",
+        "ext-tokenizer": "*"
+    },
+    "plugin-api-version": "2.11.0"
 }

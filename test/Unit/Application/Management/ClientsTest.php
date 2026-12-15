@@ -343,7 +343,7 @@ final class ClientsTest extends TestCase
         $updated = $replace($client->id, ['github']);
 
         self::assertSame(['github'], self::names($updated->connections));
-        self::assertSame(['github'], self::names($this->clients->find($client->id)?->connections ?? []));
+        self::assertSame(['github'], self::names($this->clients->find($client->id)->connections ?? []));
         self::assertSame([], self::names($replace($client->id, [])->connections));
     }
 

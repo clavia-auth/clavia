@@ -101,6 +101,6 @@ final class InMemoryConsentRepository implements ConsentRepository
 
     private static function key(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): string
     {
-        return $userId->value . ' ' . $clientId->value . ' ' . ($resourceServerId?->value ?? '');
+        return $userId->value . ' ' . $clientId->value . ' ' . ($resourceServerId->value ?? '');
     }
 }

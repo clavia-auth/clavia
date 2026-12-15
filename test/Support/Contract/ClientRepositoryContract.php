@@ -325,7 +325,7 @@ trait ClientRepositoryContract
     {
         return array_map(
             static fn (ConnectionName $name): string => $name->value,
-            $this->clients()->find(ClientId::fromString($id))?->connections ?? [],
+            $this->clients()->find(ClientId::fromString($id))->connections ?? [],
         );
     }
 

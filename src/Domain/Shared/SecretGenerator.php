@@ -62,7 +62,6 @@ final readonly class SecretGenerator
         for ($i = 0; $i < $length; $i++) {
             $value .= self::ALPHANUMERIC[$this->random->integer(0, $last)];
         }
-        assert($value !== '');
 
         return $value;
     }

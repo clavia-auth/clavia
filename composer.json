@@ -21,11 +21,15 @@
     "require": {
         "php": "~8.5.0",
         "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-filter": "*",
+        "ext-intl": "*",
         "ext-openssl": "*",
         "ext-pdo": "*",
         "ext-pdo_pgsql": "*",
         "ext-redis": "*",
         "ext-uri": "*",
+        "ext-zlib": "*",
         "bacon/bacon-qr-code": "^3.0",
         "fig/http-message-util": "^1.1",
         "guzzlehttp/guzzle": "^8.5",
@@ -60,6 +64,9 @@
         "web-token/jwt-library": "^4.3"
     },
     "require-dev": {
+        "ext-libxml": "*",
+        "ext-sodium": "*",
+        "ext-tokenizer": "*",
         "aws/aws-sdk-php": "^3.407",
         "behat/behat": "^4.1",
         "deptrac/deptrac": "^4.7",

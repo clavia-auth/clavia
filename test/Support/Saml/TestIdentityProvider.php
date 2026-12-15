@@ -201,7 +201,7 @@ final class TestIdentityProvider
     public static function sign(DOMElement $element, array $key, array $o = []): void
     {
         $o += ['algorithm' => self::RSA_SHA256, 'digest' => self::SHA256, 'keyInfo' => null, 'transforms' => null];
-        $document = $element->ownerDocument;
+        $document = $element->ownerDocument ?? throw new LogicException('The element belongs to a document.');
         $digestName = $o['digest'] === self::SHA1 ? 'sha1' : 'sha256';
         /** @psalm-suppress WeakHash SHA-1 on purpose: the forged digest the adapter must refuse. */
         $digest = base64_encode(hash($digestName, (string) $element->C14N(true, false), true));
@@ -243,7 +243,7 @@ final class TestIdentityProvider
                 break;
             }
         }
-        $element->insertBefore($signature, $issuer?->nextSibling ?? $element->firstChild);
+        $element->insertBefore($signature, $issuer->nextSibling ?? $element->firstChild);
 
         $input = (string) $signedInfo->C14N(true, false);
         $isEc = $o['algorithm'] === self::ECDSA_SHA256;
@@ -278,7 +278,7 @@ final class TestIdentityProvider
      */
     public static function encrypt(DOMElement $assertion, string $certificate, array $o): void
     {
-        $document = $assertion->ownerDocument;
+        $document = $assertion->ownerDocument ?? throw new LogicException('The assertion belongs to a document.');
         // On its own, so the plaintext declares the namespaces it uses.
         $own = new DOMDocument();
         $own->appendChild($own->importNode($assertion, true));

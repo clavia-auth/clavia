@@ -104,6 +104,7 @@ final readonly class ScimPatch
     public function applyTo(stdClass $resource): stdClass
     {
         $document = self::copy($resource);
+        /** @var mixed $value Each operation's value is checked against its path before it is used. */
         foreach ($this->operations as ['op' => $op, 'path' => $path, 'value' => $value]) {
             if ($path === null) {
                 assert($value instanceof stdClass);

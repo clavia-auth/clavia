@@ -86,7 +86,7 @@ final readonly class CompletePasskeySecondFactor
         }
 
         if ($user === null || $methods === null) {
-            $this->throttle->recordFailure($user?->email ?? '', $attempt->clientAddress);
+            $this->throttle->recordFailure($user->email ?? '', $attempt->clientAddress);
             $this->events->dispatch(new SignInRefused(
                 $passkey?->authenticationMethods(true)[0],
                 $refusal,

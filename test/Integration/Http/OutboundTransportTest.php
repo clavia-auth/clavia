@@ -86,6 +86,7 @@ final class OutboundTransportTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
+        /** @psalm-suppress MixedArgumentTypeCoercion The shared client's options, plus the one this test is about. */
         new Client(self::options(HandlerStack::create()) + [RequestOptions::STREAM => true])->get(self::url('/small'));
     }
 

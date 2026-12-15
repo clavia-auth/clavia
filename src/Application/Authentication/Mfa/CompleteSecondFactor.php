@@ -81,7 +81,7 @@ final readonly class CompleteSecondFactor
         $secondFactor = $user !== null && $user->isActive() ? $this->verify($user, $attempt, $challenge) : null;
 
         if ($user === null || $secondFactor === null) {
-            $this->throttle->recordFailure($user?->email ?? '', $attempt->clientAddress);
+            $this->throttle->recordFailure($user->email ?? '', $attempt->clientAddress);
             // The password was right — whoever is here holds it — and that is all.
             $this->events->dispatch(new SignInRefused(
                 AuthenticationMethod::OneTimePassword,

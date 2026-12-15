@@ -18,4 +18,26 @@
             <directory name="vendor"/>
         </ignoreFiles>
     </projectFiles>
+    <issueHandlers>
+        <!--
+            Taint analysis is for what reaches production. A test's inputs are the answers of the stack it drives
+            itself: the intervals it sleeps, the mail ids it reads, the handles it compares. Each is still bounded
+            or checked where the test uses it.
+        -->
+        <TaintedSleep>
+            <errorLevel type="suppress">
+                <directory name="test"/>
+            </errorLevel>
+        </TaintedSleep>
+        <TaintedSSRF>
+            <errorLevel type="suppress">
+                <directory name="test"/>
+            </errorLevel>
+        </TaintedSSRF>
+        <TaintedUrlScheme>
+            <errorLevel type="suppress">
+                <directory name="test"/>
+            </errorLevel>
+        </TaintedUrlScheme>
+    </issueHandlers>
 </psalm>

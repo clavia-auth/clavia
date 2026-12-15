@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\Saml;
 
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\AuthnRequestDetails;
 use Clavia\Application\Port\Saml\ExpectedResponse;
 use Clavia\Application\Port\Saml\IdentityProviderMetadata;
-use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\SamlIdentity;
 use Clavia\Application\Port\Saml\SamlRefusal;
 use Clavia\Application\Port\Saml\SamlRefused;
@@ -30,14 +30,15 @@ use DOMElement;
 use DOMNode;
 use DOMXPath;
 use Exception;
+use LogicException;
 use SimpleSAML\SAML2\XML\saml\Assertion;
 use SimpleSAML\SAML2\XML\samlp\Response;
-use SimpleSAML\XMLSecurity\Alg\Encryption\AES;
-use SimpleSAML\XMLSecurity\Key\SymmetricKey;
 use SimpleSAML\XML\DOMDocumentFactory;
+use SimpleSAML\XMLSecurity\Alg\Encryption\AES;
 use SimpleSAML\XMLSecurity\Alg\Signature\RSA;
 use SimpleSAML\XMLSecurity\Alg\Signature\SignatureAlgorithmInterface;
 use SimpleSAML\XMLSecurity\CryptoEncoding\PEM;
+use SimpleSAML\XMLSecurity\Key\SymmetricKey;
 use SimpleSAML\XMLSecurity\Key\X509Certificate;
 use Throwable;
 
@@ -398,7 +399,7 @@ final readonly class SimpleSamlServiceProvider implements SamlServiceProvider
         if ($decrypter === null || $decrypter->keys === []) {
             return null;
         }
-        $document = $encrypted->ownerDocument;
+        $document = $encrypted->ownerDocument ?? throw new LogicException('An element read belongs to its document.');
         $xpath = self::xpath($document);
         $data = self::elements($xpath, 'xenc:EncryptedData', $encrypted);
         if (count($data) !== 1) {
@@ -636,7 +637,9 @@ final readonly class SimpleSamlServiceProvider implements SamlServiceProvider
     /** Everything read from the signed assertion, and only from it. */
     private static function identity(DOMElement $assertion, ExpectedResponse $expected): SamlIdentity|SamlRefused
     {
-        $xpath = self::xpath($assertion->ownerDocument);
+        $xpath = self::xpath(
+            $assertion->ownerDocument ?? throw new LogicException('An element read belongs to its document.'),
+        );
         $now = $expected->now;
         $issuers = self::elements($xpath, 'saml:Issuer', $assertion);
         if (count($issuers) !== 1 || ! self::isIssuer($issuers[0], $expected->identityProviderEntityId)) {

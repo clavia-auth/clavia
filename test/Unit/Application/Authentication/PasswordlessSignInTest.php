@@ -168,7 +168,7 @@ final class PasswordlessSignInTest extends TestCase
         $mail = $this->mailer->lastRendered();
         self::assertSame('jane@example.com', $mail?->to);
         self::assertSame('Your sign-in code for acme.com', $mail?->subject);
-        self::assertStringContainsString('expires in 10 minutes', $mail?->text ?? '');
+        self::assertStringContainsString('expires in 10 minutes', $mail->text ?? '');
 
         $signedIn = ($this->answer)($sent->handle, $this->code(), null);
 
@@ -426,7 +426,7 @@ final class PasswordlessSignInTest extends TestCase
     /** The six digits in the last message. */
     private function code(): string
     {
-        self::assertSame(1, preg_match('/\b(\d{6})\b/', $this->mailer->lastRendered()?->text ?? '', $match));
+        self::assertSame(1, preg_match('/\b(\d{6})\b/', $this->mailer->lastRendered()->text ?? '', $match));
 
         return $match[1];
     }
@@ -435,7 +435,7 @@ final class PasswordlessSignInTest extends TestCase
     private function token(): string
     {
         $link = '~^https://auth\.acme\.com/auth/passwordless/verify\?token=([A-Za-z0-9_-]+)$~m';
-        self::assertSame(1, preg_match($link, $this->mailer->lastRendered()?->text ?? '', $match));
+        self::assertSame(1, preg_match($link, $this->mailer->lastRendered()->text ?? '', $match));
 
         return $match[1];
     }

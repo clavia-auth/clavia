@@ -52,7 +52,6 @@ final class PasswordPolicy
                 self::MAX_BYTES,
             ));
         }
-        assert($password !== '');
 
         return $password;
     }

@@ -20,6 +20,7 @@ use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 final class ConnectionTest extends TestCase
@@ -64,10 +65,9 @@ final class ConnectionTest extends TestCase
         }
     }
 
+    #[DoesNotPerformAssertions]
     public function testAnOperatorsPoolOrProviderMayBeDeleted(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $this->pool('staff')->assertDeletable();
         $this->oidc()->assertDeletable();
     }

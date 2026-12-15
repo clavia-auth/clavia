@@ -12,10 +12,10 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Contract;
 
 use Clavia\Application\Port\DecryptionFailed;
+use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\AuthnRequestDetails;
 use Clavia\Application\Port\Saml\ContentKeyDecrypter;
 use Clavia\Application\Port\Saml\ExpectedResponse;
-use Clavia\Application\Port\OaepDigest;
 use Clavia\Application\Port\Saml\SamlIdentity;
 use Clavia\Application\Port\Saml\SamlRefusal;
 use Clavia\Application\Port\Saml\SamlRefused;
@@ -178,7 +178,9 @@ trait SamlServiceProviderContract
         $signed = $xpath->query('//saml:Assertion')->item(0);
         self::assertInstanceOf(DOMElement::class, $signed);
         $forged = self::document(Idp::xml(['signAssertion' => false, 'nameId' => 'admin']));
-        $copy = $document->importNode(self::xpath($forged)->query('//saml:Assertion')->item(0) ?? $signed, true);
+        $unsigned = self::xpath($forged)->query('//saml:Assertion')->item(0);
+        self::assertInstanceOf(DOMElement::class, $unsigned);
+        $copy = $document->importNode($unsigned, true);
         self::assertInstanceOf(DOMElement::class, $copy);
         $copy->setAttribute('ID', '_forged');
 

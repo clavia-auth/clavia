@@ -212,7 +212,9 @@ A violation is a build failure, not a review comment.
   the Vendor layer; an exception to the ruleset needs a note here.
 - **`DependencyRuleTest`** checks the `use` statements of `src/Domain`, `src/Application` and
   `src/Configuration`: the cheap, unarguable version of rules 1 and 2.
-- **Psalm** level 1 with no baseline; **PHPCS** PSR-12.
+- **Psalm** level 1 with no baseline, its taint analysis included (`psalm.xml` suppresses three
+  taint kinds under `test/` only, whose inputs are the answers of the stack a test drives);
+  **PHPCS** PSR-12. Every PHP extension the code calls is named in `composer.json`.
 
 ### Composition root and request lifecycle
 

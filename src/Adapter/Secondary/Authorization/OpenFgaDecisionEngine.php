@@ -525,6 +525,7 @@ final readonly class OpenFgaDecisionEngine implements DecisionEngine
         $status = $response->getStatusCode();
         $text = (string) $response->getBody();
         try {
+            /** @var mixed $answer Checked below, before anything is read from it. */
             $answer = $text === '' ? [] : json_decode($text, true, $depth, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             $answer = null;

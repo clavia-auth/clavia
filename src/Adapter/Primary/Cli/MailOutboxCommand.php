@@ -49,7 +49,7 @@ final class MailOutboxCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $limit = $input->getOption('limit');
-        if (! is_string($limit) || ! ctype_digit($limit) || (int) $limit < 1) {
+        if (! ctype_digit($limit) || (int) $limit < 1) {
             $output->writeln('<error>--limit is a positive whole number.</error>');
 
             return Command::INVALID;

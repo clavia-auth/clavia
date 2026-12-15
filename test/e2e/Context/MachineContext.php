@@ -133,7 +133,7 @@ final class MachineContext implements Context
     #[Then('once that time has passed, its right secret is accepted again')]
     public function onceThatTimeHasPassed(): void
     {
-        sleep($this->retryAfter + 1);
+        sleep(min($this->retryAfter, 600) + 1);
         $response = $this->tokenRequest($this->secret);
         Check::same(200, $response->getStatusCode(), (string) $response->getBody());
     }

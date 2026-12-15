@@ -100,10 +100,10 @@ final readonly class SeedDashboardClient
             [Url::fromString($base . '/auth/callback')],
             self::GRANT_TYPES,
             [ResponseType::Code],
-            $existing?->createdAt ?? $this->clock->now(),
+            $existing->createdAt ?? $this->clock->now(),
             [Url::fromString($base . '/signed-out')],
             // Operators sign in with a password; other connections are enabled through the API.
-            $existing?->connections ?? [ConnectionName::defaultPool()],
+            $existing->connections ?? [ConnectionName::defaultPool()],
             new BackChannelLogout(Url::fromString($base . '/auth/backchannel-logout'), sessionRequired: true),
             // Where a sign-in that outlived its request sends the operator back to (#219): a GET there
             // starts a new attempt.

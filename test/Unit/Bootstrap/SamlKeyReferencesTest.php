@@ -16,6 +16,7 @@ use Clavia\Configuration\InvalidSettings;
 use Clavia\Configuration\Settings;
 use ClaviaTest\Support\TestEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 
 /** Each SAML key reference names one key version for good, in its provider's form, at boot. */
@@ -24,10 +25,10 @@ final class SamlKeyReferencesTest extends TestCase
     private const string ARN = 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-123456789001';
     private const string ARN2 = 'arn:aws:kms:eu-west-1:111122223333:key/1234abcd-12ab-34cd-56ef-123456789002';
 
+    #[DoesNotPerformAssertions]
     public function testKeyVersionsArePassed(): void
     {
         // Refused, any of these would throw.
-        $this->expectNotToPerformAssertions();
         SamlKeyReferences::check(self::settings([
             'CLAVIA_SAML_KEY_BACKEND' => 'aws-kms',
             'CLAVIA_SAML_SIGNING_KEY_REF' => self::ARN,

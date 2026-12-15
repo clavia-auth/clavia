@@ -354,7 +354,7 @@ final class PasskeySignInTest extends AcceptanceTestCase
     {
         return array_map(
             static fn ($method): string => $method->value,
-            $this->session($this->cookie(self::SESSION_COOKIE))?->methods ?? [],
+            $this->session($this->cookie(self::SESSION_COOKIE))->methods ?? [],
         );
     }
 

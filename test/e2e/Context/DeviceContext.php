@@ -100,7 +100,8 @@ final class DeviceContext implements Context
     public function theDeviceAsksAgain(): void
     {
         // RFC 8628 §3.5: asking sooner than the interval is `slow_down`, which this scenario is not about.
-        $interval = (int) ($this->authorization['interval'] ?? 5);
+        // The server's interval, bounded so a wrong answer cannot hold the run (RFC 8628 §3.2 says seconds).
+        $interval = min(30, max(1, (int) ($this->authorization['interval'] ?? 5)));
         $wait = $this->lastPoll + (float) ($interval + 1) - microtime(true);
         if ($wait > 0.0) {
             usleep((int) ($wait * 1_000_000.0));
