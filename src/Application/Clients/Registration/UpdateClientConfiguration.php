@@ -96,9 +96,23 @@ final readonly class UpdateClientConfiguration
                 "'token_endpoint_auth_method' cannot make a confidential client public, or the reverse.",
             );
         }
-        $updated = self::replaced($client, $metadata);
-
-        return $this->transactions->transactional(function () use ($current, $client, $updated): ClientConfiguration {
+        // Replaced on the client as it is now, its row locked (#464): the operator's settings it keeps are the ones
+        // saved last, never an older copy's. Its registration access token is asked again under the lock, so of two
+        // updates racing, the second presents a token the first has rotated, and is refused.
+        return $this->transactions->transactional(function () use (
+            $registrationAccessToken,
+            $clientId,
+            $client,
+            $secret,
+            $metadata,
+        ): ClientConfiguration {
+            $locked = $this->clients->lockForChange($client->id) ?? throw new RegistrationAccessTokenRejected();
+            $current = $this->registered->authenticate($registrationAccessToken, $clientId);
+            if ($secret !== null && $locked->secretHash() !== $client->secretHash()) {
+                throw RegistrationRefused::metadata("'client_secret', when sent, is the client's current one.");
+            }
+            $client = $locked;
+            $updated = self::replaced($client, $metadata);
             $token = $this->secrets->token();
             $registration = $current->registration->rotate(Digest::of($token));
             $this->clients->save($updated);

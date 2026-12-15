@@ -384,6 +384,33 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     }
 
     /**
+     * #464: an operator's change to a client holds its row, so the client's own RFC 7592 update (or another
+     * operator's) waits for it rather than being saved over by an older copy.
+     */
+    public function testALockedClientHoldsOffAnotherChangeUntilItCommits(): void
+    {
+        $this->clients()->save($this->aPublicClient('held', 'Held'));
+        $other = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $other->execute("SET lock_timeout = '150ms'");
+        $rename = "UPDATE oauth2_clients SET name = 'Renamed' WHERE client_id = 'held'";
+
+        $outcome = $this->transactional(function () use ($other, $rename): string {
+            self::assertNotNull($this->clients()->lockForChange(ClientId::fromString('held')));
+
+            try {
+                $other->execute($rename);
+
+                return 'the other change went through under the lock';
+            } catch (Throwable $blocked) {
+                return $this->messages($blocked);
+            }
+        });
+
+        self::assertStringContainsString('lock timeout', $outcome);
+        self::assertSame(1, $other->execute($rename), 'Once the change has committed the other gets through.');
+    }
+
+    /**
      * A change made from the account as it is now (a password hashed again at sign-in) holds its row, so an
      * operator's deactivation waits for it rather than being saved over by an older copy.
      */

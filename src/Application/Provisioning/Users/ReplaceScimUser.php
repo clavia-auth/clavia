@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Provisioning\Users;
 
+use Clavia\Domain\Provisioning\ProvisioningToken;
 use Clavia\Application\Authentication\SignOutEverywhere;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
@@ -66,14 +67,77 @@ final readonly class ReplaceScimUser
         ScimUser $resource,
         ?array $ifMatch = null,
     ): ProvisionedUser|AttributeTaken|VersionMismatch|null {
-        $current = $this->read->find($caller, $id);
-        if ($current === null) {
+        $found = $this->read->find($caller, $id);
+        if ($found === null) {
             return null;
         }
-        if (! $current->isAt($ifMatch)) {
-            return new VersionMismatch();
-        }
         $token = $caller->token;
+        /** @var 'emails'|'account'|'subject' $step */
+        $step = 'emails';
+        try {
+            // Read again with the account's row locked (#464), and the version checked on that: a change saved by an
+            // operator or a sign-in since is never written over, and an If-Match it outdated is refused.
+            $outcome = $this->transactions->transactional(
+                /** @return array{ProvisionedUser, bool}|VersionMismatch|null */
+                function () use (
+                    $caller,
+                    $id,
+                    $found,
+                    $resource,
+                    $ifMatch,
+                    $token,
+                    &$step,
+                ): array|VersionMismatch|null {
+                    if ($this->users->lockForChange($found->user->id) === null) {
+                        return null;
+                    }
+                    $current = $this->read->find($caller, $id);
+                    if ($current === null) {
+                        return null;
+                    }
+                    if (! $current->isAt($ifMatch)) {
+                        return new VersionMismatch();
+                    }
+
+                    return $this->replace($current, $resource, $token, $caller, $step);
+                },
+            );
+        } catch (AlreadyExists $conflict) {
+            return new AttributeTaken(match ($step) {
+                'emails' => 'emails',
+                'account' => $conflict->getMessage() === ProvisionedAccountRepository::EXTERNAL_ID_TAKEN
+                    ? 'externalId'
+                    : 'userName',
+                'subject' => $token->subjectAttribute === SubjectAttribute::ExternalId ? 'externalId' : 'userName',
+            });
+        }
+        if (! is_array($outcome)) {
+            return $outcome;
+        }
+        [$replaced, $deactivated] = $outcome;
+        // A leaver is signed out everywhere, and the applications told, once the change is committed.
+        if ($deactivated) {
+            ($this->signOut)($replaced->user->id);
+        }
+
+        return $replaced;
+    }
+
+    /**
+     * The replacement, made on the account as it is now.
+     *
+     * @param string $step Where it got to, for the attribute a uniqueness refusal names.
+     * @param-out 'emails'|'account'|'subject' $step
+     *
+     * @return array{ProvisionedUser, bool} The account as replaced, and whether this deactivated it.
+     */
+    private function replace(
+        ProvisionedUser $current,
+        ScimUser $resource,
+        ProvisioningToken $token,
+        ProvisioningCaller $caller,
+        string &$step,
+    ): array {
         $user = $current->user;
         $before = ScimUser::of($user, $current->account);
         $subject = null;
@@ -112,46 +176,27 @@ final readonly class ReplaceScimUser
             ? $subject
             : null;
 
-        /** @var 'emails'|'account'|'subject' $step */
         $step = 'emails';
-        try {
-            $this->transactions->transactional(
-                function () use ($user, $account, $current, $movedSubject, $changed, $deactivated, $now, &$step): void {
-                    $this->users->save($user);
-                    $step = 'account';
-                    if ($account !== $current->account) {
-                        $this->accounts->save($account);
-                    }
-                    if ($movedSubject !== null) {
-                        $step = 'subject';
-                        $this->identities->unlink($user->id, $account->connection);
-                        $this->identities->add(ExternalIdentity::provision(
-                            $account->connection,
-                            $movedSubject,
-                            $user->id,
-                            $user->email,
-                            $now,
-                        ));
-                    }
-                    if ($changed !== []) {
-                        $this->events->dispatch(new UserChanged($user->id, $changed, $deactivated));
-                    }
-                },
-            );
-        } catch (AlreadyExists $conflict) {
-            return new AttributeTaken(match ($step) {
-                'emails' => 'emails',
-                'account' => $conflict->getMessage() === ProvisionedAccountRepository::EXTERNAL_ID_TAKEN
-                    ? 'externalId'
-                    : 'userName',
-                'subject' => $token->subjectAttribute === SubjectAttribute::ExternalId ? 'externalId' : 'userName',
-            });
+        $this->users->save($user);
+        $step = 'account';
+        if ($account !== $current->account) {
+            $this->accounts->save($account);
         }
-        // A leaver is signed out everywhere, and the applications told, once the change is committed.
-        if ($deactivated) {
-            ($this->signOut)($user->id);
+        if ($movedSubject !== null) {
+            $step = 'subject';
+            $this->identities->unlink($user->id, $account->connection);
+            $this->identities->add(ExternalIdentity::provision(
+                $account->connection,
+                $movedSubject,
+                $user->id,
+                $user->email,
+                $now,
+            ));
+        }
+        if ($changed !== []) {
+            $this->events->dispatch(new UserChanged($user->id, $changed, $deactivated));
         }
 
-        return new ProvisionedUser($user, $account);
+        return [new ProvisionedUser($user, $account), $deactivated];
     }
 }

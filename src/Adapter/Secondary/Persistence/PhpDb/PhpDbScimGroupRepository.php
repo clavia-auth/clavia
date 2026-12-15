@@ -22,6 +22,7 @@ use Clavia\Domain\Provisioning\ScimGroupId;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\InvalidValue;
+use LogicException;
 use Throwable;
 
 /**
@@ -76,6 +77,24 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
         /** @var GroupRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM scim_groups g WHERE g.connection = :connection AND g.id = :id',
+            ['connection' => $connection->value, 'id' => $id->value],
+        );
+
+        return $row === null ? null : $this->hydrate($row);
+    }
+
+    #[\Override]
+    public function lockForChange(ConnectionName $connection, ScimGroupId $id): ?ScimGroup
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved over
+        // whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A group can only be locked inside a transaction.');
+        }
+        /** @var GroupRow|null $row */
+        $row = $this->database->fetchOne(
+            'SELECT ' . self::COLUMNS
+                . ' FROM scim_groups g WHERE g.connection = :connection AND g.id = :id FOR UPDATE',
             ['connection' => $connection->value, 'id' => $id->value],
         );
 

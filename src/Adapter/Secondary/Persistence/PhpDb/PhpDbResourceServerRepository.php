@@ -17,8 +17,8 @@ use Clavia\Domain\Authorization\AuthorizationModel;
 use Clavia\Domain\Authorization\AuthorizationModelId;
 use Clavia\Domain\Authorization\AuthorizationSettings;
 use Clavia\Domain\Authorization\StoreId;
-use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Claims\ClaimMappings;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\ResourceServer\AccessTokenFormat;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -65,6 +65,18 @@ final readonly class PhpDbResourceServerRepository implements ResourceServerRepo
     public function find(ResourceServerId $id): ?ResourceServer
     {
         return $this->one('id = :key', $id->value);
+    }
+
+    #[\Override]
+    public function lockForChange(ResourceServerId $id): ?ResourceServer
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved over
+        // whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('An API can only be locked inside a transaction.');
+        }
+
+        return $this->one('id = :key FOR UPDATE', $id->value);
     }
 
     #[\Override]

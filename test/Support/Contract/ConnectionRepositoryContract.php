@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support\Contract;
 
-use ClaviaTest\Support\Saml\TestIdentityProvider as Idp;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
@@ -30,7 +29,9 @@ use Clavia\Domain\Connection\Saml\SamlSettings;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\Url;
+use ClaviaTest\Support\Saml\TestIdentityProvider as Idp;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -41,6 +42,43 @@ use PHPUnit\Framework\Attributes\Test;
 trait ConnectionRepositoryContract
 {
     abstract protected function connections(): ConnectionRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function aConnectionIsLockedForAChangeInsideATransaction(): void
+    {
+        $this->connections()->add(Connection::pool(
+            ConnectionName::fromString('lockable'),
+            'Lockable',
+            true,
+            false,
+            new DateTimeImmutable('2026-01-15T10:00:00Z'),
+        ));
+
+        self::assertNotNull($this->transactional(
+            fn (): ?Connection => $this->connections()->lockForChange(ConnectionName::fromString('lockable')),
+        ));
+        self::assertNull($this->transactional(
+            fn (): ?Connection => $this->connections()->lockForChange(ConnectionName::fromString('nowhere')),
+        ));
+    }
+
+    #[Test]
+    public function lockingAConnectionOutsideATransactionIsRefused(): void
+    {
+        $this->connections()->add(Connection::pool(
+            ConnectionName::fromString('lockable'),
+            'Lockable',
+            true,
+            false,
+            new DateTimeImmutable('2026-01-15T10:00:00Z'),
+        ));
+
+        $this->expectException(LogicException::class);
+
+        $this->connections()->lockForChange(ConnectionName::fromString('lockable'));
+    }
 
     abstract protected function clients(): ClientRepository;
 

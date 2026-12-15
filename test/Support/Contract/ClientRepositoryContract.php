@@ -29,6 +29,7 @@ use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Url;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -37,6 +38,31 @@ use PHPUnit\Framework\Attributes\Test;
 trait ClientRepositoryContract
 {
     abstract protected function clients(): ClientRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function aClientIsLockedForAChangeInsideATransaction(): void
+    {
+        $this->clients()->save($this->aPublicClient('lockable', 'Lockable'));
+
+        self::assertNotNull($this->transactional(
+            fn (): ?Client => $this->clients()->lockForChange(ClientId::fromString('lockable')),
+        ));
+        self::assertNull($this->transactional(
+            fn (): ?Client => $this->clients()->lockForChange(ClientId::fromString('nobody')),
+        ));
+    }
+
+    #[Test]
+    public function lockingAClientOutsideATransactionIsRefused(): void
+    {
+        $this->clients()->save($this->aPublicClient('lockable', 'Lockable'));
+
+        $this->expectException(LogicException::class);
+
+        $this->clients()->lockForChange(ClientId::fromString('lockable'));
+    }
 
     #[Test]
     public function anApplicationsCustomClaimsAreSavedAndReadBackWhole(): void

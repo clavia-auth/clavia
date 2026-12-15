@@ -22,6 +22,7 @@ use Clavia\Domain\Connection\Saml\SamlSettings;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\Url;
+use LogicException;
 use Throwable;
 
 /**
@@ -58,6 +59,23 @@ final readonly class PhpDbConnectionRepository implements ConnectionRepository
         /** @var ConnectionRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM connections WHERE name = :name',
+            ['name' => $name->value],
+        );
+
+        return $row === null ? null : self::hydrate($row);
+    }
+
+    #[\Override]
+    public function lockForChange(ConnectionName $name): ?Connection
+    {
+        // Outside a transaction the lock would end with the statement, and the change it guards would be saved over
+        // whatever another request wrote in between.
+        if (! $this->database->inTransaction()) {
+            throw new LogicException('A connection can only be locked inside a transaction.');
+        }
+        /** @var ConnectionRow|null $row */
+        $row = $this->database->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM connections WHERE name = :name FOR UPDATE',
             ['name' => $name->value],
         );
 

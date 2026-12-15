@@ -28,6 +28,7 @@ use Clavia\Domain\Provisioning\ScimGroupResource;
 use Clavia\Domain\Shared\AlreadyExists;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -37,6 +38,32 @@ use PHPUnit\Framework\Attributes\Test;
 trait ScimGroupRepositoryContract
 {
     abstract protected function scimGroups(): ScimGroupRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function aGroupIsLockedForAChangeInsideATransaction(): void
+    {
+        $group = $this->group(30, 'Lockable', null, []);
+
+        self::assertNotNull($this->transactional(
+            fn (): ?ScimGroup => $this->scimGroups()->lockForChange(ConnectionName::fromString('staff'), $group->id),
+        ));
+        $none = ScimGroupId::generate(new SeededRandomSource(31));
+        self::assertNull($this->transactional(
+            fn (): ?ScimGroup => $this->scimGroups()->lockForChange(ConnectionName::fromString('staff'), $none),
+        ));
+    }
+
+    #[Test]
+    public function lockingAGroupOutsideATransactionIsRefused(): void
+    {
+        $group = $this->group(30, 'Lockable', null, []);
+
+        $this->expectException(LogicException::class);
+
+        $this->scimGroups()->lockForChange(ConnectionName::fromString('staff'), $group->id);
+    }
 
     abstract protected function connections(): ConnectionRepository;
 

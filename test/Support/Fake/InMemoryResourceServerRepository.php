@@ -23,6 +23,8 @@ use LogicException;
 
 final class InMemoryResourceServerRepository implements ResourceServerRepository
 {
+    use LocksInsideATransaction;
+
     /** @var array<string, ResourceServer> By id. */
     private array $resourceServers = [];
 
@@ -41,6 +43,14 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     public function find(ResourceServerId $id): ?ResourceServer
     {
         return $this->resourceServers[$id->value] ?? null;
+    }
+
+    #[\Override]
+    public function lockForChange(ResourceServerId $id): ?ResourceServer
+    {
+        $this->assertLockable('An API');
+
+        return $this->find($id);
     }
 
     #[\Override]

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\Clients;
 
+use Clavia\Domain\Client\Client;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\PasswordHasher;
@@ -45,13 +46,18 @@ final readonly class RotateClientSecret
      */
     public function __invoke(ClientId $id): ClientWithSecret
     {
-        $client = $this->clients->find($id) ?? throw NotFound::of('client');
+        $this->clients->find($id) ?? throw NotFound::of('client');
 
+        // Hashed before the lock, so no row stays locked through PBKDF2; the secret set on the client as it is now.
         $secret = $this->secrets->token();
-        $rotated = $client->withSecretHash($this->hasher->hash($secret));
-        $this->transactions->transactional(function () use ($rotated): void {
+        $hash = $this->hasher->hash($secret);
+        $rotated = $this->transactions->transactional(function () use ($id, $hash): Client {
+            $client = $this->clients->lockForChange($id) ?? throw NotFound::of('client');
+            $rotated = $client->withSecretHash($hash);
             $this->clients->save($rotated);
             $this->events->dispatch(new ClientSecretRotated($rotated->id));
+
+            return $rotated;
         });
 
         return new ClientWithSecret($rotated, $secret);

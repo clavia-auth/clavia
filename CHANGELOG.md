@@ -13,6 +13,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **Two changes to the same client, connection, API, role, SCIM user or SCIM group no longer undo each other**
+  (#464). Each read the record, changed its copy and saved it whole, so a change saved in between was written back
+  over: an operator's `mfa_policy` reverted by a client's own RFC 7592 update, or an operator's change to an account
+  by a directory's `PUT`. Each now locks the record in the transaction that saves it and works from it as it is then.
+  A SAML metadata refresh or a change of fine-grained authorization that finds the record changed during its slow part
+  answers `409`; a SCIM change answers `412` when the version it read is outdated.
+
 - **A password reset, an address confirmation and a password removed for passkeys act on the account as it is then**:
   each read the account when it began and saved it whole, so a deactivation or another change made meanwhile could be
   written over. Each now locks the account's row and checks it again before saving; a link the change killed is

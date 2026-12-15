@@ -83,62 +83,73 @@ final readonly class UpdateResourceServer
         ?bool $allowOpenlyRegisteredClients = null,
         ?string $userAccess = null,
     ): ResourceServer {
-        $resourceServer = $this->resourceServers->find($id) ?? throw NotFound::of('API');
-        $admitting = $resourceServer->userAccess;
+        // Changed on the API as it is now, its row locked (#464): another change saved meanwhile is kept.
+        return $this->transactions->transactional(function () use (
+            $id,
+            $name,
+            $permissions,
+            $enforcePolicies,
+            $allowSkippingConsent,
+            $accessTokenFormat,
+            $mfaPolicy,
+            $claims,
+            $allowOpenlyRegisteredClients,
+            $userAccess,
+        ): ResourceServer {
+            $resourceServer = $this->resourceServers->lockForChange($id) ?? throw NotFound::of('API');
+            $admitting = $resourceServer->userAccess;
 
-        if ($permissions !== null) {
-            $resourceServer = $resourceServer->withPermissions(NewResourceServer::permissions($permissions));
-        }
-        if ($enforcePolicies !== null) {
-            $resourceServer = $resourceServer->enforcingPolicies($enforcePolicies);
-        }
-        if ($allowSkippingConsent !== null) {
-            $resourceServer = $resourceServer->allowingConsentSkip($allowSkippingConsent);
-        }
-        if ($accessTokenFormat !== null) {
-            $resourceServer = $resourceServer->issuingAccessTokensAs(
-                NewResourceServer::accessTokenFormat($accessTokenFormat),
-            );
-        }
-        if ($mfaPolicy !== null) {
-            $resourceServer = $resourceServer->requiringMfa($this->policies->named($mfaPolicy));
-        }
-        if ($claims !== null) {
-            $resourceServer = $resourceServer->withClaims($claims);
-        }
-        if ($allowOpenlyRegisteredClients !== null) {
-            $resourceServer = $resourceServer->acceptingOpenlyRegisteredClients($allowOpenlyRegisteredClients);
-        }
-        if ($userAccess !== null) {
-            if ($resourceServer->isSystem) {
-                throw SystemApiProtected::userAccess($resourceServer);
+            if ($permissions !== null) {
+                $resourceServer = $resourceServer->withPermissions(NewResourceServer::permissions($permissions));
             }
-            $resourceServer = $resourceServer->withUserAccess(NewResourceServer::userAccess($userAccess));
-        }
-        if ($name !== null) {
-            $resourceServer = $resourceServer->renamed($name);
-        }
-        $changed = array_keys(array_filter([
-            'name' => $name !== null,
-            'permissions' => $permissions !== null,
-            'enforce_policies' => $enforcePolicies !== null,
-            'allow_skipping_consent' => $allowSkippingConsent !== null,
-            'access_token_format' => $accessTokenFormat !== null,
-            'mfa_policy' => $mfaPolicy !== null,
-            'claims' => $claims !== null,
-            'allow_openly_registered_clients' => $allowOpenlyRegisteredClients !== null,
-            'user_access' => $userAccess !== null,
-        ]));
+            if ($enforcePolicies !== null) {
+                $resourceServer = $resourceServer->enforcingPolicies($enforcePolicies);
+            }
+            if ($allowSkippingConsent !== null) {
+                $resourceServer = $resourceServer->allowingConsentSkip($allowSkippingConsent);
+            }
+            if ($accessTokenFormat !== null) {
+                $resourceServer = $resourceServer->issuingAccessTokensAs(
+                    NewResourceServer::accessTokenFormat($accessTokenFormat),
+                );
+            }
+            if ($mfaPolicy !== null) {
+                $resourceServer = $resourceServer->requiringMfa($this->policies->named($mfaPolicy));
+            }
+            if ($claims !== null) {
+                $resourceServer = $resourceServer->withClaims($claims);
+            }
+            if ($allowOpenlyRegisteredClients !== null) {
+                $resourceServer = $resourceServer->acceptingOpenlyRegisteredClients($allowOpenlyRegisteredClients);
+            }
+            if ($userAccess !== null) {
+                if ($resourceServer->isSystem) {
+                    throw SystemApiProtected::userAccess($resourceServer);
+                }
+                $resourceServer = $resourceServer->withUserAccess(NewResourceServer::userAccess($userAccess));
+            }
+            if ($name !== null) {
+                $resourceServer = $resourceServer->renamed($name);
+            }
+            $changed = array_keys(array_filter([
+                'name' => $name !== null,
+                'permissions' => $permissions !== null,
+                'enforce_policies' => $enforcePolicies !== null,
+                'allow_skipping_consent' => $allowSkippingConsent !== null,
+                'access_token_format' => $accessTokenFormat !== null,
+                'mfa_policy' => $mfaPolicy !== null,
+                'claims' => $claims !== null,
+                'allow_openly_registered_clients' => $allowOpenlyRegisteredClients !== null,
+                'user_access' => $userAccess !== null,
+            ]));
 
-        $updated = $resourceServer;
-        $this->transactions->transactional(function () use ($updated, $admitting, $changed): void {
-            $this->resourceServers->save($updated);
-            if ($admitting === UserAccess::All && $updated->userAccess === UserAccess::Granted) {
-                ($this->withdraw)($updated);
+            $this->resourceServers->save($resourceServer);
+            if ($admitting === UserAccess::All && $resourceServer->userAccess === UserAccess::Granted) {
+                ($this->withdraw)($resourceServer);
             }
-            $this->events->dispatch(new ResourceServerChanged($updated->id, $changed));
+            $this->events->dispatch(new ResourceServerChanged($resourceServer->id, $changed));
+
+            return $resourceServer;
         });
-
-        return $resourceServer;
     }
 }

@@ -28,6 +28,8 @@ use DateTimeImmutable;
  */
 final class InMemoryConnectionRepository implements ConnectionRepository
 {
+    use LocksInsideATransaction;
+
     /** @var array<string, Connection> By name. */
     private array $connections = [];
 
@@ -58,6 +60,14 @@ final class InMemoryConnectionRepository implements ConnectionRepository
     public function find(ConnectionName $name): ?Connection
     {
         return $this->connections[$name->value] ?? null;
+    }
+
+    #[\Override]
+    public function lockForChange(ConnectionName $name): ?Connection
+    {
+        $this->assertLockable('A connection');
+
+        return $this->find($name);
     }
 
     #[\Override]

@@ -27,6 +27,7 @@ use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Scope;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -36,6 +37,31 @@ use PHPUnit\Framework\Attributes\Test;
 trait RoleRepositoryContract
 {
     abstract protected function roles(): RoleRepository;
+
+    abstract protected function transactional(callable $work): mixed;
+
+    #[Test]
+    public function aRoleIsLockedForAChangeInsideATransaction(): void
+    {
+        $this->roles()->save($this->aRole('rol_lockablelockable', 'Lockable', []));
+
+        self::assertNotNull($this->transactional(
+            fn (): ?Role => $this->roles()->lockForChange(RoleId::fromString('rol_lockablelockable')),
+        ));
+        self::assertNull($this->transactional(
+            fn (): ?Role => $this->roles()->lockForChange(RoleId::fromString('rol_zzzzzzzzzzzzzzzz')),
+        ));
+    }
+
+    #[Test]
+    public function lockingARoleOutsideATransactionIsRefused(): void
+    {
+        $this->roles()->save($this->aRole('rol_lockablelockable', 'Lockable', []));
+
+        $this->expectException(LogicException::class);
+
+        $this->roles()->lockForChange(RoleId::fromString('rol_lockablelockable'));
+    }
 
     abstract protected function resourceServers(): ResourceServerRepository;
 

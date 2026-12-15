@@ -30,6 +30,8 @@ use DateTimeImmutable;
  */
 final class InMemoryRoleRepository implements RoleRepository
 {
+    use LocksInsideATransaction;
+
     /** @var array<string, Role> By id. */
     private array $roles = [];
 
@@ -51,6 +53,14 @@ final class InMemoryRoleRepository implements RoleRepository
         $role = $this->roles[$id->value] ?? null;
 
         return $role === null ? null : $this->current($role);
+    }
+
+    #[\Override]
+    public function lockForChange(RoleId $id): ?Role
+    {
+        $this->assertLockable('A role');
+
+        return $this->find($id);
     }
 
     #[\Override]

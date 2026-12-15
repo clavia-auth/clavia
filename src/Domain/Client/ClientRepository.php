@@ -23,6 +23,12 @@ interface ClientRepository
     public function find(ClientId $id): ?Client;
 
     /**
+     * The client, its row locked until the transaction ends, for a change saved whole: another request's change
+     * waits for it, and is never saved over from an older copy (#464). Only inside a transaction.
+     */
+    public function lockForChange(ClientId $id): ?Client;
+
+    /**
      * Look a client up by its display name.
      *
      * Names are not unique in general; this exists for provisioning that must be
