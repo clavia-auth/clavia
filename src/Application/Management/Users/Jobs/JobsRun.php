@@ -27,4 +27,20 @@ final readonly class JobsRun
         public int $purged,
     ) {
     }
+
+    /** Nothing done: what a run across the tenants adds up from (docs/design/multi-tenancy.md §5.2). */
+    public static function none(): self
+    {
+        return new self(0, 0, 0);
+    }
+
+    /** This run and another tenant's, together. */
+    public function plus(self $other): self
+    {
+        return new self(
+            $this->completed + $other->completed,
+            $this->stalled + $other->stalled,
+            $this->purged + $other->purged,
+        );
+    }
 }

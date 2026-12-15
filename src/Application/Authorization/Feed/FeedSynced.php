@@ -30,4 +30,24 @@ final readonly class FeedSynced
         public bool $available,
     ) {
     }
+
+    /**
+     * Nothing done: what a run across the tenants adds up from (docs/design/multi-tenancy.md §5.2). Unavailable
+     * until a tenant's part says otherwise: the engine is the instance's, so every part says the same.
+     */
+    public static function none(): self
+    {
+        return new self(0, 0, 0, false);
+    }
+
+    /** This run and another tenant's, together. */
+    public function plus(self $other): self
+    {
+        return new self(
+            $this->sent + $other->sent,
+            $this->failed + $other->failed,
+            $this->pending + $other->pending,
+            $this->available || $other->available,
+        );
+    }
 }

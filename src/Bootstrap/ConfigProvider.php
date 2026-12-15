@@ -48,6 +48,7 @@ use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
 use Clavia\Adapter\Primary\Cli\ShowConfigCommand;
 use Clavia\Adapter\Primary\Cli\Sqs\QueueMessagesFactory;
 use Clavia\Adapter\Primary\Cli\SyncIdentityFeedCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Adapter\Primary\Http\Access\AccessApiMiddleware;
 use Clavia\Adapter\Primary\Http\Access\AccessContract;
 use Clavia\Adapter\Primary\Http\Access\AuthZenMetadataHandler;
@@ -474,6 +475,7 @@ use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\EncryptionKeyStore;
 use Clavia\Application\Port\EncryptionKeys;
+use Clavia\Application\Port\TenantRotation;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Port\WebAuthnChallengeStore;
@@ -495,6 +497,7 @@ use Clavia\Application\Secrets\GenerateEncryptionKey;
 use Clavia\Application\Tenancy\CreateTenant;
 use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Application\Tenancy\DeleteTenant;
+use Clavia\Application\Tenancy\EveryTenant;
 use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Application\Tenancy\ReadTenants;
 use Clavia\Application\Tenancy\RenameTenant;
@@ -821,6 +824,9 @@ final class ConfigProvider
                     Container\FgaHttpClientFactory::SERVICE => Container\FgaHttpClientFactory::class,
                     PasswordScreen::class => Container\PasswordScreenFactory::class,
                     MailOutbox::class => Container\MailOutboxFactory::class,
+                    TenantRotation::class => Container\TenantRotationFactory::class,
+                    EveryTenant::class => Container\EveryTenantFactory::class,
+                    TenantWorker::class => Container\TenantWorkerFactory::class,
                     PasswordlessChallengeStore::class => Container\PasswordlessChallengeStoreFactory::class,
                     SignInMail::class => Container\SignInMailFactory::class,
                     DescribePasswordlessChallenge::class => Container\DescribePasswordlessChallengeFactory::class,

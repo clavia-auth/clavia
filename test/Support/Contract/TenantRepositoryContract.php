@@ -15,6 +15,7 @@ use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantId;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -100,6 +101,31 @@ trait TenantRepositoryContract
         self::assertSame(['acme-reports'], $slugs);
         $among = $this->tenants()->page(PageRequest::of(1, 10), [$newer->id, TenantId::system()]);
         self::assertSame(2, $among->total);
+    }
+
+    #[Test]
+    public function everyTenantsIdentityIsListedById(): void
+    {
+        foreach (['globex', 'acme-reports', 'initech'] as $seed => $slug) {
+            $this->tenants()->add(Tenant::create(
+                TenantSlug::fromString($slug),
+                TenantName::fromString(ucfirst($slug)),
+                new FrozenClock(),
+                new SeededRandomSource($seed + 10),
+            ));
+        }
+
+        $identities = $this->tenants()->identities();
+
+        self::assertCount(4, $identities);
+        $ids = array_map(static fn (TenantIdentity $tenant): string => $tenant->id->value, $identities);
+        $sorted = $ids;
+        sort($sorted);
+        self::assertSame($sorted, $ids);
+        self::assertTrue($identities[0]->isSystem(), "The system tenant's id is the least.");
+        $slugs = array_map(static fn (TenantIdentity $tenant): ?string => $tenant->slug?->value, $identities);
+        sort($slugs);
+        self::assertSame([null, 'acme-reports', 'globex', 'initech'], $slugs);
     }
 
     #[Test]

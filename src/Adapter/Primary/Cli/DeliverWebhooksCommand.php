@@ -12,7 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Cli;
 
 use Clavia\Application\Webhooks\DeliverWebhooks;
+use Clavia\Application\Webhooks\WebhooksDelivered;
 use Clavia\Domain\Webhook\WebhookEndpoint;
+use DateTimeImmutable;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -22,7 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'webhooks:deliver', description: 'Send the webhook deliveries that are due (run every minute).')]
 final class DeliverWebhooksCommand extends Command
 {
-    public function __construct(private readonly DeliverWebhooks $deliver)
+    public function __construct(private readonly DeliverWebhooks $deliver, private readonly TenantWorker $tenants)
     {
         parent::__construct();
     }
@@ -30,7 +32,18 @@ final class DeliverWebhooksCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $run = ($this->deliver)();
+        $served = $this->tenants->run(
+            'webhooks:deliver',
+            DeliverWebhooks::BUDGET_SECONDS,
+            $input,
+            $output,
+            fn (?DateTimeImmutable $until): WebhooksDelivered => ($this->deliver)($until),
+        );
+        $run = array_reduce(
+            $served->results,
+            static fn (WebhooksDelivered $sum, WebhooksDelivered $one): WebhooksDelivered => $sum->plus($one),
+            WebhooksDelivered::none(),
+        );
         $output->writeln(sprintf(
             'Delivered %d; %d failed and will be retried; %d abandoned; %d old deliveries purged.',
             $run->succeeded,
@@ -46,6 +59,6 @@ final class DeliverWebhooksCommand extends Command
             ));
         }
 
-        return Command::SUCCESS;
+        return $served->failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 }

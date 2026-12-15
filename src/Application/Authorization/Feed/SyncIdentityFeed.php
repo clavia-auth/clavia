@@ -16,6 +16,7 @@ use Clavia\Domain\Authorization\FeedEntry;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
+use DateTimeImmutable;
 
 /**
  * Sends what the identity feed's outbox holds (docs/design/fine-grained-authorization.md §5.4): after
@@ -48,14 +49,16 @@ final readonly class SyncIdentityFeed
     }
 
     /**
-     * @param positive-int $budgetSeconds How long to keep claiming entries.
+     * @param positive-int           $budgetSeconds How long to keep claiming entries.
+     * @param DateTimeImmutable|null $until         When to stop instead, the run's across the tenants
+     *                                              (docs/design/multi-tenancy.md §5.2).
      */
-    public function __invoke(int $budgetSeconds = self::BUDGET_SECONDS): FeedSynced
+    public function __invoke(int $budgetSeconds = self::BUDGET_SECONDS, ?DateTimeImmutable $until = null): FeedSynced
     {
         if (! $this->available) {
             return new FeedSynced(0, 0, $this->outbox->pending(), false);
         }
-        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', $budgetSeconds));
+        $deadline = $until ?? $this->clock->now()->modify(sprintf('+%d seconds', $budgetSeconds));
         $sent = 0;
         $failed = 0;
 

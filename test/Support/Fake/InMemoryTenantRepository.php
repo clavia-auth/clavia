@@ -16,6 +16,7 @@ use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantId;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -93,6 +94,15 @@ final class InMemoryTenantRepository implements TenantRepository
         if (! $id->isSystem()) {
             unset($this->tenants[$id->value]);
         }
+    }
+
+    #[\Override]
+    public function identities(): array
+    {
+        $tenants = array_values($this->tenants);
+        usort($tenants, static fn (Tenant $one, Tenant $other): int => strcmp($one->id->value, $other->id->value));
+
+        return array_map(static fn (Tenant $tenant): TenantIdentity => $tenant->identity(), $tenants);
     }
 
     #[\Override]

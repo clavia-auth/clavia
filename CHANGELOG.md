@@ -56,6 +56,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
+- **The workers serve every tenant** (#489): without `--tenant`, `jobs:run`, `webhooks:deliver`, `fga:sync`,
+  `clients:purge-unused` and `audit:purge` take each tenant in turn, in its own scope, within one budget for the run,
+  and start the next run where this one stopped, so no tenant is always the one left out. A failure in one tenant is
+  logged with its id and leaves the others served; the command then exits 1. With `--tenant`, a worker serves that
+  tenant alone, as before. The schedule does not change.
 - **Creating, renaming and deleting tenants** (#488, docs/guides/tenants.md): `POST|GET /api/v1/tenants`,
   `GET|PATCH|DELETE /api/v1/tenants/{id}` (`create|read|update|delete:tenants`, on the system tenant's management host
   alone, `404` on any other) and `bin/clavia tenants:create|list|delete`. A new tenant starts with the built-in

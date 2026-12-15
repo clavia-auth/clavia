@@ -11,8 +11,15 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support;
 
+use Clavia\Adapter\Primary\Cli\TenantWorker;
+use Clavia\Application\Tenancy\EveryTenant;
 use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Tenancy\InstanceAddresses;
+use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryTenantRepository;
+use ClaviaTest\Support\Fake\InMemoryTenantRotation;
+use Psr\Log\NullLogger;
 
 /**
  * The instance the unit tests live in: the test environment's root domain, its system tenant
@@ -37,5 +44,19 @@ final class TestTenancy
     public static function scope(): TenantScope
     {
         return new TenantScope(self::instance());
+    }
+
+    /** How a worker command reaches the tenants, over an instance holding the system tenant alone. */
+    public static function worker(?Clock $clock = null): TenantWorker
+    {
+        return new TenantWorker(
+            new EveryTenant(
+                new InMemoryTenantRepository(),
+                self::scope(),
+                new InMemoryTenantRotation(),
+                $clock ?? new FrozenClock(),
+            ),
+            new NullLogger(),
+        );
     }
 }

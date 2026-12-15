@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\PurgeUnusedClientsCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Application\Clients\Registration\PurgeUnusedRegistrations;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class PurgeUnusedClientsCommandFactory
         /** @var PurgeUnusedRegistrations $purge */
         $purge = $container->get(PurgeUnusedRegistrations::class);
 
-        return new PurgeUnusedClientsCommand($purge);
+        /** @var TenantWorker $tenants */
+        $tenants = $container->get(TenantWorker::class);
+
+        return new PurgeUnusedClientsCommand($purge, $tenants);
     }
 }

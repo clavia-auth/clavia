@@ -31,6 +31,7 @@ use Clavia\Domain\Webhook\WebhookEndpoint;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use Clavia\Domain\Webhook\WebhookSecret;
+use DateTimeImmutable;
 
 /**
  * `clavia webhooks:deliver`, every minute (docs/design/webhooks.md §5.3): claims the endpoints with
@@ -71,9 +72,14 @@ final readonly class DeliverWebhooks
     ) {
     }
 
-    public function __invoke(): WebhooksDelivered
+    /**
+     * @param DateTimeImmutable|null $until When the run must stop sending, the run's across the tenants
+     *                                      (docs/design/multi-tenancy.md §5.2); {@see BUDGET_SECONDS} from now
+     *                                      by default.
+     */
+    public function __invoke(?DateTimeImmutable $until = null): WebhooksDelivered
     {
-        $deadline = $this->clock->now()->modify(sprintf('+%d seconds', self::BUDGET_SECONDS));
+        $deadline = $until ?? $this->clock->now()->modify(sprintf('+%d seconds', self::BUDGET_SECONDS));
         $counts = ['succeeded' => 0, 'failed' => 0, 'abandoned' => 0, 'disabled' => 0];
         $done = [];
 
@@ -115,7 +121,7 @@ final readonly class DeliverWebhooks
     }
 
     /** @param array{succeeded: int, failed: int, abandoned: int, disabled: int} $counts */
-    private function deliverTo(WebhookEndpointId $id, \DateTimeImmutable $deadline, array &$counts): void
+    private function deliverTo(WebhookEndpointId $id, DateTimeImmutable $deadline, array &$counts): void
     {
         foreach ($this->deliveries->due($id, $this->clock->now(), self::DELIVERIES_PER_ENDPOINT) as $delivery) {
             if ($this->clock->now() >= $deadline) {

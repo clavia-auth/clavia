@@ -87,7 +87,7 @@ The console is `bin/clavia`:
 | `apis:user-access <identifier> all\|granted` | Which applications may act for people on an API, system ones included |
 | `clients:registration-token` | An initial access token for client registration, printed once |
 | `tenants:create <slug> <name> [--administrator=<email>]`, `tenants:list`, `tenants:delete <slug> --confirm` | Tenants, from the system tenant alone (exit 64 with `--tenant`); the bootstrap client's secret printed once |
-| `jobs:run` | Run the queued bulk jobs on the users (imports, exports), then exit; run every minute |
+| `jobs:run` | Run the queued bulk jobs on the users (imports, exports), then exit; run every minute; like every worker, every tenant in turn without `--tenant` |
 | `webhooks:deliver` | Send the webhook deliveries due, then exit; run every minute |
 | `fga:sync`, `fga:resync <api>` | Send the identity changes OpenFGA has not taken (run every minute); bring an API's store back into step with Clavia's roles |
 | `users:import-sqs <queue-url>` | Import accounts from an AWS SQS queue, one per message, until stopped |
@@ -362,6 +362,15 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   Deleting reads the tenant's stores in its scope, deletes its row (every row of it follows by cascade) and
   `TenantDeleted` in one transaction, then the stores, best effort; the system tenant is `409`. `seed-dev` makes `acme`
   (`SeedDevelopmentTenant`). Unit tests wire them over the doubles with `test/Support/TenantLifecycle`.
+- **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
+  serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
+  `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
+  daily purges) whose deadline each use case is handed (`$until`), starting where the last run said
+  (`TenantRotation`, Redis `worker-rotation:<worker>`, the instance's): the first tenant a run ran out of time for, or
+  after a complete run the one after its first, so each goes first in turn. A tenant's failure is logged by tenant id
+  (what was thrown in the log, the id alone on stderr), the others served, and the command exits 1. Results add up
+  (`JobsRun::plus()`, `WebhooksDelivered`, `FeedSynced`, `PurgedRegistrations`). A test building a worker command
+  over doubles takes `TestTenancy::worker()`.
 - **Redis and OpenFGA** (#487): Redis keys of tenant state lead with the tenant id, and the counters per
   client address are the instance's by name (see [Redis](#redis)); an API's OpenFGA store is named
   `clavia-<tenant id>-<rs id>` when it is made.

@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Cli;
 
+use Clavia\Application\Management\Users\Jobs\JobsRun;
 use Clavia\Application\Management\Users\Jobs\RunUserJobs;
+use DateTimeImmutable;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -24,7 +26,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'jobs:run', description: 'Run the queued bulk jobs on the users, then exit.')]
 final class RunJobsCommand extends Command
 {
-    public function __construct(private readonly RunUserJobs $run)
+    /** The run's budget across the tenants: the next minute's run takes over. */
+    private const int BUDGET_SECONDS = 50;
+
+    public function __construct(private readonly RunUserJobs $run, private readonly TenantWorker $tenants)
     {
         parent::__construct();
     }
@@ -32,7 +37,18 @@ final class RunJobsCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $run = ($this->run)();
+        $served = $this->tenants->run(
+            'jobs:run',
+            self::BUDGET_SECONDS,
+            $input,
+            $output,
+            fn (?DateTimeImmutable $until): JobsRun => ($this->run)($until),
+        );
+        $run = array_reduce(
+            $served->results,
+            static fn (JobsRun $sum, JobsRun $one): JobsRun => $sum->plus($one),
+            JobsRun::none(),
+        );
         $output->writeln(sprintf(
             'Ran %d job%s; %d stalled job%s failed; %d finished job%s purged.',
             $run->completed,
@@ -43,6 +59,6 @@ final class RunJobsCommand extends Command
             $run->purged === 1 ? '' : 's',
         ));
 
-        return Command::SUCCESS;
+        return $served->failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 }

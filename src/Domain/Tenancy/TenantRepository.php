@@ -47,6 +47,14 @@ interface TenantRepository
     public function delete(TenantId $id): void;
 
     /**
+     * Every tenant, the system tenant included, by id: what the workers take in turn (docs/design/
+     * multi-tenancy.md §5.2), in an order that holds from one run to the next.
+     *
+     * @return list<TenantIdentity>
+     */
+    public function identities(): array;
+
+    /**
      * Every tenant, newest first, the system tenant included; `q` searches the slug and the name.
      *
      * @param list<TenantId>|null $ids Only these, when given.

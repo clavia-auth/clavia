@@ -23,6 +23,7 @@ use Clavia\Domain\Identity\Jobs\UserJob;
 use Clavia\Domain\Identity\Jobs\UserJobKind;
 use Clavia\Domain\Identity\Jobs\UserJobRepository;
 use Clavia\Domain\Shared\Clock;
+use DateTimeImmutable;
 
 /**
  * `clavia jobs:run`: runs the queued bulk jobs on the users, one after another, then exits. Meant
@@ -61,7 +62,12 @@ final readonly class RunUserJobs
     ) {
     }
 
-    public function __invoke(): JobsRun
+    /**
+     * @param DateTimeImmutable|null $until When to stop taking new jobs, the run's across the tenants
+     *                                      (docs/design/multi-tenancy.md §5.2); a job begun is finished. None:
+     *                                      every job queued is taken.
+     */
+    public function __invoke(?DateTimeImmutable $until = null): JobsRun
     {
         $stalled = 0;
         $now = $this->clock->now();
@@ -75,7 +81,10 @@ final readonly class RunUserJobs
         }
 
         $completed = 0;
-        while (($job = $this->jobs->claimNext($this->clock->now())) !== null) {
+        while (
+            ($until === null || $this->clock->now() < $until)
+            && ($job = $this->jobs->claimNext($this->clock->now())) !== null
+        ) {
             match ($job->kind) {
                 UserJobKind::Import => $this->import($job),
                 UserJobKind::Export => $this->export($job),
