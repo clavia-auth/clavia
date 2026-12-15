@@ -30,6 +30,14 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     }
 
     #[\Override]
+    public function holdTheSet(): void
+    {
+        if ($this->transactions !== null && ! $this->transactions->isActive()) {
+            throw new LogicException('The webhook endpoints can only be held inside a transaction.');
+        }
+    }
+
+    #[\Override]
     public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint
     {
         if ($this->transactions !== null && ! $this->transactions->isActive()) {

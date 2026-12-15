@@ -30,6 +30,12 @@ interface WebhookEndpointRepository
 
     public function count(): int;
 
+    /**
+     * Hold the set of endpoints until the transaction ends (#467): another registration waits here, so the count taken
+     * after it stays true until this one commits. Only inside a transaction.
+     */
+    public function holdTheSet(): void;
+
     /** Insert the endpoint, or update it when it exists. */
     public function save(WebhookEndpoint $endpoint): void;
 

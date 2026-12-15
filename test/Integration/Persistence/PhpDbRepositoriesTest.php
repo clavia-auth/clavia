@@ -411,6 +411,38 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     }
 
     /**
+     * #467: a registration holds the set of webhook endpoints while it counts and adds one, so another waits and
+     * counts after it: the cap of twenty holds.
+     */
+    public function testAHeldSetOfWebhooksHoldsOffAnotherRegistrationUntilItCommits(): void
+    {
+        $other = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $other->execute("SET lock_timeout = '150ms'");
+        $theirs = new PhpDbWebhookEndpointRepository($other);
+        $transactions = new PhpDbTransactionManager($other);
+        $hold = static fn (): bool => $transactions->transactional(static function () use ($theirs): bool {
+            $theirs->holdTheSet();
+
+            return true;
+        });
+
+        $outcome = $this->transactional(function () use ($hold): string {
+            $this->webhookEndpoints()->holdTheSet();
+
+            try {
+                $hold();
+
+                return 'the other registration counted under the hold';
+            } catch (Throwable $blocked) {
+                return $this->messages($blocked);
+            }
+        });
+
+        self::assertStringContainsString('lock timeout', $outcome);
+        self::assertTrue($hold(), 'Once the registration has committed the other gets through.');
+    }
+
+    /**
      * A change made from the account as it is now (a password hashed again at sign-in) holds its row, so an
      * operator's deactivation waits for it rather than being saved over by an older copy.
      */

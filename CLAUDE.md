@@ -1710,7 +1710,10 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   never written over from an older copy (#451, #461, #464: webhooks, users, clients, connections,
   APIs, roles, SCIM groups). Where slow work (an outbound fetch, a store in OpenFGA) must come
   first, the use case checks under the lock that what it read has not moved, and answers a conflict
-  it documents (`409`) if it has; SCIM checks the version (`412`).
+  it documents (`409`) if it has; SCIM checks the version (`412`). **A limit counted before an
+  insert or a delete** is counted under the same kind of hold (#467): a passkey limit or the last
+  way in under the account's lock, the twenty webhooks under `WebhookEndpointRepository::holdTheSet()`
+  (a transaction-level advisory lock: row locks miss the row the other registration inserts).
 - **Links are foreign keys**, cascading where the domain says so. A permission is a row a role
   references, so `PhpDbResourceServerRepository` reconciles permission rows instead of replacing
   them; the doubles apply the same cascades.

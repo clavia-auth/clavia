@@ -13,6 +13,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Fixed
 
+- **Limits hold when two requests reach them at once** (#467): the twenty webhook endpoints, the passkeys an account
+  may hold (`CLAVIA_PASSKEY_MAX_PER_USER`), and the last passkey of a pool account with no other way in. Each was
+  counted, then acted on, with nothing held between, so two requests at once could both pass: twenty-one endpoints,
+  one passkey too many, or both last passkeys removed. Each is now counted under a lock the other request takes too.
+
 - **Two changes to the same client, connection, API, role, SCIM user or SCIM group no longer undo each other**
   (#464). Each read the record, changed its copy and saved it whole, so a change saved in between was written back
   over: an operator's `mfa_policy` reverted by a client's own RFC 7592 update, or an operator's change to an account

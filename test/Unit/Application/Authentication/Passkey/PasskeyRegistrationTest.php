@@ -328,6 +328,20 @@ final class PasskeyRegistrationTest extends TestCase
         self::assertEquals(new PasskeyLimitReached(1), $outcome);
     }
 
+    public function testTwoCeremoniesFinishingAtOnceAreCountedOneAfterTheOther(): void
+    {
+        $handle = $this->openCeremony();
+        // Another ceremony of the same account commits its passkey first, filling the last place (#467).
+        $this->users->beforeLock = function (): void {
+            $this->passkeys->save($this->passkey('raced'));
+        };
+
+        $outcome = $this->complete(max: 1)($this->session(), $handle, '{}', 'Too many');
+
+        self::assertEquals(new PasskeyLimitReached(1), $outcome);
+        self::assertCount(1, $this->passkeys->ofUser($this->user->id));
+    }
+
     public function testCompletingAlsoNeedsARecentSignIn(): void
     {
         $session = $this->session();
@@ -442,6 +456,30 @@ final class PasskeyRegistrationTest extends TestCase
         self::assertSame(PasskeyChange::LastWayIn, $remove($this->session(), $second->id->value));
     }
 
+    public function testTwoRemovalsOfTheLastTwoPasskeysLeaveOne(): void
+    {
+        $this->user = User::register(
+            UserId::generate(new SeededRandomSource(33)),
+            'two-left@example.com',
+            null,
+            $this->clock->now(),
+        );
+        $this->users->save($this->user);
+        $first = $this->passkey('first');
+        $second = $this->passkey('second');
+        $this->passkeys->save($first);
+        $this->passkeys->save($second);
+        // The other removal commits first (#467): this one counts after it, and finds the last way in.
+        $this->users->beforeLock = function () use ($second): void {
+            $this->passkeys->delete($second->id);
+        };
+
+        $outcome = $this->remove(new RecentSignIn($this->clock, 600))($this->session(), $first->id->value);
+
+        self::assertSame(PasskeyChange::LastWayIn, $outcome);
+        self::assertCount(1, $this->passkeys->ofUser($this->user->id), 'The account has no way in left.');
+    }
+
     public function testAnIdentityAtAnotherProviderIsAWayIn(): void
     {
         $this->user = User::register(
@@ -529,6 +567,7 @@ final class PasskeyRegistrationTest extends TestCase
             ),
             $max,
             10,
+            $this->users,
         );
     }
 

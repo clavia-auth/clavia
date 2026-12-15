@@ -19,6 +19,7 @@ use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Session;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Identity\ExternalIdentityRepository;
+use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserRepository;
 
 /**
@@ -51,20 +52,22 @@ final readonly class RemovePasskey
         if ($passkey === null) {
             return PasskeyChange::NotFound;
         }
-        if ($this->isTheOnlyWayIn($passkey)) {
-            return PasskeyChange::LastWayIn;
-        }
-        $this->transactions->transactional(function () use ($passkey): void {
+
+        // Asked with the account's row locked (#467): of two removals racing for the last two passkeys, the second
+        // counts after the first has gone, and is refused, rather than both seeing two and leaving none.
+        return $this->transactions->transactional(function () use ($passkey): PasskeyChange {
+            if ($this->isTheOnlyWayIn($this->users->lockForChange($passkey->userId))) {
+                return PasskeyChange::LastWayIn;
+            }
             $this->passkeys->delete($passkey->id);
             $this->events->dispatch(new PasskeyRemoved($passkey->userId, $passkey->id, $passkey->name, true));
-        });
 
-        return PasskeyChange::Done;
+            return PasskeyChange::Done;
+        });
     }
 
-    private function isTheOnlyWayIn(Passkey $passkey): bool
+    private function isTheOnlyWayIn(?User $user): bool
     {
-        $user = $this->users->find($passkey->userId);
         if ($user === null || $user->passwordHash() !== null || $this->passkeys->countOf($user->id) > 1) {
             return false;
         }
