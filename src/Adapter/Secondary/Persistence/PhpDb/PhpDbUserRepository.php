@@ -144,9 +144,12 @@ final readonly class PhpDbUserRepository implements UserRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
         $search = Search::across($request, ['email']);
+        if ($ids !== null) {
+            $search = $search->among('id', array_map(static fn (UserId $id): string => $id->value, $ids), 'uuid');
+        }
         /** @var int|string $total */
         $total = $this->database->fetchValue('SELECT count(*) FROM users ' . $search->where, $search->parameters);
         $rows = $this->database->fetchAll(

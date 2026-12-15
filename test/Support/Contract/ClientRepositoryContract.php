@@ -291,6 +291,27 @@ trait ClientRepositoryContract
     }
 
     #[Test]
+    public function clientsArePagedAmongTheIdsGivenAnUnknownOneLeftOut(): void
+    {
+        // A client id may hold a comma: each id is one value, never split.
+        $this->clients()->save($this->aPublicClient('alpha,app', 'Billing', '2026-01-15T10:00:00Z'));
+        $this->clients()->save($this->aPublicClient('beta-app', 'Reports', '2026-01-15T11:00:00Z'));
+        $this->clients()->save($this->aPublicClient('gamma-app', 'Billing 100%', '2026-01-15T12:00:00Z'));
+        $ids = static fn (array $clients): array => array_map(static fn (Client $c): string => $c->id->value, $clients);
+        $among = [ClientId::fromString('alpha,app'), ClientId::fromString('nobody'), ClientId::fromString('gamma-app')];
+
+        $page = $this->clients()->page(PageRequest::of(), null, $among);
+        self::assertSame(2, $page->total);
+        self::assertSame(['gamma-app', 'alpha,app'], $ids($page->items));
+        self::assertSame(
+            ['alpha,app'],
+            $ids($this->clients()->page(PageRequest::of(search: 'billing', perPage: 1, page: 2), null, $among)->items),
+        );
+        self::assertSame(0, $this->clients()->page(PageRequest::of(search: 'reports'), null, $among)->total);
+        self::assertSame(0, $this->clients()->page(PageRequest::of(), null, [])->total);
+    }
+
+    #[Test]
     public function aDeletedClientIsGone(): void
     {
         $this->clients()->save($this->aPublicClient('doomed', 'Doomed'));

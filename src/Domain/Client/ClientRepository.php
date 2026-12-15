@@ -61,8 +61,15 @@ interface ClientRepository
      *
      * @param RegistrationAccess|null $registration Only the clients that registered themselves so; null
      *                                              for every client.
+     * @param list<ClientId>|null     $ids          Only the clients among these, every other filter still
+     *                                              applying; an id naming no client is left out. Null for
+     *                                              every client.
      *
      * @return Page<Client>
      */
-    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page;
+    public function page(
+        PageRequest $request,
+        ?RegistrationAccess $registration = null,
+        ?array $ids = null,
+    ): Page;
 }

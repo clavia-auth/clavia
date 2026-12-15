@@ -72,6 +72,49 @@ final class OpenApiExamplesTest extends TestCase
         self::assertGreaterThanOrEqual($atLeast, $checked, 'Hardly any example was checked.');
     }
 
+    /**
+     * A parameter's `example` (the ids a list is narrowed to, say) is held to the parameter's schema as
+     * the validator decodes it, as a body's examples are to theirs.
+     */
+    #[DataProvider('documents')]
+    public function testEveryParameterExampleMatchesItsSchema(string $path): void
+    {
+        self::$path = $path;
+        $paths = self::object(self::member(self::raw(), 'paths'));
+        foreach (self::document()->operations() as $operation) {
+            $pathItem = self::object(self::member($paths, $operation->path->template));
+            $raw = self::operation($operation->method, $operation->path->template);
+            /** @var list<mixed> $nodes */
+            $nodes = [
+                ...(property_exists($pathItem, 'parameters') ? (array) $pathItem->parameters : []),
+                ...(property_exists($raw, 'parameters') ? (array) $raw->parameters : []),
+            ];
+            /** @var mixed $node */
+            foreach ($nodes as $node) {
+                $node = self::resolve($node);
+                if (! property_exists($node, 'example')) {
+                    continue;
+                }
+                $name = self::member($node, 'name');
+                $in = self::member($node, 'in');
+                self::assertIsString($name);
+                self::assertIsString($in);
+                $described = null;
+                foreach ($operation->parameters as $parameter) {
+                    if ($parameter->location->value === $in && $parameter->name === $name) {
+                        $described = $parameter;
+                    }
+                }
+                self::assertNotNull($described, sprintf('%s %s %s', (string) $operation, $in, $name));
+
+                self::assertSame([], array_map(
+                    static fn (SchemaViolation $violation): string => $violation->pointer . ': ' . $violation->message,
+                    SchemaValidator::validate($node->example, $described->schema, Direction::Request),
+                ), sprintf('%s %s %s, its example', (string) $operation, $in, $name));
+            }
+        }
+    }
+
     #[DataProvider('documents')]
     public function testEveryBodyAndSuccessHasAnExample(string $path): void
     {

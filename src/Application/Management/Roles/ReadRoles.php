@@ -30,11 +30,14 @@ final readonly class ReadRoles
     }
 
     /**
+     * @param list<RoleId>|null $ids Only the roles among these (`ids=`): naming the roles a list of ids
+     *                               points at in one request.
+     *
      * @return Page<Role>
      */
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
-        return $this->roles->page($request);
+        return $this->roles->page($request, $ids);
     }
 
     /**

@@ -39,12 +39,17 @@ final readonly class ReadClients
      * A page of clients, their registrations read in one query.
      *
      * @param RegistrationAccess|null $registration Only the clients that registered themselves so.
+     * @param list<ClientId>|null     $ids          Only the clients among these (`ids=`): naming the
+     *                                              applications a list of ids points at in one request.
      *
      * @return Page<DescribedClient>
      */
-    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
-    {
-        $page = $this->clients->page($request, $registration);
+    public function page(
+        PageRequest $request,
+        ?RegistrationAccess $registration = null,
+        ?array $ids = null,
+    ): Page {
+        $page = $this->clients->page($request, $registration, $ids);
         $registrations = [];
         $ids = array_map(static fn (Client $client): ClientId => $client->id, $page->items);
         foreach ($this->registrations->ofClients($ids) as $registration) {

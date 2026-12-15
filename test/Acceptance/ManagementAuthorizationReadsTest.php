@@ -56,6 +56,23 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
            },
            "metadata": {"relations": {
              "owner": {"directly_related_user_types": [{"type": "user"}]},
+             "viewer": {"directly_related_user_types": [
+               {"type": "user"}, {"type": "client"}, {"type": "role", "relation": "member"}
+             ]}
+           }}}
+        ]}
+        JSON;
+
+    /** The Reports API's model saved again: owners no longer view, only those named viewers. */
+    private const string NARROWER_MODEL = <<<'JSON'
+        {"schema_version": "1.1", "type_definitions": [
+          {"type": "user"},
+          {"type": "client"},
+          {"type": "role", "relations": {"member": {"this": {}}},
+           "metadata": {"relations": {"member": {"directly_related_user_types": [{"type": "user"}]}}}},
+          {"type": "report", "relations": {"owner": {"this": {}}, "viewer": {"this": {}}},
+           "metadata": {"relations": {
+             "owner": {"directly_related_user_types": [{"type": "user"}]},
              "viewer": {"directly_related_user_types": [{"type": "user"}, {"type": "role", "relation": "member"}]}
            }}}
         ]}
@@ -182,10 +199,15 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
         $this->adminToken();
         $outsider = $this->aPerson('outsider@example.com');
 
-        self::assertSame(['decision' => true], self::document($this->tryDecision($this->reports, 'user', $this->ada)));
+        $model = $this->modelOf($this->reports);
+
+        self::assertSame(
+            ['decision' => true, 'context' => ['model_id' => $model]],
+            self::document($this->tryDecision($this->reports, 'user', $this->ada)),
+        );
         // `denial_reasons` is off for the API; an operator is told why all the same.
         self::assertSame(
-            ['decision' => false, 'context' => ['reason' => 'no_relation']],
+            ['decision' => false, 'context' => ['reason' => 'no_relation', 'model_id' => $model]],
             self::document($this->tryDecision($this->reports, 'user', $outsider)),
         );
 
@@ -195,11 +217,90 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
         $ada->deactivate($this->container()->get(Clock::class)->now());
         $users->save($ada);
         $asked = $this->engine->questions;
+        // Denied before the engine is asked, the question was still read against that version.
         self::assertSame(
-            ['decision' => false, 'context' => ['reason' => 'subject_inactive']],
+            ['decision' => false, 'context' => ['reason' => 'subject_inactive', 'model_id' => $model]],
             self::document($this->tryDecision($this->reports, 'user', $this->ada)),
         );
         self::assertSame($asked, $this->engine->questions, 'A leaver is denied before the engine is asked.');
+    }
+
+    public function testADecisionNamesTheModelVersionItWasAskedAgainst(): void
+    {
+        $this->adminToken();
+        $first = $this->modelOf($this->reports);
+        self::assertSame(
+            ['decision' => true, 'context' => ['model_id' => $first]],
+            self::document($this->tryDecision($this->reports, 'user', $this->ada)),
+        );
+
+        // An operator saves a second model, in which an owner is no longer a viewer.
+        $saved = $this->api(
+            RequestMethodInterface::METHOD_PUT,
+            sprintf('/api/v1/resource-servers/%s/authorization', $this->reports->id->value),
+            rawBody: '{"model": ' . self::NARROWER_MODEL . '}',
+        );
+        self::assertSame(StatusCodeInterface::STATUS_OK, $saved->getStatusCode(), (string) $saved->getBody());
+        $second = self::document($saved)['model_id'] ?? null;
+        self::assertIsString($second);
+        self::assertNotSame($first, $second);
+
+        // The decision is the second version's, and says so: shown beside the first, it would be wrong.
+        self::assertSame(
+            ['decision' => false, 'context' => ['reason' => 'no_relation', 'model_id' => $second]],
+            self::document($this->tryDecision($this->reports, 'user', $this->ada)),
+        );
+        $versions = self::items(self::document($this->read($this->reports, 'models')));
+        self::assertSame([$second, $first], array_column($versions, 'id'));
+        self::assertSame([true, false], array_column($versions, 'in_force'));
+    }
+
+    public function testAPagesSubjectsAreNamedInOneRequestPerKind(): void
+    {
+        $this->adminToken();
+        $grace = $this->aPerson('grace@example.com');
+        $created = $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/roles', ['name' => 'Finance']);
+        $role = self::document($created)['id'] ?? null;
+        self::assertIsString($role);
+        $client = $this->publicClient()->id->value;
+        $this->relate(
+            $this->reports,
+            'report:q4#viewer@user:' . $this->ada,
+            'report:q4#viewer@user:' . $grace,
+            'report:q4#viewer@client:' . $client,
+            'report:q4#viewer@role:' . $role . '#member',
+        );
+
+        $subjects = [];
+        $page = self::document($this->read($this->reports, 'relationships', ['object' => 'report:q4']));
+        foreach (self::items($page) as $item) {
+            /** @var array{type: string, id: string} $subject */
+            $subject = $item['subject'];
+            $subjects[$subject['type']][] = $subject['id'];
+        }
+
+        // One request per kind, under the list's own scope, names every subject of the page.
+        $lists = [
+            'user' => ['/api/v1/users', 'id', 'email'],
+            'client' => ['/api/v1/clients', 'client_id', 'name'],
+            'role' => ['/api/v1/roles', 'id', 'name'],
+        ];
+        $named = [];
+        foreach ($lists as $type => [$path, $id, $name]) {
+            $query = implode('&', array_map(
+                static fn (string $value): string => 'ids=' . rawurlencode($value),
+                $subjects[$type] ?? [],
+            ));
+            $listed = $this->api(RequestMethodInterface::METHOD_GET, $path . '?' . $query);
+            self::assertSame(StatusCodeInterface::STATUS_OK, $listed->getStatusCode(), (string) $listed->getBody());
+            $named[$type] = array_column(self::items(self::document($listed)), $name, $id);
+        }
+
+        self::assertSame([
+            'user' => [$grace => 'grace@example.com', $this->ada => $this->user()->email],
+            'client' => [$client => 'Test public client'],
+            'role' => [$role => 'Finance'],
+        ], $named);
     }
 
     public function testAQuestionTheModelCannotTakeIsRefusedAtTheMemberAtFault(): void
@@ -230,7 +331,7 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
         }
         // The same question is the other API's to answer.
         self::assertSame(
-            ['decision' => true],
+            ['decision' => true, 'context' => ['model_id' => $this->modelOf($this->invoices)]],
             self::document($this->tryDecision($this->invoices, 'user', $this->ada, 'invoice')),
         );
     }
@@ -269,7 +370,10 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
             StatusCodeInterface::STATUS_OK,
             $this->read($this->reports, 'relationships', ['object' => 'report:q3'])->getStatusCode(),
         );
-        self::assertSame(['decision' => true], self::document($this->tryDecision($this->reports, 'user', $this->ada)));
+        self::assertSame(
+            ['decision' => true, 'context' => ['model_id' => $settings->modelId->value]],
+            self::document($this->tryDecision($this->reports, 'user', $this->ada)),
+        );
 
         $none = $this->anApi('https://plain.test/api/', []);
         self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $this->read($none, 'models')->getStatusCode());
@@ -305,6 +409,15 @@ final class ManagementAuthorizationReadsTest extends AcceptanceTestCase
         self::assertIsList($document['items'] ?? null);
         /** @var list<array<string, mixed>> */
         return $document['items'];
+    }
+
+    /** The version of the API's model in force when it was set up. */
+    private function modelOf(ResourceServer $api): string
+    {
+        $settings = $api->authorization;
+        self::assertNotNull($settings);
+
+        return $settings->modelId->value;
     }
 
     /** Another active person, holding nothing. */

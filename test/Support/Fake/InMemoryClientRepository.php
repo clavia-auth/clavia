@@ -79,9 +79,19 @@ final class InMemoryClientRepository implements ClientRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
-    {
+    public function page(
+        PageRequest $request,
+        ?RegistrationAccess $registration = null,
+        ?array $ids = null,
+    ): Page {
         $clients = array_values($this->clients);
+        if ($ids !== null) {
+            $among = array_map(static fn (ClientId $id): string => $id->value, $ids);
+            $clients = array_values(array_filter(
+                $clients,
+                static fn (Client $client): bool => in_array($client->id->value, $among, true),
+            ));
+        }
         if ($registration !== null) {
             $registrations = $this->registrations
                 ?? throw new LogicException('Tell the double about registrations to filter by them.');

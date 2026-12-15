@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Management;
 
-use Clavia\Adapter\Primary\Http\Access\DecisionDocument;
 use Clavia\Application\Authorization\Evaluation\EvaluationRefused;
 use Clavia\Application\Authorization\Evaluation\EvaluationRequest;
+use Clavia\Application\Authorization\Evaluation\OperatorDecision;
 use Clavia\Application\Management\ResourceServers\TryDecision;
 use Clavia\Application\Port\DecisionEngineFailed;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -26,7 +26,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * `POST /api/v1/resource-servers/{resource_server_id}/authorization/evaluation`
  * (docs/design/fine-grained-authorization.md §5.6): an operator tries one AuthZEN evaluation on the
  * API. The body is AuthZEN's (§6.1); a question the API's model cannot take is `422` at the member at
- * fault, and the answer carries the reason for a denial.
+ * fault. The answer is AuthZEN's decision with a `context` always: the reason for a denial, and the
+ * version of the model the question was asked against (`model_id`), as the model versions list it.
  */
 final readonly class AuthorizationEvaluationHandler implements RequestHandlerInterface
 {
@@ -46,7 +47,7 @@ final readonly class AuthorizationEvaluationHandler implements RequestHandlerInt
         $resource = $body->object('resource') ?? JsonObject::empty();
 
         try {
-            $decision = ($this->try)(
+            $tried = ($this->try)(
                 ResourceServerId::fromString($management->path('resource_server_id')),
                 new EvaluationRequest(
                     $subject->string('type') ?? '',
@@ -70,6 +71,24 @@ final readonly class AuthorizationEvaluationHandler implements RequestHandlerInt
             ));
         }
 
-        return $this->responder->json(DecisionDocument::of($decision));
+        return $this->responder->json(self::document($tried));
+    }
+
+    /**
+     * `OperatorAccessDecision`: AuthZEN's decision (AuthZEN 1.0 §5.5), its context naming the model
+     * version. A decision tried here is never one that could not be asked (that is a `422`), so it has
+     * no `error`.
+     *
+     * @return array{decision: bool, context: array<string, string>}
+     */
+    private static function document(OperatorDecision $tried): array
+    {
+        $context = [];
+        if ($tried->decision->reason !== null) {
+            $context['reason'] = $tried->decision->reason->value;
+        }
+        $context['model_id'] = $tried->model->value;
+
+        return ['decision' => $tried->decision->decision, 'context' => $context];
     }
 }

@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Management\Roles\CreateRole;
 use Clavia\Application\Management\Roles\NewRole;
 use Clavia\Application\Management\Roles\ReadRoles;
+use Clavia\Domain\Rbac\RoleId;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -21,7 +22,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/roles`: `GET` lists roles (`listRoles`), `POST` defines one (`createRole`).
+ * `/api/v1/roles`: `GET` lists roles (`listRoles`), every one or those `ids` names, `POST` defines one
+ * (`createRole`).
  */
 final readonly class RolesHandler implements RequestHandlerInterface
 {
@@ -39,7 +41,10 @@ final readonly class RolesHandler implements RequestHandlerInterface
 
         return match ($request->getMethod()) {
             RequestMethodInterface::METHOD_GET => $this->responder->json(ManagementViews::page(
-                $this->read->page(Paging::fromRequest($management)),
+                $this->read->page(
+                    Paging::fromRequest($management),
+                    Paging::ids($management, RoleId::fromString(...)),
+                ),
                 ManagementViews::role(...),
             )),
             RequestMethodInterface::METHOD_POST => $this->create($management->body),

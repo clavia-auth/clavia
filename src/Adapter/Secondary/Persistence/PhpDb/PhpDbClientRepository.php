@@ -124,22 +124,30 @@ final readonly class PhpDbClientRepository implements ClientRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?RegistrationAccess $registration = null): Page
-    {
+    public function page(
+        PageRequest $request,
+        ?RegistrationAccess $registration = null,
+        ?array $ids = null,
+    ): Page {
         $search = Search::across($request, ['client_id', 'name']);
-        $conditions = $search->where === '' ? [] : ['(' . substr($search->where, strlen('WHERE ')) . ')'];
-        $parameters = $search->parameters;
         if ($registration !== null) {
-            $conditions[] = 'client_id IN (SELECT client_id FROM client_registrations WHERE access = :access)';
-            $parameters['access'] = $registration->value;
+            $search = $search->narrowedBy(
+                'client_id IN (SELECT client_id FROM client_registrations WHERE access = :access)',
+                ['access' => $registration->value],
+            );
         }
-        $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
+        if ($ids !== null) {
+            $search = $search->among('client_id', array_map(static fn (ClientId $id): string => $id->value, $ids));
+        }
         /** @var int|string $total */
-        $total = $this->database->fetchValue('SELECT count(*) FROM oauth2_clients ' . $where, $parameters);
+        $total = $this->database->fetchValue(
+            'SELECT count(*) FROM oauth2_clients ' . $search->where,
+            $search->parameters,
+        );
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients ' . $where
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients ' . $search->where
             . ' ORDER BY created_at DESC, client_id LIMIT :limit OFFSET :offset',
-            $parameters + ['limit' => $request->perPage, 'offset' => $request->offset()],
+            $search->pageParameters($request),
         );
 
         return new Page(array_map($this->hydrate(...), $rows), max(0, (int) $total), $request);

@@ -236,6 +236,38 @@ trait UserRepositoryContract
     }
 
     #[Test]
+    public function usersArePagedAmongTheIdsGivenAnUnknownOneLeftOut(): void
+    {
+        $at = new DateTimeImmutable('2026-01-15T10:00:00Z');
+        $ids = [];
+        foreach (['alice@clavia.dev', 'bob@clavia.dev', 'carol@clavia.dev'] as $i => $email) {
+            $user = User::register(
+                UserId::generate(new SeededRandomSource(600 + $i)),
+                $email,
+                null,
+                $at->modify(sprintf('+%d minutes', $i)),
+            );
+            $this->users()->save($user);
+            $ids[] = $user->id;
+        }
+        $nobody = UserId::generate(new SeededRandomSource(699));
+        $emails = static fn (array $users): array => array_map(static fn (User $u): string => $u->email, $users);
+
+        $page = $this->users()->page(PageRequest::of(), [$ids[0], $nobody, $ids[2]]);
+        self::assertSame(2, $page->total);
+        self::assertSame(['carol@clavia.dev', 'alice@clavia.dev'], $emails($page->items));
+        // The search and the page still apply.
+        self::assertSame(
+            ['alice@clavia.dev'],
+            $emails($this->users()->page(PageRequest::of(search: 'ALICE'), [$ids[0], $ids[2]])->items),
+        );
+        $first = $this->users()->page(PageRequest::of(1, 1), [$ids[0], $ids[2]]);
+        self::assertSame([2, ['carol@clavia.dev']], [$first->total, $emails($first->items)]);
+        self::assertSame(0, $this->users()->page(PageRequest::of(), [])->total);
+        self::assertSame(3, $this->users()->page(PageRequest::of())->total);
+    }
+
+    #[Test]
     public function aDeletedUserIsGone(): void
     {
         $user = $this->aUser('jane@example.com');

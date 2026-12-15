@@ -90,9 +90,12 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
         $search = Search::across($request, ['name', 'description']);
+        if ($ids !== null) {
+            $search = $search->among('id', array_map(static fn (RoleId $id): string => $id->value, $ids));
+        }
         /** @var int|string $total */
         $total = $this->database->fetchValue('SELECT count(*) FROM roles ' . $search->where, $search->parameters);
         /** @var list<RoleRow> $rows */

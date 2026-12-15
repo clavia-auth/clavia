@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Management\Clients\NewClient;
 use Clavia\Application\Management\Clients\ReadClients;
 use Clavia\Application\Management\Clients\RegisterClient;
+use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\Registration\RegistrationAccess;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
@@ -22,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/clients`: `GET` lists clients (`listClients`), `POST` registers one
+ * `/api/v1/clients`: `GET` lists clients (`listClients`), every one or those `ids` names, `POST` registers one
  * (`createClient`) and answers with its secret, the only time it is shown.
  */
 final readonly class ClientsHandler implements RequestHandlerInterface
@@ -44,6 +45,7 @@ final readonly class ClientsHandler implements RequestHandlerInterface
                 $this->read->page(
                     Paging::fromRequest($management),
                     RegistrationAccess::tryFrom((string) $management->query('registration')),
+                    Paging::ids($management, ClientId::fromString(...)),
                 ),
                 ManagementViews::client(...),
             )),

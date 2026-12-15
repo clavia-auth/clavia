@@ -15,7 +15,8 @@ use Clavia\Application\Authorization\Evaluation\Decision;
 
 /**
  * AuthZEN's Decision (AuthZEN 1.0 §5.5): `decision`, and a context when there is something to say,
- * as the Authorization API and the Management API answer it.
+ * as the Authorization API answers it. The Management API's tried decision adds the model version to it
+ * (`AuthorizationEvaluationHandler`).
  */
 final readonly class DecisionDocument
 {
