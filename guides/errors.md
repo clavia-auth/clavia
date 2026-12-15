@@ -93,14 +93,15 @@ The value at fault is never repeated.
 |---|---|
 | `400` | The request was built wrong: it can't be read (unreadable JSON, a parameter sent twice, a value that isn't UTF-8), or the contract refuses it (an unknown field, a wrong type, a value out of range) |
 | `404` | No such resource (`"detail": "No such user."`) |
-| `409` | A conflict with what exists: a name already taken, a system API not to be deleted, a job not finished |
+| `409` | A conflict with what exists: a name already taken, a system API not to be deleted, a job not finished, or a resource changed by someone else while your change was made (read it again and send it again) |
 | `415` | A body that is not `application/json` |
 | `422` | The request is well formed, but a rule refuses it: an unknown permission, a breached password, a claim name the protocol reserves. `"detail": "The request is well formed, but a rule refuses it."`, with `errors` pointing at each fault |
 | `429` | A limit was reached, such as the mail sent to one address; nothing was done, so try later |
 | `503` | Something the operation needs can't be reached, such as mail for a password link |
 
 So a `400` means fix the request, and a `422` means the request was understood and the server's
-rules or state won't take it. Both carry `errors` where a field or a parameter is at fault.
+rules or state won't take it. Both carry `errors` where a field or a parameter is at fault. Whether a
+breached password is refused at all, `GET /api/v1/password-screening` says (`read:connections`).
 
 **The contract is strict.** A field or query parameter the reference doesn't describe is refused
 (`400`), not ignored (`"Is not allowed."`, `"Is not a parameter of this operation."`). A typo therefore
