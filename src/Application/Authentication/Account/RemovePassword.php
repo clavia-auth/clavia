@@ -61,13 +61,24 @@ final readonly class RemovePassword
             return new SignInAgain();
         }
 
-        $this->transactions->transactional(function () use ($user): void {
-            $user->removePassword($this->clock->now());
-            $this->users->save($user);
-            $this->events->dispatch(new PasswordRemoved($user->id));
-        });
+        // Removed from the account as it is now, its row locked, and the rule asked again of it: a deactivation, a
+        // reset or a passkey removed meanwhile is never undone by the copy read first. The password removed is the
+        // one the person decided about: one set meanwhile (a reset) is kept, for them to decide about again.
+        return $this->transactions->transactional(function () use ($user): PasswordRemoval {
+            $current = $this->users->lockForChange($user->id);
+            if (
+                $current === null
+                || ! $this->rule->allows($current)
+                || $current->passwordHash() !== $user->passwordHash()
+            ) {
+                return PasswordRemoval::Kept;
+            }
+            $current->removePassword($this->clock->now());
+            $this->users->save($current);
+            $this->events->dispatch(new PasswordRemoved($current->id));
 
-        return PasswordRemoval::Removed;
+            return PasswordRemoval::Removed;
+        });
     }
 
     private static function signedInWithAPasskeyAlone(Session $session): bool

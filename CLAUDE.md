@@ -681,7 +681,8 @@ applies however the person signed in.
   today's cost, an address verified by an emailed code, an account linked by its address) writes
   from the account as it is then, its row locked (`UserRepository::lockForChange()`) and checked
   again, never from the copy read first: a deactivation, a reset or a change of address made
-  meanwhile is never saved over.
+  meanwhile is never saved over. So do the account's own changes (`ResetPassword`, `ConfirmEmail`,
+  `RemovePassword`): a link is checked again against the locked account (`AccountLink::stillMatches()`).
 - **Passkey** (`BeginPasskeySignIn`, `SignInWithPasskey`, design in `docs/design/passkeys.md`
   §6.2): the login page offers one in the address field's autofill and behind a button, wherever
   the application lets anybody in. No address is typed: the passkey names its owner by the user
