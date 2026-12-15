@@ -236,7 +236,6 @@ final class AccountPages
                 'stage' => 'form',
                 'email' => $email,
                 'token' => $token,
-                'loginHref' => '/auth/login',
                 'passwordMinLength' => PasswordPolicy::MIN_LENGTH,
                 'breachedPasswordsRefused' => $breachedPasswordsRefused,
             ],
@@ -255,8 +254,6 @@ final class AccountPages
             variables: [
                 'stage' => 'changed',
                 'email' => $email,
-                'token' => '',
-                'passwordMinLength' => PasswordPolicy::MIN_LENGTH,
                 'loginHref' => self::withState('/auth/login', $loginState),
             ],
         );
