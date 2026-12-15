@@ -24,3 +24,9 @@ Feature: What Caddy and the server say about every answer
     Then the status is 200
     And it is CSS, revalidated on every use
     And its content is what its address names
+
+  Scenario: The typefaces the stylesheet names are served from this origin
+    When I request "/auth/login" on the "auth" host
+    And I request the stylesheet the page names
+    And I request each font the stylesheet names
+    Then each is a WOFF2 font, revalidated on every use

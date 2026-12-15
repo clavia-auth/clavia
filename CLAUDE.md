@@ -1743,7 +1743,11 @@ someone else's or names something deleted gives the same "expired" page.
   `Host`, #425).
   One stylesheet (`public/auth/static/auth.css`), light and dark through custom properties; the
   theme toggle is a POST setting a cookie. Static files are named with a digest of their content
-  (`StaticAssets`, `auth.css?v=…`), so new markup never meets a stylesheet cached before it.
+  (`StaticAssets`, `auth.css?v=…`), so new markup never meets a stylesheet cached before it. The design
+  system's typefaces, Inter and JetBrains Mono, are served beside it (`public/auth/static/fonts/`, the
+  dashboard's subsets, each with its SIL OFL text; Caddy revalidates them like every static file), so the
+  pages' policy names `font-src 'self'` and nothing wider (#408); `StylesheetFilesTest` keeps every file the
+  stylesheet names shipped.
 - **Branding per application** (#25): a page serving an authorization request wears its application's
   look, found as its language is (`HeldRequests`, then `BrandingChoice`; on the passwordless code page and the
   page a link opens on, the challenge's own application and login state, `PasswordlessPages::heldChallenge()`,
