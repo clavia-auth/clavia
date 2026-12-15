@@ -33,4 +33,20 @@ final readonly class PurgedRegistrations
     {
         return $this->unused + $this->openUnused + $this->openIdle;
     }
+
+    /** Nothing purged: what a run across the tenants adds up from (docs/design/multi-tenancy.md §5.2). */
+    public static function none(): self
+    {
+        return new self(0, 0, 0);
+    }
+
+    /** This purge and another tenant's, together. */
+    public function plus(self $other): self
+    {
+        return new self(
+            $this->unused + $other->unused,
+            $this->openUnused + $other->openUnused,
+            $this->openIdle + $other->openIdle,
+        );
+    }
 }

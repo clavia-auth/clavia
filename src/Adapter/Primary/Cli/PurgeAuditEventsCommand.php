@@ -24,7 +24,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'audit:purge', description: 'Remove the audit events older than CLAVIA_AUDIT_RETENTION_DAYS.')]
 final class PurgeAuditEventsCommand extends Command
 {
-    public function __construct(private readonly PurgeAuditEvents $purge)
+    /** The run's budget across the tenants, once a day: the next day's run starts where it stopped. */
+    private const int BUDGET_SECONDS = 600;
+
+    public function __construct(private readonly PurgeAuditEvents $purge, private readonly TenantWorker $tenants)
     {
         parent::__construct();
     }
@@ -32,11 +35,18 @@ final class PurgeAuditEventsCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $removed = ($this->purge)();
+        $served = $this->tenants->run(
+            'audit:purge',
+            self::BUDGET_SECONDS,
+            $input,
+            $output,
+            fn (): int => ($this->purge)(),
+        );
+        $removed = array_sum($served->results);
         $output->writeln($removed === 0
             ? 'No audit event is past retention.'
             : sprintf('Removed %d audit event%s past retention.', $removed, $removed === 1 ? '' : 's'));
 
-        return Command::SUCCESS;
+        return $served->failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\SyncIdentityFeedCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Application\Authorization\Feed\SyncIdentityFeed;
 use Psr\Container\ContainerInterface;
 
@@ -22,8 +23,9 @@ final class SyncIdentityFeedCommandFactory
         /** @var SyncIdentityFeed $sync */
         $sync = $container->get(SyncIdentityFeed::class);
 
-        return new SyncIdentityFeedCommand(
-            $sync,
-        );
+/** @var TenantWorker $tenants */
+        $tenants = $container->get(TenantWorker::class);
+
+        return new SyncIdentityFeedCommand($sync, $tenants);
     }
 }

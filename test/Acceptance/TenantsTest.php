@@ -13,6 +13,7 @@ namespace ClaviaTest\Acceptance;
 
 use Clavia\Adapter\Primary\Cli\TenantConsole;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
+use Clavia\Application\Management\Users\Jobs\QueueUserExport;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\LoginStateStore;
@@ -20,6 +21,8 @@ use Clavia\Application\Port\MailOutbox;
 use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Audit\AuditLog;
+use Clavia\Domain\Audit\AuditQuery;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Authentication\Session;
@@ -30,11 +33,14 @@ use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\ClientType;
 use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Connection\ConnectionName;
+use Clavia\Domain\Identity\Jobs\UserJob;
+use Clavia\Domain\Identity\Jobs\UserJobRepository;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Digest;
+use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantName;
@@ -554,6 +560,53 @@ final class TenantsTest extends AcceptanceTestCase
             self::json($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/users'))['total'],
             'The system tenant has no such account.',
         );
+    }
+
+    /**
+     * §5.2, slice 11: without `--tenant` a worker serves every tenant in one run, each in its scope; with it, the
+     * one it names alone.
+     */
+    public function testTheWorkersServeEveryTenantInOneRunOrTheOneNamed(): void
+    {
+        $clock = $this->freezeClock();
+        $this->adminToken();
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/tenants', ['slug' => 'globex', 'name' => 'Globex']);
+        $globex = $this->container()->get(TenantRepository::class)->bySlug(TenantSlug::fromString('globex'));
+        self::assertNotNull($globex);
+        $globex = $globex->identity();
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+        /** @var QueueUserExport $queue */
+        $queue = $this->container()->get(QueueUserExport::class);
+        $jobs = $this->container()->get(UserJobRepository::class);
+        $console = $this->console();
+
+        $ours = $queue(null);
+        $theirs = $scope->within($globex, static fn (): UserJob => $queue(null));
+        self::assertSame(0, $console->run(['command' => 'jobs:run']), $console->getDisplay());
+        self::assertStringContainsString('Ran 2 jobs;', $console->getDisplay());
+        self::assertTrue($jobs->find($ours->id)?->isFinished());
+        self::assertTrue($scope->within($globex, static fn (): ?bool => $jobs->find($theirs->id)?->isFinished()));
+
+        $ours = $queue(null);
+        $theirs = $scope->within($globex, static fn (): UserJob => $queue(null));
+        self::assertSame(0, $console->run(['command' => 'jobs:run', '--tenant' => 'globex']));
+        self::assertStringContainsString('Ran 1 job;', $console->getDisplay());
+        self::assertFalse($jobs->find($ours->id)?->isFinished(), 'Not the tenant it was asked to serve.');
+        self::assertTrue($scope->within($globex, static fn (): ?bool => $jobs->find($theirs->id)?->isFinished()));
+
+        $log = $this->container()->get(AuditLog::class);
+        $events = static fn (): int => $log->page(new AuditQuery(), PageRequest::of(1, 1))->total;
+        self::assertGreaterThan(0, $events());
+        self::assertGreaterThan(0, $scope->within($globex, $events));
+        $clock->advance(91 * 86_400);
+        self::assertSame(0, $console->run(['command' => 'audit:purge']));
+        self::assertSame(0, $events(), 'Past retention in the system tenant');
+        self::assertSame(0, $scope->within($globex, $events), 'and in the other.');
+
+        foreach (['webhooks:deliver', 'fga:sync', 'clients:purge-unused'] as $worker) {
+            self::assertSame(0, $console->run(['command' => $worker]), $worker . ': ' . $console->getDisplay());
+        }
     }
 
     private function globexHealth(): int

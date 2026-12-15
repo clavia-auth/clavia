@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Cli;
 
+use Clavia\Application\Authorization\Feed\FeedSynced;
 use Clavia\Application\Authorization\Feed\SyncIdentityFeed;
+use DateTimeImmutable;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -29,7 +31,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 )]
 final class SyncIdentityFeedCommand extends Command
 {
-    public function __construct(private readonly SyncIdentityFeed $sync)
+    public function __construct(private readonly SyncIdentityFeed $sync, private readonly TenantWorker $tenants)
     {
         parent::__construct();
     }
@@ -37,8 +39,19 @@ final class SyncIdentityFeedCommand extends Command
     #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $run = ($this->sync)();
-        if (! $run->available) {
+        $served = $this->tenants->run(
+            'fga:sync',
+            SyncIdentityFeed::BUDGET_SECONDS,
+            $input,
+            $output,
+            fn (?DateTimeImmutable $until): FeedSynced => ($this->sync)(until: $until),
+        );
+        $run = array_reduce(
+            $served->results,
+            static fn (FeedSynced $sum, FeedSynced $one): FeedSynced => $sum->plus($one),
+            FeedSynced::none(),
+        );
+        if (! $run->available && $served->failures === []) {
             $output->writeln('Fine-grained authorization is off (CLAVIA_FGA_URL is unset): nothing sent.');
 
             return Command::SUCCESS;
@@ -58,6 +71,6 @@ final class SyncIdentityFeedCommand extends Command
             ));
         }
 
-        return Command::SUCCESS;
+        return $served->failures === [] ? Command::SUCCESS : Command::FAILURE;
     }
 }

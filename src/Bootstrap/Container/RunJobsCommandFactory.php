@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\RunJobsCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Application\Management\Users\Jobs\RunUserJobs;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class RunJobsCommandFactory
         /** @var RunUserJobs $run */
         $run = $container->get(RunUserJobs::class);
 
-        return new RunJobsCommand($run);
+        /** @var TenantWorker $tenants */
+        $tenants = $container->get(TenantWorker::class);
+
+        return new RunJobsCommand($run, $tenants);
     }
 }

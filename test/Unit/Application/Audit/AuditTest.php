@@ -25,6 +25,7 @@ use ClaviaTest\Support\Audits;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAuditLog;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\TestTenancy;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -116,7 +117,10 @@ final class AuditTest extends TestCase
         $audit->record(AuditEventType::UserUpdated);
         $this->clock->advance(25 * 86_400);
 
-        $command = new CommandTester(new PurgeAuditEventsCommand(new PurgeAuditEvents($this->log, $this->clock, 30)));
+        $command = new CommandTester(new PurgeAuditEventsCommand(
+            new PurgeAuditEvents($this->log, $this->clock, 30),
+            TestTenancy::worker($this->clock),
+        ));
 
         self::assertSame(0, $command->execute([]));
         self::assertStringContainsString('Removed 1 audit event past retention.', $command->getDisplay());

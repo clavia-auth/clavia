@@ -16,6 +16,7 @@ use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantId;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -67,6 +68,20 @@ final readonly class PhpDbTenantRepository implements TenantRepository
     public function find(TenantId $id): ?Tenant
     {
         return $this->one('SELECT ' . self::COLUMNS . ' FROM tenants WHERE id = :id', ['id' => $id->value]);
+    }
+
+    #[\Override]
+    public function identities(): array
+    {
+        /** @var list<array{id: string, slug: string|null}> $rows */
+        $rows = $this->database->fetchAll('SELECT id, slug FROM tenants ORDER BY id');
+
+        return array_map(
+            static fn (array $row): TenantIdentity => $row['slug'] === null
+                ? TenantIdentity::system()
+                : TenantIdentity::of(TenantId::fromString($row['id']), TenantSlug::fromString($row['slug'])),
+            $rows,
+        );
     }
 
     #[\Override]

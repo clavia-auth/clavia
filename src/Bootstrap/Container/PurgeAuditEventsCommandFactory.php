@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\PurgeAuditEventsCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Application\Audit\PurgeAuditEvents;
 use Psr\Container\ContainerInterface;
 
@@ -22,6 +23,9 @@ final class PurgeAuditEventsCommandFactory
         /** @var PurgeAuditEvents $purge */
         $purge = $container->get(PurgeAuditEvents::class);
 
-        return new PurgeAuditEventsCommand($purge);
+        /** @var TenantWorker $tenants */
+        $tenants = $container->get(TenantWorker::class);
+
+        return new PurgeAuditEventsCommand($purge, $tenants);
     }
 }

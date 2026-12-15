@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Primary\Cli\DeliverWebhooksCommand;
+use Clavia\Adapter\Primary\Cli\TenantWorker;
 use Clavia\Application\Webhooks\DeliverWebhooks;
 use Psr\Container\ContainerInterface;
 
@@ -22,8 +23,9 @@ final class DeliverWebhooksCommandFactory
         /** @var DeliverWebhooks $deliver */
         $deliver = $container->get(DeliverWebhooks::class);
 
-        return new DeliverWebhooksCommand(
-            $deliver,
-        );
+/** @var TenantWorker $tenants */
+        $tenants = $container->get(TenantWorker::class);
+
+        return new DeliverWebhooksCommand($deliver, $tenants);
     }
 }

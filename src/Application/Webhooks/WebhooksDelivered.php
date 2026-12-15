@@ -22,4 +22,22 @@ final readonly class WebhooksDelivered
         public int $disabled = 0,
     ) {
     }
+
+    /** Nothing done: what a run across the tenants adds up from (docs/design/multi-tenancy.md §5.2). */
+    public static function none(): self
+    {
+        return new self(0, 0, 0, 0);
+    }
+
+    /** This run and another tenant's, together. */
+    public function plus(self $other): self
+    {
+        return new self(
+            $this->succeeded + $other->succeeded,
+            $this->failed + $other->failed,
+            $this->abandoned + $other->abandoned,
+            $this->purged + $other->purged,
+            $this->disabled + $other->disabled,
+        );
+    }
 }
