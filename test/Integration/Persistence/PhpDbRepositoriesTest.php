@@ -383,6 +383,37 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
         }
     }
 
+    /**
+     * A change made from the account as it is now (a password hashed again at sign-in) holds its row, so an
+     * operator's deactivation waits for it rather than being saved over by an older copy.
+     */
+    public function testALockedAccountHoldsOffAnotherChangeUntilItCommits(): void
+    {
+        $id = UserId::generate(new SeededRandomSource(77));
+        $this->users()->save(User::register($id, 'held@example.com', '$hash$', new DateTimeImmutable()));
+        $operator = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $operator->execute("SET lock_timeout = '150ms'");
+
+        $outcome = $this->transactional(function () use ($id, $operator): string {
+            self::assertNotNull($this->users()->lockForChange($id));
+
+            try {
+                $operator->execute('UPDATE users SET is_active = false WHERE id = :id', ['id' => $id->value]);
+
+                return 'the operator changed the account under the lock';
+            } catch (Throwable $blocked) {
+                return $this->messages($blocked);
+            }
+        });
+
+        self::assertStringContainsString('lock timeout', $outcome);
+        self::assertSame(
+            1,
+            $operator->execute('UPDATE users SET is_active = false WHERE id = :id', ['id' => $id->value]),
+            'Once the change has committed the operator gets through.',
+        );
+    }
+
     public function testALockedCodeIsHeldAgainstASecondRedemption(): void
     {
         $this->codes()->add($this->aCode('the-code'));

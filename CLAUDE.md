@@ -677,7 +677,11 @@ applies however the person signed in.
   unknown account, wrong password, deactivated account, missing password and throttled subject
   are one outcome (`CredentialsRejected`), one message, one status. `simulateVerification()`
   spends the same time when no hash is checked. Throttling counts per account and per client
-  address (`REMOTE_ADDR` only).
+  address (`REMOTE_ADDR` only). A sign-in that writes to the account (a password hashed again at
+  today's cost, an address verified by an emailed code, an account linked by its address) writes
+  from the account as it is then, its row locked (`UserRepository::lockForChange()`) and checked
+  again, never from the copy read first: a deactivation, a reset or a change of address made
+  meanwhile is never saved over.
 - **Passkey** (`BeginPasskeySignIn`, `SignInWithPasskey`, design in `docs/design/passkeys.md`
   §6.2): the login page offers one in the address field's autofill and behind a button, wherever
   the application lets anybody in. No address is typed: the passkey names its owner by the user

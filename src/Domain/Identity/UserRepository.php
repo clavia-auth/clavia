@@ -23,6 +23,13 @@ interface UserRepository
 {
     public function find(UserId $id): ?User;
 
+    /**
+     * The account, its row locked until the transaction ends, for a change made from what it is now rather than
+     * from a copy read earlier: a write saved whole from an older copy would undo what another request changed
+     * meanwhile (a deactivation, a reset). Only inside a transaction.
+     */
+    public function lockForChange(UserId $id): ?User;
+
     /** Look an account up by the exact address it was registered with, in its connection. */
     public function findByEmail(ConnectionName $connection, string $email): ?User;
 

@@ -86,7 +86,8 @@ final readonly class ResolveExternalAccount
         try {
             return $this->resolve($asserted, $pools, $unverifiedAddress);
         } catch (AlreadyExists) {
-            // Another request linked this subject, or registered this address, first.
+            // Another request linked this subject, registered this address, or changed the address of the
+            // account it matched, first.
             return $this->resolve($asserted, $pools, $unverifiedAddress);
         }
     }
@@ -122,18 +123,37 @@ final readonly class ResolveExternalAccount
             return ExternalSignInFailure::AccountDisabled;
         }
 
-        return $this->transactions->transactional(function () use ($asserted, $email, $matches): User {
-            $now = $this->clock->now();
-            $user = $matches[0]
-                ?? User::registerFromProvider(UserId::generate($this->random), $email, $asserted->provider, $now);
-            if (! $user->isEmailVerified()) {
-                $user->recordEmailVerification(true, $now);
-            }
-            $this->users->save($user);
-            $this->identities->add(ExternalIdentity::link($asserted, $user->id, $now));
+        return $this->transactions->transactional(
+            function () use ($asserted, $email, $matches): User|ExternalSignInFailure {
+                $now = $this->clock->now();
+                if ($matches === []) {
+                    $user = User::registerFromProvider(
+                        UserId::generate($this->random),
+                        $email,
+                        $asserted->provider,
+                        $now,
+                    );
+                } else {
+                    // Linked from the account as it is now, its row locked, never from the copy the address
+                    // matched: a deactivation or a change of address made since would be saved over.
+                    $user = $this->users->lockForChange($matches[0]->id);
+                    if ($user === null || ! $user->isActive()) {
+                        return ExternalSignInFailure::AccountDisabled;
+                    }
+                    if ($user->email !== $matches[0]->email) {
+                        // Its address is no longer the one the provider vouched for: resolved again.
+                        throw new AlreadyExists('The account matched by its address changed its address.');
+                    }
+                }
+                if (! $user->isEmailVerified()) {
+                    $user->recordEmailVerification(true, $now);
+                }
+                $this->users->save($user);
+                $this->identities->add(ExternalIdentity::link($asserted, $user->id, $now));
 
-            return $user;
-        });
+                return $user;
+            },
+        );
     }
 
     /**

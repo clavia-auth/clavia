@@ -16,6 +16,7 @@ use Clavia\Application\Authentication\SignIn\SecondFactorRequired;
 use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\LocalPath;
 use Clavia\Domain\Authentication\PasswordlessChallenge;
@@ -27,6 +28,7 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
+use DateTimeImmutable;
 
 /**
  * The proof held — the code was right, or the link confirmed — and the challenge is
@@ -52,6 +54,7 @@ final readonly class FinishPasswordlessSignIn
         private CompleteFirstFactor $completeFirstFactor,
         private RandomSource $random,
         private Clock $clock,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -115,11 +118,31 @@ final readonly class FinishPasswordlessSignIn
         }
 
         if ($user->isActive() && ! $user->isEmailVerified()) {
-            $user->recordEmailVerification(true, $now);
-            $this->users->save($user);
+            return $this->verified($user, $now);
         }
 
         return $user;
+    }
+
+    /**
+     * The account with its address marked verified, from the account as it is now, its row locked: the copy found
+     * by the address may be older than a deactivation or a change of address made since, which saving it whole
+     * would undo. An address that changed is not the one the code was mailed to, and stays as it is.
+     */
+    private function verified(User $found, DateTimeImmutable $now): User
+    {
+        return $this->transactions->transactional(function () use ($found, $now): User {
+            $current = $this->users->lockForChange($found->id);
+            if ($current === null) {
+                return $found;
+            }
+            if ($current->isActive() && ! $current->isEmailVerified() && $current->email === $found->email) {
+                $current->recordEmailVerification(true, $now);
+                $this->users->save($current);
+            }
+
+            return $current;
+        });
     }
 
     private function existing(string $email): ?User

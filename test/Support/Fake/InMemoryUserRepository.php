@@ -18,6 +18,7 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
+use LogicException;
 
 /**
  * Users kept in an array. Stores and returns copies, like a database would: changing an
@@ -27,6 +28,34 @@ final class InMemoryUserRepository implements UserRepository
 {
     /** @var array<string, User> */
     private array $users = [];
+
+    /**
+     * Run once, just before the next lock: another request that changes the account and commits first, for a test of
+     * a change that must be made from the account as it is then.
+     *
+     * @var (\Closure(): void)|null
+     */
+    public ?\Closure $beforeLock = null;
+
+    /** With a transaction manager, locking outside a transaction is refused, as the real adapter refuses it. */
+    public function __construct(private readonly ?InMemoryTransactionManager $transactions = null)
+    {
+    }
+
+    #[\Override]
+    public function lockForChange(UserId $id): ?User
+    {
+        if ($this->transactions !== null && ! $this->transactions->isActive()) {
+            throw new LogicException('An account can only be locked inside a transaction.');
+        }
+        $meanwhile = $this->beforeLock;
+        $this->beforeLock = null;
+        if ($meanwhile !== null) {
+            $meanwhile();
+        }
+
+        return $this->find($id);
+    }
 
     #[\Override]
     public function find(UserId $id): ?User

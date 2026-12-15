@@ -125,6 +125,7 @@ final class PasswordlessSignInTest extends TestCase
             ),
             new SeededRandomSource(2),
             $this->clock,
+            new InMemoryTransactionManager(),
         );
 
         $this->start = new StartPasswordlessSignIn(
@@ -313,6 +314,59 @@ final class PasswordlessSignInTest extends TestCase
         $this->startWith('jane@example.com', 'link');
 
         self::assertEquals(self::refused(PasswordlessFailure::AccountDisabled), ($this->follow)($this->token(), null));
+    }
+
+    public function testAnAccountDeactivatedAsItsAddressIsVerifiedStaysDeactivated(): void
+    {
+        $user = User::registerFromProvider(
+            UserId::generate(new SeededRandomSource(9)),
+            'jane@example.com',
+            ConnectionName::email(),
+            $this->clock->now(),
+        );
+        $user->recordEmailVerification(false, $this->clock->now());
+        $this->users->save($user);
+        $this->startWith('jane@example.com', 'link');
+        // An operator deactivates the account after it was found, before its address is marked verified.
+        $this->users->beforeLock = function () use ($user): void {
+            $account = $this->users->find($user->id);
+            self::assertNotNull($account);
+            $account->deactivate($this->clock->now());
+            $this->users->save($account);
+        };
+
+        $outcome = ($this->follow)($this->token(), null);
+
+        self::assertEquals(self::refused(PasswordlessFailure::AccountDisabled), $outcome);
+        $stored = $this->users->find($user->id);
+        self::assertFalse($stored?->isActive(), 'The deactivation was undone.');
+        self::assertFalse($stored?->isEmailVerified());
+    }
+
+    public function testAnAddressChangedAsItIsVerifiedIsNotMarkedVerified(): void
+    {
+        $user = User::registerFromProvider(
+            UserId::generate(new SeededRandomSource(9)),
+            'jane@example.com',
+            ConnectionName::email(),
+            $this->clock->now(),
+        );
+        $user->recordEmailVerification(false, $this->clock->now());
+        $this->users->save($user);
+        $this->startWith('jane@example.com', 'link');
+        // An operator moves the account to another address: the code was mailed to the old one.
+        $this->users->beforeLock = function () use ($user): void {
+            $account = $this->users->find($user->id);
+            self::assertNotNull($account);
+            $account->changeEmail('someone-else@example.com', $this->clock->now());
+            $this->users->save($account);
+        };
+
+        ($this->follow)($this->token(), null);
+
+        $stored = $this->users->find($user->id);
+        self::assertSame('someone-else@example.com', $stored?->email, 'The change of address was undone.');
+        self::assertFalse($stored?->isEmailVerified(), 'An address nobody proved was marked verified.');
     }
 
     public function testAnAccountWhoseAddressAnOperatorCapitalizedIsStillFound(): void

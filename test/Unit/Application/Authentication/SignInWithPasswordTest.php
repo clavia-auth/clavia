@@ -136,6 +136,7 @@ final class SignInWithPasswordTest extends TestCase
                 TestMail::languages(),
             ),
             $this->clock,
+            new InMemoryTransactionManager(),
         );
 
         $this->user = User::register(
@@ -198,6 +199,44 @@ final class SignInWithPasswordTest extends TestCase
         $after = $this->users->find($this->user->id)?->passwordHash();
         self::assertNotSame($before, $after);
         self::assertTrue($this->hasher->verify(self::PASSWORD, (string) $after));
+    }
+
+    public function testAnAccountDeactivatedWhileItsHashIsRedoneStaysDeactivated(): void
+    {
+        // An operator deactivates the account while the password just checked is hashed again.
+        $this->hasher->outdated = true;
+        $this->users->beforeLock = function (): void {
+            $account = $this->users->find($this->user->id);
+            self::assertNotNull($account);
+            $account->deactivate($this->clock->now());
+            $this->users->save($account);
+        };
+
+        $outcome = $this->signInWith();
+        $this->hasher->outdated = false;
+
+        self::assertInstanceOf(CredentialsRejected::class, $outcome);
+        self::assertFalse($this->users->find($this->user->id)?->isActive(), 'The deactivation was undone.');
+    }
+
+    public function testAPasswordResetWhileTheOldOneIsHashedAgainIsKept(): void
+    {
+        // A reset lands while the old password, just checked, is hashed again.
+        $this->hasher->outdated = true;
+        $reset = '';
+        $this->users->beforeLock = function () use (&$reset): void {
+            $account = $this->users->find($this->user->id);
+            self::assertNotNull($account);
+            $reset = $this->hasher->hash('a new password, chosen at a reset');
+            $account->changePassword($reset, $this->clock->now());
+            $this->users->save($account);
+        };
+
+        $outcome = $this->signInWith();
+        $this->hasher->outdated = false;
+
+        self::assertInstanceOf(CredentialsRejected::class, $outcome);
+        self::assertSame($reset, $this->users->find($this->user->id)?->passwordHash(), 'The reset was undone.');
     }
 
     public function testACurrentHashIsLeftAlone(): void

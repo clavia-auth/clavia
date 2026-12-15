@@ -123,6 +123,49 @@ final class ResolveExternalAccountTest extends TestCase
         self::assertSame('acme', $user->connection->value, 'A new account, never the pool\'s.');
     }
 
+    public function testAnAccountDeactivatedAsItIsLinkedIsNeitherLinkedNorSwitchedBackOn(): void
+    {
+        $pool = ConnectionName::fromString('password');
+        $id = UserId::generate(new SeededRandomSource(1));
+        $this->users->save(User::register($id, 'ada@acme.example', null, new DateTimeImmutable(), $pool));
+        $asserted = AssertedIdentity::of(ConnectionName::fromString('acme'), 'subject-1', 'ada@acme.example', true);
+        // An operator deactivates the account after its address matched, before it is linked.
+        $this->users->beforeLock = function () use ($id): void {
+            $account = $this->users->find($id);
+            self::assertNotNull($account);
+            $account->deactivate(new DateTimeImmutable());
+            $this->users->save($account);
+        };
+
+        $refused = ($this->resolve(autoLink: true))($asserted, [$pool]);
+
+        self::assertSame(ExternalSignInFailure::AccountDisabled, $refused);
+        self::assertFalse($this->users->find($id)?->isActive(), 'The deactivation was undone.');
+        self::assertSame([], $this->identities->ofUser($id));
+    }
+
+    public function testAnAccountWhoseAddressChangedAsItIsLinkedIsResolvedAgain(): void
+    {
+        $pool = ConnectionName::fromString('password');
+        $id = UserId::generate(new SeededRandomSource(1));
+        $this->users->save(User::register($id, 'ada@acme.example', null, new DateTimeImmutable(), $pool));
+        $asserted = AssertedIdentity::of(ConnectionName::fromString('acme'), 'subject-1', 'ada@acme.example', true);
+        // An operator moves the account to another address after it matched: the provider vouched for the old one.
+        $this->users->beforeLock = function () use ($id): void {
+            $account = $this->users->find($id);
+            self::assertNotNull($account);
+            $account->changeEmail('grace@acme.example', new DateTimeImmutable());
+            $this->users->save($account);
+        };
+
+        $user = ($this->resolve(autoLink: true))($asserted, [$pool]);
+
+        self::assertInstanceOf(User::class, $user);
+        self::assertFalse($user->id->equals($id), 'Linked to an account that no longer has the address.');
+        self::assertSame('grace@acme.example', $this->users->find($id)?->email, 'The change of address was undone.');
+        self::assertSame([], $this->identities->ofUser($id));
+    }
+
     public function testWithNoAddressAtAllNobodySignsIn(): void
     {
         $asserted = AssertedIdentity::of(ConnectionName::fromString('acme'), 'subject-1', null, false);

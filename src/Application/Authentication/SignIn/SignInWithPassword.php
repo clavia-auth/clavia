@@ -17,6 +17,7 @@ use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\PasswordHasher;
+use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Event\SignInRefusal;
 use Clavia\Domain\Authentication\Event\SignInRefused;
@@ -62,6 +63,7 @@ final readonly class SignInWithPassword
         private DomainEvents $events,
         private SendAccountLink $verificationLinks,
         private Clock $clock,
+        private TransactionManager $transactions,
     ) {
     }
 
@@ -149,8 +151,12 @@ final readonly class SignInWithPassword
                 if ($this->hasher->needsRehash((string) $candidate->passwordHash())) {
                     // A hash at another cost (an imported one, or today's count raised): the password
                     // is at hand only now, so it is hashed again at today's.
-                    $candidate->rehashPassword($this->hasher->hash($attempt->password), $this->clock->now());
-                    $this->users->save($candidate);
+                    $rehashed = $this->rehash($candidate, $this->hasher->hash($attempt->password));
+                    if ($rehashed === null) {
+                        // The account changed while the password was checked: it no longer takes it.
+                        continue;
+                    }
+                    $candidate = $rehashed;
                 }
 
                 return $candidate;
@@ -167,6 +173,33 @@ final readonly class SignInWithPassword
         );
 
         return null;
+    }
+
+    /**
+     * The account with its password hashed again, or null when it no longer holds the hash just verified or was
+     * deactivated meanwhile (a reset, an operator). Saved from the account as it is now, its row locked, never from
+     * the copy read before the password was checked: a reset or a deactivation made while the verification ran
+     * would otherwise be written back over. The new hash is worked out before, so no row stays locked through it.
+     *
+     * @param non-empty-string $newHash
+     */
+    private function rehash(User $candidate, #[\SensitiveParameter] string $newHash): ?User
+    {
+        return $this->transactions->transactional(function () use ($candidate, $newHash): ?User {
+            $current = $this->users->lockForChange($candidate->id);
+            if (
+                $current === null
+                || ! $current->isActive()
+                || $current->passwordHash() === null
+                || ! hash_equals($current->passwordHash(), (string) $candidate->passwordHash())
+            ) {
+                return null;
+            }
+            $current->rehashPassword($newHash, $this->clock->now());
+            $this->users->save($current);
+
+            return $current;
+        });
     }
 
     /**

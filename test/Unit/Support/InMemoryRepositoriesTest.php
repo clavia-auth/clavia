@@ -134,10 +134,10 @@ final class InMemoryRepositoriesTest extends TestCase
     #[\Override]
     protected function setUp(): void
     {
-        $this->users = new InMemoryUserRepository();
+        $this->transactions = new InMemoryTransactionManager();
+        $this->users = new InMemoryUserRepository($this->transactions);
         $this->clients = new InMemoryClientRepository();
         $this->connections = new InMemoryConnectionRepository($this->clients);
-        $this->transactions = new InMemoryTransactionManager();
         $this->codes = new InMemoryAuthorizationCodeRepository($this->transactions);
         $this->clientGrants = new InMemoryClientGrantRepository();
         $this->feed = new InMemoryIdentityFeedOutbox();
