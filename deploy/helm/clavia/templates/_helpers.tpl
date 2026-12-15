@@ -41,7 +41,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
     name: {{ required "existingSecret is required: a Secret with Clavia's secret settings" .Values.existingSecret }}
 {{- end -}}
 
-{{/* A container running one bin/clavia command, for the Job and the CronJobs. */}}
+{{/*
+A container running one bin/clavia command, for the Job and the CronJobs. "secret" names a further
+Secret for this command alone: the migrate Job's, with the tables' owner.
+*/}}
 {{- define "clavia.commandContainer" -}}
 - name: clavia
   image: {{ include "clavia.image" .root }}
@@ -51,6 +54,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
     {{- include "clavia.env" .root | nindent 4 }}
   envFrom:
     {{- include "clavia.envFrom" .root | nindent 4 }}
+    {{- with .secret }}
+    - secretRef:
+        name: {{ . }}
+    {{- end }}
   {{- with .root.Values.php.resources }}
   resources:
     {{- toYaml . | nindent 4 }}

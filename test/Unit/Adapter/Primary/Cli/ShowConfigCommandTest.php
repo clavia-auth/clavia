@@ -59,7 +59,8 @@ final class ShowConfigCommandTest extends TestCase
         self::assertSame('http://openfga:8080', $lines['CLAVIA_FGA_URL']);
         self::assertSame('<unset>', $lines['CLAVIA_GITHUB_CLIENT_SECRET']);
         // A URL keeps its host and database: they matter when diagnosing a misconfiguration.
-        self::assertSame('postgresql://clavia:***@localhost:5433/clavia', $lines['CLAVIA_DATABASE_URL']);
+        self::assertSame('postgresql://clavia_app:***@localhost:5433/clavia', $lines['CLAVIA_DATABASE_URL']);
+        self::assertSame('postgresql://clavia:***@localhost:5433/clavia', $lines['CLAVIA_DATABASE_MIGRATION_URL']);
         self::assertStringNotContainsString('hunter2', implode("\n", $lines));
     }
 
@@ -77,7 +78,8 @@ final class ShowConfigCommandTest extends TestCase
         $lines = $this->printed(['--show-secrets' => true]);
 
         self::assertSame('hunter2', $lines['CLAVIA_POSTGRES_PASSWORD']);
-        self::assertSame('postgresql://clavia:hunter2@localhost:5433/clavia', $lines['CLAVIA_DATABASE_URL']);
+        self::assertSame('postgresql://clavia:hunter2@localhost:5433/clavia', $lines['CLAVIA_DATABASE_MIGRATION_URL']);
+        self::assertSame('postgresql://clavia_app:clavia_app@localhost:5433/clavia', $lines['CLAVIA_DATABASE_URL']);
     }
 
     /**

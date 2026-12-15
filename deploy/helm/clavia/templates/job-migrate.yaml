@@ -25,5 +25,6 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        {{- include "clavia.commandContainer" (dict "root" . "command" "db:migrate") | nindent 8 }}
+        {{- $secret := required "migrations.existingSecret is required: a Secret with CLAVIA_DATABASE_MIGRATION_URL, the tables' owner" .Values.migrations.existingSecret }}
+        {{- include "clavia.commandContainer" (dict "root" . "command" "db:migrate" "secret" $secret) | nindent 8 }}
 {{- end }}

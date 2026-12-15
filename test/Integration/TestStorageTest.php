@@ -46,7 +46,7 @@ final class TestStorageTest extends IntegrationTestCase
     #[\Override]
     protected function tearDown(): void
     {
-        TestStorage::database()->executeScript('DROP TABLE IF EXISTS storage_probe');
+        TestStorage::owner()->executeScript('DROP TABLE IF EXISTS storage_probe');
         foreach ($this->environment as $name => $value) {
             putenv($value === false ? $name : $name . '=' . $value);
         }
@@ -56,7 +56,9 @@ final class TestStorageTest extends IntegrationTestCase
 
     public function testResetEmptiesEveryTableAndRedisButKeepsTheSchema(): void
     {
-        $db = TestStorage::database();
+        // A table only its owner can make, and only the owner reads back: the application role is granted at
+        // migration, which this table never saw.
+        $db = TestStorage::owner();
         $db->executeScript('CREATE TABLE storage_probe (id integer GENERATED ALWAYS AS IDENTITY, v text)');
         $db->execute("INSERT INTO storage_probe (v) VALUES ('a'), ('b')");
         TestStorage::redis()->set('leftover', '1');
@@ -78,6 +80,17 @@ final class TestStorageTest extends IntegrationTestCase
         $this->expectExceptionMessageIsOrContains('must end in "_test"');
 
         TestEnvironment::databaseUrl();
+    }
+
+    public function testTheApplicationConnectsAsARoleOfItsOwn(): void
+    {
+        self::assertSame(TestEnvironment::APPLICATION_ROLE, TestStorage::database()->fetchValue('SELECT current_user'));
+        self::assertNotSame(TestEnvironment::APPLICATION_ROLE, TestStorage::owner()->fetchValue('SELECT current_user'));
+        self::assertSame(
+            TestEnvironment::APPLICATION_ROLE,
+            parse_url(TestEnvironment::variables()['CLAVIA_DATABASE_URL'], PHP_URL_USER),
+            'The application under test connects as it too.',
+        );
     }
 
     public function testItRefusesRedisDatabaseZero(): void

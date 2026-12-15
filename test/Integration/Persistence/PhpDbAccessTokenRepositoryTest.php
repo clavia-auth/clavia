@@ -105,7 +105,7 @@ final class PhpDbAccessTokenRepositoryTest extends IntegrationTestCase
         ));
         $now = new DateTimeImmutable('2026-01-15T10:30:00Z');
         $first = TestStorage::database();
-        $second = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $second = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $secondTokens = new PhpDbRefreshTokenRepository($second);
 
         // The first locks the token and spends it, not yet committed…

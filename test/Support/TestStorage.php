@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
 use Clavia\Adapter\Secondary\Redis\RedisConnection;
 use Clavia\Adapter\Secondary\System\SystemClock;
+use Clavia\Application\Tenancy\TenantScope;
 use Redis;
 
 /**
@@ -28,6 +29,10 @@ final class TestStorage
 {
     private static ?Database $database = null;
 
+    private static ?Database $owner = null;
+
+    private static ?TenantScope $scope = null;
+
     private static ?Redis $redis = null;
 
     private static bool $migrated = false;
@@ -36,10 +41,34 @@ final class TestStorage
     {
     }
 
-    /** One connection for the whole run, on the test database's `public` schema. */
+    /**
+     * One connection for the whole run, on the test database's `public` schema, as the application
+     * role: the policies bind it, and it follows {@see self::scope()}, as the application's does.
+     */
     public static function database(): Database
     {
-        return self::$database ??= new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        return self::$database ??= Database::application(
+            PostgresUrl::parse(TestEnvironment::databaseUrl()),
+            self::scope(),
+        );
+    }
+
+    /**
+     * The owner's connection: it migrates, empties the tables and makes scratch schemas. Never what a
+     * test checks the application's storage through.
+     */
+    public static function owner(): Database
+    {
+        return self::$owner ??= Database::owner(PostgresUrl::parse(TestEnvironment::ownerDatabaseUrl()));
+    }
+
+    /**
+     * The tenant scope {@see self::database()} follows. The integration and acceptance tests run in its
+     * system tenant's scope (`IntegrationTestCase`, `AcceptanceTestCase`), as the console does.
+     */
+    public static function scope(): TenantScope
+    {
+        return self::$scope ??= TestTenancy::scope();
     }
 
     public static function redis(): Redis
@@ -54,7 +83,15 @@ final class TestStorage
             return;
         }
 
-        new SqlFileMigrator(self::database(), __DIR__ . '/../../migrations', new SystemClock())->migrate();
+        // The application role, which a deployment's operator creates (docs/PRODUCTION.md): a fixed name and
+        // password, neither a secret worth having nor anything a test reads.
+        $role = TestEnvironment::APPLICATION_ROLE;
+        self::owner()->executeScript(sprintf(
+            "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '%1\$s') THEN "
+            . "CREATE ROLE %1\$s LOGIN PASSWORD '%1\$s'; END IF; END $$",
+            $role,
+        ));
+        new SqlFileMigrator(self::owner(), __DIR__ . '/../../migrations', new SystemClock(), $role)->migrate();
         self::$migrated = true;
     }
 
@@ -68,7 +105,7 @@ final class TestStorage
         self::migrate();
 
         /** @var list<array{tablename: string}> $tables */
-        $tables = self::database()->fetchAll(
+        $tables = self::owner()->fetchAll(
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN (:history, 'tenants')",
             ['history' => SqlFileMigrator::TABLE],
         );
@@ -78,9 +115,9 @@ final class TestStorage
                 static fn (array $table): string => '"' . str_replace('"', '""', $table['tablename']) . '"',
                 $tables,
             );
-            self::database()->executeScript('TRUNCATE ' . implode(', ', $names) . ' RESTART IDENTITY CASCADE');
+            self::owner()->executeScript('TRUNCATE ' . implode(', ', $names) . ' RESTART IDENTITY CASCADE');
         }
-        self::database()->execute('DELETE FROM tenants WHERE NOT is_system');
+        self::owner()->execute('DELETE FROM tenants WHERE NOT is_system');
 
         self::seedBuiltInConnections();
 
@@ -94,7 +131,7 @@ final class TestStorage
      */
     private static function seedBuiltInConnections(): void
     {
-        self::database()->executeScript(
+        self::owner()->executeScript(
             'INSERT INTO connections (name, display_name, strategy, is_enabled, is_domain_connection, created_at)'
             . " VALUES ('password', 'Username-Password', 'database', true, true, now()),"
             . " ('email', 'Email', 'passwordless', true, false, now()),"

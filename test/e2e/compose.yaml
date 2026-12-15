@@ -163,9 +163,14 @@ services:
       POSTGRES_USER: clavia
       POSTGRES_PASSWORD: clavia
       POSTGRES_DB: clavia
+      # The role Clavia connects as (the development defaults of e2e.env), made with the database.
+      CLAVIA_POSTGRES_APP_USER: clavia_app
+      CLAVIA_POSTGRES_APP_PASSWORD: clavia_app
     # Nothing to keep between runs.
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      - ../../docker/postgres/application-role.sh:/docker-entrypoint-initdb.d/10-application-role.sh:ro
     networks: [clavia]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U clavia -d clavia"]

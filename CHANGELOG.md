@@ -7,6 +7,24 @@ All notable changes to Clavia are written here, for the people who run it. The f
 ## [Unreleased]
 
 **Upgrading**:
+- **Clavia connects to PostgreSQL as a role of its own** (#481): row-level security keeps each tenant's rows apart,
+  and it binds neither a superuser, nor a `BYPASSRLS` role, nor the owner of the tables, which is what connected
+  until now. Before starting this release:
+  1. create the application's role, as a role that may create roles (docs/PRODUCTION.md §3.1):
+     `CREATE ROLE clavia_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;`
+  2. give the server both connections: `CLAVIA_DATABASE_URL` (or `CLAVIA_POSTGRES_APP_USER` and
+     `CLAVIA_POSTGRES_APP_PASSWORD`) as that role, and `CLAVIA_DATABASE_MIGRATION_URL` (or `CLAVIA_POSTGRES_USER`
+     and `CLAVIA_POSTGRES_PASSWORD`) as the owner, which `db:migrate` uses and which grants the new role on every
+     run.
+
+  The owner's credentials belong to the migrations alone: the Compose kit blanks them in `php` and `scheduler`, and
+  the Helm chart now **requires `migrations.existingSecret`**, a Secret with `CLAVIA_DATABASE_MIGRATION_URL` that only
+  the migrate Job receives (keep it out of `existingSecret`).
+
+  The server refuses, at its first query, to work as a role that bypasses the policies, and refuses to start when
+  both connections name the same role. The Compose kit's `db` service creates the role on a new volume only. In
+  development, `make reset` makes it (and deletes the development data), or run the same SQL as
+  `clavia` with the password `clavia_app`.
 - **Migration `0070`** runs on start: a `tenants` table holding the system tenant, which today's deployment becomes,
   on the hosts and with the issuer it has now. Nothing else changes yet.
 - **A request to a host no tenant has is `404`** before anything else reads it: only `auth.{root}`, `management.{root}`

@@ -13,6 +13,7 @@ namespace ClaviaTest\Support;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
+use Clavia\Domain\Tenancy\TenantIdentity;
 use PHPUnit\Framework\TestCase;
 use Redis;
 
@@ -36,6 +37,22 @@ abstract class IntegrationTestCase extends TestCase
         TestStorage::reset();
     }
 
+    /**
+     * Each test runs in the system tenant's scope, as a console command does with no `--tenant`
+     * (docs/design/multi-tenancy.md §5.2): what it does through {@see TestStorage::database()} is the
+     * system tenant's.
+     *
+     * @param array<mixed> $testArguments
+     */
+    #[\Override]
+    protected function invokeTestMethod(string $methodName, array $testArguments): mixed
+    {
+        return TestStorage::scope()->within(
+            TenantIdentity::system(),
+            fn (): mixed => parent::invokeTestMethod($methodName, $testArguments),
+        );
+    }
+
     #[\Override]
     protected function tearDown(): void
     {
@@ -47,7 +64,7 @@ abstract class IntegrationTestCase extends TestCase
         $this->scratchConnections = [];
 
         if ($this->scratchSchema !== null) {
-            TestStorage::database()->executeScript(sprintf('DROP SCHEMA IF EXISTS %s CASCADE', $this->scratchSchema));
+            TestStorage::owner()->executeScript(sprintf('DROP SCHEMA IF EXISTS %s CASCADE', $this->scratchSchema));
             $this->scratchSchema = null;
         }
     }
@@ -58,20 +75,21 @@ abstract class IntegrationTestCase extends TestCase
     }
 
     /**
-     * A new connection whose tables live in this test's scratch schema. Call it twice to
+     * A new connection whose tables live in this test's scratch schema, as their owner. Call it twice to
      * get two independent sessions looking at the same tables — what a locking test needs.
      */
     protected function scratchConnection(): Database
     {
         if ($this->scratchSchema === null) {
             $this->scratchSchema = 'scratch_' . bin2hex(random_bytes(6));
-            TestStorage::database()->executeScript(sprintf('CREATE SCHEMA %s', $this->scratchSchema));
+            TestStorage::owner()->executeScript(sprintf('CREATE SCHEMA %s', $this->scratchSchema));
         }
 
-        $url = TestEnvironment::databaseUrl()
-            . (str_contains(TestEnvironment::databaseUrl(), '?') ? '&' : '?')
+        // As the owner: a scratch schema's tables are a test's own, made by the test.
+        $owner = TestEnvironment::ownerDatabaseUrl();
+        $url = $owner . (str_contains($owner, '?') ? '&' : '?')
             . 'options=' . rawurlencode('-c search_path=' . $this->scratchSchema);
 
-        return $this->scratchConnections[] = new Database(PostgresUrl::parse($url));
+        return $this->scratchConnections[] = Database::owner(PostgresUrl::parse($url));
     }
 }

@@ -37,6 +37,7 @@ final class SettingsTest extends TestCase
         'CLAVIA_SMTP_HOST' => 'smtp.acme.com',
         'CLAVIA_SIGNING_BACKEND' => 'aws-kms',
         'CLAVIA_SIGNING_KEY_REF' => 'arn:aws:kms:eu-west-3:000000000000:key/1234',
+        'CLAVIA_POSTGRES_APP_PASSWORD' => 'a-password-somebody-chose',
     ];
 
     public function testTheRootDomainIsRequired(): void
@@ -188,18 +189,67 @@ final class SettingsTest extends TestCase
             'CLAVIA_REDIS_DB' => '2',
         ]);
 
-        self::assertSame('postgresql://clavia:p%40ss%3Aw%2Frd@db:5432/idp', $settings->databaseUrl);
+        // The application as a role of its own, the migrations as the owner (docs/design/multi-tenancy.md §3).
+        self::assertSame('postgresql://clavia_app:clavia_app@db:5432/idp', $settings->databaseUrl);
+        self::assertSame('postgresql://clavia:p%40ss%3Aw%2Frd@db:5432/idp', $settings->databaseMigrationUrl);
         self::assertSame('redis://redis:6379/2', $settings->redisUrl);
+
+        $named = Settings::fromEnvironment(self::MINIMAL + [
+            'CLAVIA_POSTGRES_APP_USER' => 'idp_app',
+            'CLAVIA_POSTGRES_APP_PASSWORD' => 's3cr:t',
+        ]);
+        self::assertSame('postgresql://idp_app:s3cr%3At@localhost:5433/clavia', $named->databaseUrl);
+    }
+
+    public function testTheApplicationRolesPasswordIsRequiredOutsideDevelopment(): void
+    {
+        $variables = self::PRODUCTION;
+        unset($variables['CLAVIA_POSTGRES_APP_PASSWORD']);
+
+        try {
+            Settings::fromEnvironment($variables);
+            self::fail('Production started with the development password.');
+        } catch (InvalidSettings $refused) {
+            self::assertStringContainsString('CLAVIA_POSTGRES_APP_PASSWORD is required', $refused->getMessage());
+        }
+
+        $whole = Settings::fromEnvironment($variables + [
+            'CLAVIA_DATABASE_URL' => 'postgresql://clavia_app:secret@db.internal:5432/clavia',
+        ]);
+        self::assertSame('postgresql://clavia_app:secret@db.internal:5432/clavia', $whole->databaseUrl);
+    }
+
+    public function testTheApplicationAndTheMigrationsNeverConnectAsOneRole(): void
+    {
+        foreach (
+            [
+                ['CLAVIA_DATABASE_URL' => 'postgresql://clavia:secret@db:5432/clavia'],
+                ['CLAVIA_POSTGRES_APP_USER' => 'clavia'],
+                [
+                    'CLAVIA_DATABASE_URL' => 'postgresql://owner:a@db:5432/clavia',
+                    'CLAVIA_DATABASE_MIGRATION_URL' => 'postgresql://owner:b@db:5432/clavia',
+                ],
+            ] as $variables
+        ) {
+            try {
+                Settings::fromEnvironment(self::MINIMAL + $variables);
+                self::fail('One role for both was accepted: ' . implode(', ', array_keys($variables)));
+            } catch (InvalidSettings $refused) {
+                self::assertStringContainsString('name the same role', $refused->getMessage());
+            }
+        }
     }
 
     public function testExplicitConnectionUrlsWin(): void
     {
         $settings = Settings::fromEnvironment(self::MINIMAL + [
             'CLAVIA_DATABASE_URL' => 'postgresql://app@rds.internal:5432/clavia',
+            'CLAVIA_DATABASE_MIGRATION_URL' => 'postgresql://owner@rds.internal:5432/clavia',
             'CLAVIA_REDIS_URL' => 'redis://cache.internal:6380/0',
         ]);
 
         self::assertSame('postgresql://app@rds.internal:5432/clavia', $settings->databaseUrl);
+        self::assertSame('postgresql://owner@rds.internal:5432/clavia', $settings->databaseMigrationUrl);
         self::assertSame('redis://cache.internal:6380/0', $settings->redisUrl);
     }
 

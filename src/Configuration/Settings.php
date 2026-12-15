@@ -173,11 +173,31 @@ final readonly class Settings
         public string $postgresHost = 'localhost',
         #[Range(min: 1, max: 65535)]
         public int $postgresPort = 5433,
+        /**
+         * The role that owns the tables: it runs the migrations (`db:migrate`, `db:status`) and nothing
+         * else. Row-level security does not bind a table's owner, so the application never connects as it.
+         */
         public string $postgresUser = 'clavia',
         public string $postgresPassword = 'clavia',
         public string $postgresDb = 'clavia',
-        /** `postgresql://user:password@host:port/database`. Assembled from the parts above when unset. */
+        /**
+         * The role the application connects as (docs/design/multi-tenancy.md §3): neither superuser, nor
+         * `BYPASSRLS`, nor the tables' owner, so every row-level security policy binds it. `db:migrate`
+         * grants it what it needs; creating it is the operator's (docs/PRODUCTION.md).
+         */
+        public string $postgresAppUser = 'clavia_app',
+        /** Its password: `clavia_app` in development, required anywhere else (or CLAVIA_DATABASE_URL). */
+        public string $postgresAppPassword = '',
+        /**
+         * `postgresql://user:password@host:port/database`, as the application role. Assembled from
+         * CLAVIA_POSTGRES_APP_USER, CLAVIA_POSTGRES_APP_PASSWORD and the parts above when unset.
+         */
         public string $databaseUrl = '',
+        /**
+         * The same, as the owner, for the migrations alone. Assembled from CLAVIA_POSTGRES_USER,
+         * CLAVIA_POSTGRES_PASSWORD and the parts above when unset.
+         */
+        public string $databaseMigrationUrl = '',
         // ------------------------------------------------------------------
         // Redis — short-TTL material only: losing it signs everyone out and corrupts nothing
         // ------------------------------------------------------------------

@@ -40,6 +40,11 @@ use Throwable;
  *   applied and recorded, or not at all.
  * - **One runner at a time.** A session-level advisory lock serialises concurrent
  *   deploys; the second waits, then finds nothing left to do.
+ * - **The application role is granted every time** (docs/design/multi-tenancy.md §3): it must
+ *   exist and be another role than the one migrating, which owns the tables; it is given what
+ *   the application does with rows (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, the sequences), on
+ *   the tables of today and, by default privileges, of tomorrow, and nothing of the migration
+ *   history. Granting on each run is what brings an existing deployment's role up to date.
  *
  * There are no "down" migrations. Undoing a change is a new migration.
  */
@@ -52,10 +57,16 @@ final readonly class SqlFileMigrator implements SchemaMigrator
     /** Arbitrary but fixed: "Clav" in ASCII. Identifies this lock among PostgreSQL's advisory locks. */
     private const int ADVISORY_LOCK_KEY = 0x436C6176;
 
+    /**
+     * @param Database    $database        The owner's connection ({@see Database::owner()}).
+     * @param string|null $applicationRole The role the application connects as, granted after the
+     *                                     migrations; null for a schema no application uses (a test's).
+     */
     public function __construct(
         private Database $database,
         private string $directory,
         private Clock $clock,
+        private ?string $applicationRole = null,
     ) {
     }
 
@@ -65,6 +76,7 @@ final readonly class SqlFileMigrator implements SchemaMigrator
         $this->database->fetchValue('SELECT pg_advisory_lock(:key)', ['key' => self::ADVISORY_LOCK_KEY]);
 
         try {
+            $this->refuseAnUnusableApplicationRole();
             $this->database->executeScript(sprintf(
                 'CREATE TABLE IF NOT EXISTS %s ('
                 . 'version text PRIMARY KEY, name text NOT NULL, checksum text NOT NULL, '
@@ -80,10 +92,72 @@ final readonly class SqlFileMigrator implements SchemaMigrator
 
                 $applied[] = $this->apply($migration['status'], $migration['file'], $migration['checksum']);
             }
+            $this->grantTheApplicationRole();
 
             return $applied;
         } finally {
             $this->database->fetchValue('SELECT pg_advisory_unlock(:key)', ['key' => self::ADVISORY_LOCK_KEY]);
+        }
+    }
+
+    /**
+     * Before anything runs: the role exists, and it is not the one migrating.
+     *
+     * @throws SchemaMigrationFailed
+     */
+    private function refuseAnUnusableApplicationRole(): void
+    {
+        if ($this->applicationRole === null) {
+            return;
+        }
+
+        /** @var array{found: bool, migrating: bool}|null $role */
+        $role = $this->database->fetchOne(
+            'SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role) AS found, '
+            . 'current_user = :same_role AS migrating',
+            ['role' => $this->applicationRole, 'same_role' => $this->applicationRole],
+        );
+        if ($role === null || ! $role['found']) {
+            throw new SchemaMigrationFailed(sprintf(
+                'The application role %s does not exist: create it before migrating (docs/PRODUCTION.md).',
+                $this->applicationRole,
+            ));
+        }
+        if ($role['migrating']) {
+            throw new SchemaMigrationFailed(sprintf(
+                'The application role %s is the one migrating, which owns the tables: the application connects as '
+                . 'a role of its own (docs/PRODUCTION.md).',
+                $this->applicationRole,
+            ));
+        }
+    }
+
+    /**
+     * What the application does with rows, on the tables of now and of later, and nothing of the
+     * migration history. Each statement is built by PostgreSQL itself (`format('%I')`), which quotes
+     * the role's name; the schema is the one migrated.
+     */
+    private function grantTheApplicationRole(): void
+    {
+        if ($this->applicationRole === null) {
+            return;
+        }
+
+        $statements = [
+            'GRANT USAGE ON SCHEMA %1$I TO %2$I',
+            'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %1$I TO %2$I',
+            'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %1$I TO %2$I',
+            'ALTER DEFAULT PRIVILEGES IN SCHEMA %1$I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %2$I',
+            'ALTER DEFAULT PRIVILEGES IN SCHEMA %1$I GRANT USAGE, SELECT ON SEQUENCES TO %2$I',
+            'REVOKE ALL ON %1$I.' . self::TABLE . ' FROM %2$I',
+        ];
+        foreach ($statements as $statement) {
+            $sql = $this->database->fetchValue(
+                'SELECT format(:statement, current_schema(), :role::text)',
+                ['statement' => $statement, 'role' => $this->applicationRole],
+            );
+            assert(is_string($sql));
+            $this->database->executeScript($sql);
         }
     }
 

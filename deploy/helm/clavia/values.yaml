@@ -16,7 +16,8 @@ image:
 imagePullSecrets: []
 
 # A Secret in the release's namespace with Clavia's secret settings, passed whole as environment
-# variables: CLAVIA_SECRET_ENCRYPTION_KEY, CLAVIA_DATABASE_URL, CLAVIA_REDIS_URL, CLAVIA_SMTP_PASSWORD,
+# variables: CLAVIA_SECRET_ENCRYPTION_KEY, CLAVIA_DATABASE_URL (the application's own role, docs/PRODUCTION.md
+# §3.1; never the tables' owner, which is migrations.existingSecret's), CLAVIA_REDIS_URL, CLAVIA_SMTP_PASSWORD,
 # and any other secret setting (a KMS's credentials, a social provider's client secret, OpenFGA's
 # preshared key CLAVIA_FGA_API_KEY). Required.
 existingSecret: ""
@@ -43,6 +44,9 @@ replicaCount: 2
 migrations:
   enabled: true
   backoffLimit: 3
+  # A Secret with CLAVIA_DATABASE_MIGRATION_URL, the tables' owner, given to the migrate Job alone: the
+  # pods and the CronJobs never hold the credentials that row-level security does not bind. Required.
+  existingSecret: ""
 
 # The scheduled commands, as CronJobs (times are the cluster's, UTC unless it says otherwise). Every
 # command exits when done, and running two at once is safe; Forbid keeps a slow run from piling up.

@@ -429,7 +429,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     public function testALockedClientHoldsOffAnotherChangeUntilItCommits(): void
     {
         $this->clients()->save($this->aPublicClient('held', 'Held'));
-        $other = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $other = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $other->execute("SET lock_timeout = '150ms'");
         $rename = "UPDATE oauth2_clients SET name = 'Renamed' WHERE client_id = 'held'";
 
@@ -455,7 +455,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
      */
     public function testAHeldSetOfWebhooksHoldsOffAnotherRegistrationUntilItCommits(): void
     {
-        $other = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $other = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $other->execute("SET lock_timeout = '150ms'");
         $theirs = new PhpDbWebhookEndpointRepository($other);
         $transactions = new PhpDbTransactionManager($other);
@@ -489,7 +489,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     {
         $id = UserId::generate(new SeededRandomSource(77));
         $this->users()->save(User::register($id, 'held@example.com', '$hash$', new DateTimeImmutable()));
-        $operator = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $operator = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $operator->execute("SET lock_timeout = '150ms'");
 
         $outcome = $this->transactional(function () use ($id, $operator): string {
@@ -515,7 +515,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     public function testALockedCodeIsHeldAgainstASecondRedemption(): void
     {
         $this->codes()->add($this->aCode('the-code'));
-        $rival = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $rival = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $rival->execute("SET lock_timeout = '150ms'");
 
         $outcome = $this->transactional(function () use ($rival): string {
@@ -696,7 +696,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
         $this->webhookEndpoints()->save($endpoint);
         $failingSince = new DateTimeImmutable('2026-03-05T09:00:00Z');
         $this->webhookEndpoints()->recordFailure($endpoint->id, $failingSince);
-        $worker = new Database(PostgresUrl::parse(TestEnvironment::databaseUrl()));
+        $worker = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestStorage::scope());
         $worker->execute("SET lock_timeout = '150ms'");
         $now = new DateTimeImmutable('2026-03-11T09:00:00Z');
 

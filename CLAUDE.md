@@ -77,7 +77,7 @@ The console is `bin/clavia`:
 | Command | Purpose |
 |---|---|
 | `config` | Print the settings |
-| `db:migrate`, `db:status` | Schema migrations |
+| `db:migrate`, `db:status` | Schema migrations, as the tables' owner (`CLAVIA_DATABASE_MIGRATION_URL`); `db:migrate` then grants the application's role |
 | `secrets:generate-key` | A value for `CLAVIA_SECRET_ENCRYPTION_KEY` |
 | `keys:generate`, `keys:rotate`, `keys:list` | Signing keys (the `postgres` backend only) |
 | `encryption-keys:generate [--next]`, `encryption-keys:rotate`, `encryption-keys:list` | The keys clients encrypt request objects to (`postgres`), apart from the signing keys |
@@ -319,9 +319,24 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   scope of the tenant its request's host names (`ErrorResponseGenerator`).
 - **Storage**: `tenants` (`0070_tenants`), the system tenant's row with the fixed id
   `00000000-0000-4000-8000-000000000000`, readable by everyone, written only from the system tenant's
-  scope (row-level security, which bites once the application connects as its own role, #481);
-  `clavia_current_tenant()` reads the connection's `clavia.tenant_id`. The domain's aggregates carry
-  no tenant: a tenant is the world a use case runs in.
+  scope (row-level security); `clavia_current_tenant()` reads the connection's `clavia.tenant_id`. The
+  domain's aggregates carry no tenant: a tenant is the world a use case runs in.
+- **Two database roles** (#481, §3): the **owner** creates the tables and runs the migrations alone
+  (`CLAVIA_DATABASE_MIGRATION_URL`, or `CLAVIA_POSTGRES_USER`/`_PASSWORD`); the **application's role**
+  (`CLAVIA_DATABASE_URL`, or `CLAVIA_POSTGRES_APP_USER`/`_APP_PASSWORD`, `clavia_app`) owns nothing, so every
+  policy binds it. The settings refuse one role for both; `db:migrate` refuses a missing application role,
+  then grants it rows' privileges (tables, sequences, default privileges; never `schema_migrations`) on every
+  run; creating it is the operator's (docs/PRODUCTION.md §3.1; the Compose files' `db` runs
+  `docker/postgres/application-role.sh` on a new volume). The owner's credentials reach the migrations
+  alone: the production Compose kit blanks them in `php` and `scheduler`, the chart gives
+  `migrations.existingSecret` to the migrate Job only. `Database::application()` follows the scope (it
+  sets `clavia.tenant_id` before a statement when the scope's tenant is not the connection's, to nothing
+  outside a scope, and forgets what it set when a transaction rolls back, which undoes it) and refuses, at
+  its first statement, a superuser, a `BYPASSRLS` role or one owning a table, a member of the owner's role
+  included (`RowSecurityBypassed`). `Database::owner()` is the migrations', and nothing else's.
+  `TenantIsolationSchemaTest` holds every table to the rules of §8 (`tenant_id NOT NULL`, row-level security,
+  one policy, unique indexes and foreign keys led by `tenant_id`), but those still listed to move, a list
+  that only shrinks.
 
 ### Six surfaces, six authentication mechanisms
 
@@ -1772,7 +1787,9 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 
 ### Persistence
 
-- **One door to PostgreSQL**: `Adapter\Secondary\Persistence\PhpDb\Database`. SQL written out,
+- **One door to PostgreSQL**: `Adapter\Secondary\Persistence\PhpDb\Database`, the application's
+  (`Database::application()`, in the tenant scope, as a role the policies bind; see [Tenants](#tenants)) or
+  the migrations' (`Database::owner()`). SQL written out,
   named parameters, plain rows back (`fetchAll`, `fetchOne`, `fetchValue`, `execute`, which
   returns the affected-row count: the answer to "did my conditional `UPDATE` win?"). The query
   builder (`Database::adapter()`) is for dynamic filters only. Generated keys come from
@@ -1929,6 +1946,11 @@ Three suites, three base classes, all under `test/`:
 - **Isolation**: integration and acceptance tests wipe every table and Redis database 1 before
   each test. `TestEnvironment` refuses a database whose name does not end in `_test`, and Redis
   database 0. Settings come from `TestEnvironment::variables()`, never the machine's `.env`.
+- **The suite runs as the application's role** (#481): `CLAVIA_TEST_DATABASE_URL` is the test database's
+  owner, with which `TestStorage` creates `clavia_test_app`, migrates (granting it), empties the tables and
+  makes scratch schemas (`TestStorage::owner()`); the application under test and `TestStorage::database()`
+  connect as `clavia_test_app`, the latter following `TestStorage::scope()`. Each integration and acceptance
+  test runs in that scope's system tenant (`invokeTestMethod()`), as a console command does.
 - **Acceptance harness**: `get()`/`post()`, a cookie jar, `freezeClock()` (call it before the
   first request when a test moves time), deferred tasks run after each request, an active signing
   key installed before every test, a `RecordingLogger`. PHPUnit lowers `error_reporting`; the base
