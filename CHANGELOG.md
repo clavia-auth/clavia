@@ -6,6 +6,25 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
+**Every sign-in page on the design system, and when a webhook was switched off.** The account, emailed sign-in,
+two-factor, passkey, consent, device, sign-out and error pages are redrawn on the Clavia design system, in Inter, one
+decision and one primary button each, in English and French; the emailed-code and sign-in-link pages wear the
+application's look. A webhook says when it was switched off, and switching one on or off is its own audit event.
+
+**Upgrading from 0.14**:
+- **Migration `0068`** runs on start: when each webhook was switched off (below).
+- **The dashboard defaults to 0.15.0** (`CLAVIA_DASHBOARD_VERSION`, the chart's `dashboard.image.tag` back to its
+  `appVersion`), released beside this one.
+- **The sign-in pages' Content Security Policy gains `font-src 'self'`** for their typefaces, served from
+  `/auth/static/fonts/`. A proxy or a check that pins the policy word for word needs it.
+- **Whoever reads webhook switches from the audit trail**: an operator switching a webhook off is now
+  `webhook.disabled` (`reason: operator`) and on is the new `webhook.enabled`, no longer `webhook.updated`.
+- **A script that drives the sign-in pages** may need a look: headings and button words changed on the account,
+  emailed sign-in, two-factor, passkey, consent and device pages (below); form actions and field names did not, and
+  the recovery codes' form now asks for its box to be ticked.
+
 ### Added
 
 - **When a webhook was switched off** (#448): a webhook in the Management API carries `disabled_at`, the time it was
@@ -35,8 +54,6 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **A passkey is renamed in its row** (#436): **Rename** turns the passkey's name into its field, with **Save** and
   **Cancel** beside it, where it used to open a field under the row. Still no script; the form, its address and its
   field are unchanged.
-- **The deploy kits default to dashboard 0.14.2**, which shows when an account's password was set, and how an account
-  outside a password pool signs in: the Compose kit (`CLAVIA_DASHBOARD_VERSION`) and the chart (`dashboard.image.tag`).
 - **The consent and device pages wear the new design** (#412). The consent screen asks "Allow Acme Reports to access
   your account?", says who is signed in, and lists what the application will be able to do, each permission's value
   and API beneath its words; **Don't allow** comes first and **Allow** last, side by side. For an application nobody
@@ -1311,7 +1328,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/clavia-auth/clavia/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/clavia-auth/clavia/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/clavia-auth/clavia/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/clavia-auth/clavia/compare/v0.11.0...v0.12.0
