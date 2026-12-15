@@ -15,6 +15,8 @@ use Behat\Behat\Context\Context;
 use Behat\Step\Then;
 use Behat\Step\When;
 use Fig\Http\Message\RequestMethodInterface;
+use Fig\Http\Message\StatusCodeInterface;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Plain requests to either host, and what came back: the context of the scenarios about the edge, where
@@ -26,6 +28,9 @@ final class HttpContext implements Context
 
     /** The stylesheet the last page named, as it named it. */
     private string $stylesheet = '';
+
+    /** @var array<string, ResponseInterface> The typeface files the stylesheet names, as Caddy served them. */
+    private array $fonts = [];
 
     public function __construct()
     {
@@ -77,6 +82,32 @@ final class HttpContext implements Context
         Check::startsWith('/auth/static/', $this->stylesheet);
         $stylesheet = $this->browser->stack()->authUrl($this->stylesheet);
         $this->browser->request(RequestMethodInterface::METHOD_GET, $stylesheet);
+    }
+
+    #[When('I request each font the stylesheet names')]
+    public function iRequestEachFont(): void
+    {
+        $css = (string) $this->browser->last()->getBody();
+        preg_match_all('~url\("(fonts/[^"]+)"\)~', $css, $matches);
+        Check::same(3, count(array_unique($matches[1])), 'the stylesheet names three typeface files');
+        $this->fonts = [];
+        foreach (array_unique($matches[1]) as $font) {
+            $this->fonts[$font] = $this->browser->request(
+                RequestMethodInterface::METHOD_GET,
+                $this->browser->stack()->authUrl('/auth/static/' . $font),
+            );
+        }
+    }
+
+    #[Then('each is a WOFF2 font, revalidated on every use')]
+    public function eachIsAWoff2Font(): void
+    {
+        foreach ($this->fonts as $font => $response) {
+            Check::same(StatusCodeInterface::STATUS_OK, $response->getStatusCode(), $font);
+            Check::same('font/woff2', $response->getHeaderLine('Content-Type'), $font);
+            Check::same('no-cache', $response->getHeaderLine('Cache-Control'), $font);
+            Check::same('wOF2', substr((string) $response->getBody(), 0, 4), $font);
+        }
     }
 
     #[Then('the answer is not cacheable')]

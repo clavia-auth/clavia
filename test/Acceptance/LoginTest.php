@@ -77,6 +77,16 @@ final class LoginTest extends AcceptanceTestCase
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
     }
 
+    /** #408: the design system's typefaces come from this origin, and the policy names nothing wider. */
+    public function testThePagesLoadTheirFontsFromThisOriginOnly(): void
+    {
+        $policy = $this->get('/auth/login')->getHeaderLine('Content-Security-Policy');
+
+        self::assertStringContainsString("; font-src 'self';", $policy);
+        self::assertSame(1, substr_count($policy, 'font-src'));
+        self::assertStringStartsWith("default-src 'none';", $policy);
+    }
+
     public function testWithPasskeysOffTheLoginPageRunsNoScriptAtAll(): void
     {
         $this->boot(['CLAVIA_PASSKEYS_ENABLED' => 'false']);

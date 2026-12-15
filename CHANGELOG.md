@@ -19,6 +19,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Changed
 
+- **The sign-in pages use the design system's typefaces** (#408): Inter, and JetBrains Mono for codes and keys,
+  served by Clavia itself from `/auth/static/fonts/` (the dashboard's subsets, under the SIL Open Font License), so
+  nothing is loaded from another origin. The pages' Content Security Policy gains `font-src 'self'` and nothing
+  wider; a proxy or a check that pins the policy word for word needs the new directive.
 - **An operator switching a webhook off or on is its own audit event** (#448): off is `webhook.disabled` with
   `reason: operator` (Clavia's own keeps `reason: failing` and `days`), on is `webhook.enabled`. `webhook.updated` no
   longer lists `is_enabled`: it names only the other fields a request changed, and is not recorded when the switch was

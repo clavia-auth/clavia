@@ -32,7 +32,8 @@ use Psr\Http\Message\ServerRequestInterface;
  *   origin — and Trusted Types with no policy, so the module cannot write HTML from a string.
  *   Data for the module travels in escaped `data-` attributes, never in a script block. Styles come
  *   from `/auth/static` with no inline `style` attribute, which is what lets `style-src` stay at
- *   `'self'`.
+ *   `'self'`; the typefaces too (`/auth/static/fonts`, #408), so `font-src` is `'self'` and nothing
+ *   wider.
  * - **WebAuthn on this origin only** (`Permissions-Policy`): no frame may create or use a passkey
  *   for this site, whoever embeds it.
  * - **`form-action` per page.** Every form posts to this origin, but a successful post
@@ -195,8 +196,8 @@ final readonly class PageRenderer
     {
         $formAction = implode(' ', array_values(array_unique(["'self'", ...$formOrigins])));
 
-        return "default-src 'none'; style-src 'self'; img-src 'self'; form-action {$formAction}; "
-            . "frame-ancestors 'none'; base-uri 'none'"
+        return "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; "
+            . "form-action {$formAction}; frame-ancestors 'none'; base-uri 'none'"
             . ($script ? "; script-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'" : '');
     }
 }
