@@ -234,6 +234,30 @@ final class BreachedPasswordsTest extends AcceptanceTestCase
         );
     }
 
+    public function testTheManagementApiSaysWhetherTheCheckIsOn(): void
+    {
+        // #431: so the dashboard's overview can warn that the screening is off.
+        $this->adminToken(['read:connections']);
+        $off = $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/password-screening');
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $off->getStatusCode(), (string) $off->getBody());
+        self::assertSame(['breached_password_check' => false], self::document($off), 'Off by default.');
+
+        $this->checkOn();
+        $this->adminToken(['read:connections']);
+        self::assertSame(
+            ['breached_password_check' => true],
+            self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/password-screening')),
+        );
+        self::assertSame([], $this->service->requests, 'Reading the setting asks the service nothing.');
+
+        $this->adminToken(['read:users']);
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/password-screening')->getStatusCode(),
+        );
+    }
+
     private function checkOn(): void
     {
         $this->boot(['CLAVIA_BREACHED_PASSWORD_CHECK' => 'true']);

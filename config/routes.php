@@ -63,6 +63,8 @@ use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerAuthorizationHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServersHandler;
+use Clavia\Adapter\Primary\Http\Management\PasswordScreeningHandler;
+use Clavia\Adapter\Primary\Http\Management\RegistrationPolicyHandler;
 use Clavia\Adapter\Primary\Http\Management\RevokeSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleHandler;
 use Clavia\Adapter\Primary\Http\Management\RolesHandler;
@@ -70,6 +72,7 @@ use Clavia\Adapter\Primary\Http\Management\RoleUsersHandler;
 use Clavia\Adapter\Primary\Http\Management\RotateClientSecretHandler;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
+use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserExportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserHandler;
@@ -442,8 +445,23 @@ return static function (Application $app, ContainerInterface $container): void {
         $management(RevokeSigningKeyHandler::class),
         'api.signing-key.revoke',
     );
+    $app->get(
+        '/api/v1/signing-keys/{kid}/revocation',
+        $management(SigningKeyRevocationHandler::class),
+        'api.signing-key.revocation',
+    );
     $app->get('/api/v1/saml-keys', $management(SamlKeysHandler::class), 'api.saml-keys');
     $app->post('/api/v1/saml-keys/rotate', $management(SamlKeysHandler::class), 'api.saml-keys.rotate');
+    $app->get(
+        '/api/v1/password-screening',
+        $management(PasswordScreeningHandler::class),
+        'api.password-screening',
+    );
+    $app->get(
+        '/api/v1/client-registration',
+        $management(RegistrationPolicyHandler::class),
+        'api.client-registration',
+    );
     $app->route(
         '/api/v1/initial-access-tokens',
         $management(InitialAccessTokensHandler::class),

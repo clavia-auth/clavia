@@ -15,6 +15,7 @@ use Clavia\Application\Management\InitialAccessTokens\IssueInitialAccessToken;
 use Clavia\Application\Management\InitialAccessTokens\NewInitialAccessToken;
 use Clavia\Application\Management\InitialAccessTokens\ReadInitialAccessTokens;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
+use Clavia\Domain\Client\Registration\InitialAccessTokenState;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -22,8 +23,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/initial-access-tokens`: `GET` lists them (`listInitialAccessTokens`), `POST` issues one
- * (`issueInitialAccessToken`), its value in the answer, once.
+ * `/api/v1/initial-access-tokens`: `GET` lists them (`listInitialAccessTokens`), in one `state` or all, `POST`
+ * issues one (`issueInitialAccessToken`), its value in the answer, once.
  */
 final readonly class InitialAccessTokensHandler implements RequestHandlerInterface
 {
@@ -49,9 +50,15 @@ final readonly class InitialAccessTokensHandler implements RequestHandlerInterfa
     private function list(ManagementRequest $management): ResponseInterface
     {
         $now = $this->read->now();
+        /** @var mixed $state */
+        $state = $management->query('state');
 
         return $this->responder->json(ManagementViews::page(
-            $this->read->page(Paging::fromRequest($management)),
+            $this->read->page(
+                Paging::fromRequest($management),
+                $now,
+                is_string($state) ? InitialAccessTokenState::from($state) : null,
+            ),
             static fn (InitialAccessToken $token): array => ManagementViews::initialAccessToken($token, $now),
         ));
     }

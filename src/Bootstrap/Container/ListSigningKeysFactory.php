@@ -14,6 +14,8 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
+use Clavia\Bootstrap\SigningKeyGrace;
+use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -29,6 +31,9 @@ final class ListSigningKeysFactory
         /** @var SigningKeyCertificates $certificates */
         $certificates = $container->get(SigningKeyCertificates::class);
 
-        return new ListSigningKeys($keys, $clock, $certificates);
+        /** @var Settings $settings */
+        $settings = $container->get(Settings::class);
+
+        return new ListSigningKeys($keys, $clock, $certificates, SigningKeyGrace::seconds($settings));
     }
 }

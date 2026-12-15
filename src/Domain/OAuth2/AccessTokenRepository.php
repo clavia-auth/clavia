@@ -70,6 +70,20 @@ interface AccessTokenRepository
     ): int;
 
     /**
+     * How many tokens {@see self::revokeSignedBy()} would revoke with the same arguments, revoking none: its own
+     * conditions, the two parts apart. Those recorded with the `kid` are counted exactly; those recorded before the
+     * `kid` was kept are found by the key's active window, an estimate. Asked on demand, before a revocation.
+     *
+     * @param non-empty-string $kid
+     */
+    public function countSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): SignedAccessTokens;
+
+    /**
      * Revoke every live token a client holds on an API as itself (client credentials, no subject), when
      * its grant there is narrowed or removed (docs/design/client-grants.md §2): taking access away takes
      * effect now for every token this server can recall. A JWT's copy is revoked here too, and stops at

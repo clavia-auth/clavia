@@ -11,7 +11,12 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Bootstrap\SigningKeyGrace;
+use Clavia\Configuration\Settings;
 use Clavia\Domain\Audit\AuditEventType;
+use Clavia\Domain\ResourceServer\AccessTokenFormat;
+use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\Shared\Digest;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
 use ClaviaTest\Support\ManagementFixtures;
@@ -19,6 +24,8 @@ use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
+use DateTimeImmutable;
+use DateTimeZone;
 
 /**
  * Signing keys in the Management API: what `clavia keys:list` and `keys:rotate` do, for the
@@ -237,6 +244,115 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         ));
     }
 
+    public function testTheActiveKeySaysWhenItWouldLeaveTheJwksWereItRotatedNow(): void
+    {
+        $clock = $this->freezeClock('2026-03-10T09:00:00Z');
+        $this->adminToken();
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next');
+        $listed = self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys'));
+        $byStatus = [];
+        foreach ($listed as $key) {
+            self::assertIsArray($key);
+            self::assertIsString($key['status']);
+            $byStatus[$key['status']] = $key;
+        }
+        $grace = SigningKeyGrace::seconds($this->container()->get(Settings::class));
+        self::assertSame(
+            $clock->now()->modify(sprintf('+%d seconds', $grace))->format('Y-m-d\TH:i:s\Z'),
+            self::utc($byStatus['active']['retires_until']),
+        );
+        self::assertNull($byStatus['next']['retires_until'], 'A rotation promotes the next key: it retires nothing.');
+
+        $rotation = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate'));
+
+        self::assertIsArray($rotation['retired']);
+        self::assertSame(
+            self::utc($byStatus['active']['retires_until']),
+            self::utc($rotation['retired']['published_until']),
+            'What the list foretold is what the rotation did.',
+        );
+        foreach (self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys')) as $key) {
+            self::assertIsArray($key);
+            self::assertArrayHasKey('retires_until', $key);
+            self::assertSame($key['status'] === 'active', $key['retires_until'] !== null);
+        }
+    }
+
+    public function testARevocationIsCountedBeforehandAndRevokesWhatWasCounted(): void
+    {
+        // docs/design/signing-key-rotation.md §5.2: the dry run the revoke dialog asks for, by the revocation's rule.
+        $this->adminToken();
+        $this->container()->get(ResourceServerRepository::class)
+            ->save($this->machineApi()->issuingAccessTokensAs(AccessTokenFormat::Jwt));
+        $kid = $this->activeKid();
+        $tokens = [];
+        foreach (range(1, 3) as $_) {
+            $issued = self::json($this->requestMachineToken());
+            self::assertIsString($issued['access_token']);
+            $tokens[] = $issued['access_token'];
+        }
+        // One recorded before the signing kid was kept: estimated, by when the key signed.
+        TestStorage::database()->execute(
+            'UPDATE oauth2_access_tokens SET signing_kid = NULL WHERE token_hash = :hash',
+            ['hash' => Digest::of($tokens[2])->toString()],
+        );
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/rotate');
+
+        $preview = $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/' . $kid . '/revocation');
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $preview->getStatusCode(), (string) $preview->getBody());
+        $document = self::document($preview);
+        self::assertSame($kid, $document['kid']);
+        self::assertSame('retired', $document['status']);
+        self::assertIsString($document['signed_from']);
+        self::assertIsString($document['signed_until']);
+        self::assertSame(['exact' => 2, 'estimated' => 1], $document['access_tokens']);
+        $live = 'SELECT count(*) FROM oauth2_access_tokens WHERE revoked_at IS NULL AND audience = :audience';
+        $machine = ['audience' => self::TEST_M2M_AUDIENCE];
+        self::assertSame(3, (int) TestStorage::database()->fetchValue($live, $machine));
+        self::assertSame(0, (int) TestStorage::database()->fetchValue(
+            'SELECT count(*) FROM audit_events WHERE type = :type',
+            ['type' => AuditEventType::SigningKeyRevoked->value],
+        ), 'A dry run revokes nothing, and records nothing.');
+
+        $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/' . $kid . '/revoke');
+
+        self::assertSame(0, (int) TestStorage::database()->fetchValue($live, $machine));
+        $after = self::document(
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/' . $kid . '/revocation'),
+        );
+        self::assertSame(['revoked', ['exact' => 0, 'estimated' => 0]], [$after['status'], $after['access_tokens']]);
+    }
+
+    public function testTheActiveKeysRevocationCountsUpToNowAndTheNextKeyCountsNothing(): void
+    {
+        $this->adminToken();
+        $this->container()->get(ResourceServerRepository::class)
+            ->save($this->machineApi()->issuingAccessTokensAs(AccessTokenFormat::Jwt));
+        $this->requestMachineToken();
+        $next = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/next'));
+        self::assertIsString($next['kid']);
+
+        $kid = $this->activeKid();
+        $active = self::document(
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/' . $kid . '/revocation'),
+        );
+        $unsigned = self::document(
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/' . $next['kid'] . '/revocation'),
+        );
+
+        self::assertSame(['active', ['exact' => 1, 'estimated' => 0]], [$active['status'], $active['access_tokens']]);
+        self::assertSame(
+            ['next', null, null, ['exact' => 0, 'estimated' => 0]],
+            [$unsigned['status'], $unsigned['signed_from'], $unsigned['signed_until'], $unsigned['access_tokens']],
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_NOT_FOUND,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/no-such-key/revocation')
+                ->getStatusCode(),
+        );
+    }
+
     public function testRevokingNeedsItsOwnScopeOnTopOfRotating(): void
     {
         $this->adminToken(['read:signing_keys', 'create:signing_keys']);
@@ -262,6 +378,12 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
         self::assertSame(
             StatusCodeInterface::STATUS_OK,
             $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys')->getStatusCode(),
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/' . $this->activeKid() . '/revocation')
+                ->getStatusCode(),
+            'A dry run is read with the keys.',
         );
         self::assertSame(
             StatusCodeInterface::STATUS_FORBIDDEN,
@@ -302,6 +424,23 @@ final class ManagementSigningKeysTest extends AcceptanceTestCase
             StatusCodeInterface::STATUS_CONFLICT,
             $this->api(RequestMethodInterface::METHOD_POST, '/api/v1/signing-keys/any-kid/revoke')->getStatusCode(),
         );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/signing-keys/any-kid/revocation')->getStatusCode(),
+        );
+    }
+
+    /** The active key's `kid`, as the JWKS publishes it first. */
+    private function activeKid(): string
+    {
+        return $this->publishedKids()[0];
+    }
+
+    private static function utc(mixed $instant): string
+    {
+        self::assertIsString($instant);
+
+        return new DateTimeImmutable($instant)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 
     /** @return list<string> */

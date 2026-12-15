@@ -15,6 +15,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -30,14 +31,29 @@ final readonly class ReadRoles
     }
 
     /**
-     * @param list<RoleId>|null $ids Only the roles among these (`ids=`): naming the roles a list of ids
-     *                               points at in one request.
+     * A page of roles, each with how many hold it: one count for the page, never the holders read.
      *
-     * @return Page<Role>
+     * @param list<RoleId>|null     $ids            Only the roles among these (`ids=`): naming the roles a list of
+     *                                              ids points at in one request.
+     * @param ResourceServerId|null $resourceServer Only the roles granting a permission on this API
+     *                                              (`resource_server=`): who loses access when it, or one of its
+     *                                              permissions, goes.
+     *
+     * @return Page<ListedRole>
      */
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, ?array $ids = null, ?ResourceServerId $resourceServer = null): Page
     {
-        return $this->roles->page($request, $ids);
+        $page = $this->roles->page($request, $ids, $resourceServer);
+        $counts = $this->roles->holderCounts(array_map(static fn (Role $role): RoleId => $role->id, $page->items));
+
+        return new Page(
+            array_map(
+                static fn (Role $role): ListedRole => new ListedRole($role, $counts->of($role->id)),
+                $page->items,
+            ),
+            $page->total,
+            $page->request,
+        );
     }
 
     /**
@@ -60,6 +76,10 @@ final readonly class ReadRoles
 
     public function describe(Role $role): DescribedRole
     {
-        return new DescribedRole($role, $this->permissions->describe($role->permissions));
+        return new DescribedRole(
+            $role,
+            $this->permissions->describe($role->permissions),
+            $this->roles->holderCounts([$role->id])->of($role->id),
+        );
     }
 }

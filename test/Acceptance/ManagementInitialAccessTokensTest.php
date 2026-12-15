@@ -20,6 +20,7 @@ use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\TestStorage;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Initial access tokens in the Management API (RFC 7591 §3; docs/design/
@@ -101,6 +102,76 @@ final class ManagementInitialAccessTokensTest extends AcceptanceTestCase
         );
     }
 
+    public function testTheListIsFilteredByTheStateEachTokenIsInNow(): void
+    {
+        $clock = $this->freezeClock('2026-01-15T10:00:00Z');
+        $this->adminToken();
+        $issue = fn (string $description, array $body = []): string => self::idOf($this->api(
+            RequestMethodInterface::METHOD_POST,
+            self::TOKENS,
+            ['description' => $description] + $body,
+        ));
+        $issue('Active');
+        $issue('Expires', ['expires_in' => 60]);
+        $revoked = $issue('Revoked');
+        $this->api(RequestMethodInterface::METHOD_DELETE, self::TOKENS . '/' . $revoked);
+        $usedUp = $issue('Used up');
+        TestStorage::database()->execute('UPDATE initial_access_tokens SET uses = max_uses WHERE id = :id', [
+            'id' => $usedUp,
+        ]);
+        // Revoked and used up: revoked, as the domain decides.
+        $both = $issue('Revoked and used up');
+        TestStorage::database()->execute('UPDATE initial_access_tokens SET uses = max_uses WHERE id = :id', [
+            'id' => $both,
+        ]);
+        $this->api(RequestMethodInterface::METHOD_DELETE, self::TOKENS . '/' . $both);
+
+        self::assertSame(['Active', 'Expires'], $this->listed('active'));
+        self::assertSame(['Used up'], $this->listed('used_up'));
+        self::assertSame(['Revoked', 'Revoked and used up'], $this->listed('revoked'));
+        self::assertSame([], $this->listed('expired'));
+
+        $clock->advance(60);
+        self::assertSame(['Expires'], $this->listed('expired'), 'Expired from the instant of its expiry.');
+        self::assertSame(['Active'], $this->listed('active'));
+
+        $refused = $this->api(RequestMethodInterface::METHOD_GET, self::TOKENS, query: ['state' => 'stale']);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $refused->getStatusCode());
+    }
+
+    public function testTheRegistrationPolicyIsTheDeploymentsSettings(): void
+    {
+        $this->boot([
+            'CLAVIA_CLIENT_REGISTRATION' => 'open',
+            'CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME' => '14',
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_UNUSED_LIFETIME' => '2',
+            'CLAVIA_CLIENT_REGISTRATION_OPEN_IDLE_LIFETIME' => '60',
+        ]);
+        $this->adminToken(['read:initial_access_tokens']);
+
+        $policy = $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/client-registration');
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $policy->getStatusCode(), (string) $policy->getBody());
+        self::assertSame([
+            'mode' => 'open',
+            'unused_lifetime_days' => 14,
+            'open_unused_lifetime_days' => 2,
+            'open_idle_lifetime_days' => 60,
+        ], self::document($policy));
+    }
+
+    public function testRegistrationIsOffByDefault(): void
+    {
+        $this->adminToken();
+
+        self::assertSame([
+            'mode' => 'off',
+            'unused_lifetime_days' => 30,
+            'open_unused_lifetime_days' => 1,
+            'open_idle_lifetime_days' => 45,
+        ], self::document($this->api(RequestMethodInterface::METHOD_GET, '/api/v1/client-registration')));
+    }
+
     public function testARevokedTokenSaysSoAndRevokingItAgainChangesNothing(): void
     {
         $this->adminToken();
@@ -180,6 +251,13 @@ final class ManagementInitialAccessTokensTest extends AcceptanceTestCase
             StatusCodeInterface::STATUS_FORBIDDEN,
             $this->api(RequestMethodInterface::METHOD_POST, self::TOKENS, ['description' => 'x'])->getStatusCode(),
         );
+        $this->adminToken(['read:clients']);
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_GET, '/api/v1/client-registration')->getStatusCode(),
+            'The registration policy is read with the tokens that register.',
+        );
+        $this->adminToken(['read:initial_access_tokens']);
         self::assertSame(
             StatusCodeInterface::STATUS_FORBIDDEN,
             $this->api(
@@ -187,6 +265,38 @@ final class ManagementInitialAccessTokensTest extends AcceptanceTestCase
                 self::TOKENS . '/0b0f5a3e-8f2c-4d1a-9b7e-3c2d1e0f9a8b',
             )->getStatusCode(),
         );
+    }
+
+    /**
+     * The descriptions of the tokens in `$state` now, sorted.
+     *
+     * @return list<string>
+     */
+    private function listed(string $state): array
+    {
+        $response = $this->api(RequestMethodInterface::METHOD_GET, self::TOKENS, query: ['state' => $state]);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode(), (string) $response->getBody());
+        $document = self::document($response);
+        self::assertIsArray($document['items']);
+        $descriptions = [];
+        foreach ($document['items'] as $item) {
+            self::assertIsArray($item);
+            self::assertSame($state, $item['state']);
+            self::assertIsString($item['description']);
+            $descriptions[] = $item['description'];
+        }
+        self::assertSame(count($descriptions), $document['total']);
+        sort($descriptions);
+
+        return $descriptions;
+    }
+
+    private static function idOf(ResponseInterface $issued): string
+    {
+        $id = self::document($issued)['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
     }
 
     private static function utc(mixed $instant): string

@@ -14,13 +14,16 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Audit\AuditEventDocument;
 use Clavia\Application\Connection\Saml\ServiceProviderKeyRotation;
 use Clavia\Application\Management\ClientGrants\DescribedClientGrant;
+use Clavia\Application\Management\ClientRegistration\RegistrationPolicy;
 use Clavia\Application\Management\Clients\ClientWithSecret;
 use Clavia\Application\Management\Clients\DescribedClient;
 use Clavia\Application\Management\Connections\DescribedConnection;
+use Clavia\Application\Management\Connections\PasswordScreening;
 use Clavia\Application\Management\InitialAccessTokens\IssuedInitialAccessToken;
 use Clavia\Application\Management\Roles\DescribedPermission;
 use Clavia\Application\Management\Roles\DescribedRole;
 use Clavia\Application\Management\Roles\EffectivePermission;
+use Clavia\Application\Management\Roles\ListedRole;
 use Clavia\Application\Management\Users\DescribedConsent;
 use Clavia\Application\Management\Users\ManagedSession;
 use Clavia\Application\Management\Users\ManagedUser;
@@ -28,6 +31,7 @@ use Clavia\Application\Management\Webhooks\WebhookWithSecret;
 use Clavia\Application\Oidc\Keys\EncryptionRotation;
 use Clavia\Application\Oidc\Keys\ListedEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListedSigningKey;
+use Clavia\Application\Oidc\Keys\RevocationPreview;
 use Clavia\Application\Oidc\Keys\Rotation;
 use Clavia\Domain\Audit\AuditEvent;
 use Clavia\Domain\Authentication\AuthenticationMethod;
@@ -292,11 +296,22 @@ final class ManagementViews
     }
 
     /**
+     * A role in the list of roles: with how many hold it.
+     *
+     * @return array<string, mixed>
+     */
+    public static function listedRole(ListedRole $listed): array
+    {
+        return self::role($listed->role) + ['user_count' => $listed->userCount];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function roleWithPermissions(DescribedRole $described): array
     {
         return self::role($described->role) + [
+            'user_count' => $described->userCount,
             'permissions' => array_map(self::rolePermission(...), $described->permissions),
         ];
     }
@@ -465,6 +480,31 @@ final class ManagementViews
     }
 
     /**
+     * Whether a new password is checked against breached passwords.
+     *
+     * @return array<string, mixed>
+     */
+    public static function passwordScreening(PasswordScreening $screening): array
+    {
+        return ['breached_password_check' => $screening->breachedPasswordCheck];
+    }
+
+    /**
+     * How clients may register themselves, and how many days the ones never used are kept.
+     *
+     * @return array<string, mixed>
+     */
+    public static function registrationPolicy(RegistrationPolicy $policy): array
+    {
+        return [
+            'mode' => $policy->mode->value,
+            'unused_lifetime_days' => $policy->unusedLifetimeDays,
+            'open_unused_lifetime_days' => $policy->openUnusedLifetimeDays,
+            'open_idle_lifetime_days' => $policy->openIdleLifetimeDays,
+        ];
+    }
+
+    /**
      * A provisioning token, its state told at `$now`, flagged within thirty days of its expiry.
      * Never its value: that is not kept.
      *
@@ -529,6 +569,39 @@ final class ManagementViews
             'certificate_sha1' => $certificate?->sha1(),
             'certificate_sha256' => $certificate?->sha256(),
             'certificate_valid_until' => $certificate === null ? null : self::instant($certificate->validUntil),
+        ];
+    }
+
+    /**
+     * A signing key in the list: {@see self::signingKey()}, and for the active key when it would leave the JWKS were
+     * the keys rotated now (`retires_until`, null on every other key).
+     *
+     * @return array<string, mixed>
+     */
+    public static function listedSigningKey(ListedSigningKey $listed): array
+    {
+        $until = $listed->retiresUntil;
+
+        return self::signingKey($listed) + ['retires_until' => $until === null ? null : self::instant($until)];
+    }
+
+    /**
+     * What revoking a key now would revoke: the live access tokens recorded with its `kid`, counted exactly, and those
+     * recorded before the `kid` was kept, estimated by when the key signed.
+     *
+     * @return array<string, mixed>
+     */
+    public static function revocationPreview(RevocationPreview $preview): array
+    {
+        return [
+            'kid' => $preview->key->kid(),
+            'status' => $preview->key->status()->value,
+            'signed_from' => $preview->signedFrom === null ? null : self::instant($preview->signedFrom),
+            'signed_until' => $preview->signedUntil === null ? null : self::instant($preview->signedUntil),
+            'access_tokens' => [
+                'exact' => $preview->tokens->exact,
+                'estimated' => $preview->tokens->estimated,
+            ],
         ];
     }
 

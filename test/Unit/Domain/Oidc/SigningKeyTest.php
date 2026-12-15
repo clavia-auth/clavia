@@ -75,6 +75,42 @@ final class SigningKeyTest extends TestCase
         self::assertEquals($this->at('10:00:00'), $key->createdAt);
     }
 
+    public function testOnlyTheActiveKeySaysWhenARotationNowWouldRetireIt(): void
+    {
+        // #431: told ahead, what `retire()` would fix.
+        $active = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        $next = SigningKey::prepare(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+
+        $foretold = $active->publishedUntilIfRetiredAt($this->at('11:00:00'), 3600);
+        $active->retire($this->at('11:00:00'), 3600);
+
+        self::assertEquals($this->at('12:00:00'), $foretold);
+        self::assertEquals($foretold, $active->publishedUntil());
+        self::assertNull($active->publishedUntilIfRetiredAt($this->at('11:30:00'), 3600), 'Retired already.');
+        self::assertNull($next->publishedUntilIfRetiredAt($this->at('11:00:00'), 3600), 'A rotation promotes it.');
+    }
+
+    public function testAKeySignedFromItsActivationToItsRetirementItsRevocationOrNow(): void
+    {
+        $now = $this->at('15:00:00');
+        $active = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        self::assertEquals([$this->at('10:00:00'), $now], $active->signingWindow($now), 'Still signing.');
+
+        $retired = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        $retired->retire($this->at('11:00:00'), 86_400);
+        $retired->revoke($this->at('12:00:00'));
+        self::assertEquals([$this->at('10:00:00'), $this->at('11:00:00')], $retired->signingWindow($now));
+
+        $revokedWhileActive = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        $revokedWhileActive->revoke($this->at('12:00:00'));
+        self::assertEquals([$this->at('10:00:00'), $this->at('12:00:00')], $revokedWhileActive->signingWindow($now));
+
+        $next = SigningKey::prepare(TestSigningKeys::publicJwk(), $this->at('10:00:00'));
+        self::assertNull($next->signingWindow($now), 'It never signed.');
+        $next->revoke($this->at('12:00:00'));
+        self::assertNull($next->signingWindow($now));
+    }
+
     public function testOnlyTheNextKeyIsPromoted(): void
     {
         $active = SigningKey::activate(TestSigningKeys::publicJwk(), $this->at('10:00:00'));

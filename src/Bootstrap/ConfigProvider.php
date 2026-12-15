@@ -105,6 +105,8 @@ use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerAuthorizationHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServersHandler;
+use Clavia\Adapter\Primary\Http\Management\PasswordScreeningHandler;
+use Clavia\Adapter\Primary\Http\Management\RegistrationPolicyHandler;
 use Clavia\Adapter\Primary\Http\Management\RevokeSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleHandler;
 use Clavia\Adapter\Primary\Http\Management\RolesHandler;
@@ -112,6 +114,7 @@ use Clavia\Adapter\Primary\Http\Management\RoleUsersHandler;
 use Clavia\Adapter\Primary\Http\Management\RotateClientSecretHandler;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
+use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserExportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserHandler;
@@ -302,10 +305,12 @@ use Clavia\Application\Management\Clients\RemoveClientLogo;
 use Clavia\Application\Management\Clients\RotateClientSecret;
 use Clavia\Application\Management\Clients\SetClientLogo;
 use Clavia\Application\Management\Clients\UpdateClient;
+use Clavia\Application\Management\ClientRegistration\ReadRegistrationPolicy;
 use Clavia\Application\Management\Connections\CreateConnection;
 use Clavia\Application\Management\Connections\DeleteConnection;
 use Clavia\Application\Management\Connections\OidcConfiguration;
 use Clavia\Application\Management\Connections\ReadConnections;
+use Clavia\Application\Management\Connections\ReadPasswordScreening;
 use Clavia\Application\Management\Connections\RefreshSamlMetadata;
 use Clavia\Application\Management\Connections\SamlConfiguration;
 use Clavia\Application\Management\Connections\UpdateConnection;
@@ -410,6 +415,7 @@ use Clavia\Application\Oidc\Keys\PrepareNextEncryptionKey;
 use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
+use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\RevokeSigningKey;
@@ -644,6 +650,7 @@ final class ConfigProvider
                     CheckSenderConstraint::class => Container\CheckSenderConstraintFactory::class,
                     PushAuthorizationRequest::class => Container\PushAuthorizationRequestFactory::class,
                     SigningKeysHandler::class => Container\SigningKeysHandlerFactory::class,
+                    SigningKeyRevocationHandler::class => Container\SigningKeyRevocationHandlerFactory::class,
                     EncryptionKeysHandler::class => Container\EncryptionKeysHandlerFactory::class,
                     PrepareNextEncryptionKeyHandler::class => Container\PrepareNextEncryptionKeyHandlerFactory::class,
                     PrepareNextSigningKeyHandler::class => Container\PrepareNextSigningKeyHandlerFactory::class,
@@ -668,6 +675,8 @@ final class ConfigProvider
                     TestWebhook::class => Container\TestWebhookFactory::class,
                     ReadWebhookDeliveries::class => Container\ReadWebhookDeliveriesFactory::class,
                     InitialAccessTokenHandler::class => Container\InitialAccessTokenHandlerFactory::class,
+                    RegistrationPolicyHandler::class => Container\RegistrationPolicyHandlerFactory::class,
+                    PasswordScreeningHandler::class => Container\PasswordScreeningHandlerFactory::class,
                     ProvisioningTokensHandler::class => Container\ProvisioningTokensHandlerFactory::class,
                     ProvisioningTokenHandler::class => Container\ProvisioningTokenHandlerFactory::class,
                     ProvisioningMiddleware::class => Container\ProvisioningMiddlewareFactory::class,
@@ -747,6 +756,7 @@ final class ConfigProvider
                     PrepareNextSigningKey::class => Container\PrepareNextSigningKeyFactory::class,
                     RotateAndRevokeSigningKey::class => Container\RotateAndRevokeSigningKeyFactory::class,
                     RevokeSigningKey::class => Container\RevokeSigningKeyFactory::class,
+                    PreviewSigningKeyRevocation::class => Container\PreviewSigningKeyRevocationFactory::class,
                     ListSigningKeys::class => Container\ListSigningKeysFactory::class,
                     GenerateServiceProviderKeys::class => Container\GenerateServiceProviderKeysFactory::class,
                     RotateServiceProviderKeys::class => Container\RotateServiceProviderKeysFactory::class,
@@ -909,6 +919,8 @@ final class ConfigProvider
                     ReadWebhooks::class => Container\ReadWebhooksFactory::class,
                     RevokeInitialAccessToken::class => Container\RevokeInitialAccessTokenFactory::class,
                     ReadInitialAccessTokens::class => Container\ReadInitialAccessTokensFactory::class,
+                    ReadRegistrationPolicy::class => Container\ReadRegistrationPolicyFactory::class,
+                    ReadPasswordScreening::class => Container\ReadPasswordScreeningFactory::class,
                     IssueProvisioningToken::class => Container\IssueProvisioningTokenFactory::class,
                     ReadProvisioningTokens::class => Container\ReadProvisioningTokensFactory::class,
                     RevokeProvisioningToken::class => Container\RevokeProvisioningTokenFactory::class,

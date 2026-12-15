@@ -16,6 +16,7 @@ use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Bootstrap\SigningKeyGrace;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Oidc\SigningAlgorithm;
 use Clavia\Domain\Shared\Clock;
@@ -36,11 +37,6 @@ final class RotateSigningKeyFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        // Everything the server signs; access tokens are opaque today, and counted anyway
-        // so that the grace cannot fall short if that changes.
-        $longest = max($settings->idTokenLifetime, $settings->accessTokenLifetime);
-        assert($longest > 0);
-
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
@@ -52,7 +48,7 @@ final class RotateSigningKeyFactory
             $transactions,
             $clock,
             $algorithm,
-            RotateSigningKey::grace($longest),
+            SigningKeyGrace::seconds($settings),
             $events,
             $certificates,
         );

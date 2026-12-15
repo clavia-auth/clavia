@@ -14,6 +14,7 @@ namespace ClaviaTest\Support\Contract;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
+use Clavia\Domain\Client\Registration\InitialAccessTokenState;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\PageRequest;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -106,8 +107,9 @@ trait InitialAccessTokenRepositoryContract
         $this->initialAccessTokens()->add($this->anInitialAccessToken('older', at: '2026-01-14T10:00:00Z'));
         $this->initialAccessTokens()->add($this->anInitialAccessToken('newer', at: '2026-01-15T10:00:00Z'));
 
-        $all = $this->initialAccessTokens()->page(PageRequest::of(1, 10, ''));
-        $found = $this->initialAccessTokens()->page(PageRequest::of(1, 10, 'OLDER'));
+        $now = new DateTimeImmutable('2026-01-16T10:00:00Z');
+        $all = $this->initialAccessTokens()->page(PageRequest::of(1, 10, ''), $now);
+        $found = $this->initialAccessTokens()->page(PageRequest::of(1, 10, 'OLDER'), $now);
 
         self::assertSame(2, $all->total);
         self::assertSame(['For newer', 'For older'], array_map(
@@ -116,6 +118,93 @@ trait InitialAccessTokenRepositoryContract
         ));
         self::assertSame(1, $found->total);
         self::assertSame('For older', $found->items[0]->description);
+    }
+
+    #[Test]
+    public function tokensAreFilteredByTheStateTheDomainTellsAtTheInstantGiven(): void
+    {
+        // Issued 2026-01-15T10:00:00Z, so each expires 2026-01-22T10:00:00Z.
+        $now = new DateTimeImmutable('2026-01-20T10:00:00Z');
+        $expiry = new DateTimeImmutable('2026-01-22T10:00:00Z');
+        $tokens = [
+            'active' => $this->anInitialAccessToken('active', maxUses: 2),
+            'one-use-left' => $this->anInitialAccessToken('one-use-left', maxUses: 2),
+            'used-up' => $this->anInitialAccessToken('used-up', maxUses: 1),
+            'revoked' => $this->anInitialAccessToken('revoked', maxUses: 2),
+            'revoked-and-used-up' => $this->anInitialAccessToken('revoked-and-used-up', maxUses: 1),
+            'revoked-unused' => $this->anInitialAccessToken('revoked-unused', maxUses: 1),
+        ];
+        foreach ($tokens as $token) {
+            $this->initialAccessTokens()->add($token);
+        }
+        $spend = function (string $secret) use ($now): void {
+            self::assertNotNull($this->initialAccessTokens()->spendOne(Digest::of($secret), $now));
+        };
+        $spend('one-use-left');
+        $spend('used-up');
+        $spend('revoked-and-used-up');
+        $revokedAt = new DateTimeImmutable('2026-01-20T11:00:00Z');
+        foreach (['revoked', 'revoked-and-used-up', 'revoked-unused'] as $revoked) {
+            $this->initialAccessTokens()->save($tokens[$revoked]->revoke($revokedAt));
+        }
+
+        // Each instant: before every expiry, the expiry itself (expired from that instant on, as a token stops
+        // registering then), and after it. A revocation before the instant asked about counts all the same.
+        foreach ([$now, $expiry->modify('-1 second'), $expiry, $expiry->modify('+1 day')] as $at) {
+            $stored = $this->initialAccessTokens()->page(PageRequest::of(1, 50), $at)->items;
+            self::assertCount(count($tokens), $stored);
+            foreach (InitialAccessTokenState::cases() as $state) {
+                $expected = $this->described(array_values(array_filter(
+                    $stored,
+                    static fn (InitialAccessToken $token): bool => $token->stateAt($at) === $state,
+                )));
+                $listed = $this->initialAccessTokens()->page(PageRequest::of(1, 50), $at, $state);
+
+                self::assertSame(
+                    $expected,
+                    $this->described($listed->items),
+                    sprintf('%s at %s', $state->value, $at->format('c')),
+                );
+                self::assertCount($listed->total, $expected);
+            }
+        }
+
+        // What the domain decides where several states apply: revoked before expired, expired before used up.
+        $at = $expiry->modify('+1 day');
+        self::assertSame(['For revoked', 'For revoked-and-used-up', 'For revoked-unused'], $this->described(
+            $this->initialAccessTokens()->page(PageRequest::of(1, 50), $at, InitialAccessTokenState::Revoked)->items,
+        ));
+        self::assertSame(['For active', 'For one-use-left', 'For used-up'], $this->described(
+            $this->initialAccessTokens()->page(PageRequest::of(1, 50), $at, InitialAccessTokenState::Expired)->items,
+        ));
+        self::assertSame(['For used-up'], $this->described(
+            $this->initialAccessTokens()->page(PageRequest::of(1, 50), $now, InitialAccessTokenState::UsedUp)->items,
+        ));
+        self::assertSame(['For active', 'For one-use-left'], $this->described(
+            $this->initialAccessTokens()->page(PageRequest::of(1, 50), $now, InitialAccessTokenState::Active)->items,
+        ));
+        self::assertSame([], $this->described(
+            $this->initialAccessTokens()->page(PageRequest::of(1, 50), $expiry, InitialAccessTokenState::Active)->items,
+        ), 'Expired at its expiry, to the microsecond.');
+        $searched = $this->initialAccessTokens()->page(
+            PageRequest::of(1, 50, 'unused'),
+            $now,
+            InitialAccessTokenState::Revoked,
+        );
+        self::assertSame(['For revoked-unused'], $this->described($searched->items), 'The search still applies.');
+    }
+
+    /**
+     * @param list<InitialAccessToken> $tokens
+     *
+     * @return list<string>
+     */
+    private function described(array $tokens): array
+    {
+        $descriptions = array_map(static fn (InitialAccessToken $token): string => $token->description, $tokens);
+        sort($descriptions);
+
+        return $descriptions;
     }
 
     /** @param positive-int $maxUses */

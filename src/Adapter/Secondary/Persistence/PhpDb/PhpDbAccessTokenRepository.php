@@ -21,6 +21,7 @@ use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeId;
 use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
 use Clavia\Domain\OAuth2\RefreshTokenId;
+use Clavia\Domain\OAuth2\SignedAccessTokens;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -31,6 +32,21 @@ use DateTimeImmutable;
  */
 final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
 {
+    /**
+     * The tokens a revocation of a signing key reaches (docs/design/signing-key-rotation.md §5.2): live, and either
+     * recorded with its `kid` ({@see self::RECORDED_WITH_KID}) or recorded before the `kid` was kept and issued while
+     * it was active, for an API that takes JWTs ({@see self::ISSUED_WHILE_ACTIVE}). Written once, for the revocation
+     * and its count alike, so the count is never another rule than the one it foretells.
+     */
+    private const string SIGNED_BY = 'revoked_at IS NULL AND expires_at > :now AND ('
+        . self::RECORDED_WITH_KID . ' OR (' . self::ISSUED_WHILE_ACTIVE . '))';
+
+    private const string RECORDED_WITH_KID = 'signing_kid = :kid';
+
+    private const string ISSUED_WHILE_ACTIVE = 'signing_kid IS NULL'
+        . ' AND issued_at >= :active_from AND issued_at <= :active_until'
+        . " AND audience IN (SELECT identifier FROM resource_servers WHERE access_token_format = 'jwt')";
+
     public function __construct(private Database $database)
     {
     }
@@ -159,25 +175,45 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
         DateTimeImmutable $now,
     ): int {
         return $this->database->execute(
-            <<<'SQL'
-                UPDATE oauth2_access_tokens
-                SET revoked_at = :now
-                WHERE revoked_at IS NULL AND expires_at > :now
-                    AND (
-                        signing_kid = :kid
-                        OR (
-                            signing_kid IS NULL AND issued_at >= :active_from AND issued_at <= :active_until
-                            AND audience IN (SELECT identifier FROM resource_servers WHERE access_token_format = 'jwt')
-                        )
-                    )
-                SQL,
-            [
-                'now' => Timestamp::toDatabase($now),
-                'kid' => $kid,
-                'active_from' => Timestamp::toDatabase($activeFrom),
-                'active_until' => Timestamp::toDatabase($activeUntil),
-            ],
+            'UPDATE oauth2_access_tokens SET revoked_at = :now WHERE ' . self::SIGNED_BY,
+            self::signedByParameters($kid, $activeFrom, $activeUntil, $now),
         );
+    }
+
+    #[\Override]
+    public function countSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): SignedAccessTokens {
+        // The revocation's rows, each counted in the part that reaches it: a row with the `kid` never has a null one.
+        /** @var array{exact: int, estimated: int} $row */
+        $row = $this->database->fetchOne(
+            'SELECT count(*) FILTER (WHERE ' . self::RECORDED_WITH_KID . ') AS exact,'
+            . ' count(*) FILTER (WHERE ' . self::ISSUED_WHILE_ACTIVE . ') AS estimated'
+            . ' FROM oauth2_access_tokens WHERE ' . self::SIGNED_BY,
+            self::signedByParameters($kid, $activeFrom, $activeUntil, $now),
+        );
+
+        return new SignedAccessTokens(max(0, $row['exact']), max(0, $row['estimated']));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function signedByParameters(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): array {
+        return [
+            'now' => Timestamp::toDatabase($now),
+            'kid' => $kid,
+            'active_from' => Timestamp::toDatabase($activeFrom),
+            'active_until' => Timestamp::toDatabase($activeUntil),
+        ];
     }
 
     #[\Override]

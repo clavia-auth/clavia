@@ -15,6 +15,8 @@ use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Domain\Identity\User;
+use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -420,6 +422,65 @@ final class RbacTest extends AcceptanceTestCase
             )['total'],
         );
         self::assertSame(2, self::document($this->api(RequestMethodInterface::METHOD_GET, self::ROLES))['total']);
+    }
+
+    public function testTheRolesOnAnApiAreListedWithHowManyHoldEach(): void
+    {
+        // Who loses access when an API, or one of its permissions, goes (#431).
+        $this->adminToken();
+        $invoices = $this->invoicesApi(enforce: true);
+        $this->container()->get(ResourceServerRepository::class)->save(
+            $this->anApi('https://reports.test/api/', ['reports:read']),
+        );
+        $reader = $this->role('Reader', self::INVOICES, 'invoices:read');
+        $writer = $this->role('Writer', self::INVOICES, 'invoices:read invoices:write');
+        $this->role('Exporter', 'https://reports.test/api/', 'reports:read');
+        $users = $this->container()->get(UserRepository::class);
+        foreach (['ada', 'grace', 'alan'] as $name) {
+            $user = User::register(
+                UserId::fromString(sprintf('%08x-0000-4000-8000-000000000000', crc32($name))),
+                $name . '@example.com',
+                null,
+                new DateTimeImmutable('2026-01-15T10:00:00Z'),
+            );
+            $users->save($user);
+            $this->give($user, $reader);
+            if ($name === 'ada') {
+                $this->give($user, $writer);
+            }
+        }
+
+        $listed = $this->api(RequestMethodInterface::METHOD_GET, self::ROLES, query: [
+            'resource_server' => $invoices->id->value,
+        ]);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $listed->getStatusCode(), (string) $listed->getBody());
+        $page = self::document($listed);
+        self::assertSame(2, $page['total']);
+        self::assertIsArray($page['items']);
+        $counts = [];
+        foreach ($page['items'] as $item) {
+            self::assertIsArray($item);
+            self::assertIsString($item['name']);
+            self::assertIsInt($item['user_count']);
+            $counts[$item['name']] = $item['user_count'];
+        }
+        ksort($counts);
+        self::assertSame(['Reader' => 3, 'Writer' => 1], $counts);
+        $one = self::document($this->api(RequestMethodInterface::METHOD_GET, self::ROLES . '/' . $reader->id->value));
+        self::assertSame(3, $one['user_count']);
+        self::assertSame(
+            0,
+            self::document($this->api(RequestMethodInterface::METHOD_GET, self::ROLES, query: [
+                'resource_server' => 'rs_AAAAAAAAAAAAAAAA',
+            ]))['total'],
+            'An API that does not exist names no role.',
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_BAD_REQUEST,
+            $this->api(RequestMethodInterface::METHOD_GET, self::ROLES, query: ['resource_server' => 'invoices'])
+                ->getStatusCode(),
+        );
     }
 
     public function testTheAdministratorBootstrapIsIdempotent(): void

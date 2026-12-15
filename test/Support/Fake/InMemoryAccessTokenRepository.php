@@ -18,6 +18,7 @@ use Clavia\Domain\OAuth2\AccessTokenId;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeId;
 use Clavia\Domain\OAuth2\RefreshTokenId;
+use Clavia\Domain\OAuth2\SignedAccessTokens;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
@@ -29,6 +30,9 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
 {
     /** @var array<string, AccessToken> Keyed by digest. */
     private array $tokens = [];
+
+    /** @var list<string> The identifiers of the APIs that take JWTs. */
+    private array $jwtAudiences = [];
 
     #[\Override]
     public function add(AccessToken $token): void
@@ -57,10 +61,6 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         );
     }
 
-    /**
-     * By `kid` only: every token this double holds was minted with its key recorded; the active window is
-     * for rows a database kept from before (`PhpDbAccessTokenRepository`).
-     */
     #[\Override]
     public function revokeSignedBy(
         string $kid,
@@ -69,9 +69,65 @@ final class InMemoryAccessTokenRepository implements AccessTokenRepository
         DateTimeImmutable $now,
     ): int {
         return $this->revokeWhere(
-            static fn (AccessToken $token): bool => $token->signingKid === $kid && ! $token->isExpiredAt($now),
+            fn (AccessToken $token): bool => $this->recordedWith($kid, $token, $now)
+                || $this->issuedWhileActive($activeFrom, $activeUntil, $token, $now),
             $now,
         );
+    }
+
+    #[\Override]
+    public function countSignedBy(
+        string $kid,
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        DateTimeImmutable $now,
+    ): SignedAccessTokens {
+        $exact = 0;
+        $estimated = 0;
+        foreach ($this->tokens as $token) {
+            if ($this->recordedWith($kid, $token, $now)) {
+                $exact++;
+            } elseif ($this->issuedWhileActive($activeFrom, $activeUntil, $token, $now)) {
+                $estimated++;
+            }
+        }
+
+        return new SignedAccessTokens($exact, $estimated);
+    }
+
+    /**
+     * Tokens for this API are JWTs, as an API's `access_token_format` says in storage: what a revocation reads to find
+     * the JWTs recorded before their `kid` was kept.
+     */
+    public function apiTakesJwts(Audience $audience): void
+    {
+        $this->jwtAudiences[] = $audience->value;
+    }
+
+    /** A live token recorded with the key's `kid`. */
+    private function recordedWith(string $kid, AccessToken $token, DateTimeImmutable $now): bool
+    {
+        return $token->signingKid === $kid && self::isLive($token, $now);
+    }
+
+    /** A live token recorded with no `kid`, issued while the key was active, for an API that takes JWTs. */
+    private function issuedWhileActive(
+        DateTimeImmutable $activeFrom,
+        DateTimeImmutable $activeUntil,
+        AccessToken $token,
+        DateTimeImmutable $now,
+    ): bool {
+        return $token->signingKid === null
+            && self::isLive($token, $now)
+            && $token->issuedAt >= $activeFrom
+            && $token->issuedAt <= $activeUntil
+            && $token->audience !== null
+            && in_array($token->audience->value, $this->jwtAudiences, true);
+    }
+
+    private static function isLive(AccessToken $token, DateTimeImmutable $now): bool
+    {
+        return ! $token->isRevoked() && ! $token->isExpiredAt($now);
     }
 
     #[\Override]

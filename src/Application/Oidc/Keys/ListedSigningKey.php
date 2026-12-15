@@ -13,6 +13,7 @@ namespace Clavia\Application\Oidc\Keys;
 
 use Clavia\Domain\Oidc\SigningKey;
 use Clavia\Domain\Oidc\SigningKeyCertificate;
+use DateTimeImmutable;
 
 /**
  * A signing key as `clavia keys:list` reports it.
@@ -21,13 +22,17 @@ final readonly class ListedSigningKey
 {
     /**
      * @param bool                       $published   Whether the key is in the JWKS right now.
-     * @param SigningKeyCertificate|null $certificate Its certificate; null for a key retired before it was given
-     *                                                one.
+     * @param SigningKeyCertificate|null $certificate  Its certificate; null for a key retired before it was given
+     *                                                 one.
+     * @param DateTimeImmutable|null     $retiresUntil For the active key in the list, when it would leave the JWKS
+     *                                                 were the keys rotated now; null for any other key, and where
+     *                                                 the list was not asked for.
      */
     public function __construct(
         public SigningKey $key,
         public bool $published,
         public ?SigningKeyCertificate $certificate = null,
+        public ?DateTimeImmutable $retiresUntil = null,
     ) {
     }
 }

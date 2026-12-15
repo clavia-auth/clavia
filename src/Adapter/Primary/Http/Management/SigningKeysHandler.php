@@ -61,7 +61,7 @@ final readonly class SigningKeysHandler implements RequestHandlerInterface
         }
 
         if ($request->getMethod() === RequestMethodInterface::METHOD_GET) {
-            return $this->responder->jsonList(array_map(ManagementViews::signingKey(...), ($this->list)()));
+            return $this->responder->jsonList(array_map(ManagementViews::listedSigningKey(...), ($this->list)()));
         }
         if ($request->getMethod() !== RequestMethodInterface::METHOD_POST) {
             throw new LogicException('Routed with a method the handler does not serve.');

@@ -9,6 +9,21 @@ Registration is off unless the deployment sets `CLAVIA_CLIENT_REGISTRATION=token
 `token`, every client registered this way was let in by a token you issued. With `open`, software
 may also register with no token at all: see [Registering without a token](#registering-without-a-token).
 
+Which it is, `GET /api/v1/client-registration` says, with `read:initial_access_tokens`, beside how many
+days the clients never used are kept (see [Afterwards](#afterwards)):
+
+```json
+{
+  "mode": "open",
+  "unused_lifetime_days": 30,
+  "open_unused_lifetime_days": 1,
+  "open_idle_lifetime_days": 45
+}
+```
+
+These are the deployment's settings, read only: they change with its configuration, never through the
+API. Discovery's `registration_endpoint` only says whether registration is on.
+
 ## 1. Issue an initial access token
 
 With `create:initial_access_tokens`:
@@ -40,7 +55,8 @@ curl -s https://management.example.com/api/v1/initial-access-tokens \
 
 The same can be done from the shell with `$CLAVIA clients:registration-token`.
 `GET /api/v1/initial-access-tokens` shows each token's `state`: `active`, `expired`, `used_up` or
-`revoked`. Revoking one (`DELETE /api/v1/initial-access-tokens/{initial_access_token_id}`) stops
+`revoked`, and `?state=active` lists only the tokens in that state now. Where two apply, the first of
+`revoked`, `expired` and `used_up` is the state: a token revoked after its last use is `revoked`. Revoking one (`DELETE /api/v1/initial-access-tokens/{initial_access_token_id}`) stops
 further registrations; the clients it registered keep working.
 
 ## 2. The partner registers

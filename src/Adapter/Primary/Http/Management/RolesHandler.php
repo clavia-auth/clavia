@@ -15,6 +15,7 @@ use Clavia\Application\Management\Roles\CreateRole;
 use Clavia\Application\Management\Roles\NewRole;
 use Clavia\Application\Management\Roles\ReadRoles;
 use Clavia\Domain\Rbac\RoleId;
+use Clavia\Domain\ResourceServer\ResourceServerId;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -22,8 +23,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/roles`: `GET` lists roles (`listRoles`), every one or those `ids` names, `POST` defines one
- * (`createRole`).
+ * `/api/v1/roles`: `GET` lists roles (`listRoles`), every one, those `ids` names or those granting a
+ * permission on the API `resource_server` names, each with how many hold it; `POST` defines one (`createRole`).
  */
 final readonly class RolesHandler implements RequestHandlerInterface
 {
@@ -44,12 +45,22 @@ final readonly class RolesHandler implements RequestHandlerInterface
                 $this->read->page(
                     Paging::fromRequest($management),
                     Paging::ids($management, RoleId::fromString(...)),
+                    self::resourceServer($management),
                 ),
-                ManagementViews::role(...),
+                ManagementViews::listedRole(...),
             )),
             RequestMethodInterface::METHOD_POST => $this->create($management->body),
             default => throw new LogicException('Routed with a method the handler does not serve.'),
         };
+    }
+
+    /** The API `resource_server` names; the contract has held it to the id's form. */
+    private static function resourceServer(ManagementRequest $request): ?ResourceServerId
+    {
+        /** @var mixed $value */
+        $value = $request->query('resource_server');
+
+        return is_string($value) ? ResourceServerId::fromString($value) : null;
     }
 
     private function create(JsonObject $body): ResponseInterface

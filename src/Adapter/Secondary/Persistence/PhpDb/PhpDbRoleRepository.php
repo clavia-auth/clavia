@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\GrantedPermission;
+use Clavia\Domain\Rbac\HolderCounts;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -90,11 +91,19 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request, ?array $ids = null): Page
+    public function page(PageRequest $request, ?array $ids = null, ?ResourceServerId $resourceServer = null): Page
     {
         $search = Search::across($request, ['name', 'description']);
         if ($ids !== null) {
             $search = $search->among('id', array_map(static fn (RoleId $id): string => $id->value, $ids));
+        }
+        if ($resourceServer !== null) {
+            // `ix_role_permissions_permission` leads with the API. A permission the API stops defining leaves
+            // every role (a cascade), so a role found here grants something the API still defines.
+            $search = $search->narrowedBy(
+                'id IN (SELECT role_id FROM role_permissions WHERE resource_server_id = :resource_server_id)',
+                ['resource_server_id' => $resourceServer->value],
+            );
         }
         /** @var int|string $total */
         $total = $this->database->fetchValue('SELECT count(*) FROM roles ' . $search->where, $search->parameters);
@@ -232,6 +241,32 @@ final readonly class PhpDbRoleRepository implements RoleRepository
             max(0, (int) $total),
             $request,
         );
+    }
+
+    #[\Override]
+    public function holderCounts(array $roles): HolderCounts
+    {
+        if ($roles === []) {
+            return new HolderCounts([]);
+        }
+
+        // One grouped count for the page, answered by `ix_user_roles_role`, which leads with the role.
+        /** @var list<array{role_id: string, holders: int}> $rows */
+        $rows = $this->database->fetchAll(
+            <<<'SQL'
+                SELECT role_id, count(*) AS holders FROM user_roles
+                WHERE role_id IN (SELECT jsonb_array_elements_text(CAST(:roles AS jsonb)))
+                GROUP BY role_id
+                SQL,
+            ['roles' => Jsonb::encode(array_map(static fn (RoleId $role): string => $role->value, $roles))],
+        );
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[$row['role_id']] = max(0, $row['holders']);
+        }
+
+        return new HolderCounts($counts);
     }
 
     #[\Override]

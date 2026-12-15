@@ -19,6 +19,7 @@ use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeId;
 use Clavia\Domain\OAuth2\CodeChallenge;
 use Clavia\Domain\OAuth2\RefreshTokenRepository;
+use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\Contract\AccessTokenRepositoryContract;
@@ -66,6 +67,12 @@ final class InMemoryAccessTokenRepositoryTest extends TestCase
     protected function transactional(callable $work): mixed
     {
         return $this->transactions->transactional($work);
+    }
+
+    #[\Override]
+    protected function anApiTakingJwts(Audience $identifier): void
+    {
+        $this->tokens->apiTakesJwts($identifier);
     }
 
     #[\Override]

@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbAccessTokenRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbAuthorizationCodeRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbClientRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRefreshTokenRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbResourceServerRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTransactionManager;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
@@ -36,6 +37,10 @@ use Clavia\Domain\OAuth2\Refresh;
 use Clavia\Domain\OAuth2\RefreshToken;
 use Clavia\Domain\OAuth2\RefreshTokenId;
 use Clavia\Domain\OAuth2\RefreshTokenRepository;
+use Clavia\Domain\ResourceServer\AccessTokenFormat;
+use Clavia\Domain\ResourceServer\ResourceServer;
+use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\Url;
@@ -147,6 +152,22 @@ final class PhpDbAccessTokenRepositoryTest extends IntegrationTestCase
 
         self::assertNotNull($row);
         self::assertStringNotContainsString('the-plain-refresh-token', implode('|', array_map(strval(...), $row)));
+    }
+
+    #[\Override]
+    protected function anApiTakingJwts(Audience $identifier): void
+    {
+        $database = TestStorage::database();
+        new PhpDbResourceServerRepository($database, new PhpDbTransactionManager($database))->save(
+            ResourceServer::register(
+                ResourceServerId::fromString('rs_jwts000000000001'),
+                $identifier,
+                'An API taking JWTs',
+                [],
+                new DateTimeImmutable('2026-01-15T08:00:00Z'),
+                accessTokenFormat: AccessTokenFormat::Jwt,
+            ),
+        );
     }
 
     #[\Override]

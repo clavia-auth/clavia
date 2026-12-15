@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
+use Clavia\Domain\Client\Registration\InitialAccessTokenState;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
@@ -32,6 +33,20 @@ use DateTimeImmutable;
 final readonly class PhpDbInitialAccessTokenRepository implements InitialAccessTokenRepository
 {
     private const string COLUMNS = 'id, token_hash, description, created_at, expires_at, max_uses, uses, revoked_at';
+
+    /**
+     * A token's state at `:now`, worked out as {@see InitialAccessToken::stateAt()} works it out, case for case and
+     * in the same order (revoked, then expired, then used up), so a token in two of them is listed in the first:
+     * the state is never stored, so the filter must be the domain's rule written in SQL.
+     */
+    private const string STATE = <<<'SQL'
+        CASE
+            WHEN revoked_at IS NOT NULL THEN 'revoked'
+            WHEN :now >= expires_at THEN 'expired'
+            WHEN uses >= max_uses THEN 'used_up'
+            ELSE 'active'
+        END
+        SQL;
 
     public function __construct(private Database $database)
     {
@@ -96,9 +111,15 @@ final readonly class PhpDbInitialAccessTokenRepository implements InitialAccessT
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, DateTimeImmutable $now, ?InitialAccessTokenState $state = null): Page
     {
         $search = Search::across($request, ['description']);
+        if ($state !== null) {
+            $search = $search->narrowedBy(
+                self::STATE . ' = :state',
+                ['now' => Timestamp::toDatabase($now), 'state' => $state->value],
+            );
+        }
         /** @var int|string $total */
         $total = $this->database->fetchValue(
             'SELECT count(*) FROM initial_access_tokens ' . $search->where,

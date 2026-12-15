@@ -99,10 +99,8 @@ final readonly class RotateAndRevokeSigningKey
     /** The JWT access tokens `$key` signed, revoked; none for a next key, which never signed one. */
     private function revokeWhatItSigned(SigningKey $key, DateTimeImmutable $now): int
     {
-        $activatedAt = $key->activatedAt();
+        $window = $key->signingWindow($now);
 
-        return $activatedAt === null
-            ? 0
-            : $this->tokens->revokeSignedBy($key->kid(), $activatedAt, $key->retiredAt() ?? $now, $now);
+        return $window === null ? 0 : $this->tokens->revokeSignedBy($key->kid(), $window[0], $window[1], $now);
     }
 }

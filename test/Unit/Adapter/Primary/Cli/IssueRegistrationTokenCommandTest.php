@@ -21,6 +21,7 @@ use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -52,7 +53,7 @@ final class IssueRegistrationTokenCommandTest extends TestCase
         self::assertStringContainsString('  registers:  3 clients', $display);
         self::assertStringContainsString('  expires at: 2026-01-15T11:00:00+00:00', $display);
         self::assertStringNotContainsString('Registration is off', $display);
-        $stored = $this->tokens->page(PageRequest::of())->items;
+        $stored = $this->tokens->page(PageRequest::of(), new DateTimeImmutable())->items;
         self::assertCount(1, $stored);
         self::assertTrue($stored[0]->digest->equals(Digest::of($match[1])));
     }
@@ -73,7 +74,7 @@ final class IssueRegistrationTokenCommandTest extends TestCase
 
             self::assertSame(Command::FAILURE, $tester->execute(['description' => 'Acme'] + $options));
         }
-        self::assertSame(0, $this->tokens->page(PageRequest::of())->total);
+        self::assertSame(0, $this->tokens->page(PageRequest::of(), new DateTimeImmutable())->total);
     }
 
     private function command(bool $registrationOpen): CommandTester

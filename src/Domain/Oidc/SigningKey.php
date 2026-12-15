@@ -163,13 +163,43 @@ final class SigningKey
      */
     public function retire(DateTimeImmutable $now, int $graceSeconds): void
     {
-        if (! $this->isActive()) {
+        $until = $this->publishedUntilIfRetiredAt($now, $graceSeconds);
+        if ($until === null) {
             return;
         }
 
         $this->status = SigningKeyStatus::Retired;
         $this->retiredAt = $now;
-        $this->publishedUntil = $now->modify(sprintf('+%d seconds', $graceSeconds));
+        $this->publishedUntil = $until;
+    }
+
+    /**
+     * When the key would leave the JWKS were it retired at `$now` with `$graceSeconds` of grace: what
+     * {@see self::retire()} would fix, told ahead of a rotation. Null unless the key is active, the only one a
+     * rotation retires: the next key is promoted, and a retired key's window is fixed already.
+     *
+     * @param positive-int $graceSeconds
+     */
+    public function publishedUntilIfRetiredAt(DateTimeImmutable $now, int $graceSeconds): ?DateTimeImmutable
+    {
+        return $this->isActive() ? $now->modify(sprintf('+%d seconds', $graceSeconds)) : null;
+    }
+
+    /**
+     * When the key signed tokens, as a revocation reads it to find the ones recorded before their `kid` was kept
+     * (docs/design/signing-key-rotation.md §5.2): from its activation to its retirement, to its revocation when it
+     * was revoked while active, or to `$now` while it is active. Null for a key that never signed: the next key, or
+     * one revoked while next.
+     *
+     * @return array{DateTimeImmutable, DateTimeImmutable}|null From, then until, both included.
+     */
+    public function signingWindow(DateTimeImmutable $now): ?array
+    {
+        if ($this->activatedAt === null) {
+            return null;
+        }
+
+        return [$this->activatedAt, $this->retiredAt ?? $this->revokedAt ?? $now];
     }
 
     public function isRevoked(): bool
