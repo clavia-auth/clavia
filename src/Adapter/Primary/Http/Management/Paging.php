@@ -17,8 +17,8 @@ use LogicException;
 
 /**
  * The `page`, `per_page` and `q` query parameters every list operation takes, as a
- * {@see PageRequest}. The contract has already typed and bounded them; absent ones take
- * its defaults.
+ * {@see PageRequest}, and the `ids` the lists of users, clients and roles take. The contract has
+ * already typed and bounded them; absent ones take its defaults.
  */
 final class Paging
 {
@@ -36,6 +36,38 @@ final class Paging
             self::integer($request->query('per_page'), 'per_page', 50),
             self::string($request->query('q')),
         );
+    }
+
+    /**
+     * The ids a list is narrowed to (`ids`), each sent as a parameter of its own (`?ids=…&ids=…`, the
+     * contract's exploded array: a client id may hold a comma); the contract has already bounded them
+     * to 100, none twice, each of its kind's form. Null when the list is not narrowed.
+     *
+     * @template T
+     *
+     * @param callable(string): T $id The kind of id: `UserId::fromString(...)`, say.
+     *
+     * @return list<T>|null
+     */
+    public static function ids(ManagementRequest $request, callable $id): ?array
+    {
+        $value = $request->query('ids');
+        if ($value === null) {
+            return null;
+        }
+        if (! is_array($value)) {
+            throw new LogicException("The contract lets 'ids' through as a non-array.");
+        }
+
+        $ids = [];
+        /** @var mixed $item */
+        foreach ($value as $item) {
+            $ids[] = $id(is_string($item)
+                ? $item
+                : throw new LogicException("The contract lets 'ids' through with a non-string."));
+        }
+
+        return $ids;
     }
 
     private static function integer(mixed $value, string $name, int $default): int

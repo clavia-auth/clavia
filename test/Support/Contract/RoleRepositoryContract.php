@@ -141,6 +141,28 @@ trait RoleRepositoryContract
         self::assertSame(['Billing', 'Support'], $this->roleNames($this->roles()->all()));
     }
 
+    #[Test]
+    public function rolesArePagedAmongTheIdsGivenAnUnknownOneLeftOut(): void
+    {
+        $this->roles()->save($this->aRole('rol_aaaaaaaaaaaaaaaa', 'Support', [], 'Help desk', '2026-01-15T10:00:00Z'));
+        $this->roles()->save($this->aRole('rol_bbbbbbbbbbbbbbbb', 'Billing', [], 'Invoicing', '2026-01-15T11:00:00Z'));
+        $this->roles()->save($this->aRole('rol_cccccccccccccccc', 'Audit', [], 'Reads logs', '2026-01-15T12:00:00Z'));
+        $among = [
+            RoleId::fromString('rol_aaaaaaaaaaaaaaaa'),
+            RoleId::fromString('rol_zzzzzzzzzzzzzzzz'),
+            RoleId::fromString('rol_cccccccccccccccc'),
+        ];
+
+        $page = $this->roles()->page(PageRequest::of(), $among);
+        self::assertSame(2, $page->total);
+        self::assertSame(['Audit', 'Support'], $this->roleNames($page->items));
+        self::assertSame(
+            ['Support'],
+            $this->roleNames($this->roles()->page(PageRequest::of(search: 'help'), $among)->items),
+        );
+        self::assertSame(0, $this->roles()->page(PageRequest::of(), [])->total);
+    }
+
     /**
      * @param list<Role> $roles
      *

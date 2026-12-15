@@ -6,7 +6,22 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **`ids` on `GET /api/v1/users`, `/clients` and `/roles`** (#453): only the users, clients or roles with the ids
+  given, each sent as a parameter of its own (`?ids=…&ids=…`), at most 100 and none twice, under the list's own scope.
+  An id naming nothing is left out, not refused, and the other parameters still apply. It names the subjects of a page
+  of an API's relationships (`user:<id>`, `client:<id>`, `role:<id>#member`) in one request per kind, where the
+  dashboard read them one by one. Ids are repeated, never joined with commas: a client id may hold one.
+
 ### Changed
+
+- **A decision an operator tries names the model version it was asked against** (#453).
+  `POST /api/v1/resource-servers/{id}/authorization/evaluation` now always answers a `context`, with `model_id` (the
+  version, as `GET …/authorization/models` lists it) beside the reason for a denial: a permit is
+  `{"decision": true, "context": {"model_id": "…"}}`. The version is the one in force when the question was read, so an
+  answer is never shown beside a model saved since. The Authorization API's decisions (`POST /access/v1/evaluation`)
+  are unchanged, AuthZEN's shape alone.
 
 - **`composer.json` names the PHP extensions Clavia uses**: `dom`, `filter`, `intl` and `zlib` (and, for the tests,
   `libxml`, `sodium` and `tokenizer`). The published image has them all; an image built otherwise now fails at

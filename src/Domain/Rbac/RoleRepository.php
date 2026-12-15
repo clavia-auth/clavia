@@ -52,9 +52,12 @@ interface RoleRepository
     /**
      * Roles newest first, searching the name and the description.
      *
+     * @param list<RoleId>|null $ids Only the roles among these, the search still applying; an id naming
+     *                               no role is left out. Null for every role.
+     *
      * @return Page<Role>
      */
-    public function page(PageRequest $request): Page;
+    public function page(PageRequest $request, ?array $ids = null): Page;
 
     /**
      * Every role, by name: for the shell, where there are few enough to print.

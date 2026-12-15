@@ -96,10 +96,19 @@ final class InMemoryRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
+        $roles = array_values($this->roles);
+        if ($ids !== null) {
+            $among = array_map(static fn (RoleId $id): string => $id->value, $ids);
+            $roles = array_values(array_filter(
+                $roles,
+                static fn (Role $role): bool => in_array($role->id->value, $among, true),
+            ));
+        }
+
         return InMemoryPaging::page(
-            array_map($this->current(...), array_values($this->roles)),
+            array_map($this->current(...), $roles),
             $request,
             static fn (Role $role): array => [$role->name, $role->description],
             static fn (Role $role): array => [$role->createdAt, $role->id->value],

@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Management\ResourceServers;
 
-use Clavia\Application\Authorization\Evaluation\Decision;
 use Clavia\Application\Authorization\Evaluation\EvaluateAccess;
 use Clavia\Application\Authorization\Evaluation\EvaluationRefused;
 use Clavia\Application\Authorization\Evaluation\EvaluationRequest;
+use Clavia\Application\Authorization\Evaluation\OperatorDecision;
 use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DecisionEngineFailed;
@@ -23,8 +23,9 @@ use Clavia\Domain\ResourceServer\ResourceServerId;
 /**
  * `POST /api/v1/resource-servers/{id}/authorization/evaluation` (docs/design/fine-grained-authorization.md
  * §5.6): one AuthZEN evaluation an operator tries on the API they name, with every step an API's own
- * question goes through (§5.2), and the reason for a denial always given. Nothing is recorded: a
- * decision is a read.
+ * question goes through (§5.2), the reason for a denial always given, and the version of the model it
+ * was asked against named, so the answer is shown beside the model that gave it. Nothing is recorded:
+ * a decision is a read.
  */
 final readonly class TryDecision
 {
@@ -40,7 +41,7 @@ final readonly class TryDecision
      * @throws EvaluationRefused When it cannot be asked: pointing at the member at fault.
      * @throws DecisionEngineFailed When the engine gives no answer.
      */
-    public function __invoke(ResourceServerId $id, EvaluationRequest $question): Decision
+    public function __invoke(ResourceServerId $id, EvaluationRequest $question): OperatorDecision
     {
         [$api, $settings] = $this->apis->of($id);
 

@@ -83,11 +83,33 @@ A few lists take filters of their own, listed with each operation in the referen
 
 Filters combine: an event must match all of them to be listed.
 
+## Several by id
+
+The lists of users, clients and roles take `ids`, to read the ones you hold ids for in one request
+rather than one each: the subjects of a page of relationships
+(`GET /api/v1/resource-servers/{resource_server_id}/authorization/relationships`), say, which name
+people as `user:<id>`, applications as `client:<id>` and roles as `role:<id>#member`. Send each id as
+a parameter of its own:
+
+```bash
+curl -s 'https://management.example.com/api/v1/users?ids=3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f&ids=0ce5e83d-dc05-4a31-a869-4eba42aaab18' \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+- **Repeat `ids`, never join them with commas.** A client id may hold a comma, so `ids=a,b` is the
+  one id `a,b`.
+- **At most 100, none twice**, each in the form of its kind (a user's UUID, a role's `rol_…`);
+  anything else is `400` at `ids`.
+- **An id that names nothing is left out, not refused.** `total` counts what was found, so a
+  person deleted since the relationship was written is simply missing.
+- **The list's own scope and parameters apply**: `read:users`, `read:clients` or `read:roles`; and
+  `q`, `registration` and the page. Ask for `per_page=100` to have every match on one page.
+
 ## Parameters are exact
 
 Every parameter is read exactly as the reference describes it:
 - one the operation doesn't take is refused (`400`, `"Is not a parameter of this operation."`);
-- a parameter sent twice is refused (`400`);
+- a parameter sent twice is refused (`400`), but for a list such as `ids`, which is sent once per value;
 - a number is digits only: `per_page=02` is `"Must be an integer."`.
 
 So a misspelt `per-page` fails at once, instead of silently giving 50 items.

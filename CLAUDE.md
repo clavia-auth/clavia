@@ -469,9 +469,11 @@ dashboard.
   engine keeps it, 1–20 a page); `GET …/authorization/relationships?object=` (`read:relationships`,
   `ReadApiRelationships`, the Authorization API's read and refusals); `POST …/authorization/evaluation`
   (`read:relationships`, `TryDecision`, `EvaluateAccess::forOperator()`: every step of an API's
-  question, a refusal `422` at the member, the reason on every denial). Both lists are
+  question, a refusal `422` at the member, the reason on every denial, and always `context.model_id`,
+  the version read with the settings that checked and answered it, `OperatorDecision`, #453; its own
+  schema, `OperatorAccessDecision`: the Authorization API keeps AuthZEN's shape). Both lists are
   `{items, next_page_token}` (a refused token `400`); nothing is audited; the engine not answering is
-  `503`.
+  `503`. A page's subjects are named with `ids` on the lists of users, clients and roles (#453).
 
 ## Flows
 
@@ -1165,7 +1167,10 @@ The middleware maps expected refusals: `NotFound` is 404; `Conflict`, `AlreadyEx
 `detail`, `errors[]` with a `pointer` or `parameter`); bearer refusals stay RFC 6750 documents.
 No error repeats the value at fault (a `409` names the kind of thing taken, never its name or
 address: `ConflictMessagesTest`), and nothing is cacheable. Lists are
-`{items, total, page, per_page}`, newest first, with a case-insensitive literal search. A
+`{items, total, page, per_page}`, newest first, with a case-insensitive literal search. The lists of
+users, clients and roles take `ids` (#453: at most 100, none twice, an unknown one left out, the other
+parameters applying; `Paging::ids()`, each repository's `page(…, $ids)`), an exploded query array
+(`?ids=a&ids=b`), never comma-joined, since a client id may hold a comma. A
 collection small by nature (an account's roles) is a plain array. Acceptance tests check every
 response against the document (`ManagementFixtures::api()`).
 

@@ -33,11 +33,14 @@ final readonly class ReadUsers
     }
 
     /**
+     * @param list<UserId>|null $ids Only the accounts among these (`ids=`): naming the people a list of
+     *                               ids points at, such as a relationship's subjects, in one request.
+     *
      * @return Page<ManagedUser>
      */
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
-        $page = $this->users->page($request);
+        $page = $this->users->page($request, $ids);
 
         return new Page($this->describeAll($page->items), $page->total, $page->request);
     }

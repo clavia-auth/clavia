@@ -127,10 +127,19 @@ final class InMemoryUserRepository implements UserRepository
     }
 
     #[\Override]
-    public function page(PageRequest $request): Page
+    public function page(PageRequest $request, ?array $ids = null): Page
     {
+        $users = array_values($this->users);
+        if ($ids !== null) {
+            $among = array_map(static fn (UserId $id): string => $id->value, $ids);
+            $users = array_values(array_filter(
+                $users,
+                static fn (User $user): bool => in_array($user->id->value, $among, true),
+            ));
+        }
+
         return InMemoryPaging::page(
-            array_map(static fn (User $user): User => clone $user, array_values($this->users)),
+            array_map(static fn (User $user): User => clone $user, $users),
             $request,
             static fn (User $user): array => [$user->email],
             static fn (User $user): array => [$user->createdAt, $user->id->value],

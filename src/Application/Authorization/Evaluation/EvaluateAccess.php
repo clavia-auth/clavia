@@ -73,7 +73,8 @@ final readonly class EvaluateAccess
     /**
      * One question an operator tries on the API they name (docs/design/fine-grained-authorization.md
      * §5.6): every step above, from that API's store, switched on or off, and the reason for a denial
-     * always given, whatever the API's `denial_reasons`.
+     * always given, whatever the API's `denial_reasons`. The answer names the model version the
+     * question was checked against and asked of, read once with the settings.
      *
      * @throws EvaluationRefused When it cannot be asked.
      * @throws DecisionEngineFailed
@@ -82,8 +83,8 @@ final readonly class EvaluateAccess
         ResourceServer $api,
         AuthorizationSettings $settings,
         EvaluationRequest $question,
-    ): Decision {
-        return $this->decide($api, $settings, $question);
+    ): OperatorDecision {
+        return new OperatorDecision($this->decide($api, $settings, $question), $settings->modelId);
     }
 
     /**

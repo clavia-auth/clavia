@@ -297,7 +297,12 @@ answered from that API's store and model alone:
   malformed is `400`); a subject Clavia does not know, a deactivated account or a deleted client
   denied (`subject_inactive`) before the engine is asked; `context.clavia.subject` added; a condition
   the engine cannot evaluate denied (`condition_failed`). The answer is
-  `{decision, context: {reason}}`, the reason on every denial (§2, "Operators' answers").
+  `{decision, context: {reason, model_id}}`, the reason on every denial (§2, "Operators' answers")
+  and `model_id` always: the version the question was checked against and asked of, read once with
+  the settings, so a model saved meanwhile never stands beside an answer it did not give (#453;
+  `OperatorAccessDecision`, the Management API's own schema: the Authorization API keeps AuthZEN's).
+  A page's subjects are named with `ids` on the lists of users, clients and roles (#453), one request
+  per kind, under each list's scope.
 
 For the three:
 

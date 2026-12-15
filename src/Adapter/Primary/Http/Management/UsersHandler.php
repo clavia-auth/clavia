@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 use Clavia\Application\Management\Users\CreateUser;
 use Clavia\Application\Management\Users\NewUser;
 use Clavia\Application\Management\Users\ReadUsers;
+use Clavia\Domain\Identity\UserId;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -21,7 +22,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `/api/v1/users`: `GET` lists users (`listUsers`), `POST` creates one (`createUser`).
+ * `/api/v1/users`: `GET` lists users (`listUsers`), every one or those `ids` names, `POST` creates one
+ * (`createUser`).
  */
 final readonly class UsersHandler implements RequestHandlerInterface
 {
@@ -39,7 +41,10 @@ final readonly class UsersHandler implements RequestHandlerInterface
 
         return match ($request->getMethod()) {
             RequestMethodInterface::METHOD_GET => $this->responder->json(ManagementViews::page(
-                $this->read->page(Paging::fromRequest($management)),
+                $this->read->page(
+                    Paging::fromRequest($management),
+                    Paging::ids($management, UserId::fromString(...)),
+                ),
                 ManagementViews::user(...),
             )),
             RequestMethodInterface::METHOD_POST => $this->create($management->body),

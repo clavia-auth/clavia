@@ -109,7 +109,18 @@ your API.
 An operator can test a model before your API's client asks anything: with `read:relationships`,
 `POST /api/v1/resource-servers/{resource_server_id}/authorization/evaluation` tries a decision, and
 `GET /api/v1/resource-servers/{resource_server_id}/authorization/relationships` reads what was written
-(see [Scopes and roles](scopes-and-roles.md)).
+(see [Scopes and roles](scopes-and-roles.md)). A decision tried there names the model version it was
+asked against, `context.model_id`, as `GET /api/v1/resource-servers/{resource_server_id}/authorization/models`
+lists them, so it is never shown beside a model saved since:
+
+```json
+{"decision": false, "context": {"reason": "no_relation", "model_id": "01JQ8ZK4A2HG7Y3W5P9S1T6VQF"}}
+```
+
+The relationships name their subjects by id (`user:<id>`, `client:<id>`, `role:<id>#member`); the lists
+of users, clients and roles name a page's worth in one request per kind, with `ids` (see
+[Paging and search](paging-and-search.md#several-by-id)). Your API's own decisions at
+`POST /access/v1/evaluation` keep AuthZEN's shape, without `model_id`.
 
 ## Getting a token
 
