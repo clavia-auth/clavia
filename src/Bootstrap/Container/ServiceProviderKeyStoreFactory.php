@@ -12,11 +12,12 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
+use Clavia\Adapter\Secondary\Saml\CustodialServiceProviderKeyStore;
 use Clavia\Adapter\Secondary\Saml\Postgres\PostgresServiceProviderKeyStore;
 use Clavia\Application\Port\Saml\ServiceProviderKeyStore;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Tenancy\CurrentHosts;
-use Clavia\Configuration\InvalidSettings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\RandomSource;
 use Psr\Container\ContainerInterface;
@@ -29,14 +30,6 @@ final class ServiceProviderKeyStoreFactory
         $settings = $container->get(Settings::class);
         /** @var CurrentHosts $tenant */
         $tenant = $container->get(CurrentHosts::class);
-        if ($settings->samlKeyBackend->isRemote()) {
-            // An operator who put the keys in a KMS must never end up with keys in PostgreSQL unawares.
-            throw new InvalidSettings(sprintf(
-                "CLAVIA_SAML_KEY_BACKEND='%s' keeps the keys at the provider: create and rotate them there, and "
-                . 'name them with the CLAVIA_SAML_*_KEY_REF settings.',
-                $settings->samlKeyBackend->value,
-            ));
-        }
         /** @var Database $database */
         $database = $container->get(Database::class);
         /** @var SecretCipher $cipher */
@@ -44,6 +37,14 @@ final class ServiceProviderKeyStoreFactory
         /** @var RandomSource $random */
         $random = $container->get(RandomSource::class);
 
-        return new PostgresServiceProviderKeyStore($database, $cipher, $random, $tenant);
+        $store = new PostgresServiceProviderKeyStore($database, $cipher, $random, $tenant);
+        if (! $settings->samlKeyBackend->isRemote()) {
+            return $store;
+        }
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
+
+        // A provider keeps the system tenant's keys: this store serves every other tenant's, and refuses it.
+        return new CustodialServiceProviderKeyStore($store, $custody);
     }
 }

@@ -12,9 +12,11 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
+use Clavia\Adapter\Secondary\Signing\CustodialSigningKeyStore;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresSigningKeyStore;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\SigningKeyStore;
+use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
@@ -26,13 +28,18 @@ final class SigningKeyStoreFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
-        SigningBackend::requireManagedKeys($settings);
-
         /** @var Database $database */
         $database = $container->get(Database::class);
         /** @var SecretCipher $cipher */
         $cipher = $container->get(SecretCipher::class);
+        $store = new PostgresSigningKeyStore($database, $cipher);
+        if (SigningBackend::managesItsKeys($settings)) {
+            return $store;
+        }
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
 
-        return new PostgresSigningKeyStore($database, $cipher);
+        // A provider keeps the system tenant's keys: this store serves every other tenant's, and refuses it.
+        return new CustodialSigningKeyStore($store, $custody);
     }
 }

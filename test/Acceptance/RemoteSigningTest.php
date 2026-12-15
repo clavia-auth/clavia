@@ -11,15 +11,24 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Acceptance;
 
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Adapter\Secondary\Signing\PerTenantTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresTokenSigner;
 use Clavia\Application\Development\SeedDevelopmentData;
+use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Port\KeysAtTheProvider;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\TokenSigner;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Configuration\InvalidSettings;
+use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantName;
+use Clavia\Domain\Tenancy\TenantSlug;
 use ClaviaTest\Support\AcceptanceTestCase;
+use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\LocalHsm;
 use ClaviaTest\Support\Fake\LocalSigningKey;
+use ClaviaTest\Support\Fake\SeededRandomSource;
 use ClaviaTest\Support\OAuth2Fixtures;
 use ClaviaTest\Support\OidcFixtures;
 use ClaviaTest\Support\TestStorage;
@@ -222,14 +231,40 @@ final class RemoteSigningTest extends AcceptanceTestCase
         self::assertStringContainsString('an alias can be repointed', $this->refusalOf(TokenSigner::class));
     }
 
-    public function testKeysTheProviderHoldsAreNotManagedHere(): void
+    /** docs/design/multi-tenancy.md §2: the provider keeps the system tenant's keys alone (#495). */
+    public function testTheProviderKeepsTheSystemTenantsKeysAndEveryOtherTenantKeepsItsOwnHere(): void
     {
         $this->bootCustom();
-
-        self::assertStringContainsString(
-            'keeps its keys at the provider: create and rotate them there',
-            $this->refusalOf(SigningKeyStore::class),
+        $acme = Tenant::create(
+            TenantSlug::fromString('acme'),
+            TenantName::fromString('Acme'),
+            new FrozenClock(),
+            new SeededRandomSource(495),
         );
+        new PhpDbTenantRepository(TestStorage::database())->add($acme);
+        /** @var SigningKeyStore $store */
+        $store = $this->container()->get(SigningKeyStore::class);
+        /** @var TenantScope $scope */
+        $scope = $this->container()->get(TenantScope::class);
+        /** @var GenerateSigningKey $generate */
+        $generate = $this->container()->get(GenerateSigningKey::class);
+
+        try {
+            $this->inSystemTenant($store->all(...));
+            self::fail('The provider\'s keys were managed here.');
+        } catch (KeysAtTheProvider $refused) {
+            self::assertStringContainsString('keeps its keys at the provider', $refused->getMessage());
+        }
+
+        $scope->within($acme->identity(), static fn (): mixed => $generate());
+        self::assertCount(2, $scope->within($acme->identity(), $store->all(...)), 'Its active and next keys.');
+        $kids = fn (string $host): array => array_column(
+            (array) self::json($this->get('/oidc/jwks.json', host: $host))['keys'],
+            'kid',
+        );
+        $acmes = $kids('auth.acme.clavia.test');
+        self::assertNotSame([], $acmes);
+        self::assertSame([], array_values(array_intersect($acmes, $kids(self::AUTH_HOST))));
     }
 
     public function testSeedingADevelopmentSetupLeavesTheProvidersKeysAlone(): void

@@ -16,8 +16,7 @@ use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
 use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
-use Clavia\Bootstrap\SigningBackend;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 /**
@@ -28,18 +27,17 @@ final class SigningKeysHandlerFactory
 {
     public function __invoke(ContainerInterface $container): SigningKeysHandler
     {
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        $managed = SigningBackend::managesItsKeys($settings);
-        /** @var ListSigningKeys|null $list */
-        $list = $managed ? $container->get(ListSigningKeys::class) : null;
-        /** @var RotateSigningKey|null $rotate */
-        $rotate = $managed ? $container->get(RotateSigningKey::class) : null;
-        /** @var RotateAndRevokeSigningKey|null $rotateAndRevoke */
-        $rotateAndRevoke = $managed ? $container->get(RotateAndRevokeSigningKey::class) : null;
+        /** @var ListSigningKeys $list */
+        $list = $container->get(ListSigningKeys::class);
+        /** @var RotateSigningKey $rotate */
+        $rotate = $container->get(RotateSigningKey::class);
+        /** @var RotateAndRevokeSigningKey $rotateAndRevoke */
+        $rotateAndRevoke = $container->get(RotateAndRevokeSigningKey::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new SigningKeysHandler($list, $rotate, $rotateAndRevoke, $responder);
+        return new SigningKeysHandler($list, $rotate, $rotateAndRevoke, $custody, $responder);
     }
 }

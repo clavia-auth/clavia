@@ -486,6 +486,7 @@ use Clavia\Application\Provisioning\Users\ReadScimUsers;
 use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Secrets\GenerateEncryptionKey;
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Application\Tenancy\ResolveTenant;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Application\Webhooks\DeliverWebhooks;
@@ -740,6 +741,7 @@ final class ConfigProvider
                     BackChannelLogoutDelivery::class => Container\BackChannelLogoutDeliveryFactory::class,
                     AfterResponseTasks::class => Container\AfterResponseTasksFactory::class,
                     TenantScope::class => Container\TenantScopeFactory::class,
+                    KeyCustody::class => Container\KeyCustodyFactory::class,
                     ResolveTenant::class => Container\ResolveTenantFactory::class,
                     InstanceAddresses::class => Container\InstanceAddressesFactory::class,
                     UserSessions::class => Container\UserSessionsFactory::class,

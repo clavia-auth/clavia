@@ -350,8 +350,11 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
 - **Keys per tenant** (#485): each tenant's signing, encryption and SAML keys are its own rows, so its JWKS
   and metadata name its keys alone. With a remote backend the provider's keys are the system tenant's, and
   every other tenant's are `postgres` (`PerTenantTokenSigner`, `PerTenantEncryptionKeys`,
-  `PerTenantServiceProviderKeys`, chosen at each call; `Settings::warnings()` says so). Managing those keys
-  on a remote backend is #495: until then, key management is decided per instance.
+  `PerTenantServiceProviderKeys`, chosen at each call; `Settings::warnings()` says so). **Who keeps a
+  tenant's keys** is decided per tenant too (#495, `Application\Tenancy\KeyCustody`): on a remote backend the
+  key stores refuse the system tenant's (`CustodialSigningKeyStore`, `CustodialEncryptionKeyStore`,
+  `CustodialServiceProviderKeyStore`, `KeysAtTheProvider`) and the key endpoints answer it `409`, while every
+  other tenant lists, prepares, rotates and revokes its own, through its Management API and `--tenant`.
 
 ### Six surfaces, six authentication mechanisms
 
@@ -1586,8 +1589,8 @@ those are the ones worth having in production.
   `keys:generate --next` do (`GET /api/v1/signing-keys`, `read:signing_keys`;
   `POST /api/v1/signing-keys/rotate` and `POST /api/v1/signing-keys/next`,
   `create:signing_keys`), naming keys by `kid`, algorithm, place in the rotation and
-  certificate, never by private material; with a remote backend all three answer `409`, and the
-  key store is never built. The list gives the active key `retires_until` (#431): when it would leave
+  certificate, never by private material; with a remote backend all three answer `409` for the
+  system tenant, whose keys the provider keeps (`KeyCustody`), and serve every other tenant's. The list gives the active key `retires_until` (#431): when it would leave
   the JWKS were the keys rotated now, `SigningKey::publishedUntilIfRetiredAt()` with the rotation's own
   grace (`Bootstrap\SigningKeyGrace`, the one place it is worked out from the settings). Nothing creates a key on first use: issuing without one is
   `NoActiveSigningKey`, a loud error. With a remote backend, rotation is the operator's: the next

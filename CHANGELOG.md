@@ -51,7 +51,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   statement names its tenant, so one tenant's accounts, clients, tokens, keys, trail, webhooks and jobs are invisible
   to another; the same address, client id, role name or API identifier may be in each. Each tenant signs with keys of
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
-  tenant's, and every other tenant's are kept in the database.
+  tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
+  Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
 - **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
   base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
   in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system
