@@ -28,6 +28,9 @@ abstract class IntegrationTestCase extends TestCase
 {
     private ?string $scratchSchema = null;
 
+    /** The system tenant's scope, held from set-up to tear-down, as a console command holds it. */
+    private ?HeldScope $scope = null;
+
     /** @var list<Database> */
     private array $scratchConnections = [];
 
@@ -35,27 +38,14 @@ abstract class IntegrationTestCase extends TestCase
     protected function setUp(): void
     {
         TestStorage::reset();
-    }
-
-    /**
-     * Each test runs in the system tenant's scope, as a console command does with no `--tenant`
-     * (docs/design/multi-tenancy.md §5.2): what it does through {@see TestStorage::database()} is the
-     * system tenant's.
-     *
-     * @param array<mixed> $testArguments
-     */
-    #[\Override]
-    protected function invokeTestMethod(string $methodName, array $testArguments): mixed
-    {
-        return TestStorage::scope()->within(
-            TenantIdentity::system(),
-            fn (): mixed => parent::invokeTestMethod($methodName, $testArguments),
-        );
+        $this->scope = HeldScope::enter(TestStorage::scope(), TenantIdentity::system());
     }
 
     #[\Override]
     protected function tearDown(): void
     {
+        $this->scope?->release();
+        $this->scope = null;
         foreach ($this->scratchConnections as $connection) {
             if ($connection->inTransaction()) {
                 $connection->rollBack();

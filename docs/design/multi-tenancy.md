@@ -382,6 +382,12 @@ Each is one pull request, and updates `CLAUDE.md` where it changes a rule or a f
 
 Order: 1 → 2 → 3 → (4 to 8, 9) → 10 → (11, 12) → 13. In the dashboard: the Tenants page after 10.
 
+**Slices 4 to 8 were built as one** (#482 to #486, migration `0071_tenant_ids`): their tables reference one
+another by single-column keys (connections by name from jobs, SCIM and provisioning; users by id from tokens
+and roles; clients and APIs from consents), so no group could lead its keys with `tenant_id` while another had
+none. Built with them, #495: on a remote backend the provider keeps the system tenant's keys, and every other
+tenant's are this server's to make, rotate and revoke (`KeyCustody`).
+
 ## 10. What the maintainer's files need
 
 None of these is changed by the slices; each is reported in the pull request that needs it.

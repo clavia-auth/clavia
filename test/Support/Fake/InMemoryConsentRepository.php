@@ -24,6 +24,11 @@ use Clavia\Domain\ResourceServer\ResourceServerId;
  */
 final class InMemoryConsentRepository implements ConsentRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['consents'];
+
     /** @var array<string, UserConsent> By person, application and API. */
     private array $consents = [];
 
@@ -37,6 +42,7 @@ final class InMemoryConsentRepository implements ConsentRepository
     #[\Override]
     public function find(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): ?UserConsent
     {
+        $this->partition();
         $consent = $this->consents[self::key($userId, $clientId, $resourceServerId)] ?? null;
 
         return $consent !== null && $this->stands($consent) ? $consent : null;
@@ -45,12 +51,14 @@ final class InMemoryConsentRepository implements ConsentRepository
     #[\Override]
     public function save(UserConsent $consent): void
     {
+        $this->partition();
         $this->consents[self::key($consent->userId, $consent->clientId, $consent->resourceServerId)] = $consent;
     }
 
     #[\Override]
     public function ofUser(UserId $userId): array
     {
+        $this->partition();
         $consents = array_values(array_filter(
             $this->consents,
             fn (UserConsent $consent): bool => $consent->userId->equals($userId) && $this->stands($consent),
@@ -67,6 +75,7 @@ final class InMemoryConsentRepository implements ConsentRepository
     #[\Override]
     public function withdraw(UserId $userId, ClientId $clientId): void
     {
+        $this->partition();
         foreach ($this->consents as $key => $consent) {
             if ($consent->userId->equals($userId) && $consent->clientId->equals($clientId)) {
                 unset($this->consents[$key]);
@@ -77,6 +86,7 @@ final class InMemoryConsentRepository implements ConsentRepository
     #[\Override]
     public function withdrawAllFor(ClientId $clientId): void
     {
+        $this->partition();
         foreach ($this->consents as $key => $consent) {
             if ($consent->clientId->equals($clientId)) {
                 unset($this->consents[$key]);

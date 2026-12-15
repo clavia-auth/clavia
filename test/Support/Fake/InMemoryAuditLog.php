@@ -22,12 +22,18 @@ use DateTimeImmutable;
 
 final class InMemoryAuditLog implements AuditLog
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['events'];
+
     /** @var list<AuditEvent> In the order appended. */
     private array $events = [];
 
     #[\Override]
     public function find(AuditEventId $id): ?AuditEvent
     {
+        $this->partition();
         foreach ($this->events as $event) {
             if ($event->id->equals($id)) {
                 return $event;
@@ -40,12 +46,14 @@ final class InMemoryAuditLog implements AuditLog
     #[\Override]
     public function append(AuditEvent $event): void
     {
+        $this->partition();
         $this->events[] = $event;
     }
 
     #[\Override]
     public function page(AuditQuery $query, PageRequest $request): Page
     {
+        $this->partition();
         $matching = array_values(array_filter($this->events, static fn (AuditEvent $event): bool => self::matches(
             $event,
             $query,
@@ -59,6 +67,7 @@ final class InMemoryAuditLog implements AuditLog
     #[\Override]
     public function purgeBefore(DateTimeImmutable $before): int
     {
+        $this->partition();
         $kept = array_values(array_filter($this->events, static fn (AuditEvent $e): bool => $e->occurredAt >= $before));
         $removed = count($this->events) - count($kept);
         assert($removed >= 0);
@@ -74,6 +83,7 @@ final class InMemoryAuditLog implements AuditLog
      */
     public function all(): array
     {
+        $this->partition();
         return $this->events;
     }
 
@@ -84,6 +94,7 @@ final class InMemoryAuditLog implements AuditLog
      */
     public function ofType(AuditEventType ...$types): array
     {
+        $this->partition();
         return array_values(array_filter($this->events, static fn (AuditEvent $e): bool => in_array(
             $e->type,
             $types,

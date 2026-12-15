@@ -11,7 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 
+use Clavia\Application\Tenancy\NoTenantInScope;
 use Clavia\Application\Tenancy\TenantScope;
+use LogicException;
 use PDO;
 use PhpDb\Adapter\Adapter;
 use PhpDb\Adapter\Driver\ResultInterface;
@@ -43,10 +45,21 @@ use RuntimeException;
  * refuses ({@see RowSecurityBypassed}) a superuser, a `BYPASSRLS` role or one that owns a table (a
  * member of the owning role included): each skips the policies, and a policy nobody is bound by is
  * decoration. The owner's ({@see self::owner()}) runs the migrations, and nothing else.
+ *
+ * **A repository names its tenant too**, besides the policies: the second wall of §2, which holds
+ * where a policy was dropped. A statement that says `:tenant` (`WHERE tenant_id = :tenant`) is given
+ * the scope's tenant id, and outside a scope it fails before it is sent ({@see NoTenantInScope}). An
+ * insert leaves `tenant_id` to its default, the connection's tenant, which the policy holds to the
+ * scope's.
  */
 final class Database
 {
     private Adapter $adapter;
+
+    /** The parameter a statement names its tenant by: {@see self::run()} gives it the scope's. */
+    public const string TENANT = 'tenant';
+
+    private const string TENANT_PARAMETER = '/:tenant\b/';
 
     /** The tenant the connection's `clavia.tenant_id` names ('' for none); null when it is not known. */
     private ?string $connectionTenant = null;
@@ -197,8 +210,26 @@ final class Database
     private function run(string $sql, array $parameters): ResultInterface
     {
         $this->followTheScope();
+        if (preg_match(self::TENANT_PARAMETER, $sql) === 1 && ! array_key_exists(self::TENANT, $parameters)) {
+            $parameters[self::TENANT] = $this->tenant();
+        }
 
         return $this->statement($sql, $parameters);
+    }
+
+    /**
+     * The scope's tenant, for a statement's `:tenant`.
+     *
+     * @throws NoTenantInScope Outside a scope.
+     * @throws LogicException  On the owner's connection, which works for no tenant.
+     */
+    private function tenant(): string
+    {
+        if ($this->scope === null) {
+            throw new LogicException('The owner\'s connection works for no tenant: it has no :tenant to give.');
+        }
+
+        return $this->scope->current()->id->value;
     }
 
     /**

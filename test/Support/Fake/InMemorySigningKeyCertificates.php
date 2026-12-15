@@ -25,6 +25,11 @@ use DateTimeImmutable;
  */
 final class InMemorySigningKeyCertificates implements SigningKeyCertificates
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['certificates'];
+
     /** @var array<string, SigningKeyCertificate> By kid. */
     private array $certificates = [];
 
@@ -37,6 +42,7 @@ final class InMemorySigningKeyCertificates implements SigningKeyCertificates
     #[\Override]
     public function of(PublicJwk $key): ?SigningKeyCertificate
     {
+        $this->partition();
         if (isset($this->certificates[$key->kid])) {
             return $this->certificates[$key->kid];
         }

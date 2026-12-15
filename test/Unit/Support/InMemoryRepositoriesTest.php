@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Support;
 
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
@@ -31,9 +32,13 @@ use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\Tenancy\TenantSlug;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use ClaviaTest\Support\Contract\AuthorizationCodeRepositoryContract;
 use ClaviaTest\Support\Contract\ClientLogoRepositoryContract;
@@ -51,10 +56,12 @@ use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantIsolationContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
 use ClaviaTest\Support\Contract\WebhookEndpointRepositoryContract;
+use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use ClaviaTest\Support\Fake\InMemoryClientLogoRepository;
@@ -79,6 +86,8 @@ use ClaviaTest\Support\Fake\InMemoryUserJobRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\InMemoryWebhookEndpointRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use ClaviaTest\Support\HeldScope;
+use ClaviaTest\Support\TestTenancy;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -107,6 +116,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use ClientRegistrationRepositoryContract;
     use UserJobRepositoryContract;
     use TenantRepositoryContract;
+    use TenantIsolationContract;
 
     private ?InMemoryClientLogoRepository $clientLogos = null;
 
@@ -136,6 +146,11 @@ final class InMemoryRepositoriesTest extends TestCase
     private ?InMemoryUserJobRepository $userJobs = null;
     private ?InMemoryTenantRepository $tenants = null;
 
+    /** The scope every double follows, held in the system tenant's from set-up to tear-down. */
+    private TenantScope $scope;
+
+    private HeldScope $held;
+
     #[\Override]
     protected function setUp(): void
     {
@@ -160,6 +175,41 @@ final class InMemoryRepositoriesTest extends TestCase
         foreach ([$this->clients, $this->connections, $this->resourceServers, $this->roles] as $lockable) {
             $lockable->transactions = $this->transactions;
         }
+        $this->scope = TestTenancy::scope();
+        foreach (
+            [
+                $this->users, $this->clients, $this->connections, $this->codes, $this->clientGrants, $this->feed,
+                $this->resourceServers, $this->factors, $this->recoveryCodes, $this->passkeys, $this->identities,
+                $this->roles, $this->consents, $this->initialAccessTokens, $this->provisioningTokens,
+                $this->webhookEndpoints, $this->clientRegistrations,
+            ] as $double
+        ) {
+            $double->inScopeOf($this->scope);
+        }
+        $this->held = HeldScope::enter($this->scope, TenantIdentity::system());
+    }
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        $this->held->release();
+    }
+
+    #[\Override]
+    protected function isolationScope(): TenantScope
+    {
+        return $this->scope;
+    }
+
+    #[\Override]
+    protected function aTenant(string $slug): TenantIdentity
+    {
+        return Tenant::create(
+            TenantSlug::fromString($slug),
+            TenantName::fromString(ucfirst($slug)),
+            new FrozenClock(),
+            new SeededRandomSource(crc32($slug)),
+        )->identity();
     }
 
     #[\Override]
@@ -189,14 +239,15 @@ final class InMemoryRepositoriesTest extends TestCase
     #[\Override]
     protected function provisionedAccounts(): ProvisionedAccountRepository
     {
-        return $this->provisionedAccounts ??= new InMemoryProvisionedAccountRepository($this->users());
+        return $this->provisionedAccounts ??= new InMemoryProvisionedAccountRepository($this->users())
+            ->inScopeOf($this->scope);
     }
 
     #[\Override]
     protected function scimGroups(): ScimGroupRepository
     {
         if ($this->scimGroups === null) {
-            $this->scimGroups = new InMemoryScimGroupRepository($this->users());
+            $this->scimGroups = new InMemoryScimGroupRepository($this->users())->inScopeOf($this->scope);
             $this->scimGroups->transactions = $this->transactions;
         }
 
@@ -212,7 +263,7 @@ final class InMemoryRepositoriesTest extends TestCase
     #[\Override]
     protected function userJobs(): UserJobRepository
     {
-        return $this->userJobs ??= new InMemoryUserJobRepository();
+        return $this->userJobs ??= new InMemoryUserJobRepository()->inScopeOf($this->scope);
     }
 
     #[\Override]
@@ -260,7 +311,7 @@ final class InMemoryRepositoriesTest extends TestCase
     #[\Override]
     protected function clientLogos(): ClientLogoRepository
     {
-        return $this->clientLogos ??= new InMemoryClientLogoRepository();
+        return $this->clientLogos ??= new InMemoryClientLogoRepository()->inScopeOf($this->scope);
     }
 
     #[\Override]

@@ -12,12 +12,14 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
+use Clavia\Adapter\Secondary\Saml\PerTenantServiceProviderKeys;
 use Clavia\Adapter\Secondary\Saml\Postgres\PostgresServiceProviderKeys;
 use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Bootstrap\RemoteSigningKeys;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
@@ -37,13 +39,13 @@ final class ServiceProviderKeysFactory
         $settings = $container->get(Settings::class);
         /** @var CurrentHosts $tenant */
         $tenant = $container->get(CurrentHosts::class);
+        /** @var Database $database */
+        $database = $container->get(Database::class);
+        /** @var SecretCipher $cipher */
+        $cipher = $container->get(SecretCipher::class);
+        $postgres = new PostgresServiceProviderKeys($database, $cipher);
         if (! $settings->samlKeyBackend->isRemote()) {
-            /** @var Database $database */
-            $database = $container->get(Database::class);
-            /** @var SecretCipher $cipher */
-            $cipher = $container->get(SecretCipher::class);
-
-            return new PostgresServiceProviderKeys($database, $cipher);
+            return $postgres;
         }
 
         // The settings refuse a remote backend without both references, and a next half of a pair.
@@ -58,7 +60,11 @@ final class ServiceProviderKeysFactory
         /** @var RandomSource $random */
         $random = $container->get(RandomSource::class);
 
-        return new RemoteServiceProviderKeys(
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+
+        // The configured provider is the system tenant's; every other tenant's keys are its own rows.
+        return new PerTenantServiceProviderKeys($scope, new RemoteServiceProviderKeys(
             $keys->keyFor($backend, $signing),
             $keys->decryptionKeyFor($backend, $encryption),
             $settings->samlNextSigningKeyRef === null
@@ -75,6 +81,6 @@ final class ServiceProviderKeysFactory
             $clock,
             $random,
             $tenant,
-        );
+        ), $postgres);
     }
 }

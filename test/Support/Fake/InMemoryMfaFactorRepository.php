@@ -26,6 +26,11 @@ use LogicException;
  */
 final class InMemoryMfaFactorRepository implements MfaFactorRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['factors'];
+
     /** @var array<string, MfaFactor> */
     private array $factors = [];
 
@@ -36,12 +41,14 @@ final class InMemoryMfaFactorRepository implements MfaFactorRepository
     #[\Override]
     public function find(UserId $userId): ?MfaFactor
     {
+        $this->partition();
         return isset($this->factors[$userId->value]) ? clone $this->factors[$userId->value] : null;
     }
 
     #[\Override]
     public function lockForVerification(UserId $userId): ?MfaFactor
     {
+        $this->partition();
         if (! $this->transactions->isActive()) {
             throw new LogicException('A factor is locked for verification only inside a transaction.');
         }
@@ -52,18 +59,21 @@ final class InMemoryMfaFactorRepository implements MfaFactorRepository
     #[\Override]
     public function save(MfaFactor $factor): void
     {
+        $this->partition();
         $this->factors[$factor->userId->value] = clone $factor;
     }
 
     #[\Override]
     public function removeAll(UserId $userId): void
     {
+        $this->partition();
         unset($this->factors[$userId->value]);
     }
 
     #[\Override]
     public function confirmedAmong(array $userIds): array
     {
+        $this->partition();
         return array_values(array_filter(
             $userIds,
             fn (UserId $id): bool => ($this->factors[$id->value] ?? null)?->isConfirmed() === true,

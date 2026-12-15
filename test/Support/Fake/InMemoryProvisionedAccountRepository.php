@@ -26,6 +26,11 @@ use Clavia\Domain\Shared\AlreadyExists;
  */
 final class InMemoryProvisionedAccountRepository implements ProvisionedAccountRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['accounts'];
+
     /** @var array<string, ProvisionedAccount> By user id. */
     private array $accounts = [];
 
@@ -36,6 +41,7 @@ final class InMemoryProvisionedAccountRepository implements ProvisionedAccountRe
     #[\Override]
     public function add(ProvisionedAccount $account): void
     {
+        $this->partition();
         $this->refuseConflicts($account);
         $this->accounts[$account->userId->value] = $account;
     }
@@ -43,6 +49,7 @@ final class InMemoryProvisionedAccountRepository implements ProvisionedAccountRe
     #[\Override]
     public function save(ProvisionedAccount $account): void
     {
+        $this->partition();
         if (isset($this->live()[$account->userId->value])) {
             $this->refuseConflicts($account);
             $this->accounts[$account->userId->value] = $account;
@@ -68,6 +75,7 @@ final class InMemoryProvisionedAccountRepository implements ProvisionedAccountRe
     #[\Override]
     public function find(ConnectionName $connection, UserId $userId): ?ProvisionedAccount
     {
+        $this->partition();
         $account = $this->live()[$userId->value] ?? null;
 
         return $account !== null && $account->connection->equals($connection) ? $account : null;
@@ -76,6 +84,7 @@ final class InMemoryProvisionedAccountRepository implements ProvisionedAccountRe
     #[\Override]
     public function matching(ConnectionName $connection, ?ScimFilter $filter, int $offset, int $limit): array
     {
+        $this->partition();
         $matching = array_values(array_filter(
             $this->live(),
             fn (ProvisionedAccount $account): bool => $account->connection->equals($connection)

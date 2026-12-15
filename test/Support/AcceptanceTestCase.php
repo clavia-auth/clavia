@@ -52,6 +52,17 @@ abstract class AcceptanceTestCase extends TestCase
     private string $clientAddress = '203.0.113.7';
 
     private ?ServiceManager $container = null;
+
+    /**
+     * The system tenant's scopes, held from set-up to tear-down as a console command holds its:
+     * {@see TestStorage::scope()}'s, and the application's own, which each request enters its host's
+     * tenant from.
+     *
+     * @var list<HeldScope>
+     */
+    private array $scopes = [];
+
+    private ?HeldScope $applicationScope = null;
     private ?Application $application = null;
     private int $errorReporting = E_ALL;
 
@@ -77,6 +88,7 @@ abstract class AcceptanceTestCase extends TestCase
         $this->errorReporting = error_reporting(E_ALL);
 
         TestStorage::reset();
+        $this->scopes = [HeldScope::enter(TestStorage::scope(), TenantIdentity::system())];
         // An authorization request asks for `openid` unless a test says otherwise, so the
         // token endpoint needs a key to sign ID tokens with. A test about having none
         // deletes it.
@@ -87,6 +99,12 @@ abstract class AcceptanceTestCase extends TestCase
     protected function tearDown(): void
     {
         error_reporting($this->errorReporting);
+        $this->applicationScope?->release();
+        $this->applicationScope = null;
+        foreach ($this->scopes as $held) {
+            $held->release();
+        }
+        $this->scopes = [];
 
         // PHPUnit keeps every finished test object until the run ends; a container left
         // on one keeps its PostgreSQL connection open, and a long suite runs out of them.
@@ -117,6 +135,10 @@ abstract class AcceptanceTestCase extends TestCase
         (require __DIR__ . '/../../config/routes.php')($application, $container);
 
         $this->container = $container;
+        $this->applicationScope?->release();
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
+        $this->applicationScope = HeldScope::enter($scope, TenantIdentity::system());
 
         return $this->application = $application;
     }
@@ -137,22 +159,6 @@ abstract class AcceptanceTestCase extends TestCase
         $this->container()->setService(Clock::class, $clock);
 
         return $clock;
-    }
-
-    /**
-     * Each test runs in the system tenant's scope, as a console command does with no `--tenant`
-     * (docs/design/multi-tenancy.md §5.2): what it does through {@see TestStorage::database()} is the
-     * system tenant's.
-     *
-     * @param array<mixed> $testArguments
-     */
-    #[\Override]
-    protected function invokeTestMethod(string $methodName, array $testArguments): mixed
-    {
-        return TestStorage::scope()->within(
-            TenantIdentity::system(),
-            fn (): mixed => parent::invokeTestMethod($methodName, $testArguments),
-        );
     }
 
     protected function application(): Application

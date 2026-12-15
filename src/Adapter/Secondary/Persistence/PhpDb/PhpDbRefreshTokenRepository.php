@@ -94,7 +94,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
     {
         // Only the spend changes a stored token; revocation is a statement on families.
         $this->database->execute(
-            'UPDATE oauth2_refresh_tokens SET used_at = :used_at WHERE id = :id',
+            'UPDATE oauth2_refresh_tokens SET used_at = :used_at WHERE tenant_id = :tenant AND id = :id',
             ['used_at' => Timestamp::toDatabaseOrNull($token->usedAt()), 'id' => $token->id->value],
         );
     }
@@ -106,7 +106,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
             <<<'SQL'
                 UPDATE oauth2_refresh_tokens
                 SET revoked_at = :now
-                WHERE family_id = :family_id AND revoked_at IS NULL
+                WHERE tenant_id = :tenant AND family_id = :family_id AND revoked_at IS NULL
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'family_id' => $family->value],
         );
@@ -119,7 +119,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
             <<<'SQL'
                 UPDATE oauth2_refresh_tokens
                 SET revoked_at = :now
-                WHERE authorization_code_id = :code_id AND revoked_at IS NULL
+                WHERE tenant_id = :tenant AND authorization_code_id = :code_id AND revoked_at IS NULL
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'code_id' => $code->value],
         );
@@ -129,7 +129,8 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
     {
         /** @var RefreshTokenRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM oauth2_refresh_tokens WHERE token_hash = :token_hash' . $lock,
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_refresh_tokens'
+            . ' WHERE tenant_id = :tenant AND token_hash = :token_hash' . $lock,
             ['token_hash' => $digest->toString()],
         );
 

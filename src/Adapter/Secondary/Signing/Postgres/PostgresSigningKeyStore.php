@@ -111,7 +111,8 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
         }
 
         $row = $this->database->fetchOne(
-            'SELECT ' . SigningKeyRow::COLUMNS . " FROM oidc_signing_keys WHERE status = 'active' FOR UPDATE",
+            'SELECT ' . SigningKeyRow::COLUMNS
+            . " FROM oidc_signing_keys WHERE tenant_id = :tenant AND status = 'active' FOR UPDATE",
         );
 
         return $row === null ? null : SigningKeyRow::hydrate($row);
@@ -125,7 +126,8 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
         }
 
         $row = $this->database->fetchOne(
-            'SELECT ' . SigningKeyRow::COLUMNS . " FROM oidc_signing_keys WHERE status = 'next' FOR UPDATE",
+            'SELECT ' . SigningKeyRow::COLUMNS
+            . " FROM oidc_signing_keys WHERE tenant_id = :tenant AND status = 'next' FOR UPDATE",
         );
 
         return $row === null ? null : SigningKeyRow::hydrate($row);
@@ -139,7 +141,8 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
         }
 
         $row = $this->database->fetchOne(
-            'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys WHERE kid = :kid FOR UPDATE',
+            'SELECT ' . SigningKeyRow::COLUMNS
+            . ' FROM oidc_signing_keys WHERE tenant_id = :tenant AND kid = :kid FOR UPDATE',
             ['kid' => $kid],
         );
 
@@ -154,7 +157,7 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
                 UPDATE oidc_signing_keys
                 SET status = :status, activated_at = :activated_at, retired_at = :retired_at,
                     published_until = :published_until, revoked_at = :revoked_at
-                WHERE kid = :kid
+                WHERE tenant_id = :tenant AND kid = :kid
                 SQL,
             [
                 'kid' => $key->kid(),
@@ -173,7 +176,8 @@ final readonly class PostgresSigningKeyStore implements SigningKeyStore
         return array_map(
             SigningKeyRow::hydrate(...),
             $this->database->fetchAll(
-                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys ' . SigningKeyRow::ORDER,
+                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys WHERE tenant_id = :tenant '
+                . SigningKeyRow::ORDER,
             ),
         );
     }

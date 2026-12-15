@@ -27,7 +27,11 @@ use Clavia\Domain\Shared\AlreadyExists;
  */
 final class InMemoryScimGroupRepository implements ScimGroupRepository
 {
+    use TenantPartitioned;
     use LocksInsideATransaction;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['groups'];
 
     /** @var array<string, ScimGroup> By id. */
     private array $groups = [];
@@ -39,6 +43,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function add(ScimGroup $group): void
     {
+        $this->partition();
         $this->refuseConflicts($group);
         $this->groups[$group->id->value] = $group;
     }
@@ -46,6 +51,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function save(ScimGroup $group): void
     {
+        $this->partition();
         if (isset($this->groups[$group->id->value])) {
             $this->refuseConflicts($group);
             $this->groups[$group->id->value] = $group;
@@ -55,6 +61,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function find(ConnectionName $connection, ScimGroupId $id): ?ScimGroup
     {
+        $this->partition();
         $group = $this->live($this->groups[$id->value] ?? null);
 
         return $group !== null && $group->connection->equals($connection) ? $group : null;
@@ -63,6 +70,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function lockForChange(ConnectionName $connection, ScimGroupId $id): ?ScimGroup
     {
+        $this->partition();
         $this->assertLockable('A group');
 
         return $this->find($connection, $id);
@@ -71,12 +79,14 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function delete(ScimGroupId $id): void
     {
+        $this->partition();
         unset($this->groups[$id->value]);
     }
 
     #[\Override]
     public function matching(ConnectionName $connection, ?ScimFilter $filter, int $offset, int $limit): array
     {
+        $this->partition();
         $matching = [];
         foreach ($this->groups as $group) {
             $group = $this->live($group);
@@ -93,6 +103,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function ofMember(UserId $user): array
     {
+        $this->partition();
         $groups = [];
         foreach ($this->groups as $group) {
             $group = $this->live($group);
@@ -108,6 +119,7 @@ final class InMemoryScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function named(string $displayName): array
     {
+        $this->partition();
         return array_values(array_filter(
             array_map($this->live(...), array_values($this->groups)),
             static fn (?ScimGroup $group): bool => $group !== null && $group->displayName === $displayName,

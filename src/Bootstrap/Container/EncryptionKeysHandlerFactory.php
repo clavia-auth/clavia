@@ -15,8 +15,7 @@ use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Application\Oidc\Keys\ListEncryptionKeys;
 use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
-use Clavia\Bootstrap\SigningBackend;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 /** The use cases only for the `postgres` backend, as {@see SigningKeysHandlerFactory} builds its own. */
@@ -24,16 +23,15 @@ final class EncryptionKeysHandlerFactory
 {
     public function __invoke(ContainerInterface $container): EncryptionKeysHandler
     {
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        $managed = SigningBackend::managesItsKeys($settings);
-        /** @var ListEncryptionKeys|null $list */
-        $list = $managed ? $container->get(ListEncryptionKeys::class) : null;
-        /** @var RotateEncryptionKey|null $rotate */
-        $rotate = $managed ? $container->get(RotateEncryptionKey::class) : null;
+        /** @var ListEncryptionKeys $list */
+        $list = $container->get(ListEncryptionKeys::class);
+        /** @var RotateEncryptionKey $rotate */
+        $rotate = $container->get(RotateEncryptionKey::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new EncryptionKeysHandler($list, $rotate, $responder);
+        return new EncryptionKeysHandler($list, $rotate, $custody, $responder);
     }
 }

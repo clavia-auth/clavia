@@ -15,6 +15,7 @@ use Clavia\Application\Management\Conflict;
 use Clavia\Application\Oidc\Keys\NextSigningKeyAlreadyPrepared;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
 use Clavia\Application\Port\EncryptionUnavailable;
+use Clavia\Application\Tenancy\KeyCustody;
 use Fig\Http\Message\StatusCodeInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,10 +29,12 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class PrepareNextSigningKeyHandler implements RequestHandlerInterface
 {
     /**
-     * @param PrepareNextSigningKey|null $prepare Null when the keys are the provider's.
+     * @param KeyCustody $custody Whether this server keeps the tenant in scope's keys: on a remote backend,
+     *                            the provider keeps the system tenant's, and every operation here answers `409`.
      */
     public function __construct(
-        private ?PrepareNextSigningKey $prepare,
+        private PrepareNextSigningKey $prepare,
+        private KeyCustody $custody,
         private ManagementResponder $responder,
     ) {
     }
@@ -39,7 +42,7 @@ final readonly class PrepareNextSigningKeyHandler implements RequestHandlerInter
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if ($this->prepare === null) {
+        if (! $this->custody->keepsSigningKeys()) {
             throw new Conflict('This deployment keeps its signing keys at the provider: name the next one there.');
         }
 

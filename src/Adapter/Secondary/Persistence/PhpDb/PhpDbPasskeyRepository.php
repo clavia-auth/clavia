@@ -30,7 +30,7 @@ use Throwable;
  * The credential id and the public key are `bytea`, passed and read as hexadecimal
  * (`decode(…, 'hex')`, `encode(…, 'hex')`): an arbitrary byte string is not text, and the driver
  * must not be asked to treat it as such. The unique constraint on the credential id decides
- * whether a credential is already registered; a counter moves only through the conditional
+ * whether a credential is already registered within the tenant; a counter moves only through the conditional
  * write of {@see self::recordUse()}.
  *
  * @psalm-type PasskeyRow = array{id: string, user_id: string, credential_id: string, public_key: string,
@@ -64,7 +64,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
                         :sign_count, CAST(:transports AS jsonb), :aaguid, :backup_eligible, :backed_up, :name,
                         :created_at, :last_used_at
                     )
-                    ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name
+                    ON CONFLICT (tenant_id, id) DO UPDATE SET name = EXCLUDED.name
                     SQL,
                 [
                     'id' => $passkey->id->value,
@@ -101,7 +101,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
             <<<'SQL'
                 UPDATE passkeys
                 SET sign_count = :sign_count, backed_up = :backed_up, last_used_at = :last_used_at
-                WHERE id = :id AND sign_count = :previous_sign_count
+                WHERE tenant_id = :tenant AND id = :id AND sign_count = :previous_sign_count
                 SQL,
             [
                 'id' => $passkey->id->value,
@@ -118,7 +118,8 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
     {
         /** @var PasskeyRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . " FROM passkeys WHERE credential_id = decode(:credential_id, 'hex')",
+            'SELECT ' . self::COLUMNS . ' FROM passkeys WHERE tenant_id = :tenant'
+            . " AND credential_id = decode(:credential_id, 'hex')",
             ['credential_id' => bin2hex($credentialId->bytes())],
         );
 
@@ -130,7 +131,8 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
     {
         /** @var list<PasskeyRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM passkeys WHERE user_id = :user_id ORDER BY created_at, id',
+            'SELECT ' . self::COLUMNS . ' FROM passkeys WHERE tenant_id = :tenant AND user_id = :user_id'
+            . ' ORDER BY created_at, id',
             ['user_id' => $userId->value],
         );
 
@@ -142,7 +144,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
     {
         /** @var PasskeyRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM passkeys WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM passkeys WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -152,7 +154,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
     #[\Override]
     public function delete(PasskeyId $id): void
     {
-        $this->database->execute('DELETE FROM passkeys WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute('DELETE FROM passkeys WHERE tenant_id = :tenant AND id = :id', ['id' => $id->value]);
     }
 
     #[\Override]
@@ -160,7 +162,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
     {
         /** @var int|string $count */
         $count = $this->database->fetchValue(
-            'SELECT count(*) FROM passkeys WHERE user_id = :user_id',
+            'SELECT count(*) FROM passkeys WHERE tenant_id = :tenant AND user_id = :user_id',
             ['user_id' => $userId->value],
         );
 
@@ -179,7 +181,7 @@ final readonly class PhpDbPasskeyRepository implements PasskeyRepository
         }
         /** @var list<array{user_id: string, passkeys: int|string}> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT user_id, count(*) AS passkeys FROM passkeys WHERE user_id IN ('
+            'SELECT user_id, count(*) AS passkeys FROM passkeys WHERE tenant_id = :tenant AND user_id IN ('
             . implode(', ', array_map(static fn (string $name): string => ':' . $name, array_keys($parameters)))
             . ') GROUP BY user_id',
             $parameters,

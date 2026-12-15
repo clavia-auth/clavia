@@ -15,6 +15,7 @@ use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
 use Clavia\Application\Oidc\Keys\SigningKeyNotFound;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -27,10 +28,12 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class SigningKeyRevocationHandler implements RequestHandlerInterface
 {
     /**
-     * @param PreviewSigningKeyRevocation|null $preview Null when the keys are the provider's.
+     * @param KeyCustody $custody Whether this server keeps the tenant in scope's keys: on a remote backend,
+     *                            the provider keeps the system tenant's, and every operation here answers `409`.
      */
     public function __construct(
-        private ?PreviewSigningKeyRevocation $preview,
+        private PreviewSigningKeyRevocation $preview,
+        private KeyCustody $custody,
         private ManagementResponder $responder,
     ) {
     }
@@ -38,7 +41,7 @@ final readonly class SigningKeyRevocationHandler implements RequestHandlerInterf
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if ($this->preview === null) {
+        if (! $this->custody->keepsSigningKeys()) {
             throw new Conflict('This deployment keeps its signing keys at the provider: they are not revoked here.');
         }
 

@@ -23,7 +23,7 @@ use Clavia\Domain\Shared\ScopeSet;
 use LogicException;
 
 /**
- * Client grants in `client_grants`, one row per client, API and subject type.
+ * Client grants in `client_grants`, one row per client, API and subject type within the tenant.
  *
  * @psalm-type GrantRow = array{
  *     client_id: string,
@@ -38,8 +38,8 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
 {
     private const string COLUMNS = 'client_id, resource_server_id, subject_type, scopes, created_at, updated_at';
 
-    private const string KEY
-        = 'client_id = :client_id AND resource_server_id = :resource_server_id AND subject_type = :subject_type';
+    private const string KEY = 'tenant_id = :tenant AND client_id = :client_id'
+        . ' AND resource_server_id = :resource_server_id AND subject_type = :subject_type';
 
     public function __construct(private Database $database)
     {
@@ -75,7 +75,7 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
                 INSERT INTO client_grants (client_id, resource_server_id, subject_type, scopes, created_at, updated_at)
                 VALUES (:client_id, :resource_server_id, :subject_type, CAST(:scopes AS jsonb), :created_at,
                     :updated_at)
-                ON CONFLICT (client_id, resource_server_id, subject_type)
+                ON CONFLICT (tenant_id, client_id, resource_server_id, subject_type)
                     DO UPDATE SET scopes = EXCLUDED.scopes, updated_at = EXCLUDED.updated_at
                 SQL,
             [
@@ -155,7 +155,7 @@ final readonly class PhpDbClientGrantRepository implements ClientGrantRepository
         SubjectType $subject,
         PageRequest $request,
     ): Page {
-        $where = "WHERE {$column} = :value AND subject_type = :subject_type";
+        $where = "WHERE tenant_id = :tenant AND {$column} = :value AND subject_type = :subject_type";
         /** @var int|string $total */
         $total = $this->database->fetchValue(
             "SELECT count(*) FROM client_grants {$where}",

@@ -14,8 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
-use Clavia\Bootstrap\SigningBackend;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 /** The use case only for the `postgres` backend, as {@see SigningKeysHandlerFactory} builds its own. */
@@ -23,13 +22,13 @@ final class PrepareNextSigningKeyHandlerFactory
 {
     public function __invoke(ContainerInterface $container): PrepareNextSigningKeyHandler
     {
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        /** @var PrepareNextSigningKey|null $prepare */
-        $prepare = SigningBackend::managesItsKeys($settings) ? $container->get(PrepareNextSigningKey::class) : null;
+        /** @var PrepareNextSigningKey $prepare */
+        $prepare = $container->get(PrepareNextSigningKey::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new PrepareNextSigningKeyHandler($prepare, $responder);
+        return new PrepareNextSigningKeyHandler($prepare, $custody, $responder);
     }
 }

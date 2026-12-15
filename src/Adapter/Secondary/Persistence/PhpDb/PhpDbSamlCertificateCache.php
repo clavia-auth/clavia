@@ -34,7 +34,7 @@ final readonly class PhpDbSamlCertificateCache implements CertificateCache
          */
         $row = $this->database->fetchOne(
             'SELECT kid, usage, certificate, valid_until, created_at FROM saml_remote_certificates '
-            . 'WHERE reference = :reference',
+            . 'WHERE tenant_id = :tenant AND reference = :reference',
             ['reference' => $reference],
         );
 
@@ -54,7 +54,7 @@ final readonly class PhpDbSamlCertificateCache implements CertificateCache
             <<<'SQL'
                 INSERT INTO saml_remote_certificates (reference, kid, usage, certificate, valid_until, created_at)
                 VALUES (:reference, :kid, :usage, :certificate, :valid_until, :created_at)
-                ON CONFLICT (reference) DO NOTHING
+                ON CONFLICT (tenant_id, reference) DO NOTHING
                 SQL,
             [
                 'reference' => $reference,

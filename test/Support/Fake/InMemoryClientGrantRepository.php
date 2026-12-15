@@ -21,12 +21,18 @@ use Clavia\Domain\Shared\PageRequest;
 
 final class InMemoryClientGrantRepository implements ClientGrantRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['grants'];
+
     /** @var array<string, ClientGrant> */
     private array $grants = [];
 
     #[\Override]
     public function find(ClientId $client, ResourceServerId $resourceServer, SubjectType $subject): ?ClientGrant
     {
+        $this->partition();
         return $this->grants[self::key($client, $resourceServer, $subject)] ?? null;
     }
 
@@ -37,12 +43,14 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
         ResourceServerId $resourceServer,
         SubjectType $subject,
     ): ?ClientGrant {
+        $this->partition();
         return $this->find($client, $resourceServer, $subject);
     }
 
     #[\Override]
     public function save(ClientGrant $grant): void
     {
+        $this->partition();
         $key = self::key($grant->clientId, $grant->resourceServerId, $grant->subject);
         $existing = $this->grants[$key] ?? null;
 
@@ -60,6 +68,7 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     #[\Override]
     public function remove(ClientId $client, ResourceServerId $resourceServer, SubjectType $subject): bool
     {
+        $this->partition();
         $key = self::key($client, $resourceServer, $subject);
         $held = isset($this->grants[$key]);
         unset($this->grants[$key]);
@@ -70,6 +79,7 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     #[\Override]
     public function forClient(ClientId $client, SubjectType $subject, PageRequest $request): Page
     {
+        $this->partition();
         return $this->page(
             static fn (ClientGrant $grant): bool => $grant->clientId->equals($client) && $grant->subject === $subject,
             static fn (ClientGrant $grant): string => $grant->resourceServerId->value,
@@ -83,6 +93,7 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
         SubjectType $subject,
         PageRequest $request,
     ): Page {
+        $this->partition();
         return $this->page(
             static fn (ClientGrant $grant): bool => $grant->resourceServerId->equals($resourceServer)
                 && $grant->subject === $subject,
@@ -99,6 +110,7 @@ final class InMemoryClientGrantRepository implements ClientGrantRepository
     /** Drop every grant on an API that was deleted. */
     public function forgetApi(ResourceServerId $resourceServer): void
     {
+        $this->partition();
         $this->grants = array_filter(
             $this->grants,
             static fn (ClientGrant $grant): bool => ! $grant->resourceServerId->equals($resourceServer),

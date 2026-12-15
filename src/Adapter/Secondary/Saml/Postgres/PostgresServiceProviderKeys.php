@@ -39,7 +39,7 @@ final readonly class PostgresServiceProviderKeys implements ServiceProviderKeys
     public function certificates(): ServiceProviderKeySet
     {
         return ServiceProviderKeyRow::set($this->database->fetchAll(
-            'SELECT ' . ServiceProviderKeyRow::COLUMNS . ' FROM saml_service_provider_keys',
+            'SELECT ' . ServiceProviderKeyRow::COLUMNS . ' FROM saml_service_provider_keys WHERE tenant_id = :tenant',
         ));
     }
 
@@ -81,7 +81,8 @@ final readonly class PostgresServiceProviderKeys implements ServiceProviderKeys
     {
         /** @var string|null $sealed */
         $sealed = $this->database->fetchValue(
-            'SELECT private_key_encrypted FROM saml_service_provider_keys WHERE kid = :kid AND ' . $where,
+            'SELECT private_key_encrypted FROM saml_service_provider_keys'
+            . ' WHERE tenant_id = :tenant AND kid = :kid AND ' . $where,
             ['kid' => $kid],
         );
         if ($sealed === null || $sealed === '') {

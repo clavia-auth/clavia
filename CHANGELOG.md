@@ -7,6 +7,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
 ## [Unreleased]
 
 **Upgrading**:
+- **Migration `0071` gives every table a tenant id** (#482 to #486): the column (the system tenant's for every row
+  there is, a catalogue change that rewrites no row), every key, unique index and foreign key rebuilt with it first,
+  and row-level security on each table. Rebuilding the keys locks each table while its indexes are made again: on a
+  large deployment, plan the upgrade in a quiet window. Nothing changes for the system tenant: same rows, same
+  answers.
 - **Clavia connects to PostgreSQL as a role of its own** (#481): row-level security keeps each tenant's rows apart,
   and it binds neither a superuser, nor a `BYPASSRLS` role, nor the owner of the tables, which is what connected
   until now. Before starting this release:
@@ -42,6 +47,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 - **Tenants, the foundation** (#479, docs/design/multi-tenancy.md): every request runs in the scope of the tenant its
   host names, and every console command in the one `--tenant=<slug>` names (the system tenant without it; an unknown
   slug exits 64). Tasks deferred until after the response run in the tenant that deferred them.
+- **Each tenant its own rows and keys** (#482 to #486): every table is behind row-level security, and every
+  statement names its tenant, so one tenant's accounts, clients, tokens, keys, trail, webhooks and jobs are invisible
+  to another; the same address, client id, role name or API identifier may be in each. Each tenant signs with keys of
+  its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
+  tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
+  Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
 - **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
   base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
   in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system

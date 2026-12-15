@@ -14,8 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
 use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
-use Clavia\Bootstrap\SigningBackend;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 /** The use case only for the `postgres` backend, as {@see SigningKeysHandlerFactory} builds its own. */
@@ -23,15 +22,13 @@ final class SigningKeyRevocationHandlerFactory
 {
     public function __invoke(ContainerInterface $container): SigningKeyRevocationHandler
     {
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        /** @var PreviewSigningKeyRevocation|null $preview */
-        $preview = SigningBackend::managesItsKeys($settings)
-            ? $container->get(PreviewSigningKeyRevocation::class)
-            : null;
+        /** @var PreviewSigningKeyRevocation $preview */
+        $preview = $container->get(PreviewSigningKeyRevocation::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new SigningKeyRevocationHandler($preview, $responder);
+        return new SigningKeyRevocationHandler($preview, $custody, $responder);
     }
 }

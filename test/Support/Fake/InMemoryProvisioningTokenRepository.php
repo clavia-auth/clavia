@@ -24,24 +24,32 @@ use Clavia\Domain\Shared\PageRequest;
  */
 final class InMemoryProvisioningTokenRepository implements ProvisioningTokenRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['tokens'];
+
     /** @var array<string, ProvisioningToken> By id. */
     private array $tokens = [];
 
     #[\Override]
     public function add(ProvisioningToken $token): void
     {
+        $this->partition();
         $this->tokens[$token->id->value] = $token;
     }
 
     #[\Override]
     public function find(ProvisioningTokenId $id): ?ProvisioningToken
     {
+        $this->partition();
         return $this->tokens[$id->value] ?? null;
     }
 
     #[\Override]
     public function findByDigest(Digest $digest): ?ProvisioningToken
     {
+        $this->partition();
         foreach ($this->tokens as $token) {
             if ($token->digest->equals($digest)) {
                 return $token;
@@ -54,6 +62,7 @@ final class InMemoryProvisioningTokenRepository implements ProvisioningTokenRepo
     #[\Override]
     public function save(ProvisioningToken $token): void
     {
+        $this->partition();
         $stored = $this->tokens[$token->id->value] ?? null;
         if ($stored !== null && $token->revokedAt !== null) {
             // As in storage: only the revocation is written.
@@ -64,6 +73,7 @@ final class InMemoryProvisioningTokenRepository implements ProvisioningTokenRepo
     #[\Override]
     public function page(PageRequest $request, ?ConnectionName $connection = null): Page
     {
+        $this->partition();
         return InMemoryPaging::page(
             array_values(array_filter(
                 $this->tokens,
@@ -79,6 +89,7 @@ final class InMemoryProvisioningTokenRepository implements ProvisioningTokenRepo
     /** As the foreign key does: a connection's tokens go with it. */
     public function deleteConnection(ConnectionName $connection): void
     {
+        $this->partition();
         $this->tokens = array_filter(
             $this->tokens,
             static fn (ProvisioningToken $token): bool => ! $token->connection->equals($connection),

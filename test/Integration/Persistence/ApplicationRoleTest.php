@@ -14,6 +14,7 @@ namespace ClaviaTest\Integration\Persistence;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PostgresUrl;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\RowSecurityBypassed;
+use Clavia\Application\Tenancy\NoTenantInScope;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantIdentity;
@@ -114,6 +115,33 @@ final class ApplicationRoleTest extends IntegrationTestCase
 
         self::assertSame(1, $scope->within(TenantIdentity::system(), $insert));
         self::assertSame(2, $database->fetchValue('SELECT count(*) FROM tenants'), 'Every tenant is read.');
+    }
+
+    public function testOutsideAScopeEveryTenantTableShowsNothingAndTakesNothing(): void
+    {
+        // A row of the system tenant's, written in its scope (the test holds it).
+        TestStorage::database()->execute(
+            'INSERT INTO users (id, email, connection) '
+            . "VALUES ('6a7f3c1e-2b4d-4e5f-8a9b-0c1d2e3f4a5b', 'a@b.c', 'password')",
+        );
+        $database = Database::application(PostgresUrl::parse(TestEnvironment::databaseUrl()), TestTenancy::scope());
+
+        self::assertSame(0, $database->fetchValue('SELECT count(*) FROM users'), 'The policy matches no row.');
+        try {
+            $database->execute(
+                "INSERT INTO users (id, email, connection) VALUES (gen_random_uuid(), 'x@y.z', 'password')",
+            );
+            self::fail('A row was written outside any scope.');
+        } catch (Throwable $refused) {
+            // No tenant to default to: the policy, or the column's NOT NULL, refuses it.
+            self::assertMatchesRegularExpression('/row-level security|tenant_id/', $refused->getMessage());
+        }
+        try {
+            $database->fetchValue('SELECT count(*) FROM users WHERE tenant_id = :tenant');
+            self::fail('A statement naming its tenant ran outside a scope.');
+        } catch (NoTenantInScope) {
+            // Refused before it was sent.
+        }
     }
 
     private function assertRefused(string $url, string $why): void

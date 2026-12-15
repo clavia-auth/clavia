@@ -21,6 +21,11 @@ use LogicException;
 /** Webhook endpoints in memory, in the order they were added, as storage orders them. */
 final class InMemoryWebhookEndpointRepository implements WebhookEndpointRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['endpoints'];
+
     /** @var array<string, WebhookEndpoint> By id; keys are for lookup only. */
     private array $endpoints = [];
 
@@ -32,6 +37,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function holdTheSet(): void
     {
+        $this->partition();
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException('The webhook endpoints can only be held inside a transaction.');
         }
@@ -40,6 +46,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function lockForChange(WebhookEndpointId $id): ?WebhookEndpoint
     {
+        $this->partition();
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException('A webhook endpoint can only be locked inside a transaction.');
         }
@@ -50,12 +57,14 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function find(WebhookEndpointId $id): ?WebhookEndpoint
     {
+        $this->partition();
         return $this->endpoints[$id->value] ?? null;
     }
 
     #[\Override]
     public function all(): array
     {
+        $this->partition();
         $all = array_values($this->endpoints);
         usort(
             $all,
@@ -69,12 +78,14 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function count(): int
     {
+        $this->partition();
         return count($this->endpoints);
     }
 
     #[\Override]
     public function save(WebhookEndpoint $endpoint): void
     {
+        $this->partition();
         $stored = $this->endpoints[$endpoint->id->value] ?? null;
         // As the database does: only switching it on or off resets the failure clock.
         $this->endpoints[$endpoint->id->value] = $stored === null || $stored->isEnabled !== $endpoint->isEnabled
@@ -91,6 +102,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function recordFailure(WebhookEndpointId $id, DateTimeImmutable $now): void
     {
+        $this->partition();
         $endpoint = $this->endpoints[$id->value] ?? null;
         if ($endpoint !== null && $endpoint->failingSince === null) {
             $this->endpoints[$id->value] = self::with(
@@ -106,6 +118,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function recordSuccess(WebhookEndpointId $id): void
     {
+        $this->partition();
         $endpoint = $this->endpoints[$id->value] ?? null;
         if ($endpoint !== null) {
             $this->endpoints[$id->value] = self::with(
@@ -124,6 +137,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
         DateTimeImmutable $before,
         DateTimeImmutable $now,
     ): bool {
+        $this->partition();
         $endpoint = $this->endpoints[$id->value] ?? null;
         if (
             $endpoint === null
@@ -173,6 +187,7 @@ final class InMemoryWebhookEndpointRepository implements WebhookEndpointReposito
     #[\Override]
     public function delete(WebhookEndpointId $id): void
     {
+        $this->partition();
         unset($this->endpoints[$id->value]);
     }
 }

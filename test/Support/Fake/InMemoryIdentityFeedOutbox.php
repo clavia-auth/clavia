@@ -27,6 +27,11 @@ use DateTimeImmutable;
  */
 final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['rows'];
+
     /** @var array<string, Row> By API and subject. */
     private array $rows = [];
 
@@ -39,12 +44,14 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     /** Hold entries to the APIs of `$apis`, as the table's foreign key does. */
     public function referTo(ResourceServerRepository $apis): void
     {
+        $this->partition();
         $this->apis = $apis;
     }
 
     #[\Override]
     public function enqueue(ResourceServerId $api, array $subjects, DateTimeImmutable $now): void
     {
+        $this->partition();
         // The foreign key on `resource_servers`: an API gone queues nothing.
         if ($this->apis !== null && $this->apis->find($api) === null) {
             return;
@@ -73,6 +80,7 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     #[\Override]
     public function claim(DateTimeImmutable $now, DateTimeImmutable $until, int $limit): array
     {
+        $this->partition();
         $free = array_filter(
             $this->rows,
             static fn (array $row): bool => $row['due'] <= $now
@@ -93,6 +101,7 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     #[\Override]
     public function settle(FeedEntry $entry): bool
     {
+        $this->partition();
         $key = $this->keyOf($entry);
         if ($key === null) {
             return false;
@@ -110,6 +119,7 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     #[\Override]
     public function postpone(FeedEntry $entry, DateTimeImmutable $next): void
     {
+        $this->partition();
         $key = $this->keyOf($entry);
         if ($key === null) {
             return;
@@ -122,12 +132,14 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     #[\Override]
     public function pending(): int
     {
+        $this->partition();
         return count($this->rows);
     }
 
     /** The cascade from `resource_servers`: an API deleted takes its entries along. */
     public function forgetApi(ResourceServerId $api): void
     {
+        $this->partition();
         $this->rows = array_filter($this->rows, static fn (array $row): bool => ! $row['api']->equals($api));
     }
 
@@ -138,6 +150,7 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
      */
     public function waiting(): array
     {
+        $this->partition();
         $keys = array_keys($this->rows);
         sort($keys);
 

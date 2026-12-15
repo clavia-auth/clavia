@@ -20,7 +20,7 @@ use Throwable;
 
 /**
  * External identities in `external_identities`. The primary key decides whether a
- * subject is already linked: an insert that violates it is {@see AlreadyExists}.
+ * subject is already linked within the tenant: an insert that violates it is {@see AlreadyExists}.
  *
  * @psalm-type IdentityRow = array{provider: string, subject: non-empty-string, user_id: string,
  *     email: string|null, linked_at: string}
@@ -37,7 +37,7 @@ final readonly class PhpDbExternalIdentityRepository implements ExternalIdentity
         /** @var IdentityRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT provider, subject, user_id, email, linked_at FROM external_identities'
-            . ' WHERE provider = :provider AND subject = :subject',
+            . ' WHERE tenant_id = :tenant AND provider = :provider AND subject = :subject',
             ['provider' => $provider->value, 'subject' => $subject],
         );
 
@@ -50,7 +50,7 @@ final readonly class PhpDbExternalIdentityRepository implements ExternalIdentity
         /** @var list<IdentityRow> $rows */
         $rows = $this->database->fetchAll(
             'SELECT provider, subject, user_id, email, linked_at FROM external_identities'
-            . ' WHERE user_id = :user_id ORDER BY provider, subject',
+            . ' WHERE tenant_id = :tenant AND user_id = :user_id ORDER BY provider, subject',
             ['user_id' => $userId->value],
         );
 
@@ -61,7 +61,8 @@ final readonly class PhpDbExternalIdentityRepository implements ExternalIdentity
     public function unlink(UserId $userId, ConnectionName $provider): int
     {
         return $this->database->execute(
-            'DELETE FROM external_identities WHERE user_id = :user_id AND provider = :provider',
+            'DELETE FROM external_identities WHERE tenant_id = :tenant AND user_id = :user_id'
+            . ' AND provider = :provider',
             ['user_id' => $userId->value, 'provider' => $provider->value],
         );
     }
@@ -71,7 +72,7 @@ final readonly class PhpDbExternalIdentityRepository implements ExternalIdentity
     {
         /** @var int|string $count */
         $count = $this->database->fetchValue(
-            'SELECT count(*) FROM external_identities WHERE provider = :provider',
+            'SELECT count(*) FROM external_identities WHERE tenant_id = :tenant AND provider = :provider',
             ['provider' => $provider->value],
         );
 

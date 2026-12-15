@@ -29,6 +29,11 @@ use DateTimeImmutable;
  */
 final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['deliveries', 'claims'];
+
     /** @var array<string, WebhookDelivery> By id, in the order queued. */
     private array $deliveries = [];
 
@@ -44,6 +49,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function enqueueFor(AuditEvent $event, DateTimeImmutable $now): int
     {
+        $this->partition();
         $queued = 0;
         $tested = $event->type === AuditEventType::WebhookTested;
         foreach ($this->endpoints->all() as $endpoint) {
@@ -77,6 +83,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function claimEndpoints(DateTimeImmutable $now, DateTimeImmutable $until, int $limit): array
     {
+        $this->partition();
         $claimed = [];
         foreach ($this->endpoints->all() as $endpoint) {
             if (count($claimed) >= $limit) {
@@ -95,6 +102,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function due(WebhookEndpointId $endpoint, DateTimeImmutable $now, int $limit): array
     {
+        $this->partition();
         $due = array_values(array_filter(
             $this->deliveries,
             static fn (WebhookDelivery $d): bool => $d->endpointId->equals($endpoint)
@@ -108,6 +116,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function save(WebhookDelivery $delivery): void
     {
+        $this->partition();
         if (isset($this->deliveries[$delivery->id->value])) {
             $this->deliveries[$delivery->id->value] = $delivery;
         }
@@ -116,6 +125,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function page(WebhookEndpointId $endpoint, PageRequest $request): Page
     {
+        $this->partition();
         $mine = array_values(array_filter(
             $this->deliveries,
             static fn (WebhookDelivery $d): bool => $d->endpointId->equals($endpoint),
@@ -132,12 +142,14 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     #[\Override]
     public function release(WebhookEndpointId $endpoint): void
     {
+        $this->partition();
         unset($this->claims[$endpoint->value]);
     }
 
     #[\Override]
     public function purgeEndedBefore(DateTimeImmutable $before): int
     {
+        $this->partition();
         $purged = 0;
         foreach ($this->deliveries as $key => $delivery) {
             if ($delivery->endedAt !== null && $delivery->endedAt < $before) {
@@ -152,6 +164,7 @@ final class InMemoryWebhookDeliveryRepository implements WebhookDeliveryReposito
     /** @return list<WebhookDelivery> Every delivery, for a test to look at. */
     public function all(): array
     {
+        $this->partition();
         return array_values($this->deliveries);
     }
 }

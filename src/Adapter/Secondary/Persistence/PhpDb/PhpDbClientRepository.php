@@ -61,7 +61,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
     public function find(ClientId $id): ?Client
     {
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients WHERE client_id = :client_id',
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $id->value],
         );
 
@@ -77,7 +77,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
             throw new LogicException('A client can only be locked inside a transaction.');
         }
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients WHERE client_id = :client_id FOR UPDATE',
+            'SELECT ' . self::COLUMNS . ' FROM oauth2_clients'
+            . ' WHERE tenant_id = :tenant AND client_id = :client_id FOR UPDATE',
             ['client_id' => $id->value],
         );
 
@@ -89,7 +90,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
     {
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM oauth2_clients'
-            . ' WHERE name = :name ORDER BY created_at, client_id LIMIT 1',
+            . ' WHERE tenant_id = :tenant AND name = :name ORDER BY created_at, client_id LIMIT 1',
             ['name' => $name],
         );
 
@@ -102,7 +103,10 @@ final readonly class PhpDbClientRepository implements ClientRepository
         // Origins are derived by the domain's own URL parsing rather than in SQL, so the answer
         // cannot differ from Url::origin(). (Client::redirectOrigins() adds `:*` to a public client's
         // portless loopback URI, for a CSP; sign-out asks about https origins only, which that never is.)
-        foreach ($this->database->fetchAll('SELECT redirect_uris::text AS redirect_uris FROM oauth2_clients') as $row) {
+        $rows = $this->database->fetchAll(
+            'SELECT redirect_uris::text AS redirect_uris FROM oauth2_clients WHERE tenant_id = :tenant',
+        );
+        foreach ($rows as $row) {
             /** @var array{redirect_uris: string} $row */
             foreach (Jsonb::decodeStrings($row['redirect_uris']) as $uri) {
                 if (Url::fromString($uri)->origin() === $origin) {
@@ -118,7 +122,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
     public function delete(ClientId $id): void
     {
         $this->database->execute(
-            'DELETE FROM oauth2_clients WHERE client_id = :client_id',
+            'DELETE FROM oauth2_clients WHERE tenant_id = :tenant AND client_id = :client_id',
             ['client_id' => $id->value],
         );
     }
@@ -132,7 +136,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
         $search = Search::across($request, ['client_id', 'name']);
         if ($registration !== null) {
             $search = $search->narrowedBy(
-                'client_id IN (SELECT client_id FROM client_registrations WHERE access = :access)',
+                'client_id IN (SELECT client_id FROM client_registrations'
+                . ' WHERE tenant_id = :tenant AND access = :access)',
                 ['access' => $registration->value],
             );
         }
@@ -183,7 +188,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     :require_signed_request_object, :jwks_uri, :request_object_encryption_alg,
                     :request_object_encryption_enc
                 )
-                ON CONFLICT (client_id) DO UPDATE SET
+                ON CONFLICT (tenant_id, client_id) DO UPDATE SET
                     client_secret_hash = EXCLUDED.client_secret_hash,
                     name = EXCLUDED.name,
                     redirect_uris = EXCLUDED.redirect_uris,
@@ -254,7 +259,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     SELECT jsonb_array_elements_text(CAST(:connections AS jsonb)) AS name
                 ), dropped AS (
                     DELETE FROM client_connections
-                    WHERE client_id = :client_id AND connection_name NOT IN (SELECT name FROM wanted)
+                    WHERE tenant_id = :tenant AND client_id = :client_id
+                        AND connection_name NOT IN (SELECT name FROM wanted)
                 )
                 INSERT INTO client_connections (client_id, connection_name)
                 SELECT :client_id, name FROM wanted
@@ -277,7 +283,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
     {
         /** @var list<array{connection_name: string}> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT connection_name FROM client_connections WHERE client_id = :client_id ORDER BY connection_name',
+            'SELECT connection_name FROM client_connections WHERE tenant_id = :tenant AND client_id = :client_id'
+            . ' ORDER BY connection_name',
             ['client_id' => $clientId],
         );
 

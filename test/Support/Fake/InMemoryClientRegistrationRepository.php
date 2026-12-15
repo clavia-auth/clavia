@@ -24,6 +24,11 @@ use DateTimeImmutable;
  */
 final class InMemoryClientRegistrationRepository implements ClientRegistrationRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['registrations'];
+
     /** @var array<string, ClientRegistration> By client id. */
     private array $registrations = [];
 
@@ -34,12 +39,14 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function add(ClientRegistration $registration): void
     {
+        $this->partition();
         $this->registrations[$registration->clientId->value] = $registration;
     }
 
     #[\Override]
     public function find(ClientId $clientId): ?ClientRegistration
     {
+        $this->partition();
         if ($this->clients !== null && $this->clients->find($clientId) === null) {
             return null;
         }
@@ -50,6 +57,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function findByAccessToken(Digest $digest): ?ClientRegistration
     {
+        $this->partition();
         foreach ($this->registrations as $registration) {
             if ($registration->accessTokenDigest->equals($digest)) {
                 return $this->find($registration->clientId);
@@ -62,12 +70,14 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function ofClients(array $clientIds): array
     {
+        $this->partition();
         return array_values(array_filter(array_map($this->find(...), $clientIds)));
     }
 
     #[\Override]
     public function markUsed(ClientId $clientId, DateTimeImmutable $at): void
     {
+        $this->partition();
         $registration = $this->registrations[$clientId->value] ?? null;
         $last = $registration?->lastUsedAt;
         if ($registration === null || ($last !== null && $last >= $at->modify('-1 day'))) {
@@ -87,6 +97,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function neverUsedSince(DateTimeImmutable $before): array
     {
+        $this->partition();
         return $this->select(
             static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Protected
                 && $r->firstUsedAt === null && $r->registeredAt < $before,
@@ -97,6 +108,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function countOpenNeverUsed(): int
     {
+        $this->partition();
         return count($this->select(
             static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
                 && $r->firstUsedAt === null,
@@ -107,6 +119,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function openNeverUsedSince(DateTimeImmutable $before): array
     {
+        $this->partition();
         return $this->select(
             static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
                 && $r->firstUsedAt === null && $r->registeredAt < $before,
@@ -117,6 +130,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function openIdleSince(DateTimeImmutable $before): array
     {
+        $this->partition();
         return $this->select(
             static fn (ClientRegistration $r): bool => $r->access === RegistrationAccess::Open
                 && $r->lastUsedAt !== null && $r->lastUsedAt < $before,
@@ -147,6 +161,7 @@ final class InMemoryClientRegistrationRepository implements ClientRegistrationRe
     #[\Override]
     public function save(ClientRegistration $registration): void
     {
+        $this->partition();
         if (isset($this->registrations[$registration->clientId->value])) {
             $this->registrations[$registration->clientId->value] = $registration;
         }

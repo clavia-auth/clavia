@@ -26,7 +26,8 @@ use DateTimeImmutable;
 
 /**
  * Bulk jobs in `user_jobs`. The queue is the table itself: a worker claims the oldest queued row
- * with `FOR UPDATE SKIP LOCKED`, so workers never wait on, nor share, a job.
+ * with `FOR UPDATE SKIP LOCKED`, so workers never wait on, nor share, a job. Every statement is the
+ * scope's tenant's: a worker claims its jobs only.
  *
  * @psalm-type JobRow = array{id: string, kind: string, status: string, connection: string,
  *     requested_by_kind: string, requested_by_user_id: string|null, requested_by_client_id: string|null,
@@ -59,7 +60,7 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
     {
         /** @var JobRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM user_jobs WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM user_jobs WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -81,7 +82,7 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
         $this->database->execute(
             'UPDATE user_jobs SET status = :status, started_at = :started_at, finished_at = :finished_at, '
             . 'input = :input, total = :total, created = :created, failed = :failed, '
-            . 'errors = CAST(:errors AS jsonb), failure = :failure WHERE id = :id',
+            . 'errors = CAST(:errors AS jsonb), failure = :failure WHERE tenant_id = :tenant AND id = :id',
             $row,
         );
     }
@@ -93,8 +94,8 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
         $row = $this->database->fetchOne(
             <<<'SQL'
                 UPDATE user_jobs SET status = 'running', started_at = :now
-                WHERE id = (
-                    SELECT id FROM user_jobs WHERE status = 'queued'
+                WHERE tenant_id = :tenant AND id = (
+                    SELECT id FROM user_jobs WHERE tenant_id = :tenant AND status = 'queued'
                     ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
                 )
                 RETURNING
@@ -110,8 +111,8 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
     {
         /** @var list<JobRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . " FROM user_jobs WHERE status = 'running' AND started_at < :before "
-            . 'ORDER BY started_at, id',
+            'SELECT ' . self::COLUMNS . " FROM user_jobs WHERE tenant_id = :tenant AND status = 'running' "
+            . 'AND started_at < :before ORDER BY started_at, id',
             ['before' => Timestamp::toDatabase($startedBefore)],
         );
 
@@ -122,7 +123,8 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
     public function purgeFinishedBefore(DateTimeImmutable $before): int
     {
         return max(0, $this->database->execute(
-            "DELETE FROM user_jobs WHERE status IN ('completed', 'failed') AND finished_at < :before",
+            "DELETE FROM user_jobs WHERE tenant_id = :tenant AND status IN ('completed', 'failed')"
+            . ' AND finished_at < :before',
             ['before' => Timestamp::toDatabase($before)],
         ));
     }
@@ -132,7 +134,7 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
     {
         $this->database->execute(
             'INSERT INTO user_job_outputs (job_id, content) VALUES (:id, :content) '
-            . 'ON CONFLICT (job_id) DO UPDATE SET content = EXCLUDED.content',
+            . 'ON CONFLICT (tenant_id, job_id) DO UPDATE SET content = EXCLUDED.content',
             ['id' => $id->value, 'content' => $content],
         );
     }
@@ -142,7 +144,7 @@ final readonly class PhpDbUserJobRepository implements UserJobRepository
     {
         /** @var string|null $content */
         $content = $this->database->fetchValue(
-            'SELECT content FROM user_job_outputs WHERE job_id = :id',
+            'SELECT content FROM user_job_outputs WHERE tenant_id = :tenant AND job_id = :id',
             ['id' => $id->value],
         );
 

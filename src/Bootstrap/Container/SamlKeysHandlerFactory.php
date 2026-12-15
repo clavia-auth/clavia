@@ -15,7 +15,7 @@ use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Application\Connection\Saml\ListServiceProviderKeys;
 use Clavia\Application\Connection\Saml\RotateServiceProviderKeys;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 final class SamlKeysHandlerFactory
@@ -24,13 +24,13 @@ final class SamlKeysHandlerFactory
     {
         /** @var ListServiceProviderKeys $list */
         $list = $container->get(ListServiceProviderKeys::class);
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        /** @var RotateServiceProviderKeys|null $rotate */
-        $rotate = $settings->samlKeyBackend->isRemote() ? null : $container->get(RotateServiceProviderKeys::class);
+        /** @var RotateServiceProviderKeys $rotate */
+        $rotate = $container->get(RotateServiceProviderKeys::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new SamlKeysHandler($list, $rotate, $responder);
+        return new SamlKeysHandler($list, $rotate, $custody, $responder);
     }
 }

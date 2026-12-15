@@ -56,7 +56,7 @@ final readonly class PhpDbRecoveryCodeRepository implements RecoveryCodeReposito
         return $this->database->execute(
             <<<'SQL'
                 UPDATE mfa_recovery_codes SET used_at = :used_at
-                WHERE user_id = :user_id AND code_hash = :code_hash AND used_at IS NULL
+                WHERE tenant_id = :tenant AND user_id = :user_id AND code_hash = :code_hash AND used_at IS NULL
                 SQL,
             [
                 'user_id' => $userId->value,
@@ -71,7 +71,8 @@ final readonly class PhpDbRecoveryCodeRepository implements RecoveryCodeReposito
     {
         /** @var int|string $count */
         $count = $this->database->fetchValue(
-            'SELECT count(*) FROM mfa_recovery_codes WHERE user_id = :user_id AND used_at IS NULL',
+            'SELECT count(*) FROM mfa_recovery_codes WHERE tenant_id = :tenant AND user_id = :user_id'
+            . ' AND used_at IS NULL',
             ['user_id' => $userId->value],
         );
 
@@ -82,7 +83,7 @@ final readonly class PhpDbRecoveryCodeRepository implements RecoveryCodeReposito
     public function removeAll(UserId $userId): void
     {
         $this->database->execute(
-            'DELETE FROM mfa_recovery_codes WHERE user_id = :user_id',
+            'DELETE FROM mfa_recovery_codes WHERE tenant_id = :tenant AND user_id = :user_id',
             ['user_id' => $userId->value],
         );
     }

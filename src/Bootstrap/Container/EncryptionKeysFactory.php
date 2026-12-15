@@ -13,12 +13,14 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Adapter\Secondary\Persistence\PhpDb\Database;
 use Clavia\Adapter\Secondary\Signing\NoEncryptionKeys;
+use Clavia\Adapter\Secondary\Signing\PerTenantEncryptionKeys;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresEncryptionKeys;
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteEncryptionKeys;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\SecretCipher;
+use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Bootstrap\RemoteSigningKeys;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
@@ -35,17 +37,21 @@ final class EncryptionKeysFactory
     {
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
-        if (! SigningBackend::managesItsKeys($settings)) {
-            return self::remote($container, $settings);
-        }
         /** @var Database $database */
         $database = $container->get(Database::class);
         /** @var SecretCipher $cipher */
         $cipher = $container->get(SecretCipher::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
+        $postgres = new PostgresEncryptionKeys($database, $cipher, $clock);
+        if (SigningBackend::managesItsKeys($settings)) {
+            return $postgres;
+        }
+        /** @var TenantScope $scope */
+        $scope = $container->get(TenantScope::class);
 
-        return new PostgresEncryptionKeys($database, $cipher, $clock);
+        // The configured provider's keys are the system tenant's; every other tenant's are its own rows.
+        return new PerTenantEncryptionKeys($scope, self::remote($container, $settings), $postgres);
     }
 
     private static function remote(ContainerInterface $container, Settings $settings): EncryptionKeys

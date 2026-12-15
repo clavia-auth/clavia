@@ -113,7 +113,8 @@ final readonly class PostgresEncryptionKeyStore implements EncryptionKeyStore
             throw new LogicException('An encryption key can only be locked inside a transaction.');
         }
         $row = $this->database->fetchOne(
-            'SELECT ' . EncryptionKeyRow::COLUMNS . ' FROM oidc_encryption_keys WHERE ' . $where . ' FOR UPDATE',
+            'SELECT ' . EncryptionKeyRow::COLUMNS . ' FROM oidc_encryption_keys WHERE tenant_id = :tenant AND '
+            . $where . ' FOR UPDATE',
         );
 
         return $row === null ? null : EncryptionKeyRow::hydrate($row);
@@ -127,7 +128,7 @@ final readonly class PostgresEncryptionKeyStore implements EncryptionKeyStore
                 UPDATE oidc_encryption_keys
                 SET status = :status, activated_at = :activated_at, retired_at = :retired_at,
                     decrypts_until = :decrypts_until
-                WHERE kid = :kid
+                WHERE tenant_id = :tenant AND kid = :kid
                 SQL,
             [
                 'kid' => $key->kid(),
@@ -145,7 +146,8 @@ final readonly class PostgresEncryptionKeyStore implements EncryptionKeyStore
         return array_map(
             EncryptionKeyRow::hydrate(...),
             $this->database->fetchAll(
-                'SELECT ' . EncryptionKeyRow::COLUMNS . ' FROM oidc_encryption_keys ' . EncryptionKeyRow::ORDER,
+                'SELECT ' . EncryptionKeyRow::COLUMNS . ' FROM oidc_encryption_keys WHERE tenant_id = :tenant '
+                . EncryptionKeyRow::ORDER,
             ),
         );
     }

@@ -34,6 +34,11 @@ use LogicException;
  */
 final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceProviderKeyStore
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['keys', 'private'];
+
     /** @var array<string, ServiceProviderKey> */
     private array $keys = [];
 
@@ -43,6 +48,7 @@ final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceP
     #[\Override]
     public function createPair(ServiceProviderKeyStatus $status, DateTimeImmutable $now): array
     {
+        $this->partition();
         [$signingPem, $signingPublic, $signingKid] = self::keyPair();
         [$encryptionPem, $encryptionPublic, $encryptionKid] = self::keyPair();
         $until = $now->modify('+10 years');
@@ -95,12 +101,14 @@ final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceP
     #[\Override]
     public function lockAll(): ServiceProviderKeySet
     {
+        $this->partition();
         return $this->all();
     }
 
     #[\Override]
     public function save(ServiceProviderKey $key): void
     {
+        $this->partition();
         if (isset($this->keys[$key->kid])) {
             $this->keys[$key->kid] = $key;
         }
@@ -109,24 +117,28 @@ final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceP
     #[\Override]
     public function delete(string $kid): void
     {
+        $this->partition();
         unset($this->keys[$kid], $this->private[$kid]);
     }
 
     #[\Override]
     public function all(): ServiceProviderKeySet
     {
+        $this->partition();
         return ServiceProviderKeySet::of(array_values($this->keys));
     }
 
     #[\Override]
     public function certificates(): ServiceProviderKeySet
     {
+        $this->partition();
         return $this->all();
     }
 
     #[\Override]
     public function sign(string $kid, string $data): string
     {
+        $this->partition();
         $key = $this->keys[$kid] ?? null;
         if ($key === null || ! $key->signs()) {
             throw new SigningFailed(sprintf('Service provider key %s is not the current signing key.', $kid));
@@ -139,6 +151,7 @@ final class InMemoryServiceProviderKeys implements ServiceProviderKeys, ServiceP
     #[\Override]
     public function decryptKey(string $kid, string $encryptedKey, OaepDigest $digest): string
     {
+        $this->partition();
         $key = $this->keys[$kid] ?? null;
         if (
             $key === null

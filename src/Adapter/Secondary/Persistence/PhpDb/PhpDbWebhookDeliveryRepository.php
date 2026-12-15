@@ -28,7 +28,8 @@ use DateTimeImmutable;
 /**
  * The webhook outbox in `webhook_deliveries`. Queuing is one `INSERT … SELECT` over the enabled
  * endpoints whose filter holds the event's type (or `*`); claiming takes endpoints with
- * `FOR UPDATE SKIP LOCKED`, so two workers never share one.
+ * `FOR UPDATE SKIP LOCKED`, so two workers never share one. Every statement is the scope's tenant's:
+ * a worker claims its endpoints only.
  *
  * @psalm-type DeliveryRow = array{id: string, endpoint_id: string, audit_event_id: string, event_type: string,
  *     status: string,
@@ -53,7 +54,7 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
                     next_attempt_at, created_at)
                 SELECT gen_random_uuid(), e.id, :event, :type, 'pending', 0, :due, :created
                 FROM webhook_endpoints e
-                WHERE e.is_enabled
+                WHERE e.tenant_id = :tenant AND e.is_enabled
                     AND CASE WHEN CAST(:kind AS text) = CAST(:tested AS text)
                         THEN CAST(e.id AS text) = CAST(:target AS text)
                         ELSE e.events @> '["*"]'::jsonb OR e.events @> jsonb_build_array(CAST(:listened AS text))
@@ -78,19 +79,24 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
         /** @var list<array{id: string}> $rows */
         $rows = $this->database->fetchAll(
             <<<'SQL'
-                UPDATE webhook_endpoints SET delivering_until = :until
-                WHERE id IN (
+                WITH claimed AS (
+                    -- A CTE holding a lock runs once: as an IN subquery the planner may run it again per row,
+                    -- each run skipping what the last locked, and claim past the limit.
                     SELECT e.id FROM webhook_endpoints e
-                    WHERE (e.delivering_until IS NULL OR e.delivering_until < :free)
+                    WHERE e.tenant_id = :tenant AND (e.delivering_until IS NULL OR e.delivering_until < :free)
                         AND EXISTS (
                             SELECT 1 FROM webhook_deliveries d
-                            WHERE d.endpoint_id = e.id AND d.status = 'pending' AND d.next_attempt_at <= :due
+                            WHERE d.tenant_id = e.tenant_id AND d.endpoint_id = e.id AND d.status = 'pending'
+                                AND d.next_attempt_at <= :due
                         )
                     ORDER BY e.created_at, e.id
                     LIMIT :limit
                     FOR UPDATE SKIP LOCKED
                 )
-                RETURNING id
+                UPDATE webhook_endpoints w SET delivering_until = :until
+                FROM claimed
+                WHERE w.tenant_id = :tenant AND w.id = claimed.id
+                RETURNING w.id
                 SQL,
             [
                 'until' => Timestamp::toDatabase($until),
@@ -108,8 +114,9 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
     {
         /** @var list<DeliveryRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . " FROM webhook_deliveries WHERE endpoint_id = :endpoint AND status = 'pending' "
-            . 'AND next_attempt_at <= :now ORDER BY created_at, id LIMIT :limit',
+            'SELECT ' . self::COLUMNS . ' FROM webhook_deliveries WHERE tenant_id = :tenant'
+            . " AND endpoint_id = :endpoint AND status = 'pending' AND next_attempt_at <= :now"
+            . ' ORDER BY created_at, id LIMIT :limit',
             ['endpoint' => $endpoint->value, 'now' => Timestamp::toDatabase($now), 'limit' => $limit],
         );
 
@@ -124,7 +131,7 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
                 UPDATE webhook_deliveries SET status = :status, attempts = :attempts, next_attempt_at = :next,
                     last_status_code = :code, last_duration_ms = :duration, last_failure = :failure,
                     ended_at = :ended
-                WHERE id = :id
+                WHERE tenant_id = :tenant AND id = :id
                 SQL,
             [
                 'id' => $delivery->id->value,
@@ -144,13 +151,13 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
     {
         /** @var int|string $total */
         $total = $this->database->fetchValue(
-            'SELECT count(*) FROM webhook_deliveries WHERE endpoint_id = :endpoint',
+            'SELECT count(*) FROM webhook_deliveries WHERE tenant_id = :tenant AND endpoint_id = :endpoint',
             ['endpoint' => $endpoint->value],
         );
         /** @var list<DeliveryRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM webhook_deliveries WHERE endpoint_id = :endpoint '
-            . 'ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset',
+            'SELECT ' . self::COLUMNS . ' FROM webhook_deliveries WHERE tenant_id = :tenant AND endpoint_id = :endpoint'
+            . ' ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset',
             ['endpoint' => $endpoint->value, 'limit' => $request->perPage, 'offset' => $request->offset()],
         );
 
@@ -161,7 +168,7 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
     public function release(WebhookEndpointId $endpoint): void
     {
         $this->database->execute(
-            'UPDATE webhook_endpoints SET delivering_until = NULL WHERE id = :id',
+            'UPDATE webhook_endpoints SET delivering_until = NULL WHERE tenant_id = :tenant AND id = :id',
             ['id' => $endpoint->value],
         );
     }
@@ -170,7 +177,7 @@ final readonly class PhpDbWebhookDeliveryRepository implements WebhookDeliveryRe
     public function purgeEndedBefore(DateTimeImmutable $before): int
     {
         return max(0, $this->database->execute(
-            'DELETE FROM webhook_deliveries WHERE ended_at < :before',
+            'DELETE FROM webhook_deliveries WHERE tenant_id = :tenant AND ended_at < :before',
             ['before' => Timestamp::toDatabase($before)],
         ));
     }

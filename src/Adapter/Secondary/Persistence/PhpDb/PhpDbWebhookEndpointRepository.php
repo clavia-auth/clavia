@@ -44,7 +44,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     {
         /** @var EndpointRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -56,10 +56,14 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     {
         // A lock on the rows would not do: a registration inserts one, and the one waiting would count without it.
         // A lock of the transaction, on a key of this set's own, does: the next count is taken after it is released.
+        // The set is the tenant's, so is the key: the set's name and the tenant's, two keys of one lock, so one
+        // tenant's registrations never wait on another's.
         if (! $this->database->inTransaction()) {
             throw new LogicException('The webhook endpoints can only be held inside a transaction.');
         }
-        $this->database->fetchValue("SELECT pg_advisory_xact_lock(hashtext('clavia.webhook_endpoints'))");
+        $this->database->fetchValue(
+            "SELECT pg_advisory_xact_lock(hashtext('clavia.webhook_endpoints'), hashtext(CAST(:tenant AS text)))",
+        );
     }
 
     #[\Override]
@@ -73,7 +77,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
 
         /** @var EndpointRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE id = :id FOR UPDATE',
+            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE tenant_id = :tenant AND id = :id FOR UPDATE',
             ['id' => $id->value],
         );
 
@@ -85,7 +89,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     {
         /** @var list<EndpointRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints ORDER BY created_at, id',
+            'SELECT ' . self::COLUMNS . ' FROM webhook_endpoints WHERE tenant_id = :tenant ORDER BY created_at, id',
         );
 
         return array_map(self::hydrate(...), $rows);
@@ -95,7 +99,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     public function count(): int
     {
         /** @var int|string $count */
-        $count = $this->database->fetchValue('SELECT count(*) FROM webhook_endpoints');
+        $count = $this->database->fetchValue('SELECT count(*) FROM webhook_endpoints WHERE tenant_id = :tenant');
 
         return (int) $count;
     }
@@ -111,7 +115,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
                 VALUES (:id, :url, :description, CAST(:events AS jsonb), :is_enabled, :secret_sealed,
                     :previous_secret_sealed, :previous_secret_until, :created_at, :updated_at, :failing_since,
                     :disabled_reason, :disabled_at)
-                ON CONFLICT (id) DO UPDATE SET
+                ON CONFLICT (tenant_id, id) DO UPDATE SET
                     url = EXCLUDED.url,
                     description = EXCLUDED.description,
                     events = EXCLUDED.events,
@@ -153,7 +157,8 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     public function recordFailure(WebhookEndpointId $id, DateTimeImmutable $now): void
     {
         $this->database->execute(
-            'UPDATE webhook_endpoints SET failing_since = :now WHERE id = :id AND failing_since IS NULL',
+            'UPDATE webhook_endpoints SET failing_since = :now WHERE tenant_id = :tenant AND id = :id'
+                . ' AND failing_since IS NULL',
             ['id' => $id->value, 'now' => Timestamp::toDatabase($now)],
         );
     }
@@ -162,7 +167,8 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     public function recordSuccess(WebhookEndpointId $id): void
     {
         $this->database->execute(
-            'UPDATE webhook_endpoints SET failing_since = NULL WHERE id = :id AND failing_since IS NOT NULL',
+            'UPDATE webhook_endpoints SET failing_since = NULL WHERE tenant_id = :tenant AND id = :id'
+                . ' AND failing_since IS NOT NULL',
             ['id' => $id->value],
         );
     }
@@ -177,7 +183,7 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
             <<<'SQL'
                 UPDATE webhook_endpoints
                 SET is_enabled = false, disabled_reason = 'failing', disabled_at = :now, updated_at = :now
-                WHERE id = :id AND is_enabled AND failing_since <= :before
+                WHERE tenant_id = :tenant AND id = :id AND is_enabled AND failing_since <= :before
                 SQL,
             ['id' => $id->value, 'before' => Timestamp::toDatabase($before), 'now' => Timestamp::toDatabase($now)],
         ) === 1;
@@ -186,7 +192,10 @@ final readonly class PhpDbWebhookEndpointRepository implements WebhookEndpointRe
     #[\Override]
     public function delete(WebhookEndpointId $id): void
     {
-        $this->database->execute('DELETE FROM webhook_endpoints WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute(
+            'DELETE FROM webhook_endpoints WHERE tenant_id = :tenant AND id = :id',
+            ['id' => $id->value],
+        );
     }
 
     /** @param EndpointRow $row */

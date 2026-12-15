@@ -16,6 +16,7 @@ use Clavia\Application\Management\NotFound;
 use Clavia\Application\Oidc\Keys\RevokeSigningKey;
 use Clavia\Application\Oidc\Keys\SigningKeyNotFound;
 use Clavia\Application\Oidc\Keys\SigningKeyStillInUse;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -29,10 +30,12 @@ use Psr\Http\Server\RequestHandlerInterface;
 final readonly class RevokeSigningKeyHandler implements RequestHandlerInterface
 {
     /**
-     * @param RevokeSigningKey|null $revoke Null when the keys are the provider's.
+     * @param KeyCustody $custody Whether this server keeps the tenant in scope's keys: on a remote backend,
+     *                            the provider keeps the system tenant's, and every operation here answers `409`.
      */
     public function __construct(
-        private ?RevokeSigningKey $revoke,
+        private RevokeSigningKey $revoke,
+        private KeyCustody $custody,
         private ManagementResponder $responder,
     ) {
     }
@@ -40,7 +43,7 @@ final readonly class RevokeSigningKeyHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if ($this->revoke === null) {
+        if (! $this->custody->keepsSigningKeys()) {
             throw new Conflict(
                 'This deployment keeps its signing keys at the provider: remove the key from '
                 . 'CLAVIA_SIGNING_RETIRED_KEY_REFS and disable it there.',

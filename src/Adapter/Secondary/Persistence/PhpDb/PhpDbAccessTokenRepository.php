@@ -38,14 +38,15 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
      * it was active, for an API that takes JWTs ({@see self::ISSUED_WHILE_ACTIVE}). Written once, for the revocation
      * and its count alike, so the count is never another rule than the one it foretells.
      */
-    private const string SIGNED_BY = 'revoked_at IS NULL AND expires_at > :now AND ('
+    private const string SIGNED_BY = 'tenant_id = :tenant AND revoked_at IS NULL AND expires_at > :now AND ('
         . self::RECORDED_WITH_KID . ' OR (' . self::ISSUED_WHILE_ACTIVE . '))';
 
     private const string RECORDED_WITH_KID = 'signing_kid = :kid';
 
     private const string ISSUED_WHILE_ACTIVE = 'signing_kid IS NULL'
         . ' AND issued_at >= :active_from AND issued_at <= :active_until'
-        . " AND audience IN (SELECT identifier FROM resource_servers WHERE access_token_format = 'jwt')";
+        . ' AND audience IN (SELECT identifier FROM resource_servers'
+        . " WHERE tenant_id = :tenant AND access_token_format = 'jwt')";
 
     public function __construct(private Database $database)
     {
@@ -100,7 +101,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 SELECT id, token_hash, client_id, user_id, authorization_code_id, audience, scope,
                        issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt, signing_kid
                 FROM oauth2_access_tokens
-                WHERE token_hash = :token_hash
+                WHERE tenant_id = :tenant AND token_hash = :token_hash
                 SQL,
             ['token_hash' => $digest->toString()],
         );
@@ -136,7 +137,8 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
     public function revoke(AccessTokenId $id, DateTimeImmutable $now): int
     {
         return $this->database->execute(
-            'UPDATE oauth2_access_tokens SET revoked_at = :now WHERE id = :id AND revoked_at IS NULL',
+            'UPDATE oauth2_access_tokens SET revoked_at = :now'
+            . ' WHERE tenant_id = :tenant AND id = :id AND revoked_at IS NULL',
             ['now' => Timestamp::toDatabase($now), 'id' => $id->value],
         );
     }
@@ -148,7 +150,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE refresh_family_id = :family_id AND revoked_at IS NULL
+                WHERE tenant_id = :tenant AND refresh_family_id = :family_id AND revoked_at IS NULL
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'family_id' => $family->value],
         );
@@ -161,7 +163,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE authorization_code_id = :code_id AND revoked_at IS NULL
+                WHERE tenant_id = :tenant AND authorization_code_id = :code_id AND revoked_at IS NULL
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'code_id' => $code->value],
         );
@@ -223,7 +225,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE client_id = :client_id AND user_id IS NULL AND audience = :audience
+                WHERE tenant_id = :tenant AND client_id = :client_id AND user_id IS NULL AND audience = :audience
                     AND revoked_at IS NULL AND expires_at > :now
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'client_id' => $client->value, 'audience' => $audience->value],
@@ -237,7 +239,8 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE client_id = :client_id AND user_id IS NOT NULL AND audience = :audience
+                WHERE tenant_id = :tenant AND client_id = :client_id AND user_id IS NOT NULL
+                    AND audience = :audience
                     AND revoked_at IS NULL AND expires_at > :now
                 SQL,
             ['now' => Timestamp::toDatabase($now), 'client_id' => $client->value, 'audience' => $audience->value],
@@ -251,7 +254,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE user_id IS NOT NULL AND audience = :audience
+                WHERE tenant_id = :tenant AND user_id IS NOT NULL AND audience = :audience
                     AND client_id NOT IN (SELECT jsonb_array_elements_text(CAST(:kept AS jsonb)))
                     AND revoked_at IS NULL AND expires_at > :now
                 SQL,
@@ -278,7 +281,8 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             <<<'SQL'
                 UPDATE oauth2_access_tokens
                 SET revoked_at = :now
-                WHERE client_id = :client_id AND user_id IS NOT NULL AND audience = :audience
+                WHERE tenant_id = :tenant AND client_id = :client_id AND user_id IS NOT NULL
+                    AND audience = :audience
                     AND string_to_array(scope, ' ') && ARRAY(SELECT jsonb_array_elements_text(CAST(:scopes AS jsonb)))
                     AND revoked_at IS NULL AND expires_at > :now
                 SQL,

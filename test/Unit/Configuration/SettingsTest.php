@@ -569,7 +569,31 @@ final class SettingsTest extends TestCase
 
         self::assertSame(Environment::Production, $settings->env);
         self::assertFalse($settings->isDevelopment());
-        self::assertSame([], $settings->warnings());
+        // Its KMS keeps the system tenant's keys alone, which is said, and nothing else is.
+        self::assertCount(1, $settings->warnings());
+        self::assertStringContainsString('every other tenant keeps its signing', $settings->warnings()[0]);
+    }
+
+    public function testARemoteBackendSaysWhereTheOtherTenantsKeysAre(): void
+    {
+        $postgres = Settings::fromEnvironment(self::MINIMAL);
+        self::assertSame([], $postgres->warnings(), 'Every tenant keeps its keys alike.');
+
+        foreach (
+            [
+                self::PRODUCTION,
+                self::MINIMAL + [
+                    'CLAVIA_SAML_KEY_BACKEND' => 'aws-kms',
+                    'CLAVIA_SAML_SIGNING_KEY_REF' => 'arn:aws:kms:eu-west-3:000000000000:key/1',
+                    'CLAVIA_SAML_ENCRYPTION_KEY_REF' => 'arn:aws:kms:eu-west-3:000000000000:key/2',
+                ],
+            ] as $variables
+        ) {
+            self::assertStringContainsString(
+                'Only the system tenant\'s keys are the provider\'s',
+                implode("\n", Settings::fromEnvironment($variables)->warnings()),
+            );
+        }
     }
 
     public function testThePostgresSigningBackendInProductionIsAWarningNotAnError(): void

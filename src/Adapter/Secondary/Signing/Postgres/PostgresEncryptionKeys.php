@@ -43,7 +43,8 @@ final readonly class PostgresEncryptionKeys implements EncryptionKeys
         foreach (
             $this->database->fetchAll(
                 'SELECT ' . EncryptionKeyRow::COLUMNS
-                . " FROM oidc_encryption_keys WHERE status IN ('active', 'next') " . EncryptionKeyRow::PUBLISHED_ORDER,
+                . " FROM oidc_encryption_keys WHERE tenant_id = :tenant AND status IN ('active', 'next') "
+                . EncryptionKeyRow::PUBLISHED_ORDER,
             ) as $row
         ) {
             $published[] = EncryptionKeyRow::hydrate($row)->publicJwk;
@@ -60,7 +61,7 @@ final readonly class PostgresEncryptionKeys implements EncryptionKeys
         $sealed = $this->database->fetchValue(
             <<<'SQL'
                 SELECT private_key_encrypted FROM oidc_encryption_keys
-                WHERE kid = :kid AND (status IN ('active', 'next') OR decrypts_until > :now)
+                WHERE tenant_id = :tenant AND kid = :kid AND (status IN ('active', 'next') OR decrypts_until > :now)
                 SQL,
             ['kid' => $kid, 'now' => Timestamp::toDatabase($this->clock->now())],
         );

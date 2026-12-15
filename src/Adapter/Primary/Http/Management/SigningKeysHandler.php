@@ -18,6 +18,7 @@ use Clavia\Application\Oidc\Keys\NoSigningKeyToRevoke;
 use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Port\EncryptionUnavailable;
+use Clavia\Application\Tenancy\KeyCustody;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use LogicException;
@@ -34,21 +35,21 @@ use Psr\Http\Server\RequestHandlerInterface;
  * A key is described by its `kid`, algorithm, place in the rotation and self-signed certificate,
  * never by private material: the private key never leaves the signing backend, and the certificate
  * holds only the public key, which the JWKS publishes anyway.
- * Any other backend keeps its keys at the provider, where they are rotated; both operations
- * answer `409` there, and the use cases are not even built (they would need a key store this
- * server does not have).
+ * Any other backend keeps the system tenant's keys at the provider, where they are rotated; both
+ * operations answer `409` for it ({@see KeyCustody}). Every other tenant's keys are this server's,
+ * whatever the backend (docs/design/multi-tenancy.md §2).
  */
 final readonly class SigningKeysHandler implements RequestHandlerInterface
 {
     /**
-     * @param ListSigningKeys|null           $list            Null when the keys are the provider's.
-     * @param RotateSigningKey|null          $rotate          Null when the keys are the provider's.
-     * @param RotateAndRevokeSigningKey|null $rotateAndRevoke Null when the keys are the provider's.
+     * @param KeyCustody $custody Whether this server keeps the tenant in scope's keys: on a remote backend,
+     *                            the provider keeps the system tenant's, and every operation here answers `409`.
      */
     public function __construct(
-        private ?ListSigningKeys $list,
-        private ?RotateSigningKey $rotate,
-        private ?RotateAndRevokeSigningKey $rotateAndRevoke,
+        private ListSigningKeys $list,
+        private RotateSigningKey $rotate,
+        private RotateAndRevokeSigningKey $rotateAndRevoke,
+        private KeyCustody $custody,
         private ManagementResponder $responder,
     ) {
     }
@@ -56,7 +57,7 @@ final readonly class SigningKeysHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if ($this->list === null || $this->rotate === null || $this->rotateAndRevoke === null) {
+        if (! $this->custody->keepsSigningKeys()) {
             throw new Conflict('This deployment keeps its signing keys at the provider: rotate them there.');
         }
 

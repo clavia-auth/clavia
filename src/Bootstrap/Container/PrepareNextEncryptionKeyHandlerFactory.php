@@ -14,21 +14,20 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
 use Clavia\Application\Oidc\Keys\PrepareNextEncryptionKey;
-use Clavia\Bootstrap\SigningBackend;
-use Clavia\Configuration\Settings;
+use Clavia\Application\Tenancy\KeyCustody;
 use Psr\Container\ContainerInterface;
 
 final class PrepareNextEncryptionKeyHandlerFactory
 {
     public function __invoke(ContainerInterface $container): PrepareNextEncryptionKeyHandler
     {
-        /** @var Settings $settings */
-        $settings = $container->get(Settings::class);
-        /** @var PrepareNextEncryptionKey|null $prepare */
-        $prepare = SigningBackend::managesItsKeys($settings) ? $container->get(PrepareNextEncryptionKey::class) : null;
+        /** @var PrepareNextEncryptionKey $prepare */
+        $prepare = $container->get(PrepareNextEncryptionKey::class);
+        /** @var KeyCustody $custody */
+        $custody = $container->get(KeyCustody::class);
         /** @var ManagementResponder $responder */
         $responder = $container->get(ManagementResponder::class);
 
-        return new PrepareNextEncryptionKeyHandler($prepare, $responder);
+        return new PrepareNextEncryptionKeyHandler($prepare, $custody, $responder);
     }
 }

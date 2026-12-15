@@ -67,7 +67,7 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
                 display_name_key = :display_name_key,
                 external_id = :external_id,
                 updated_at = :updated_at
-            WHERE id = :id AND connection = :connection
+            WHERE tenant_id = :tenant AND id = :id AND connection = :connection
             SQL, ['provisioning_token_id', 'created_at']);
     }
 
@@ -76,7 +76,8 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
     {
         /** @var GroupRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM scim_groups g WHERE g.connection = :connection AND g.id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM scim_groups g'
+                . ' WHERE g.tenant_id = :tenant AND g.connection = :connection AND g.id = :id',
             ['connection' => $connection->value, 'id' => $id->value],
         );
 
@@ -94,7 +95,8 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
         /** @var GroupRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS
-                . ' FROM scim_groups g WHERE g.connection = :connection AND g.id = :id FOR UPDATE',
+                . ' FROM scim_groups g WHERE g.tenant_id = :tenant AND g.connection = :connection AND g.id = :id'
+                . ' FOR UPDATE',
             ['connection' => $connection->value, 'id' => $id->value],
         );
 
@@ -104,13 +106,16 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
     #[\Override]
     public function delete(ScimGroupId $id): void
     {
-        $this->database->execute('DELETE FROM scim_groups WHERE id = :id', ['id' => $id->value]);
+        $this->database->execute(
+            'DELETE FROM scim_groups WHERE tenant_id = :tenant AND id = :id',
+            ['id' => $id->value],
+        );
     }
 
     #[\Override]
     public function matching(ConnectionName $connection, ?ScimFilter $filter, int $offset, int $limit): array
     {
-        $conditions = ['g.connection = :connection'];
+        $conditions = ['g.tenant_id = :tenant', 'g.connection = :connection'];
         $parameters = ['connection' => $connection->value];
         foreach ($filter->conditions ?? [] as $index => [$attribute, $value]) {
             $name = 'v' . $index;
@@ -149,8 +154,9 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
     {
         /** @var list<GroupRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM scim_groups g JOIN scim_group_members m ON m.group_id = g.id '
-            . 'WHERE m.user_id = :user_id ORDER BY g.created_at, g.id',
+            'SELECT ' . self::COLUMNS . ' FROM scim_groups g'
+            . ' JOIN scim_group_members m ON m.tenant_id = g.tenant_id AND m.group_id = g.id'
+            . ' WHERE g.tenant_id = :tenant AND m.user_id = :user_id ORDER BY g.created_at, g.id',
             ['user_id' => $user->value],
         );
 
@@ -162,7 +168,8 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
     {
         /** @var list<GroupRow> $rows */
         $rows = $this->database->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM scim_groups g WHERE g.display_name = :display_name ORDER BY g.id',
+            'SELECT ' . self::COLUMNS . ' FROM scim_groups g WHERE g.tenant_id = :tenant'
+            . ' AND g.display_name = :display_name ORDER BY g.id',
             ['display_name' => $displayName],
         );
 
@@ -189,7 +196,7 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
                     'updated_at' => Timestamp::toDatabase($group->updatedAt),
                 ], array_flip($unbound)));
                 $this->database->execute(
-                    'DELETE FROM scim_group_members WHERE group_id = :id',
+                    'DELETE FROM scim_group_members WHERE tenant_id = :tenant AND group_id = :id',
                     ['id' => $group->id->value],
                 );
                 foreach ($group->members as $member) {
@@ -215,7 +222,7 @@ final readonly class PhpDbScimGroupRepository implements ScimGroupRepository
     {
         /** @var list<string> $members */
         $members = array_column($this->database->fetchAll(
-            'SELECT user_id FROM scim_group_members WHERE group_id = :id ORDER BY user_id',
+            'SELECT user_id FROM scim_group_members WHERE tenant_id = :tenant AND group_id = :id ORDER BY user_id',
             ['id' => $row['id']],
         ), 'user_id');
         $displayName = $row['display_name'];

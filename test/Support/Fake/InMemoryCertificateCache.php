@@ -17,18 +17,25 @@ use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 /** Remote SAML key certificates in memory; the first put wins, as in the database. */
 final class InMemoryCertificateCache implements CertificateCache
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['certificates'];
+
     /** @var array<string, CachedCertificate> */
     public array $certificates = [];
 
     #[\Override]
     public function get(string $reference): ?CachedCertificate
     {
+        $this->partition();
         return $this->certificates[$reference] ?? null;
     }
 
     #[\Override]
     public function put(string $reference, CachedCertificate $certificate): void
     {
+        $this->partition();
         $this->certificates[$reference] ??= $certificate;
     }
 }

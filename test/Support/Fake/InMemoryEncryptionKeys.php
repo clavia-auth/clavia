@@ -30,6 +30,11 @@ use LogicException;
  */
 final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['keys'];
+
     /** Where this double's keys start in the shared pool: apart from the signing keys tests use. */
     private const int POOL_OFFSET = 900;
 
@@ -45,6 +50,7 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function create(DateTimeImmutable $now): EncryptionKey
     {
+        $this->partition();
         if ($this->find(EncryptionKeyStatus::Active) !== null) {
             throw new LogicException('A second active encryption key: retire the first one before creating one.');
         }
@@ -55,6 +61,7 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function prepare(DateTimeImmutable $now): EncryptionKey
     {
+        $this->partition();
         if ($this->find(EncryptionKeyStatus::Next) !== null) {
             throw new LogicException('A second next encryption key: promote the first one before preparing one.');
         }
@@ -65,18 +72,21 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function lockActive(): ?EncryptionKey
     {
+        $this->partition();
         return $this->find(EncryptionKeyStatus::Active);
     }
 
     #[\Override]
     public function lockNext(): ?EncryptionKey
     {
+        $this->partition();
         return $this->find(EncryptionKeyStatus::Next);
     }
 
     #[\Override]
     public function save(EncryptionKey $key): void
     {
+        $this->partition();
         if (! isset($this->keys[$key->kid()])) {
             throw new LogicException('Saving an encryption key that was never created.');
         }
@@ -93,6 +103,7 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function all(): array
     {
+        $this->partition();
         $order = [EncryptionKeyStatus::Next->value => 0, EncryptionKeyStatus::Active->value => 1];
         $keys = array_reverse(array_values(array_map(
             static fn (array $kept): EncryptionKey => clone $kept['key'],
@@ -110,6 +121,7 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function publicKeys(): array
     {
+        $this->partition();
         $published = [];
         foreach ([EncryptionKeyStatus::Active, EncryptionKeyStatus::Next] as $status) {
             $key = $this->find($status);
@@ -124,6 +136,7 @@ final class InMemoryEncryptionKeys implements EncryptionKeyStore, EncryptionKeys
     #[\Override]
     public function decryptKey(string $kid, string $encryptedKey): string
     {
+        $this->partition();
         $kept = $this->keys[$kid] ?? null;
         if ($kept === null || ! $kept['key']->decryptsAt($this->clock->now())) {
             throw new DecryptionFailed('The content key does not decrypt.');

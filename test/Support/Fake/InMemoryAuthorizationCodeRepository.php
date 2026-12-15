@@ -22,6 +22,11 @@ use LogicException;
  */
 final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['codes'];
+
     /** @var array<string, AuthorizationCode> Keyed by digest. */
     private array $codes = [];
 
@@ -36,12 +41,14 @@ final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepo
     #[\Override]
     public function add(AuthorizationCode $code): void
     {
+        $this->partition();
         $this->codes[$code->digest->toString()] = clone $code;
     }
 
     #[\Override]
     public function lockForRedemption(Digest $digest): ?AuthorizationCode
     {
+        $this->partition();
         if ($this->transactions !== null && ! $this->transactions->isActive()) {
             throw new LogicException('An authorization code can only be locked inside a transaction.');
         }
@@ -52,6 +59,7 @@ final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepo
     #[\Override]
     public function save(AuthorizationCode $code): void
     {
+        $this->partition();
         $this->codes[$code->digest->toString()] = clone $code;
     }
 
@@ -60,6 +68,7 @@ final class InMemoryAuthorizationCodeRepository implements AuthorizationCodeRepo
      */
     public function all(): array
     {
+        $this->partition();
         return array_values($this->codes);
     }
 }

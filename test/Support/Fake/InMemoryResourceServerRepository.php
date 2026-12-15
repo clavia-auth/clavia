@@ -23,7 +23,11 @@ use LogicException;
 
 final class InMemoryResourceServerRepository implements ResourceServerRepository
 {
+    use TenantPartitioned;
     use LocksInsideATransaction;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['resourceServers'];
 
     /** @var array<string, ResourceServer> By id. */
     private array $resourceServers = [];
@@ -42,12 +46,14 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function find(ResourceServerId $id): ?ResourceServer
     {
+        $this->partition();
         return $this->resourceServers[$id->value] ?? null;
     }
 
     #[\Override]
     public function lockForChange(ResourceServerId $id): ?ResourceServer
     {
+        $this->partition();
         $this->assertLockable('An API');
 
         return $this->find($id);
@@ -56,6 +62,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function findByIdentifier(Audience $identifier): ?ResourceServer
     {
+        $this->partition();
         foreach ($this->resourceServers as $resourceServer) {
             if ($resourceServer->identifier->equals($identifier)) {
                 return $resourceServer;
@@ -68,6 +75,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function save(ResourceServer $resourceServer): void
     {
+        $this->partition();
         $stored = $this->resourceServers[$resourceServer->id->value] ?? null;
         if ($stored !== null && ! $stored->identifier->equals($resourceServer->identifier)) {
             throw new LogicException("An API's identifier cannot change.");
@@ -92,6 +100,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function delete(ResourceServerId $id): void
     {
+        $this->partition();
         unset($this->resourceServers[$id->value]);
         // The table's ON DELETE CASCADE.
         $this->clientGrants?->forgetApi($id);
@@ -101,6 +110,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function page(PageRequest $request): Page
     {
+        $this->partition();
         return InMemoryPaging::page(
             array_values($this->resourceServers),
             $request,
@@ -112,6 +122,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function withAuthorization(): array
     {
+        $this->partition();
         $apis = array_values(array_filter(
             $this->resourceServers,
             static fn (ResourceServer $api): bool => $api->authorization !== null,
@@ -128,6 +139,7 @@ final class InMemoryResourceServerRepository implements ResourceServerRepository
     #[\Override]
     public function spokenForBy(ClientId $client): ?ResourceServer
     {
+        $this->partition();
         foreach ($this->resourceServers as $api) {
             if ($api->authorization?->speaksFor($client) === true) {
                 return $api;

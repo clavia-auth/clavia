@@ -21,12 +21,18 @@ use DateTimeImmutable;
  */
 final class InMemoryRecoveryCodeRepository implements RecoveryCodeRepository
 {
+    use TenantPartitioned;
+
+    /** The arrays kept apart per tenant. */
+    private const array PARTITIONED = ['codes'];
+
     /** @var array<string, array<string, ?DateTimeImmutable>> */
     private array $codes = [];
 
     #[\Override]
     public function replaceAll(UserId $userId, array $digests, DateTimeImmutable $now): void
     {
+        $this->partition();
         $this->codes[$userId->value] = array_fill_keys(
             array_map(static fn (Digest $digest): string => $digest->toString(), $digests),
             null,
@@ -36,6 +42,7 @@ final class InMemoryRecoveryCodeRepository implements RecoveryCodeRepository
     #[\Override]
     public function spend(UserId $userId, Digest $digest, DateTimeImmutable $now): bool
     {
+        $this->partition();
         $key = $digest->toString();
         $held = $this->codes[$userId->value] ?? [];
         if (! array_key_exists($key, $held) || $held[$key] !== null) {
@@ -49,6 +56,7 @@ final class InMemoryRecoveryCodeRepository implements RecoveryCodeRepository
     #[\Override]
     public function unusedCount(UserId $userId): int
     {
+        $this->partition();
         return count(array_filter(
             $this->codes[$userId->value] ?? [],
             static fn (?DateTimeImmutable $spentAt): bool => $spentAt === null,
@@ -58,6 +66,7 @@ final class InMemoryRecoveryCodeRepository implements RecoveryCodeRepository
     #[\Override]
     public function removeAll(UserId $userId): void
     {
+        $this->partition();
         unset($this->codes[$userId->value]);
     }
 }

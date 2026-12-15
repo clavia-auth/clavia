@@ -44,7 +44,9 @@ final readonly class PostgresTokenSigner implements TokenSigner
     public function activeKey(): SigningKeyReference
     {
         /** @var array{kid: non-empty-string, algorithm: string}|null $row */
-        $row = $this->database->fetchOne("SELECT kid, algorithm FROM oidc_signing_keys WHERE status = 'active'");
+        $row = $this->database->fetchOne(
+            "SELECT kid, algorithm FROM oidc_signing_keys WHERE tenant_id = :tenant AND status = 'active'",
+        );
         if ($row === null) {
             throw NoActiveSigningKey::create();
         }
@@ -56,7 +58,9 @@ final readonly class PostgresTokenSigner implements TokenSigner
     public function nextKey(): ?SigningKeyReference
     {
         /** @var array{kid: non-empty-string, algorithm: string}|null $row */
-        $row = $this->database->fetchOne("SELECT kid, algorithm FROM oidc_signing_keys WHERE status = 'next'");
+        $row = $this->database->fetchOne(
+            "SELECT kid, algorithm FROM oidc_signing_keys WHERE tenant_id = :tenant AND status = 'next'",
+        );
 
         return $row === null ? null : new SigningKeyReference($row['kid'], SigningAlgorithm::from($row['algorithm']));
     }
@@ -87,8 +91,8 @@ final readonly class PostgresTokenSigner implements TokenSigner
         $statuses = $orNext ? "status IN ('active', 'next')" : "status = 'active'";
         /** @var string|null $sealed */
         $sealed = $this->database->fetchValue(
-            'SELECT private_key_encrypted FROM oidc_signing_keys WHERE kid = :kid AND algorithm = :algorithm AND '
-            . $statuses,
+            'SELECT private_key_encrypted FROM oidc_signing_keys'
+            . ' WHERE tenant_id = :tenant AND kid = :kid AND algorithm = :algorithm AND ' . $statuses,
             ['kid' => $key->kid, 'algorithm' => $key->algorithm->value],
         );
         if ($sealed === null) {
@@ -121,7 +125,8 @@ final readonly class PostgresTokenSigner implements TokenSigner
         $published = [];
         foreach (
             $this->database->fetchAll(
-                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys ' . SigningKeyRow::PUBLISHED_ORDER,
+                'SELECT ' . SigningKeyRow::COLUMNS . ' FROM oidc_signing_keys WHERE tenant_id = :tenant '
+                . SigningKeyRow::PUBLISHED_ORDER,
             ) as $row
         ) {
             // The domain decides what is still published; the table is a handful of rows.

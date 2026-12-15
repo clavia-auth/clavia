@@ -11,7 +11,6 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap;
 
-use Clavia\Configuration\InvalidSettings;
 use Clavia\Configuration\Settings;
 
 /**
@@ -43,24 +42,5 @@ final class SigningBackend
     public static function managesItsKeys(Settings $settings): bool
     {
         return $settings->signingBackend === self::POSTGRES;
-    }
-
-    /**
-     * Refuse key management where the keys are the provider's: an operator who configured
-     * a KMS must never end up with keys in PostgreSQL without knowing it.
-     *
-     * @throws InvalidSettings
-     */
-    public static function requireManagedKeys(Settings $settings): void
-    {
-        if (! self::managesItsKeys($settings)) {
-            throw new InvalidSettings(sprintf(
-                "CLAVIA_SIGNING_BACKEND='%s' keeps its keys at the provider: create and rotate them there, and "
-                . 'name them with CLAVIA_SIGNING_KEY_REF and CLAVIA_SIGNING_RETIRED_KEY_REFS. Only the %s backend '
-                . 'keeps keys this server manages.',
-                $settings->signingBackend,
-                self::POSTGRES,
-            ));
-        }
     }
 }

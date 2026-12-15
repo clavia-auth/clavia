@@ -92,7 +92,7 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
                 SELECT id, code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
                        audience, nonce, auth_time, amr, sid, expires_at, used_at, created_at, dpop_jkt
                 FROM oauth2_authorization_codes
-                WHERE code_hash = :code_hash
+                WHERE tenant_id = :tenant AND code_hash = :code_hash
                 FOR UPDATE
                 SQL,
             ['code_hash' => $digest->toString()],
@@ -128,7 +128,7 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
     public function save(AuthorizationCode $code): void
     {
         $this->database->execute(
-            'UPDATE oauth2_authorization_codes SET used_at = :used_at WHERE id = :id',
+            'UPDATE oauth2_authorization_codes SET used_at = :used_at WHERE tenant_id = :tenant AND id = :id',
             ['id' => $code->id->value, 'used_at' => Timestamp::toDatabaseOrNull($code->usedAt())],
         );
     }

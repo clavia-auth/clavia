@@ -53,7 +53,7 @@ final readonly class PhpDbAuditLog implements AuditLog
     {
         /** @var AuditEventRow|null $row */
         $row = $this->database->fetchOne(
-            'SELECT ' . self::COLUMNS . ' FROM audit_events WHERE id = :id',
+            'SELECT ' . self::COLUMNS . ' FROM audit_events WHERE tenant_id = :tenant AND id = :id',
             ['id' => $id->value],
         );
 
@@ -113,20 +113,20 @@ final readonly class PhpDbAuditLog implements AuditLog
     public function purgeBefore(DateTimeImmutable $before): int
     {
         return max(0, $this->database->execute(
-            'DELETE FROM audit_events WHERE occurred_at < :before',
+            'DELETE FROM audit_events WHERE tenant_id = :tenant AND occurred_at < :before',
             ['before' => Timestamp::toDatabase($before)],
         ));
     }
 
     /**
      * The conditions of `$query` as SQL written here — column names and placeholders only —
-     * and the values bound to them.
+     * and the values bound to them; the tenant's events first, its `:tenant` the database's to give.
      *
      * @return array{string, array<string, string>}
      */
     private static function where(AuditQuery $query): array
     {
-        $conditions = [];
+        $conditions = ['tenant_id = :' . Database::TENANT];
         $parameters = [];
 
         if ($query->types !== []) {
@@ -168,7 +168,7 @@ final readonly class PhpDbAuditLog implements AuditLog
             $parameters['amr'] = Jsonb::encode([$query->method->value]);
         }
 
-        return [$conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions), $parameters];
+        return ['WHERE ' . implode(' AND ', $conditions), $parameters];
     }
 
     /**
