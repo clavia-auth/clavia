@@ -159,6 +159,7 @@
   "passkeys.new_name": "Nouveau nom",
   "passkeys.rename": "Renommer",
   "passkeys.rename_save": "Enregistrer",
+  "passkeys.rename_cancel": "Annuler",
   "passkeys.remove": "Supprimer",
   "passkeys.password.heading": "Se connecter uniquement avec des clés d'accès",
   "passkeys.password.hint": "Supprimez votre mot de passe : personne ne pourra plus l'hameçonner. Vous pourrez en choisir un nouveau avec « Oublié ? » sur la page de connexion.",

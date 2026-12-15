@@ -103,6 +103,17 @@ final class PasskeyRegistrationTest extends AcceptanceTestCase
         self::assertStringContainsString('On one device', (string) $list->getBody());
         // #411: renaming opens without script, and removing is one POST, so it promises no confirmation.
         self::assertStringContainsString('<details class="rename">', (string) $list->getBody());
+        // #436: renamed in its row, with no script: the summary says Rename, and Cancel once open; the field,
+        // holding the name, is labelled for assistive technology alone.
+        self::assertStringContainsString(
+            '<summary><span class="when-closed">Rename</span><span class="when-open">Cancel</span></summary>',
+            (string) $list->getBody(),
+        );
+        self::assertMatchesRegularExpression(
+            '~<label for="name-[^"]+" class="visually-hidden">New name</label>\s*'
+                . '<input id="name-[^"]+" name="name" type="text" required maxlength="64" value="Work&#x20;laptop">~',
+            (string) $list->getBody(),
+        );
         self::assertStringContainsString(
             '<button type="submit" class="danger-outline small">Remove</button>',
             (string) $list->getBody(),

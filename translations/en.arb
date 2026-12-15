@@ -442,6 +442,7 @@
   "passkeys.new_name": "New name",
   "passkeys.rename": "Rename",
   "passkeys.rename_save": "Save",
+  "passkeys.rename_cancel": "Cancel",
   "@passkeys.rename_save": {
     "description": "The button saving a passkey's new name."
   },
