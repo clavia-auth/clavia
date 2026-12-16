@@ -66,16 +66,17 @@ for host in auth.clavia.test management.clavia.test auth.acme.clavia.test; do
   fi
 done
 echo "ok   /tls/ask answers on no public host"
-# clavia-dashboard#267: with the dashboard in the stack, it answers on acme's management host too, and publishes the
-# key acme's clavia-dashboard client authenticates by.
+# clavia-dashboard#267: with the dashboard in the stack, Caddy forwards /dashboard on acme's management host to it,
+# as on the system tenant's: its public signed-out page answers there. (What the dashboard does there is its own
+# suite's to test.)
 if [[ -n "${CLAVIA_E2E_DASHBOARD:-}" ]]; then
-  keys="$(curl -sS --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+  dashboard="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 --cacert "${here}/.work/rootCA.pem" \
     --connect-to "management.acme.clavia.test:443:127.0.0.1:${port}" \
-    https://management.acme.clavia.test/dashboard/.well-known/jwks.json)"
-  if [[ "${keys}" == *'"keys":[{'* && "${keys}" != *'"d":'* ]]; then
-    echo "ok   the dashboard serves acme's host, and publishes its key"
+    https://management.acme.clavia.test/dashboard/signed-out)"
+  if [[ "${dashboard}" == 200 ]]; then
+    echo "ok   the dashboard is served on acme's host"
   else
-    echo "FAIL https://management.acme.clavia.test/dashboard/.well-known/jwks.json: ${keys:0:200}"
+    echo "FAIL https://management.acme.clavia.test/dashboard/signed-out answers ${dashboard}, not 200"
     exit 1
   fi
 fi
