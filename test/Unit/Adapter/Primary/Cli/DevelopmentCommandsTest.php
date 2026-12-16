@@ -23,6 +23,7 @@ use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Port\OutgoingMail;
+use Clavia\Application\Tenancy\RegisterDashboardClients;
 use Clavia\Application\Tenancy\TenantSetUp;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -124,6 +125,7 @@ final class DevelopmentCommandsTest extends TestCase
             . "Created tenant acme at https://auth.acme.clavia.test; bootstrap client {$bootstrap->id->value}, "
             . "secret {$secret[1]} (shown this once)\n"
             . "dev@clavia.test is invited as its administrator: `clavia mail:outbox` has the link\n"
+            . "No dashboard client in the other tenants: CLAVIA_DASHBOARD_JWKS_URI names no keys.\n"
             . "\n"
             . "The dashboard's .env.local (clavia-dashboard) for this deployment:\n"
             . "\n"
@@ -344,6 +346,7 @@ final class DevelopmentCommandsTest extends TestCase
             $this->seedManagementAccess($random, $isDevelopment),
             new SeedDashboardClient($this->clients, $this->hasher, new FrozenClock(), $isDevelopment),
             $this->tenants->seedTenant($isDevelopment),
+            new RegisterDashboardClients($this->tenants->tenants, $this->tenants->scope, $this->tenants->dashboard),
             'clavia.test',
             FixedHosts::system(),
         ));

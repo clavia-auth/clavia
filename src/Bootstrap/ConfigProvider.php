@@ -37,6 +37,7 @@ use Clavia\Adapter\Primary\Cli\MailOutboxCommand;
 use Clavia\Adapter\Primary\Cli\MigrateDatabaseCommand;
 use Clavia\Adapter\Primary\Cli\PurgeAuditEventsCommand;
 use Clavia\Adapter\Primary\Cli\PurgeUnusedClientsCommand;
+use Clavia\Adapter\Primary\Cli\RegisterDashboardClientsCommand;
 use Clavia\Adapter\Primary\Cli\RegisterManagementApiCommand;
 use Clavia\Adapter\Primary\Cli\ResyncStoreCommand;
 use Clavia\Adapter\Primary\Cli\RevokeSigningKeyCommand;
@@ -502,6 +503,8 @@ use Clavia\Application\Tenancy\DeleteTenant;
 use Clavia\Application\Tenancy\EveryTenant;
 use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Application\Tenancy\ReadTenants;
+use Clavia\Application\Tenancy\RegisterDashboardClient;
+use Clavia\Application\Tenancy\RegisterDashboardClients;
 use Clavia\Application\Tenancy\RenameTenant;
 use Clavia\Application\Tenancy\ResolveTenant;
 use Clavia\Application\Tenancy\TenantScope;
@@ -575,6 +578,7 @@ final class ConfigProvider
         'tenants:create' => CreateTenantCommand::class,
         'tenants:list' => ListTenantsCommand::class,
         'tenants:delete' => DeleteTenantCommand::class,
+        'dashboard:register' => RegisterDashboardClientsCommand::class,
         'secrets:generate-key' => GenerateEncryptionKeyCommand::class,
         'seed-dev' => SeedDevelopmentDataCommand::class,
         'authorize-url' => AuthorizeUrlCommand::class,
@@ -713,6 +717,9 @@ final class ConfigProvider
                     DeleteTenantCommand::class => Container\DeleteTenantCommandFactory::class,
                     TenantHandler::class => Container\TenantHandlerFactory::class,
                     TenantSetUp::class => Container\TenantSetUpFactory::class,
+                    RegisterDashboardClient::class => Container\RegisterDashboardClientFactory::class,
+                    RegisterDashboardClients::class => Container\RegisterDashboardClientsFactory::class,
+                    RegisterDashboardClientsCommand::class => Container\RegisterDashboardClientsCommandFactory::class,
                     SeedDevelopmentTenant::class => Container\SeedDevelopmentTenantFactory::class,
                     CreateTenant::class => Container\CreateTenantFactory::class,
                     ReadTenants::class => Container\ReadTenantsFactory::class,

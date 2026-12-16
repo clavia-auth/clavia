@@ -86,6 +86,7 @@ The console is `bin/clavia`:
 | `clients:create-m2m [--third-party]`, `clients:grant [--for-people]` | Machine clients and their grants on an API; with `--for-people`, an application's user grant |
 | `apis:user-access <identifier> all\|granted` | Which applications may act for people on an API, system ones included |
 | `clients:registration-token` | An initial access token for client registration, printed once |
+| `dashboard:register [--include-system]` | The dashboard's client, `clavia-dashboard`, in every tenant (or the one `--tenant` names), by its key; the system tenant's only with `--include-system` |
 | `tenants:create <slug> <name> [--administrator=<email>]`, `tenants:list`, `tenants:delete <slug> --confirm` | Tenants, from the system tenant alone (exit 64 with `--tenant`); the bootstrap client's secret printed once |
 | `jobs:run` | Run the queued bulk jobs on the users (imports, exports), then exit; run every minute; like every worker, every tenant in turn without `--tenant` |
 | `webhooks:deliver` | Send the webhook deliveries due, then exit; run every minute |
@@ -363,6 +364,15 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   Deleting reads the tenant's stores in its scope, deletes its row (every row of it follows by cascade) and
   `TenantDeleted` in one transaction, then the stores, best effort; the system tenant is `409`. `seed-dev` makes `acme`
   (`SeedDevelopmentTenant`). Unit tests wire them over the doubles with `test/Support/TenantLifecycle`.
+- **The dashboard's client in every tenant** (#510, `docs/design/multi-tenancy-organisations.md` §2, §5.7):
+  `RegisterDashboardClient` makes or brings back, in the tenant in scope, `clavia-dashboard`: first-party,
+  confidential, the code flow and refresh tokens, its redirect, post-logout, back-channel logout (`sid`) and
+  sign-in restart URIs on that tenant's management host under `/dashboard`, authenticated by the dashboard's key
+  (`private_key_jwt`, `jwks_uri` = `CLAVIA_DASHBOARD_JWKS_URI`; unset, nothing is made and `DashboardClientDeclined`).
+  `TenantSetUp` makes it with a new tenant; `dashboard:register` (`RegisterDashboardClients`) in every tenant but the
+  system one, whose client keeps its secret until `--include-system` moves it, once a dashboard that signs in by key
+  runs (the design's two-step upgrade); `seed-dev` runs it. One key opens every tenant's client: an assertion names the
+  tenant it is for (`aud`), so it counts there alone.
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the

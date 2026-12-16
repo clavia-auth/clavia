@@ -75,6 +75,24 @@ else
   exit 1
 fi
 
+# #510: the tenant acme has the dashboard's client, on its own management host, authenticated by the dashboard's key.
+acme_credentials="$(sed -nE 's/^Created tenant acme at .*; bootstrap client ([^,]+), secret ([^ ]+) .*/\1:\2/p' \
+  "${here}/.work/tenants.txt" | tail -1)"
+acme_token="$(curl -sS --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+  --connect-to "auth.acme.clavia.test:443:127.0.0.1:${port}" -u "${acme_credentials}" \
+  -d grant_type=client_credentials -d audience=https://management.acme.clavia.test/api/v1/ \
+  https://auth.acme.clavia.test/oauth2/token | sed -nE 's/.*"access_token":"([^"]+)".*/\1/p')"
+dashboard_client="$(curl -sS --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+  --connect-to "management.acme.clavia.test:443:127.0.0.1:${port}" -H "Authorization: Bearer ${acme_token}" \
+  https://management.acme.clavia.test/api/v1/clients/clavia-dashboard)"
+if [[ "${dashboard_client}" == *'"token_endpoint_auth_method":"private_key_jwt"'* \
+  && "${dashboard_client}" == *'https://management.acme.clavia.test/dashboard/auth/callback'* ]]; then
+  echo "ok   the tenant acme has the dashboard's client, on its own host, by key"
+else
+  echo "FAIL acme's clavia-dashboard: ${dashboard_client:0:200}"
+  exit 1
+fi
+
 if grep -q '^Authorization API registered as ' "${here}/.work/register.txt" 2>/dev/null; then
   echo "ok   the Authorization API is registered"
 else
