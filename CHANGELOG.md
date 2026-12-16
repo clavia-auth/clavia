@@ -21,11 +21,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
   dashboard:register`. The system tenant's dashboard client keeps its secret until `dashboard:register
   --include-system`, once a dashboard that signs in by key runs (docs/PRODUCTION.md §7, §10).
 
-### Fixed
-
-- **`/dashboard` on a tenant's management host is `404`** (#508): the dashboard serves the system tenant alone, so its
-  sign-in there could be completed only by the system tenant's people, and a tenant's administrator met a refusal
-  that read like a wrong password. It comes back when the dashboard serves every tenant.
+- **The dashboard on every tenant's management host** (clavia-dashboard#267): Caddy forwards `/dashboard` on
+  `management.{slug}.{domain}` as on the system tenant's host, and the dashboard signs that tenant's operators in with
+  that tenant's issuer and its `clavia-dashboard` client. Deploy a dashboard that signs in by key (0.18) with this
+  release: an older one would show the system tenant's sign-in there.
 
 ## [0.17.1] - 2026-12-16
 

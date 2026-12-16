@@ -119,27 +119,23 @@ final class DeploymentKitTest extends TestCase
     }
 
     /**
-     * The dashboard serves the system tenant alone (#508): on another tenant's management host it is refused before
-     * the management rules, which would forward it, are taken; the system tenant's own host keeps it.
+     * The dashboard serves every tenant on that tenant's own management host (clavia-dashboard#267): the tenants'
+     * site routes it as the system tenant's do, through the management host's rules, and refuses it nowhere.
      */
-    public function testTheDashboardIsTheSystemTenantsAlone(): void
+    public function testTheDashboardServesEveryTenant(): void
     {
-        $site = "\t@management host management.*.{\$CLAVIA_ROOT_DOMAIN}\n\thandle @management {\n";
-        $refusal = '/' . preg_quote($site, '/')
-            . '(?:\t\t#[^\n]*\n)*'
-            . preg_quote(
-                "\t\t@tenant_dashboard path /dashboard /dashboard/*\n"
-                . "\t\thandle @tenant_dashboard {\n\t\t\trespond 404\n\t\t}\n"
-                . "\t\timport management_host\n",
-                '/',
-            ) . '/';
         foreach (['Caddyfile', 'deploy/helm/clavia/files/Caddyfile'] as $path) {
             $caddyfile = self::read($path);
 
-            self::assertMatchesRegularExpression($refusal, $caddyfile, $path);
-            $refused = substr_count($caddyfile, '@tenant_dashboard path');
-            self::assertSame(1, $refused, $path . ': the tenants\' site alone.');
-            self::assertStringContainsString("@dashboard path /dashboard /dashboard/*", $caddyfile, $path);
+            self::assertStringNotContainsString('@tenant_dashboard', $caddyfile, $path);
+            self::assertMatchesRegularExpression(
+                '/\t@management host management\.\*\.\{\$CLAVIA_ROOT_DOMAIN\}\n\thandle @management \{\n'
+                . '(?:\t\t#[^\n]*\n)*\t\timport management_host\n\t\}\n/',
+                $caddyfile,
+                $path . ': the tenants\' management hosts follow the management host\'s rules alone.',
+            );
+            $snippet = self::snippet($caddyfile, 'management_host');
+            self::assertStringContainsString('@dashboard path /dashboard /dashboard/*', $snippet, $path);
         }
     }
 
@@ -316,6 +312,17 @@ final class DeploymentKitTest extends TestCase
         $compose = Yaml::parse(self::read($path));
 
         return $compose['services'];
+    }
+
+    /** The body of a Caddyfile snippet, `(name) { … }`, up to its closing brace at the start of a line. */
+    private static function snippet(string $caddyfile, string $name): string
+    {
+        $start = strpos($caddyfile, '(' . $name . ") {\n");
+        self::assertNotFalse($start, 'the snippet ' . $name);
+        $end = strpos($caddyfile, "\n}\n", $start);
+        self::assertNotFalse($end, 'the end of the snippet ' . $name);
+
+        return substr($caddyfile, $start, $end - $start);
     }
 
     private static function read(string $path): string
