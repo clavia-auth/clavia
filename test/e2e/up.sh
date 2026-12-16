@@ -47,14 +47,17 @@ if [[ ! -f "${work}/certs/${domain}.pem" ]]; then
 fi
 
 # The CA the certificate comes from, for the callers that trust it (verify.sh, the Behat suite).
-# The tenants' CA: the stack's alone, made once, its key read by this stack's Caddy and nothing else.
-if [[ ! -f "${work}/certs/tenants-ca.pem" ]]; then
+# The tenants' CA: the stack's alone, made once, name-constrained to the stack's domain (no IP address),
+# its key in a directory only this stack's Caddy mounts.
+mkdir -p "${work}/tenants-ca"
+if [[ ! -f "${work}/tenants-ca/tenants-ca.pem" ]]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Clavia end-to-end tenants CA" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
-    -keyout "${work}/certs/tenants-ca-key.pem" -out "${work}/certs/tenants-ca.pem" >/dev/null 2>&1
+    -addext "nameConstraints=critical,permitted;DNS:${domain},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0" \
+    -keyout "${work}/tenants-ca/tenants-ca-key.pem" -out "${work}/tenants-ca/tenants-ca.pem" >/dev/null 2>&1
 fi
 
-cat "$(mkcert -CAROOT)/rootCA.pem" "${work}/certs/tenants-ca.pem" >"${work}/rootCA.pem"
+cat "$(mkcert -CAROOT)/rootCA.pem" "${work}/tenants-ca/tenants-ca.pem" >"${work}/rootCA.pem"
 
 # The production Caddyfile, with this certificate in the two https sites and nothing else changed:
 # its rules are what is tested.
@@ -66,7 +69,7 @@ if [[ "$(grep -c '^	tls /etc/caddy/certs/' "${work}/Caddyfile")" != 2 ]]; then
   exit 1
 fi
 # The tenants' certificates from the stack's CA instead of ACME: Caddy's local issuer, rooted in it.
-perl -0pi -e 's#\{\n\tadmin off\n#{\n\tadmin off\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert /etc/caddy/certs/tenants-ca.pem\n\t\t\t\tkey /etc/caddy/certs/tenants-ca-key.pem\n\t\t\t}\n\t\t}\n\t}\n#; s#\(tenant_tls_https\) \{\n\ttls \{\n#(tenant_tls_https) {\n\ttls internal {\n#' "${work}/Caddyfile"
+perl -0pi -e 's#\{\n\tadmin off\n#{\n\tadmin off\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert /etc/caddy/tenants-ca/tenants-ca.pem\n\t\t\t\tkey /etc/caddy/tenants-ca/tenants-ca-key.pem\n\t\t\t}\n\t\t}\n\t}\n#; s#\(tenant_tls_https\) \{\n\ttls \{\n#(tenant_tls_https) {\n\ttls internal {\n#' "${work}/Caddyfile"
 if ! grep -q '^	tls internal {$' "${work}/Caddyfile" || ! grep -q 'tenants-ca-key.pem' "${work}/Caddyfile"; then
   echo "The production Caddyfile no longer has the on-demand site this script gives the stack's CA to." >&2
   exit 1

@@ -84,6 +84,8 @@ services:
       # The production Caddyfile with a `tls` line in each of its two https sites (up.sh makes it).
       - ./.work/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./.work/certs:/etc/caddy/certs:ro
+      # The tenants' CA (up.sh), its key mounted here alone.
+      - ./.work/tenants-ca:/etc/caddy/tenants-ca:ro
       - public:/app/public:ro
     depends_on:
       assets:

@@ -27,6 +27,9 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/etc/caddy/certs:ro
+      # The tenants' CA (setup-ssl.sh): kept outside the checkout, which the php container mounts, so its key
+      # reaches this container alone.
+      - ${HOME}/.local/share/clavia/tenants-ca:/etc/caddy/tenants-ca:ro
       # Same path as in the php container: Caddy resolves a request to a file
       # under /app/public and passes that path to PHP-FPM as SCRIPT_FILENAME.
       - ./public:/app/public:ro
@@ -70,6 +73,8 @@ services:
       # calls Clavia makes to an application signed with the same CA (a back-channel logout, a webhook)
       # then verify. libcurl reads no environment variable for a CA, only the system store.
       - ./certs/rootCA.pem:/usr/local/share/ca-certificates/clavia-development-ca.crt:ro
+      # And the tenants' root (setup-ssl.sh), for a tenant's hosts, whose certificates Caddy issues on demand.
+      - ./certs/tenants-rootCA.pem:/usr/local/share/ca-certificates/clavia-development-tenants-ca.crt:ro
     command: ["sh", "-c", "update-ca-certificates >/dev/null && exec php-fpm"]
     # The application reads /app/.env itself. These override it for the one
     # thing that differs inside the Compose network: services are reached by

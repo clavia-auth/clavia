@@ -153,39 +153,66 @@ generate_certs() {
 
 # ── 5. The tenants' CA ────────────────────────────────────────
 # A tenant's hosts get their certificates on demand from Caddy's local CA (the Caddyfile's tenants'
-# site, docs/design/multi-tenancy.md §6.4): a wildcard certificate covers one label, never
-# auth.{slug}.$DOMAIN. Caddy issues them from this intermediate, signed here by mkcert's root, so the
-# browser and PHP-FPM, which trust that root already, trust them too. mkcert's root key is read where it
-# is and never copied; the intermediate's own key stays in certs/, which git ignores, and signs nothing
-# but leaf certificates (pathlen:0). Made again only when it is missing, or no longer signed by the
-# current mkcert root.
-generate_tenants_ca() {
-  local ca_root ca ca_key work
-  ca_root=$(mkcert -CAROOT)
-  ca="$CERTS_DIR/tenants-ca.pem"
-  ca_key="$CERTS_DIR/tenants-ca-key.pem"
+# site, docs/design/multi-tenancy.md §6.4): a wildcard covers one label, never auth.{slug}.$DOMAIN, and
+# mkcert's root can sign no intermediate (pathlen:0). So the tenants have a root of their own, installed
+# where mkcert installs its own (CAROOT=… mkcert -install, which needs no key), and under it the
+# intermediate Caddy issues from:
+#   - both carry a critical name constraint: $DOMAIN and its subdomains, no IP address. Even with its
+#     key, nobody can make a certificate this machine trusts for any other name;
+#   - the root's key is deleted once the intermediate is signed: the trusted root signs nothing else;
+#   - the intermediate and its key live outside the checkout, in $TENANTS_CA_DIR, which only the Caddy
+#     container mounts (the php container mounts the checkout). certs/ gets the root's certificate,
+#     which is public, for Caddy and PHP-FPM to trust.
+# Made again only when something is missing, no longer chains, or names another domain.
+TENANTS_CA_DIR="$HOME/.local/share/clavia/tenants-ca"
 
-  if [[ -f "$ca" && -f "$ca_key" ]] && openssl verify -CAfile "$ca_root/rootCA.pem" "$ca" &>/dev/null; then
-    success "The tenants' CA is already signed by the mkcert root"
+generate_tenants_ca() {
+  local root="$TENANTS_CA_DIR/rootCA.pem"
+  local ca="$TENANTS_CA_DIR/tenants-ca.pem"
+  local ca_key="$TENANTS_CA_DIR/tenants-ca-key.pem"
+  local constraint="nameConstraints=critical,permitted;DNS:$DOMAIN,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0"
+  local work
+
+  command -v openssl &>/dev/null || { warn "openssl is needed for the tenants' CA"; exit 1; }
+  # An earlier version kept an intermediate of the mkcert root in certs/: invalid, and in the checkout.
+  rm -f "$CERTS_DIR/tenants-ca.pem" "$CERTS_DIR/tenants-ca-key.pem"
+
+  if [[ -f "$root" && -f "$ca" && -f "$ca_key" ]] \
+    && openssl verify -CAfile "$root" "$ca" &>/dev/null \
+    && openssl x509 -in "$ca" -noout -text | tr -d ' ' | grep -qxF "DNS:$DOMAIN"; then
+    cp "$root" "$CERTS_DIR/tenants-rootCA.pem"
+    success "The tenants' CA is in place, for $DOMAIN only"
     return
   fi
-  command -v openssl &>/dev/null || { warn "openssl is needed for the tenants' CA"; exit 1; }
 
-  info "Making the tenants' CA, an intermediate of the mkcert root..."
+  info "Making the tenants' CA, for $DOMAIN and its subdomains only..."
+  if [[ -f "$root" ]]; then
+    CAROOT="$TENANTS_CA_DIR" mkcert -uninstall || true
+  fi
+  mkdir -p "$TENANTS_CA_DIR"
+  chmod 700 "$TENANTS_CA_DIR"
   work=$(mktemp -d)
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -sha256 -subj "/CN=Clavia development tenants root" \
+    -addext "basicConstraints=critical,CA:TRUE,pathlen:1" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -addext "$constraint" -keyout "$work/root-key.pem" -out "$root" &>/dev/null
   printf '%s\n' \
     'basicConstraints=critical,CA:TRUE,pathlen:0' \
     'keyUsage=critical,keyCertSign,cRLSign' \
     'subjectKeyIdentifier=hash' \
-    'authorityKeyIdentifier=keyid' > "$work/ext.cnf"
+    'authorityKeyIdentifier=keyid' \
+    "$constraint" > "$work/ext.cnf"
   openssl req -newkey rsa:2048 -nodes -subj "/CN=Clavia development tenants CA" \
     -keyout "$ca_key" -out "$work/tenants-ca.csr" &>/dev/null
   openssl x509 -req -in "$work/tenants-ca.csr" -days 825 -sha256 \
-    -CA "$ca_root/rootCA.pem" -CAkey "$ca_root/rootCA-key.pem" -set_serial "0x$(openssl rand -hex 16)" \
+    -CA "$root" -CAkey "$work/root-key.pem" -set_serial "0x$(openssl rand -hex 16)" \
     -extfile "$work/ext.cnf" -out "$ca" &>/dev/null
   rm -rf "$work"
   chmod 600 "$ca_key"
-  success "Tenants' CA: $ca"
+  cp "$root" "$CERTS_DIR/tenants-rootCA.pem"
+
+  info "Installing the tenants' root where mkcert installs its own (sudo password may be required)..."
+  CAROOT="$TENANTS_CA_DIR" mkcert -install
+  success "Tenants' CA: $TENANTS_CA_DIR (Caddy alone mounts it)"
 }
 
 # ── 6. Check .gitignore ───────────────────────────────────────

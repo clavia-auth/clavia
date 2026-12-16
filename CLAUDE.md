@@ -378,9 +378,11 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   asks `GET /tls/ask?domain=` on its internal listener (`TlsAskHandler`: `200` for a host `ResolveTenant::byHost()`
   knows, `404` otherwise and on every public host, where Caddy refuses it too). `strict_sni_host on`: a request
   naming another host than its handshake is `421`. Any other host gets no certificate (the handshake fails), or
-  `404` behind an Ingress. Development issues tenants' certificates from Caddy's local CA (`tls internal`), whose intermediate
-  `setup-ssl.sh` signs with the mkcert root (`certs/tenants-ca.pem`, `pathlen:0`; mkcert's key is never copied);
-  the end-to-end stack from a CA of its own, which `up.sh` makes and adds to `.work/rootCA.pem`. The chart's
+  `404` behind an Ingress. Development issues tenants' certificates from Caddy's local CA (`tls internal`), from the intermediate
+  `setup-ssl.sh` makes under a tenants' root of its own (mkcert's root is `pathlen:0`), installed with mkcert, the
+  root's key deleted, both name-constrained to the domain, the intermediate and its key in
+  `~/.local/share/clavia/tenants-ca`, which Caddy alone mounts; the end-to-end stack from a name-constrained CA of
+  its own, which `up.sh` makes (`.work/tenants-ca`, Caddy alone) and adds to `.work/rootCA.pem`. The chart's
   Ingress lists each tenant (`ingress.tenants`: its slug and certificate Secret). `DeploymentKitTest` holds both
   Caddyfiles to it.
 - **Redis and OpenFGA** (#487): Redis keys of tenant state lead with the tenant id, and the counters per
