@@ -6,72 +6,72 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
-**Upgrading**:
-- **Redis keys of tenant state now carry the tenant** (#487): sessions, sign-in handles, codes and the counters per
-  account written before the upgrade are not found after it. Everyone signs in again, and requests in flight start
-  over; nothing durable is lost.
-- **Migration `0071` gives every table a tenant id** (#482 to #486): the column (the system tenant's for every row
-  there is, a catalogue change that rewrites no row), every key, unique index and foreign key rebuilt with it first,
-  and row-level security on each table. Rebuilding the keys locks each table while its indexes are made again: on a
-  large deployment, plan the upgrade in a quiet window. Nothing changes for the system tenant: same rows, same
-  answers.
-- **Clavia connects to PostgreSQL as a role of its own** (#481): row-level security keeps each tenant's rows apart,
-  and it binds neither a superuser, nor a `BYPASSRLS` role, nor the owner of the tables, which is what connected
-  until now. Before starting this release:
-  1. create the application's role, as a role that may create roles (docs/PRODUCTION.md §3.1):
-     `CREATE ROLE clavia_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;`
-  2. give the server both connections: `CLAVIA_DATABASE_URL` (or `CLAVIA_POSTGRES_APP_USER` and
-     `CLAVIA_POSTGRES_APP_PASSWORD`) as that role, and `CLAVIA_DATABASE_MIGRATION_URL` (or `CLAVIA_POSTGRES_USER`
-     and `CLAVIA_POSTGRES_PASSWORD`) as the owner, which `db:migrate` uses and which grants the new role on every
-     run.
+## [0.17.0] - 2026-12-16
 
-  The owner's credentials belong to the migrations alone: the Compose kit blanks them in `php` and `scheduler`, and
-  the Helm chart now **requires `migrations.existingSecret`**, a Secret with `CLAVIA_DATABASE_MIGRATION_URL` that only
-  the migrate Job receives (keep it out of `existingSecret`).
+**Tenants.** One Clavia now serves several isolated tenants, each its own OpenID provider at `auth.{slug}.{domain}`
+and `management.{slug}.{domain}`, with its own accounts, clients, keys, sessions and trail. Today's deployment
+becomes the **system tenant**, on the hosts and with the issuer it has now, and manages the others. Isolation is held
+twice: by every statement naming its tenant, and by PostgreSQL's row-level security under a database role of the
+application's own. An end-to-end suite and the OpenID Foundation plans, run against a second tenant, prove nothing
+crosses (docs/design/multi-tenancy.md, docs/guides/tenants.md).
 
-  The server refuses, at its first query, to work as a role that bypasses the policies, and refuses to start when
-  both connections name the same role. The Compose kit's `db` service creates the role on a new volume only. In
-  development, `make reset` makes it (and deletes the development data), or run the same SQL as
-  `clavia` with the password `clavia_app`.
-- **Migration `0070`** runs on start: a `tenants` table holding the system tenant, which today's deployment becomes,
-  on the hosts and with the issuer it has now. Nothing else changes yet.
-- **A request to a host no tenant has is `404`** before anything else reads it: only `auth.{root}`, `management.{root}`
-  and the issuer's own host are served until other tenants exist. A proxy or a probe that reached Clavia under another
-  name must use one of them; the internal listener (`:8081`, `/healthz` and `/metrics`) is unchanged.
-- **Sign-out, the colour-scheme toggle and the language switcher take a form of this origin only**: a POST to
-  `/auth/logout`, `/auth/theme` or `/auth/language` must carry `Sec-Fetch-Site: same-origin` or an `Origin` equal to
-  the sign-in origin, and is `403` otherwise. Every current browser sends both with its own forms; a script or a page
-  elsewhere that posted to these endpoints no longer can.
-- **`/api/v1`, `/scim/v2` and `/access/v1` answer only on the management host**, in PHP as at Caddy: one reached on
-  another host (behind a proxy that rewrote it, say) is a bare `404`.
+**Upgrading from 0.16**, in this order:
+1. **Create the application's database role before starting this release** (#481). Clavia no longer connects as the
+   owner of the tables, whom row-level security does not bind, and refuses to start when both connections name the
+   same role:
+   1. as a role that may create roles (docs/PRODUCTION.md §3.1):
+      `CREATE ROLE clavia_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;`
+   2. give the server both connections: `CLAVIA_DATABASE_URL` (or `CLAVIA_POSTGRES_APP_USER` and
+      `CLAVIA_POSTGRES_APP_PASSWORD`) as that role, and `CLAVIA_DATABASE_MIGRATION_URL` (or `CLAVIA_POSTGRES_USER`
+      and `CLAVIA_POSTGRES_PASSWORD`) as the owner, which `db:migrate` uses and which grants the new role on every
+      run.
+
+   The owner's credentials belong to the migrations alone: the Compose kit blanks them in `php` and `scheduler`, and
+   the Helm chart now **requires `migrations.existingSecret`**, a Secret with `CLAVIA_DATABASE_MIGRATION_URL` that
+   only the migrate Job receives (keep it out of `existingSecret`). The Compose kit's `db` service creates the role on
+   a new volume only. In development, `make reset` makes it (and deletes the development data), or run the same SQL as
+   `clavia` with the password `clavia_app`.
+2. **Plan a quiet window for the migrations.** `0070` adds the `tenants` table, holding the system tenant. `0071`
+   gives every table a `tenant_id` (the system tenant's for every row there is, a catalogue change that rewrites no
+   row), rebuilds every key, unique index and foreign key with it first, and turns on row-level security. Rebuilding
+   the keys locks each table while its indexes are made again.
+3. **Everyone signs in again** (#487): Redis keys of tenant state now carry the tenant, so the sessions, sign-in
+   handles, codes and counters per account written before the upgrade are not found after it. Nothing durable is
+   lost.
+4. **Take the release's Caddyfile** (#490): with Compose, the release's kit (it mounts
+   `deploy/helm/clavia/files/Caddyfile`); with Helm, `helm upgrade`. It serves the tenants' hosts with certificates
+   got on demand, and answers `421` to a request naming another host than its TLS handshake did.
+5. **Register the new scopes** (#488): `bin/clavia management-api:register`, then `bin/clavia roles:create
+   Administrator` again, so the system tenant's operators hold `create|read|update|delete:tenants`.
+6. **The dashboard defaults to 0.17.0**, which follows this release with its Tenants page. Until it is published,
+   pin the dashboard to 0.16.0, which works with this release: `CLAVIA_DASHBOARD_VERSION=0.16.0` (Compose) or
+   `dashboard.image.tag: "0.16.0"` (Helm).
+7. **Check what reaches Clavia by another name.** A request to a host no tenant has is a bare `404` before anything
+   reads it, and `/api/v1`, `/scim/v2` and `/access/v1` answer on the management host alone, in PHP as at Caddy: a
+   proxy or a probe that reached Clavia under another name must use one of its hosts (the internal listener, `:8081`,
+   is unchanged).
+8. **Forms of another origin are refused**: a POST to `/auth/logout`, `/auth/theme` or `/auth/language` must carry
+   `Sec-Fetch-Site: same-origin` or an `Origin` equal to the sign-in origin, and is `403` otherwise. Browsers send
+   both with Clavia's own forms; a page elsewhere that posted to these endpoints no longer can.
 
 ### Added
 
 - **Tenants, the foundation** (#479, docs/design/multi-tenancy.md): every request runs in the scope of the tenant its
   host names, and every console command in the one `--tenant=<slug>` names (the system tenant without it; an unknown
   slug exits 64). Tasks deferred until after the response run in the tenant that deferred them.
+- **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
+  base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
+  in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system
+  tenant's are unchanged.
 - **Each tenant its own rows and keys** (#482 to #486): every table is behind row-level security, and every
   statement names its tenant, so one tenant's accounts, clients, tokens, keys, trail, webhooks and jobs are invisible
   to another; the same address, client id, role name or API identifier may be in each. Each tenant signs with keys of
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
-- **Tenant isolation, proved from outside** (#491): the end-to-end suite signs the same address in to the system
-  tenant and to `acme` and checks that nothing crosses (ID tokens and keys, userinfo, sessions, passwords,
-  Management API tokens); the OpenID Foundation plans run against `acme` too, held to the same baseline. With
-  passkeys on, a `CLAVIA_WEBAUTHN_RP_ID` set to the root domain is now a warning: every tenant's sign-in host is
-  under it.
-- **Tenants' hosts at the edge** (#490): the production Caddyfile (Compose and Helm) serves every tenant's
-  `auth.{slug}.{domain}` and `management.{slug}.{domain}` under the system tenant's rules, with a certificate got
-  on demand at the first handshake, once Clavia confirms some tenant has the host (`/tls/ask`, on the internal
-  listener alone). A host no tenant has gets no certificate. A request naming another host than its TLS handshake is
-  now `421`. Behind an Ingress, list each tenant in the chart's `ingress.tenants` with its certificate. Each tenant
-  needs DNS records of its own: `*.{domain}` covers one label (docs/PRODUCTION.md).
-- **The workers serve every tenant** (#489): without `--tenant`, `jobs:run`, `webhooks:deliver`, `fga:sync`,
-  `clients:purge-unused` and `audit:purge` take each tenant in turn, in its own scope, within one budget for the run,
-  and start the next run where this one stopped, so no tenant is always the one left out. A failure in one tenant is
-  logged with its id and leaves the others served; the command then exits 1. With `--tenant`, a worker serves that
-  tenant alone, as before. The schedule does not change.
+- **Each tenant its own Redis state** (#487): a session, a sign-in handle, a device code or a counter per account is
+  found in its tenant alone; the counters per client address stay one per address across every tenant. A new API's
+  OpenFGA store is named `clavia-<tenant id>-<api id>`.
 - **Creating, renaming and deleting tenants** (#488, docs/guides/tenants.md): `POST|GET /api/v1/tenants`,
   `GET|PATCH|DELETE /api/v1/tenants/{id}` (`create|read|update|delete:tenants`, on the system tenant's management host
   alone, `404` on any other) and `bin/clavia tenants:create|list|delete`. A new tenant starts with the built-in
@@ -82,13 +82,38 @@ All notable changes to Clavia are written here, for the people who run it. The f
   deleted. Recorded as `tenant.created`, `tenant.updated` and `tenant.deleted`, which webhooks can stream.
   `seed-dev` makes a second tenant, `acme`. The new scopes are registered on the system tenant's Management API the
   next time `management-api:register` runs (or `seed-dev`); grant them to whoever manages tenants.
-- **Each tenant its own Redis state** (#487): a session, a sign-in handle, a device code or a counter per account is
-  found in its tenant alone; the counters per client address stay one per address across every tenant. A new API's
-  OpenFGA store is named `clavia-<tenant id>-<api id>`.
-- **Each tenant its own addresses** (#480): the issuer, discovery, the endpoints, the system APIs' audiences, the SCIM
-  base URL, the passkeys' relying party, the SAML service provider's URLs and the certificates' names are the tenant
-  in scope's, `auth.{slug}.{root}` and `management.{slug}.{root}` for a tenant other than the system one. The system
-  tenant's are unchanged.
+- **The workers serve every tenant** (#489): without `--tenant`, `jobs:run`, `webhooks:deliver`, `fga:sync`,
+  `clients:purge-unused` and `audit:purge` take each tenant in turn, in its own scope, within one budget for the run,
+  and start the next run where this one stopped, so no tenant is always the one left out. A failure in one tenant is
+  logged with its id and leaves the others served; the command then exits 1. With `--tenant`, a worker serves that
+  tenant alone, as before. The schedule does not change.
+- **Tenants' hosts at the edge** (#490): the production Caddyfile (Compose and Helm) serves every tenant's
+  `auth.{slug}.{domain}` and `management.{slug}.{domain}` under the system tenant's rules, with a certificate got
+  on demand at the first handshake, once Clavia confirms some tenant has the host (`/tls/ask`, on the internal
+  listener alone). A host no tenant has gets no certificate. A request naming another host than its TLS handshake is
+  now `421`. Behind an Ingress, list each tenant in the chart's `ingress.tenants` with its certificate. Each tenant
+  needs DNS records of its own: `*.{domain}` covers one label (docs/PRODUCTION.md).
+- **Tenant isolation, proved from outside** (#491): the end-to-end suite signs the same address in to the system
+  tenant and to `acme` and checks that nothing crosses (ID tokens and keys, userinfo, sessions, passwords,
+  Management API tokens); the OpenID Foundation plans run against `acme` too, held to the same baseline.
+
+### Changed
+
+- **The scheduled workers exit 1 when a tenant's part failed** (#489), the other tenants served all the same: an alert
+  on the exit status now means some tenant was not served. The failure is logged with the tenant's id.
+- **At the edge, plain HTTP to a host no tenant has is redirected to HTTPS**, where the TLS handshake refuses it,
+  rather than answered `404` on port 80 (#490).
+- **With passkeys on, a `CLAVIA_WEBAUTHN_RP_ID` set to the root domain is a warning** (#491): the system tenant's
+  passkeys stay scoped to it, and every tenant's sign-in host is under it.
+
+### Security
+
+- **Row-level security under a role that cannot bypass it** (#481, #482 to #486): every table but `tenants` and
+  `schema_migrations` has a `tenant_id` and one policy, and the application's role owns no table, is no superuser and
+  has no `BYPASSRLS`, which Clavia checks at its first query. A statement that forgot its tenant finds nothing and
+  writes nothing.
+- **A certificate only for a tenant's host** (#490): Caddy asks Clavia before getting one on demand, so a name a
+  scanner sends never reaches the certificate authority.
 
 ## [0.16.0] - 2026-12-15
 
@@ -1552,7 +1577,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/clavia-auth/clavia/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/clavia-auth/clavia/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/clavia-auth/clavia/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/clavia-auth/clavia/compare/v0.13.0...v0.14.0
