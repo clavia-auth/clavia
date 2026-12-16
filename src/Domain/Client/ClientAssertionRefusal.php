@@ -30,6 +30,12 @@ enum ClientAssertionRefusal: string
     case BadSignature = 'bad_signature';
     /** A member named twice in the payload, which two readers could read two ways. */
     case DuplicateMember = 'duplicate_member';
+    /**
+     * An authorization request's parameters in the payload: a request object (RFC 9101), signed with the same key
+     * and possibly seen in a browser, presented as an assertion. A request object always carries `client_id`, an
+     * assertion never, so neither kind passes for the other.
+     */
+    case AnotherKind = 'another_kind';
     /** `iss` and `sub` are not both the client's id. */
     case Subject = 'subject';
     /** `aud` is not one string naming this server: its issuer, or the URL of the endpoint it was sent to. */

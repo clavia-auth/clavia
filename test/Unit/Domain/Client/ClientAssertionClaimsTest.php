@@ -90,6 +90,19 @@ final class ClientAssertionClaimsTest extends TestCase
         self::assertSame(ClientAssertionRefusal::Malformed, $this->check(['exp' => null]));
     }
 
+    /** A request object, signed with the same key and maybe seen in a browser, is never a credential. */
+    public function testARequestObjectIsNeverAnAssertion(): void
+    {
+        $parameters = [
+            'client_id' => 'reports-backend',
+            'response_type' => 'code',
+            'redirect_uri' => 'https://app.test/cb',
+        ];
+        foreach ($parameters as $name => $value) {
+            self::assertSame(ClientAssertionRefusal::AnotherKind, $this->check([$name => $value]), $name);
+        }
+    }
+
     public function testAJtiIsAShortString(): void
     {
         foreach ([null, '', 42, str_repeat('j', 257)] as $jti) {

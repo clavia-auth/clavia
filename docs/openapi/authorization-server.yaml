@@ -22,7 +22,9 @@ info:
     - `client_secret_post`: `client_id` and `client_secret` in the body;
     - `private_key_jwt` (OIDC Core §9, RFC 7523 §2.2): `client_assertion_type`
       (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) and `client_assertion`, a JWT the client signs
-      with a key it registered (`jwks` or `jwks_uri`): `iss` and `sub` its id, `aud` this server's issuer alone,
+      with a key it registered (`jwks` or `jwks_uri`): `iss` and `sub` its id, `aud` one string, this server's
+      issuer or the token endpoint's URL (at the PAR endpoint its own URL too), never a list; no authorization
+      request parameter (`client_id`, `response_type`, `redirect_uri`), so a request object is never one;
       `exp` within `CLAVIA_CLIENT_ASSERTION_LIFETIME`, a `jti` used once, `typ` `client-authentication+jwt` or
       none, signed with an algorithm of `token_endpoint_auth_signing_alg_values_supported`;
     - `none`: a public client names itself with `client_id` alone, and proves itself with PKCE or DPoP.

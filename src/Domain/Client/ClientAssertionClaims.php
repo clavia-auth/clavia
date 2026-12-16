@@ -25,11 +25,19 @@ final readonly class ClientAssertionClaims
 
     private const int MAX_JTI_LENGTH = 256;
 
+    /**
+     * What a request object carries and an assertion never does: `client_id` above all, which RFC 9101 §4 requires
+     * of every request object, so a request object a browser saw is never taken for this client's credential.
+     */
+    private const array REQUEST_PARAMETERS = ['client_id', 'response_type', 'redirect_uri'];
+
     private function __construct(public string $jti, public DateTimeImmutable $expiresAt)
     {
     }
 
     /**
+     * - no authorization request parameter (`client_id`, `response_type`, `redirect_uri`): it is not a request
+     *   object (RFC 9101), which the same key signs and a browser may have seen;
      * - `iss` and `sub` are the client's id (RFC 7523 §3 rules 1 and 2);
      * - `aud` is one string, one of `$audiences`: the issuer, or the URL of the endpoint it is sent to (OIDC Core
      *   §9 recommends the token endpoint's; RFC 9126 §2 makes a PAR endpoint accept its own too). Never a list,
@@ -49,6 +57,11 @@ final readonly class ClientAssertionClaims
         DateTimeImmutable $now,
         int $maxLifetime,
     ): self|ClientAssertionRefusal {
+        foreach (self::REQUEST_PARAMETERS as $parameter) {
+            if (array_key_exists($parameter, $claims)) {
+                return ClientAssertionRefusal::AnotherKind;
+            }
+        }
         if (($claims['iss'] ?? null) !== $client->value || ($claims['sub'] ?? null) !== $client->value) {
             return ClientAssertionRefusal::Subject;
         }

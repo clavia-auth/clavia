@@ -788,7 +788,8 @@ itself with a JWT it signs, at every endpoint that authenticates a client. `Read
 the client the assertion's `iss` names, registered with this method before any signature is checked; the signature
 (`ClientAssertionVerifier`, `JoseClientAssertionVerifier`, read as a request object is by `SignedClientJwt`: `typ`
 `client-authentication+jwt` or none, an `alg` the key suits, the key by `kid`, never tried in turn; a `jwks_uri`
-read again for an unknown `kid`); the claims (`ClientAssertionClaims`: `iss` and `sub` the client, `aud` **one
+read again for an unknown `kid`); the claims (`ClientAssertionClaims`: no authorization request parameter, `client_id` above all, so a signed request
+object a browser saw never passes for the client's credential; `iss` and `sub` the client, `aud` **one
 string**, the issuer or the token endpoint's URL, and at PAR its own URL too (RFC 9126 §2), never a list; `exp` within
 `CLAVIA_CLIENT_ASSERTION_LIFETIME` of now and of `iat`; a short `jti`); then the `jti` spent once per client
 (`ClientAssertionReplayCache`, Redis, the tenant's). The audience was the issuer alone in the design

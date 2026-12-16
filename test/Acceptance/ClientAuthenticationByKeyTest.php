@@ -107,6 +107,25 @@ final class ClientAuthenticationByKeyTest extends AcceptanceTestCase
         ]));
     }
 
+    /**
+     * A signed request object (RFC 9101) crosses the browser when sent by value. Signed with the client's key, with
+     * the issuer as audience, a `sub` and a `jti`, it would otherwise pass for the client's credential.
+     */
+    public function testASignedRequestObjectIsNeverTakenForTheClientsCredential(): void
+    {
+        $requestObject = $this->key->sign([
+            'client_id' => self::CLIENT,
+            'response_type' => 'code',
+            'redirect_uri' => 'https://app.test/cb',
+        ] + $this->claims(), ['typ' => null]);
+
+        self::assertInvalidClient($this->token([
+            'client_assertion_type' => self::ASSERTION_TYPE,
+            'client_assertion' => $requestObject,
+        ]));
+        self::assertTrue($this->logger->hasRecordContaining('another_kind'));
+    }
+
     /** One method per request (RFC 6749 §2.3): an assertion beside a secret, or of the wrong type, is no method. */
     public function testMethodsAreNeverMixed(): void
     {
