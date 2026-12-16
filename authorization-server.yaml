@@ -20,6 +20,13 @@ info:
     (`token_endpoint_auth_method`):
     - `client_secret_basic`: HTTP Basic, the client id and secret, each form-encoded first (RFC 6749 §2.3.1);
     - `client_secret_post`: `client_id` and `client_secret` in the body;
+    - `private_key_jwt` (OIDC Core §9, RFC 7523 §2.2): `client_assertion_type`
+      (`urn:ietf:params:oauth:client-assertion-type:jwt-bearer`) and `client_assertion`, a JWT the client signs
+      with a key it registered (`jwks` or `jwks_uri`): `iss` and `sub` its id, `aud` one string, this server's
+      issuer or the token endpoint's URL (at the PAR endpoint its own URL too), never a list; no authorization
+      request parameter (`client_id`, `response_type`, `redirect_uri`), so a request object is never one;
+      `exp` within `CLAVIA_CLIENT_ASSERTION_LIFETIME`, a `jti` used once, `typ` `client-authentication+jwt` or
+      none, signed with an algorithm of `token_endpoint_auth_signing_alg_values_supported`;
     - `none`: a public client names itself with `client_id` alone, and proves itself with PKCE or DPoP.
 
     Methods are never tried in turn, and mixing them is refused. Every failure is the same `401
@@ -707,7 +714,9 @@ paths:
         or, when `CLAVIA_CLIENT_REGISTRATION` is `open`, with no credentials at all. The client is always
         third-party (a `tpc_` id), so it never reaches a system API, and people are asked for their
         consent. It holds the code grant, and the refresh grant if it asks; it authenticates with
-        `client_secret_basic` (the default), `client_secret_post` or `none`.
+        `client_secret_basic` (the default), `client_secret_post`, `none`, or, holding an initial access
+        token and registering its keys (`jwks` or `jwks_uri`), `private_key_jwt`, in which case it is
+        given no secret.
 
         In order: the client address is counted (an IPv6 address by its /64;
         `CLAVIA_CLIENT_REGISTRATION_MAX_PER_ADDRESS` per `CLAVIA_CLIENT_REGISTRATION_WINDOW`, `429` past
@@ -1300,7 +1309,8 @@ components:
     ClientAuthentication:
       description: |
         The body's part of client authentication: `client_id` alone for a public client (`none`), with
-        `client_secret` for `client_secret_post`. A client using HTTP Basic sends neither.
+        `client_secret` for `client_secret_post`, `client_assertion_type` and `client_assertion` for
+        `private_key_jwt`. A client using HTTP Basic sends none of them.
       type: object
       properties:
         client_id:
@@ -1314,6 +1324,18 @@ components:
           maxLength: 1024
           writeOnly: true
           description: The client's secret, for `client_secret_post` only.
+        client_assertion_type:
+          type: string
+          enum: ['urn:ietf:params:oauth:client-assertion-type:jwt-bearer']
+          description: For `private_key_jwt` only (RFC 7523 §2.2), with `client_assertion`.
+        client_assertion:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          writeOnly: true
+          description: |
+            The client's signed JWT, for `private_key_jwt` only: it names the client (`iss`), so `client_id` may
+            be left out, and when sent must name the same one.
 
     Scope:
       type: string
@@ -1858,12 +1880,22 @@ components:
         token_endpoint_auth_methods_supported:
           type: array
           items: {$ref: '#/components/schemas/ClientAuthMethod'}
+        token_endpoint_auth_signing_alg_values_supported:
+          type: array
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
+          description: What a client assertion (`private_key_jwt`) may be signed with; never `none`, a MAC or PS256.
         introspection_endpoint_auth_methods_supported:
           type: array
-          items: {$ref: '#/components/schemas/SecretClientAuthMethod'}
+          items: {$ref: '#/components/schemas/ConfidentialClientAuthMethod'}
+        introspection_endpoint_auth_signing_alg_values_supported:
+          type: array
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
         revocation_endpoint_auth_methods_supported:
           type: array
           items: {$ref: '#/components/schemas/ClientAuthMethod'}
+        revocation_endpoint_auth_signing_alg_values_supported:
+          type: array
+          items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
         dpop_signing_alg_values_supported:
           type: array
           items: {type: string, enum: [ES256, Ed25519, EdDSA, RS256]}
@@ -1900,12 +1932,12 @@ components:
 
     ClientAuthMethod:
       type: string
-      enum: [client_secret_basic, client_secret_post, none]
+      enum: [client_secret_basic, client_secret_post, private_key_jwt, none]
 
-    SecretClientAuthMethod:
-      description: The methods with a secret, the only ones introspection takes.
+    ConfidentialClientAuthMethod:
+      description: The methods of a client that proves itself, by a secret or a key, the only ones introspection takes.
       type: string
-      enum: [client_secret_basic, client_secret_post]
+      enum: [client_secret_basic, client_secret_post, private_key_jwt]
 
     ClientMetadata:
       description: |
@@ -2269,7 +2301,8 @@ components:
           - refresh_token
           - client_credentials
           - 'urn:ietf:params:oauth:grant-type:device_code'
-        token_endpoint_auth_methods_supported: [client_secret_basic, client_secret_post, none]
+        token_endpoint_auth_methods_supported: [client_secret_basic, client_secret_post, private_key_jwt, none]
+        token_endpoint_auth_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         code_challenge_methods_supported: [S256]
         dpop_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]
         request_object_signing_alg_values_supported: [ES256, Ed25519, EdDSA, RS256]

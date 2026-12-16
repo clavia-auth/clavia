@@ -114,7 +114,7 @@ Its metadata is held to these rules:
 | `grant_types` | `authorization_code`, and `refresh_token`; `authorization_code` alone by default |
 | `response_types` | `code`, the default |
 | `backchannel_logout_uri` | An `https` URL on a public address, told when a person's session ends; with `backchannel_logout_session_required` to receive the `sid` |
-| `token_endpoint_auth_method` | `client_secret_basic` (the default), `client_secret_post`, or `none` for a public client |
+| `token_endpoint_auth_method` | `client_secret_basic` (the default), `client_secret_post`, `none` for a public client, or, with an initial access token and `jwks` or `jwks_uri`, `private_key_jwt` ([a key instead of a secret](getting-a-token.md#proving-itself-with-a-key)): such a client is given no secret |
 | `dpop_bound_access_tokens` | `true` to [require DPoP](dpop.md) for its tokens |
 | `jwks` | The public keys it [signs its requests](getting-a-token.md#signed-requests) with: RSA of at least 2048 bits, EC on P-256 or Ed25519, one to ten, never a private key |
 | `jwks_uri` | Or the `https` URL where it publishes them, on a public address; never with `jwks` |
@@ -137,7 +137,7 @@ A refusal is a `400`, naming the member at fault, never its value:
 | `error` | When |
 |---|---|
 | `invalid_redirect_uri` | A redirect or post-logout URI the rules above refuse |
-| `invalid_client_metadata` | Anything else: a missing `client_name`, a grant or method it may not have (`client_credentials`, `private_key_jwt`), a body that isn't a JSON object |
+| `invalid_client_metadata` | Anything else: a missing `client_name`, a grant it may not have (`client_credentials`), `private_key_jwt` without keys or without an initial access token, a body that isn't a JSON object |
 | `invalid_software_statement` | A `software_statement`, which this server doesn't accept |
 
 | Status | When |
