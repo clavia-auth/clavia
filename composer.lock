@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0e41c7d0ebf3f3ec303e9db8b0157ba9",
+    "content-hash": "e40af5884231f2e90f08942ae66c4013",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -3233,16 +3233,16 @@
         },
         {
             "name": "simplesamlphp/saml2",
-            "version": "v6.3.5",
+            "version": "v6.3.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/simplesamlphp/saml2.git",
-                "reference": "816b30399df44a7aaa20d56f6bee0d90a38d093f"
+                "reference": "8599559f4dad8aca9ff1fef9da8216b16a39982f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/simplesamlphp/saml2/zipball/816b30399df44a7aaa20d56f6bee0d90a38d093f",
-                "reference": "816b30399df44a7aaa20d56f6bee0d90a38d093f",
+                "url": "https://api.github.com/repos/simplesamlphp/saml2/zipball/8599559f4dad8aca9ff1fef9da8216b16a39982f",
+                "reference": "8599559f4dad8aca9ff1fef9da8216b16a39982f",
                 "shasum": ""
             },
             "require": {
@@ -3305,9 +3305,10 @@
             "description": "SAML2 PHP library from SimpleSAMLphp",
             "support": {
                 "issues": "https://github.com/simplesamlphp/saml2/issues",
-                "source": "https://github.com/simplesamlphp/saml2/tree/v6.3.5"
+                "source": "https://github.com/simplesamlphp/saml2/tree/v6.3.6"
             },
-            "time": "2026-11-24T22:18:02+00:00"
+            "time": "2026-12-14T20:50:00+00:00",
+            "published-time": "2026-12-14T22:28:39+00:00"
         },
         {
             "name": "simplesamlphp/xml-common",
