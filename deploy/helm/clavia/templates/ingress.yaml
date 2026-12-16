@@ -1,6 +1,8 @@
 {{- if .Values.ingress.enabled }}
 # Both hosts to Caddy, which keeps them apart: each has its own site, and the Management API and SCIM
-# answer only on management.{rootDomain}.
+# answer only on management.{rootDomain}. Each tenant of ingress.tenants has its two hosts too,
+# auth.{slug}.{rootDomain} and management.{slug}.{rootDomain}: an Ingress rule matches one label with a
+# wildcard, never two, so a tenant is listed here when it is made (docs/PRODUCTION.md §6).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -15,16 +17,35 @@ spec:
   {{- with .Values.ingress.className }}
   ingressClassName: {{ . }}
   {{- end }}
-  {{- with .Values.ingress.tlsSecretName }}
+  {{- $tenantsTls := list }}
+  {{- range .Values.ingress.tenants }}
+  {{- if .tlsSecretName }}
+  {{- $tenantsTls = append $tenantsTls . }}
+  {{- end }}
+  {{- end }}
+  {{- if or .Values.ingress.tlsSecretName $tenantsTls }}
   tls:
+    {{- with .Values.ingress.tlsSecretName }}
     - secretName: {{ . }}
       hosts:
         - auth.{{ $.Values.rootDomain }}
         - management.{{ $.Values.rootDomain }}
+    {{- end }}
+    {{- range $tenantsTls }}
+    - secretName: {{ .tlsSecretName }}
+      hosts:
+        - auth.{{ .slug }}.{{ $.Values.rootDomain }}
+        - management.{{ .slug }}.{{ $.Values.rootDomain }}
+    {{- end }}
   {{- end }}
   rules:
-    {{- range list "auth" "management" }}
-    - host: {{ . }}.{{ $.Values.rootDomain }}
+    {{- $hosts := list (printf "auth.%s" .Values.rootDomain) (printf "management.%s" .Values.rootDomain) }}
+    {{- range .Values.ingress.tenants }}
+    {{- $hosts = append $hosts (printf "auth.%s.%s" .slug $.Values.rootDomain) }}
+    {{- $hosts = append $hosts (printf "management.%s.%s" .slug $.Values.rootDomain) }}
+    {{- end }}
+    {{- range $hosts }}
+    - host: {{ . }}
       http:
         paths:
           - path: /

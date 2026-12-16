@@ -175,6 +175,7 @@ use Clavia\Adapter\Primary\Http\Shared\LanguageChoice;
 use Clavia\Adapter\Primary\Http\Shared\PageLanguage;
 use Clavia\Adapter\Primary\Http\Shared\Translate;
 use Clavia\Adapter\Primary\Http\Shared\MetricsHandler;
+use Clavia\Adapter\Primary\Http\Shared\TlsAskHandler;
 use Clavia\Adapter\Primary\Http\Shared\MetricsMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\MethodNotAllowedMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\NotFoundHandler;
@@ -1084,6 +1085,7 @@ final class ConfigProvider
                     Languages::class => Container\LanguagesFactory::class,
                     IcuMessages::class => Container\IcuMessagesFactory::class,
                     MetricsHandler::class => Container\MetricsHandlerFactory::class,
+                    TlsAskHandler::class => Container\TlsAskHandlerFactory::class,
                     MetricsMiddleware::class => Container\MetricsMiddlewareFactory::class,
                     NotFoundHandler::class => Container\NotFoundHandlerFactory::class,
                     MethodNotAllowedMiddleware::class => Container\MethodNotAllowedMiddlewareFactory::class,

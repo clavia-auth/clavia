@@ -3,11 +3,16 @@
 #
 # One file for both, configured by the environment:
 #
-#   CLAVIA_ROOT_DOMAIN           the domain: auth.{domain} and management.{domain} are served.
+#   CLAVIA_ROOT_DOMAIN           the domain: auth.{domain} and management.{domain} are served, the system
+#                                tenant's, and auth.{slug}.{domain} and management.{slug}.{domain} for
+#                                every other tenant (docs/design/multi-tenancy.md §6.4).
 #   CLAVIA_CADDY_SCHEME          https (the default): Caddy is the edge, and gets and renews the
 #                                certificates itself (ACME, ports 80 and 443 reachable from the
-#                                Internet); http: an Ingress or a load balancer terminates TLS
-#                                in front, and Caddy listens on port 80.
+#                                Internet): the system tenant's two hosts at start, a tenant's at the
+#                                first handshake naming it, once Clavia says some tenant has it;
+#                                http: an Ingress or a load balancer terminates TLS in front, and
+#                                Caddy listens on port 80 (docs/PRODUCTION.md says what the Ingress
+#                                needs for the tenants' hosts).
 #   CLAVIA_CADDY_TRUSTED_PROXIES what may stand in front: the client address is read from
 #                                X-Forwarded-For only on a request from one of these ranges.
 #                                Loopback alone by default, which no client on the network can
@@ -30,7 +35,17 @@
 {
 	admin off
 
+	# A tenant's hosts are not known when Caddy starts: each gets its certificate at the first TLS
+	# handshake naming it, and only after Clavia confirms some tenant is served there (/tls/ask on
+	# the internal listener below), so no name a scanner sends ever reaches the CA.
+	on_demand_tls {
+		ask http://localhost:8081/tls/ask
+	}
+
 	servers {
+		# The host a request names is the host its TLS handshake named: a connection made for one
+		# tenant's host never carries a request for another's (421).
+		strict_sni_host on
 		trusted_proxies static {$CLAVIA_CADDY_TRUSTED_PROXIES:127.0.0.1/32 ::1/128}
 		# Right to left, skipping the trusted hops: the client writes the leftmost entries of
 		# X-Forwarded-For, and taking those would let anyone choose the address every per-address
@@ -71,9 +86,18 @@
 	}
 }
 
+# A tenant's certificate, on demand: at the edge only. Behind an Ingress (http) TLS is the Ingress's.
+(tenant_tls_https) {
+	tls {
+		on_demand
+	}
+}
+(tenant_tls_http) {
+}
+
 # ── The internal listener: probes and Prometheus, never published ───
 # PHP's /healthz and /metrics through this Caddy, on a port only a probe, or Prometheus on the private
-# network, reaches: no published port and no Ingress leads here.
+# network, reaches: no published port and no Ingress leads here. /tls/ask is Caddy asking itself.
 :8081 {
 	handle /healthz {
 		import clavia_internal
@@ -81,23 +105,20 @@
 	handle /metrics {
 		import clavia_internal
 	}
+	# Caddy's own question before a certificate on demand: 200 for a host some tenant has.
+	handle /tls/ask {
+		import clavia_internal
+	}
 	handle {
 		respond 404
 	}
 }
 
-# ── Any other host: nothing here ───────────────────────────────
-# A request naming neither host (an IP address, a stale DNS name, a scanner) is refused rather
-# than answered with an empty 200. At the edge, the redirects to https of the two hosts are more
-# specific and still win.
-http:// {
-	respond 404
-}
-
-# ── OAuth2 / OIDC / login — auth.{CLAVIA_ROOT_DOMAIN} ─────────
+# ── OAuth2 / OIDC / login — auth.{CLAVIA_ROOT_DOMAIN}, auth.{slug}.{CLAVIA_ROOT_DOMAIN} ─
 # Serves /oauth2/*, /oidc/*, /auth/*, /.well-known/*. Its own origin, isolated from management.*:
-# this is where redirect_uris are validated and where the host-only session cookie lives.
-{$CLAVIA_CADDY_SCHEME:https}://auth.{$CLAVIA_ROOT_DOMAIN} {
+# this is where redirect_uris are validated and where the host-only session cookie lives. Every
+# tenant's sign-in host follows the same rules.
+(auth_host) {
 	# `defer` applies these after the upstream response arrives, so Caddy's value replaces the
 	# upstream's rather than being appended alongside it.
 	header {
@@ -135,8 +156,11 @@ http:// {
 	handle /.well-known/authzen-configuration {
 		respond 404
 	}
-	# Metrics are the internal listener's alone.
+	# Metrics and the certificates' question are the internal listener's alone.
 	handle /metrics {
+		respond 404
+	}
+	handle /tls/ask {
 		respond 404
 	}
 
@@ -162,9 +186,9 @@ http:// {
 	}
 }
 
-# ── Management API, SCIM and the dashboard — management.{CLAVIA_ROOT_DOMAIN} ─
+# ── Management API, SCIM and the dashboard — management.{CLAVIA_ROOT_DOMAIN}, management.{slug}.… ─
 # The dashboard's own calls to /api/v1/* need no CORS: they share this origin.
-{$CLAVIA_CADDY_SCHEME:https}://management.{$CLAVIA_ROOT_DOMAIN} {
+(management_host) {
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
@@ -207,6 +231,9 @@ http:// {
 	handle /metrics {
 		respond 404
 	}
+	handle /tls/ask {
+		respond 404
+	}
 
 	# The dashboard (clavia-dashboard), which sets its own headers, its Content-Security-Policy
 	# among them. The Host header reaches it unchanged: its server actions refuse a request whose
@@ -220,5 +247,36 @@ http:// {
 	# taken back the day this host serves something at "/".
 	handle {
 		redir * /dashboard 302
+	}
+}
+
+# ── The system tenant: its two hosts, their certificates got at start ──
+{$CLAVIA_CADDY_SCHEME:https}://auth.{$CLAVIA_ROOT_DOMAIN} {
+	import auth_host
+}
+
+{$CLAVIA_CADDY_SCHEME:https}://management.{$CLAVIA_ROOT_DOMAIN} {
+	import management_host
+}
+
+# ── Every other tenant: auth.{slug}.{domain}, management.{slug}.{domain} ──
+# A site address takes a wildcard in its first label only, so the tenants' hosts share one site and
+# are told apart by host. Any other host is refused: at the edge, at the handshake (no tenant has
+# it, so no certificate exists for it), and here, for a request that got this far without one.
+{$CLAVIA_CADDY_SCHEME:https}:// {
+	import tenant_tls_{$CLAVIA_CADDY_SCHEME:https}
+
+	@auth host auth.*.{$CLAVIA_ROOT_DOMAIN}
+	handle @auth {
+		import auth_host
+	}
+
+	@management host management.*.{$CLAVIA_ROOT_DOMAIN}
+	handle @management {
+		import management_host
+	}
+
+	handle {
+		respond 404
 	}
 }

@@ -36,6 +36,37 @@ else
   echo "FAIL the AuthZEN metadata does not name the decision point: ${authzen:0:200}"
   exit 1
 fi
+# docs/design/multi-tenancy.md §6.4: a tenant's host is served over TLS with a certificate got on demand; a
+# host no tenant has gets none, so its handshake fails; and Caddy's question is answered on no public host.
+acme="$(curl -sS --max-time 20 --cacert "${here}/.work/rootCA.pem" \
+  --connect-to "auth.acme.clavia.test:443:127.0.0.1:${port}" \
+  https://auth.acme.clavia.test/.well-known/openid-configuration)"
+if [[ "${acme}" =~ \"issuer\":\"https://auth\.acme\.clavia\.test\" ]]; then
+  echo "ok   the tenant acme is served over TLS at its own issuer"
+else
+  echo "FAIL auth.acme.clavia.test does not serve acme's discovery: ${acme:0:200}"
+  exit 1
+fi
+status=0
+curl -sS -o /dev/null --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+  --connect-to "auth.nobody.clavia.test:443:127.0.0.1:${port}" \
+  https://auth.nobody.clavia.test/.well-known/openid-configuration 2>/dev/null || status=$?
+if [[ "${status}" == 35 ]]; then
+  echo "ok   a host no tenant has is refused at the TLS handshake"
+else
+  echo "FAIL auth.nobody.clavia.test was not refused at the handshake (curl exit ${status})"
+  exit 1
+fi
+for host in auth.clavia.test management.clavia.test auth.acme.clavia.test; do
+  asked="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+    --connect-to "${host}:443:127.0.0.1:${port}" "https://${host}/tls/ask?domain=auth.acme.clavia.test")"
+  if [[ "${asked}" != 404 ]]; then
+    echo "FAIL https://${host}/tls/ask answers ${asked}: it is the internal listener's alone"
+    exit 1
+  fi
+done
+echo "ok   /tls/ask answers on no public host"
+
 if grep -q '^Authorization API registered as ' "${here}/.work/register.txt" 2>/dev/null; then
   echo "ok   the Authorization API is registered"
 else

@@ -279,8 +279,8 @@ unless `CLAVIA_TRUSTED_PROXIES` names the proxy, and the host never comes from a
 header only selects a tenant among the hosts Clavia derives, and nothing is built from its text. In
 production (`deploy/helm/clavia/files/Caddyfile`, for Compose and Helm alike) Caddy is the edge with
 ACME, or plain HTTP behind an Ingress whose `X-Forwarded-For` it alone believes
-(`CLAVIA_CADDY_TRUSTED_PROXIES`), passing `{client_ip}` as `REMOTE_ADDR`; any other host is `404`, and
-PHP's `/healthz` is on `:8081` for probes. `DeploymentKitTest` fails when the two Caddyfiles part on a
+(`CLAVIA_CADDY_TRUSTED_PROXIES`), passing `{client_ip}` as `REMOTE_ADDR`; a host no tenant has gets no certificate (`404` behind an Ingress), and
+PHP's `/healthz` is on `:8081` for probes, with `/metrics` and Caddy's `/tls/ask`. `DeploymentKitTest` fails when the two Caddyfiles part on a
 security rule, a scheduled command is missing from a kit, a release's version is not everywhere, or a
 Compose file (development, end to end, production) runs OpenFGA otherwise than the others: one pinned
 image, migrated first, its own database, the preshared key, caches and playground off, no port
@@ -371,6 +371,20 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   (what was thrown in the log, the id alone on stderr), the others served, and the command exits 1. Results add up
   (`JobsRun::plus()`, `WebhooksDelivered`, `FeedSynced`, `PurgedRegistrations`). A test building a worker command
   over doubles takes `TestTenancy::worker()`.
+- **The edge** (#490, §6.4): both Caddyfiles keep each kind of host's rules in one snippet, `(auth_host)` and
+  `(management_host)`, imported by the system tenant's two named sites and by one catch-all site for every
+  other tenant's hosts (`@auth host auth.*.{root}`, `@management host management.*.{root}`: a site address takes a
+  wildcard in its first label only), whose certificate is got **on demand** at the first handshake, after Caddy
+  asks `GET /tls/ask?domain=` on its internal listener (`TlsAskHandler`: `200` for a host `ResolveTenant::byHost()`
+  knows, `404` otherwise and on every public host, where Caddy refuses it too). `strict_sni_host on`: a request
+  naming another host than its handshake is `421`. Any other host gets no certificate (the handshake fails), or
+  `404` behind an Ingress. Development issues tenants' certificates from Caddy's local CA (`tls internal`), from the intermediate
+  `setup-ssl.sh` makes under a tenants' root of its own (mkcert's root is `pathlen:0`), installed with mkcert, the
+  root's key deleted, both name-constrained to the domain, the intermediate and its key in
+  `~/.local/share/clavia/tenants-ca`, which Caddy alone mounts; the end-to-end stack from a name-constrained CA of
+  its own, which `up.sh` makes (`.work/tenants-ca`, Caddy alone) and adds to `.work/rootCA.pem`. The chart's
+  Ingress lists each tenant (`ingress.tenants`: its slug and certificate Secret). `DeploymentKitTest` holds both
+  Caddyfiles to it.
 - **Redis and OpenFGA** (#487): Redis keys of tenant state lead with the tenant id, and the counters per
   client address are the instance's by name (see [Redis](#redis)); an API's OpenFGA store is named
   `clavia-<tenant id>-<rs id>` when it is made.

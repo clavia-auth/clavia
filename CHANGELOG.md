@@ -56,6 +56,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
+- **Tenants' hosts at the edge** (#490): the production Caddyfile (Compose and Helm) serves every tenant's
+  `auth.{slug}.{domain}` and `management.{slug}.{domain}` under the system tenant's rules, with a certificate got
+  on demand at the first handshake, once Clavia confirms some tenant has the host (`/tls/ask`, on the internal
+  listener alone). A host no tenant has gets no certificate. A request naming another host than its TLS handshake is
+  now `421`. Behind an Ingress, list each tenant in the chart's `ingress.tenants` with its certificate. Each tenant
+  needs DNS records of its own: `*.{domain}` covers one label (docs/PRODUCTION.md).
 - **The workers serve every tenant** (#489): without `--tenant`, `jobs:run`, `webhooks:deliver`, `fga:sync`,
   `clients:purge-unused` and `audit:purge` take each tenant in turn, in its own scope, within one budget for the run,
   and start the next run where this one stopped, so no tenant is always the one left out. A failure in one tenant is

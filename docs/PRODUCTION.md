@@ -24,6 +24,9 @@ setting is declared and documented in
 - **Two hosts, both required**: `auth.{domain}` and `management.{domain}`. Their separation is a
   security property: a script injected on one can reach nothing on the other. Serve them as two
   origins, never one under the other's path.
+- **Two more per tenant** (`docs/guides/tenants.md`): a tenant other than the system one is served at
+  `auth.{slug}.{domain}` and `management.{slug}.{domain}`, its own OpenID provider. They follow the
+  same rules as the system tenant's two, and a host no tenant has is refused.
 - **Caddy** terminates TLS (or sits behind an Ingress that does), serves the sign-in pages' static
   files, and sends everything else to PHP-FPM. It is the one place that decides a request's client
   address: the application believes no forwarded header.
@@ -51,7 +54,9 @@ setting is declared and documented in
 ## 2. Before you start
 
 - **DNS**: `auth.{domain}` and `management.{domain}` point at the host (Compose) or the Ingress
-  (Kubernetes). Both must resolve to a **public** address from the server itself too: every URL
+  (Kubernetes); so do each tenant's two hosts. A wildcard record `*.{domain}` covers one label, never
+  `auth.{slug}.{domain}`: give each tenant its two records, or a wildcard of its own,
+  `*.{slug}.{domain}`, when it is made. Both must resolve to a **public** address from the server itself too: every URL
   Clavia calls on an operator's say-so is refused when it resolves to a private one, and the
   dashboard's back-channel logout URI is on `management.{domain}`. Split-horizon DNS that answers a
   private address inside your network blocks it.
@@ -217,7 +222,12 @@ docker compose up -d db redis migrate php scheduler caddy
 
 What happens next:
 - **Certificates:** Caddy obtains them for both hosts from Let's Encrypt, and redirects plain HTTP
-  to HTTPS.
+  to HTTPS. A tenant's hosts get theirs **on demand**, at the first TLS handshake naming one, and only
+  once Clavia confirms some tenant has that host (Caddy asks `/tls/ask` on its internal listener,
+  which nothing outside reaches): a name no tenant has gets no certificate, and its handshake fails.
+  The first visit to a new tenant's host waits a few seconds for its certificate. Let's Encrypt
+  issues at most 50 certificates per registered domain a week: two per tenant, renewed every two
+  months.
 - **Migrations:** they run before PHP-FPM starts, on every `up`.
 - **Static files:** `assets` copies the image's static files where Caddy serves them, so an
   upgrade's are the ones served.
@@ -271,6 +281,12 @@ helm install clavia deploy/helm/clavia -n clavia \
 - **TLS** is the Ingress's. `ingress.tlsSecretName` names a certificate for both hosts. With
   cert-manager, add its annotation to `ingress.annotations` and give the Secret a name it will
   fill.
+- **Tenants' hosts**: an Ingress rule cannot match `auth.{slug}.{domain}` with a wildcard, and Caddy
+  behind it issues nothing, so each tenant is listed in `ingress.tenants` (its `slug`, and a
+  `tlsSecretName` for a certificate covering its two hosts, such as `*.{slug}.{domain}`) and the
+  release upgraded when the tenant is made. Or terminate TLS in front of the Ingress with something
+  that issues certificates on demand itself. A host no tenant has reaches Caddy as nothing it serves:
+  `404`.
 - **The client address** is read from the Ingress's `X-Forwarded-For`, right to left, believed only
   from `caddy.trustedProxies` (`private_ranges` by default). Every per-address limit counts against
   it. `private_ranges` also believes any pod that reaches Caddy directly, so narrow it to your Ingress
@@ -424,6 +440,14 @@ backup.
      take the release's `scheduler.sh`, which your copy of the kit mounts; with Helm, the chart's
      CronJobs come with `helm upgrade`;
    - a change to the proxy in front.
+5. **From 0.17, tenants**:
+   - `bin/clavia management-api:register`, then `roles:create Administrator` again: the system tenant's
+     operators gain `create|read|update|delete:tenants`.
+   - The Caddyfile serves the tenants' hosts and asks Clavia before a certificate on demand: with
+     Compose, take the release's kit (it mounts `deploy/helm/clavia/files/Caddyfile`); with Helm, it
+     comes with `helm upgrade`. A request whose TLS handshake named another host is now `421`.
+   - Make a tenant (`bin/clavia tenants:create`), then its DNS records, and, on Kubernetes, its
+     `ingress.tenants` entry.
 
 ## 11. Operating it
 

@@ -3,10 +3,13 @@
 #
 #   test/e2e/up.sh
 #
-# Needs Docker and mkcert. Makes a certificate for *.clavia.test with mkcert's CA (it does not install
-# the CA anywhere: the callers trust it, see test/e2e/verify.sh), the production Caddyfile with that
-# certificate in its two https sites, starts everything and waits until it is healthy, then runs
-# `seed-dev`. Safe to run again.
+# Needs Docker, mkcert and openssl. Makes a certificate for *.clavia.test with mkcert's CA (it does not
+# install the CA anywhere: the callers trust it, see test/e2e/verify.sh), and a CA of the stack's own from
+# which Caddy issues the tenants' certificates on demand, as production gets them from ACME (a wildcard
+# covers one label, never auth.acme.clavia.test). The callers trust both (.work/rootCA.pem holds the two);
+# mkcert's CA key never leaves its place. Then the production Caddyfile with the certificate in its two
+# https sites and that CA behind its on-demand one; starts everything, waits until it is healthy, and runs
+# `seed-dev`, which makes the tenant acme. Safe to run again.
 #
 # CLAVIA_E2E_RECEIVER=1 adds a webhook receiver: https://receiver.clavia.test inside the stack, and what it kept
 # at http://127.0.0.1:8026/deliveries (CLAVIA_E2E_RECEIVER_PORT moves it).
@@ -35,6 +38,7 @@ fi
 [[ -n "${CLAVIA_E2E_RECEIVER:-}" ]] && compose+=(--profile receiver)
 
 command -v mkcert >/dev/null || { echo "mkcert is needed: https://github.com/FiloSottile/mkcert" >&2; exit 1; }
+command -v openssl >/dev/null || { echo "openssl is needed" >&2; exit 1; }
 
 mkdir -p "${work}/certs"
 if [[ ! -f "${work}/certs/${domain}.pem" ]]; then
@@ -43,7 +47,17 @@ if [[ ! -f "${work}/certs/${domain}.pem" ]]; then
 fi
 
 # The CA the certificate comes from, for the callers that trust it (verify.sh, the Behat suite).
-cp "$(mkcert -CAROOT)/rootCA.pem" "${work}/rootCA.pem"
+# The tenants' CA: the stack's alone, made once, name-constrained to the stack's domain (no IP address),
+# its key in a directory only this stack's Caddy mounts.
+mkdir -p "${work}/tenants-ca"
+if [[ ! -f "${work}/tenants-ca/tenants-ca.pem" ]]; then
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Clavia end-to-end tenants CA" \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -addext "nameConstraints=critical,permitted;DNS:${domain},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0" \
+    -keyout "${work}/tenants-ca/tenants-ca-key.pem" -out "${work}/tenants-ca/tenants-ca.pem" >/dev/null 2>&1
+fi
+
+cat "$(mkcert -CAROOT)/rootCA.pem" "${work}/tenants-ca/tenants-ca.pem" >"${work}/rootCA.pem"
 
 # The production Caddyfile, with this certificate in the two https sites and nothing else changed:
 # its rules are what is tested.
@@ -52,6 +66,12 @@ sed -E 's#^(\{\$CLAVIA_CADDY_SCHEME:https\}://(auth|management)\.\{\$CLAVIA_ROOT
   "${root}/deploy/helm/clavia/files/Caddyfile" >"${work}/Caddyfile"
 if [[ "$(grep -c '^	tls /etc/caddy/certs/' "${work}/Caddyfile")" != 2 ]]; then
   echo "The production Caddyfile no longer has the two https sites this script adds a certificate to." >&2
+  exit 1
+fi
+# The tenants' certificates from the stack's CA instead of ACME: Caddy's local issuer, rooted in it.
+perl -0pi -e 's#\{\n\tadmin off\n#{\n\tadmin off\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert /etc/caddy/tenants-ca/tenants-ca.pem\n\t\t\t\tkey /etc/caddy/tenants-ca/tenants-ca-key.pem\n\t\t\t}\n\t\t}\n\t}\n#; s#\(tenant_tls_https\) \{\n\ttls \{\n#(tenant_tls_https) {\n\ttls internal {\n#' "${work}/Caddyfile"
+if ! grep -q '^	tls internal {$' "${work}/Caddyfile" || ! grep -q 'tenants-ca-key.pem' "${work}/Caddyfile"; then
+  echo "The production Caddyfile no longer has the on-demand site this script gives the stack's CA to." >&2
   exit 1
 fi
 
@@ -65,8 +85,8 @@ build=(--build)
 # API beside it, so an API's client can be granted on it (`clients:grant`). Safe to run again.
 "${compose[@]}" exec -T php php bin/clavia management-api:register >"${work}/register.txt"
 
-echo "Up: https://auth.${domain} and https://management.${domain} (127.0.0.1)."
-for name in auth management; do
+echo "Up: https://auth.${domain} and https://management.${domain}, and acme's https://auth.acme.${domain} (127.0.0.1)."
+for name in auth management auth.acme management.acme; do
   if ! getent hosts "${name}.${domain}" >/dev/null 2>&1 && ! dscacheutil -q host -a name "${name}.${domain}" 2>/dev/null | grep -q ip_address; then
     echo "Note: ${name}.${domain} does not resolve here; a browser needs '127.0.0.1 ${name}.${domain}' in /etc/hosts." >&2
   fi

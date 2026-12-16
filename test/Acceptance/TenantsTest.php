@@ -313,6 +313,64 @@ final class TenantsTest extends AcceptanceTestCase
         }
     }
 
+    /**
+     * §6.4, slice 12: Caddy asks before a certificate on demand; a host some tenant has is 200, anything else 404,
+     * and the question is answered on the internal listener alone.
+     */
+    public function testCaddyIsToldWhichHostsATenantHas(): void
+    {
+        $this->aTenant('acme');
+        $ask = fn (string $query): int => $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/tls/ask?' . $query,
+            [],
+            'localhost:8081',
+            serverParams: ['CLAVIA_LISTENER' => 'internal'],
+        )->getStatusCode();
+
+        foreach (
+            [
+                'auth.acme.clavia.test',
+                'management.acme.clavia.test',
+                'AUTH.ACME.CLAVIA.TEST',
+                'auth.clavia.test',
+                'management.clavia.test',
+            ] as $known
+        ) {
+            self::assertSame(StatusCodeInterface::STATUS_OK, $ask('domain=' . rawurlencode($known)), $known);
+        }
+        foreach (
+            [
+                'auth.globex.clavia.test',
+                'www.acme.clavia.test',
+                'auth.acme.clavia.test.',
+                'x.auth.acme.clavia.test',
+                'auth.acme.attacker.example',
+                'clavia.test',
+                str_repeat('a', 250) . '.clavia.test',
+                '',
+            ] as $unknown
+        ) {
+            self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $ask('domain=' . rawurlencode($unknown)), $unknown);
+        }
+        self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $ask(''), 'No domain.');
+        self::assertSame(
+            StatusCodeInterface::STATUS_NOT_FOUND,
+            $ask('domain=auth.acme.clavia.test&domain=auth.acme.clavia.test'),
+            'Named twice.',
+        );
+
+        foreach ([self::AUTH_HOST, self::MANAGEMENT_HOST, 'auth.acme.clavia.test'] as $public) {
+            $response = $this->request(
+                RequestMethodInterface::METHOD_GET,
+                '/tls/ask?domain=auth.acme.clavia.test',
+                ['CLAVIA_LISTENER' => 'internal'],
+                $public,
+            );
+            self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $response->getStatusCode(), $public);
+        }
+    }
+
     public function testTheInternalListenerServesTheInstanceWhateverHostAProbeUses(): void
     {
         $response = $this->request(
