@@ -16,7 +16,7 @@ namespace Clavia\Configuration;
  */
 final class Version
 {
-    public const string CURRENT = '0.17.1';
+    public const string CURRENT = '0.18.0';
 
     private function __construct()
     {

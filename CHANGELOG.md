@@ -6,15 +6,27 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
-### Security
+## [0.18.0] - 2026-12-17
 
-- **Symfony's mail and serializer advisories of 2026-12-16**: `symfony/mailer`, `symfony/mime` and
-  `symfony/serializer` move to 8.2.2 (and `egulias/email-validator` to 4.0.5), for ten advisories reported that day.
-  Among them: bare line feeds that let a message's content be sent as SMTP commands (CVE-2026-149610), an address with
-  angle brackets in its local part sent to another domain (CVE-2026-149607), and email headers that exhaust memory or
-  take quadratic time (CVE-2026-149604, CVE-2026-149605, CVE-2026-149606). Clavia sends its mail through the first two
-  (every sign-in code and link); the serializer is web-auth's, which reads passkey responses with it, where nested
-  union types could be denormalized in exponential time (CVE-2026-151725).
+**The dashboard of every tenant.** One dashboard serves each tenant on that tenant's own management host
+(`management.{slug}.{domain}/dashboard`), signing its operators in with that tenant's issuer and a client Clavia
+registers there, `clavia-dashboard`, which proves itself with the dashboard's key instead of a secret: client
+authentication by key (`private_key_jwt`) is new, for any confidential client. It also takes Symfony's mail and
+serializer fixes of 2026-12-16 (below, under Security).
+
+**Upgrading from 0.17**: deploy dashboard 0.18.0 with this release (the kits default to it): on a tenant's host, an
+older dashboard would show the system tenant's sign-in. Then, to give the other tenants their dashboard:
+
+1. Give the dashboard a key (`DASHBOARD_CLIENT_KEY`, a private JWK; the dashboard's README says how to make one) and
+   point Clavia at its public half: `CLAVIA_DASHBOARD_JWKS_URI=https://management.{domain}/dashboard/.well-known/jwks.json`.
+2. Run `bin/clavia db:migrate` (migration `0072`), then `bin/clavia dashboard:register`: every tenant but the system
+   one gets its `clavia-dashboard` client; tenants made from now on get it when made.
+3. When ready, move the system tenant's dashboard client off its secret: `bin/clavia dashboard:register
+   --include-system`, then the dashboard's `CLAVIA_CLIENT_ID=clavia-dashboard` and no `CLAVIA_CLIENT_SECRET`. The
+   dashboard accepts the secret for the system tenant for one minor version (docs/PRODUCTION.md §7, §10).
+
+Two settings: `CLAVIA_DASHBOARD_JWKS_URI` (unset: no tenant gets a dashboard client) and
+`CLAVIA_CLIENT_ASSERTION_LIFETIME` (300 seconds, 30–600). One migration, `0072`.
 
 ### Added
 
@@ -30,11 +42,20 @@ All notable changes to Clavia are written here, for the people who run it. The f
   (`private_key_jwt`), never by a secret per tenant: new tenants when made, the others with `bin/clavia
   dashboard:register`. The system tenant's dashboard client keeps its secret until `dashboard:register
   --include-system`, once a dashboard that signs in by key runs (docs/PRODUCTION.md §7, §10).
-
 - **The dashboard on every tenant's management host** (clavia-dashboard#267): Caddy forwards `/dashboard` on
   `management.{slug}.{domain}` as on the system tenant's host, and the dashboard signs that tenant's operators in with
   that tenant's issuer and its `clavia-dashboard` client. Deploy a dashboard that signs in by key (0.18) with this
   release: an older one would show the system tenant's sign-in there.
+
+### Security
+
+- **Symfony's mail and serializer advisories of 2026-12-16**: `symfony/mailer`, `symfony/mime` and
+  `symfony/serializer` move to 8.2.2 (and `egulias/email-validator` to 4.0.5), for ten advisories reported that day.
+  Among them: bare line feeds that let a message's content be sent as SMTP commands (CVE-2026-149610), an address with
+  angle brackets in its local part sent to another domain (CVE-2026-149607), and email headers that exhaust memory or
+  take quadratic time (CVE-2026-149604, CVE-2026-149605, CVE-2026-149606). Clavia sends its mail through the first two
+  (every sign-in code and link); the serializer is web-auth's, which reads passkey responses with it, where nested
+  union types could be denormalized in exponential time (CVE-2026-151725).
 
 ## [0.17.1] - 2026-12-16
 
