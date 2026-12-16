@@ -6,6 +6,18 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Security
+
+- **`simplesamlphp/saml2` 6.3.6** (#502), and no older version may be installed (`^6.3.6`). It fixes three advisories
+  of 2026-12-14: certificate checks on HTTP-Artifact resolution
+  ([GHSA-8w84-9p6j-p7h7](https://github.com/simplesamlphp/saml2/security/advisories/GHSA-8w84-9p6j-p7h7)), the
+  "assertion encryption required" option
+  ([GHSA-gqrp-mv93-vh39](https://github.com/simplesamlphp/saml2/security/advisories/GHSA-gqrp-mv93-vh39)), and several
+  `AudienceRestriction` elements read as alternatives
+  ([GHSA-h6p6-f4c4-89pm](https://github.com/simplesamlphp/saml2/security/advisories/GHSA-h6p6-f4c4-89pm)). None of
+  them reached Clavia, which resolves no artifact, enforces required encryption itself and requires every
+  `AudienceRestriction` to name it (SAML Core §2.5.1.4): the library's own defences are now sound as well.
+
 ## [0.17.0] - 2026-12-16
 
 **Tenants.** One Clavia now serves several isolated tenants, each its own OpenID provider at `auth.{slug}.{domain}`
