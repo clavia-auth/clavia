@@ -12,6 +12,7 @@ own `CLAVIA_ROOT_DOMAIN` in its place.
 5. [DPoP-bound tokens](dpop.md): tokens a stolen copy of is useless.
 6. [Registering clients](registering-clients.md): letting others register their applications.
 7. [Fine-grained authorization](fine-grained-authorization.md): asking an API's decisions, and keeping its relationships.
+8. [Tenants](tenants.md): running several identity providers on one instance.
 
 Two hosts are involved in each guide:
 
@@ -21,3 +22,6 @@ Two hosts are involved in each guide:
   [reference](../openapi/management-api.yaml). It also serves the Authorization API, under
   `/access/v1/`, when the deployment has fine-grained authorization: its
   [reference](../openapi/authorization-api.yaml).
+
+Each tenant other than the system tenant has hosts of its own, `auth.{slug}.example.com` and
+`management.{slug}.example.com`, serving the same APIs for that tenant alone: see [Tenants](tenants.md).
