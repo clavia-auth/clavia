@@ -21,6 +21,9 @@ suite="https://suite.${domain}:${CLAVIA_CONFORMANCE_PORT:-8443}"
 ca="${root}/test/e2e/.work/rootCA.pem"
 basic='oidcc-basic-certification-test-plan[server_metadata=discovery][client_registration=static_client]'
 config='oidcc-config-certification-test-plan'
+# private_key_jwt (OIDC Core §9, #509): the suite's comprehensive plan, the code flow, its clients proving themselves
+# with keys made by provision.py. Its outcomes are held to a baseline of their own, baseline-clavia-private-key-jwt.json.
+keyed='oidcc-test-plan[client_auth_type=private_key_jwt][response_type=code][response_mode=default][server_metadata=discovery][client_registration=static_client]'
 
 mkdir -p "${work}/report"
 
@@ -68,6 +71,10 @@ python3 "${here}/provision.py" --domain "acme.${domain}" --suite "${suite}" \
 
 # 4. Both plans. The suite's script exits non-zero for the deliberate failure, among others: the
 # comparison with the baseline decides, not that exit code.
+python3 "${here}/provision.py" --domain "${domain}" --suite "${suite}" \
+  --m2m-id "${credentials%%:*}" --m2m-secret "${credentials#*:}" --alias clavia-private-key-jwt \
+  --auth private_key_jwt --email "dev@${domain}" --password devpassword --ca "${ca}" >"${work}/plan-private-key-jwt.json"
+
 python3 -m pip install --quiet --disable-pip-version-check -r "${work}/suite/scripts/requirements.txt" 2>/dev/null \
   || python3 -m pip install --quiet --disable-pip-version-check requests
 (
@@ -75,7 +82,8 @@ python3 -m pip install --quiet --disable-pip-version-check -r "${work}/suite/scr
   CONFORMANCE_SERVER="${suite}/" CONFORMANCE_SERVER_MTLS="https://suite.${domain}:8444/" CONFORMANCE_DEV_MODE=1 \
     REQUESTS_CA_BUNDLE="${ca}" python3 run-test-plan.py --no-parallel \
     "${basic}" "${work}/plan.json" "${config}" "${work}/plan.json" \
-    "${basic}" "${work}/plan-acme.json" "${config}" "${work}/plan-acme.json"
+    "${basic}" "${work}/plan-acme.json" "${config}" "${work}/plan-acme.json" \
+    "${keyed}" "${work}/plan-private-key-jwt.json"
 ) || echo "run-test-plan.py exited with $?; the baseline decides."
 
 # 5. Every module's outcome against the baseline.

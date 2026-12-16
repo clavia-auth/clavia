@@ -77,8 +77,12 @@ final class OidcTest extends AcceptanceTestCase
         self::assertSame(['public'], $document['subject_types_supported']);
         self::assertSame(['openid', 'profile', 'email', 'offline_access'], $document['scopes_supported']);
         self::assertSame(
-            ['client_secret_basic', 'client_secret_post', 'none'],
+            ['client_secret_basic', 'client_secret_post', 'private_key_jwt', 'none'],
             $document['token_endpoint_auth_methods_supported'],
+        );
+        self::assertSame(
+            ['ES256', 'Ed25519', 'EdDSA', 'RS256'],
+            $document['token_endpoint_auth_signing_alg_values_supported'],
         );
         self::assertSame('public, max-age=3600', $response->getHeaderLine('Cache-Control'));
 

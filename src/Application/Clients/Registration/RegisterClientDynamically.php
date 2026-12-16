@@ -185,7 +185,8 @@ final readonly class RegisterClientDynamically
         ?InitialAccessTokenId $spentFrom,
     ): ClientRegisteredItself {
         $now = $this->clock->now();
-        $clientSecret = $metadata->type === ClientType::Confidential ? $this->secrets->token() : null;
+        // A client proving itself by key (private_key_jwt) is given no secret (RFC 7591 §3.2.1: it is optional).
+        $clientSecret = $metadata->authMethod->usesASecret() ? $this->secrets->token() : null;
         try {
             $client = Client::register(
                 ClientId::generate($this->secrets, Ownership::ThirdParty),

@@ -84,7 +84,11 @@ final readonly class ClientCredentialsGrant implements Grant
     #[\Override]
     public function acceptedAuthMethods(): array
     {
-        return [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost];
+        return [
+            ClientAuthMethod::ClientSecretBasic,
+            ClientAuthMethod::ClientSecretPost,
+            ClientAuthMethod::PrivateKeyJwt,
+        ];
     }
 
     #[\Override]

@@ -24,6 +24,7 @@ Standard library only, so it runs next to the suite's own `run-test-plan.py`:
 import argparse
 import base64
 import json
+import secrets
 import ssl
 import sys
 import urllib.error
@@ -49,6 +50,8 @@ def main() -> int:
                         help="Give the account --password, verified: a tenant's administrator was invited without one")
     parser.add_argument("--alias", default=ALIAS,
                         help="The plan's alias, in the clients' redirect URIs: one per server under test")
+    parser.add_argument("--auth", choices=["client_secret_basic", "private_key_jwt"], default="client_secret_basic",
+                        help="How the suite's clients authenticate: by secret, or by a key made here (OIDC Core §9)")
     args = parser.parse_args()
 
     context = ssl.create_default_context(cafile=args.ca)
@@ -66,7 +69,10 @@ def main() -> int:
         give_profile(opener, management, token, args.email, args.password if args.set_password else None)
 
     def client(name: str, method: str) -> dict:
-        created = call(opener, management + "clients", {"Authorization": f"Bearer {token}"}, json.dumps({
+        key = ec_key(name) if args.auth == "private_key_jwt" else None
+        if key is not None:
+            method = "private_key_jwt"
+        body = {
             "name": name,
             "client_type": "confidential",
             "token_endpoint_auth_method": method,
@@ -75,7 +81,14 @@ def main() -> int:
             "redirect_uris": [f"{suite}/test/a/{args.alias}/callback"],
             "post_logout_redirect_uris": [f"{suite}/test/a/{args.alias}/post_logout_redirect"],
             "require_pkce": False,
-        }).encode(), "application/json")
+        }
+        if key is not None:
+            body["jwks"] = {"keys": [{name: value for name, value in key.items() if name != "d"}]}
+        created = call(opener, management + "clients", {"Authorization": f"Bearer {token}"}, json.dumps(body).encode(),
+                       "application/json")
+        if key is not None:
+            # The suite signs the client's assertions with the private key; Clavia holds only the public half.
+            return {"client_id": created["client_id"], "jwks": {"keys": [key]}}
         return {"client_id": created["client_id"], "client_secret": created["client_secret"]}
 
     template = (Path(__file__).parent / "oidcc-plan.json.dist").read_text()
@@ -93,6 +106,46 @@ def main() -> int:
     json.dump(plan, sys.stdout, indent=2)
     print()
     return 0
+
+
+# NIST P-256 (SEC 2 §2.4.2), for a key made with the standard library alone.
+P256_P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
+P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+P256_A = P256_P - 3
+P256_G = (0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
+          0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
+
+
+def ec_key(name: str) -> dict:
+    """An ES256 key pair as one private JWK (RFC 7518 §6.2): d random, (x, y) = d·G."""
+    def add(p, q):
+        if p is None:
+            return q
+        if q is None:
+            return p
+        if p[0] == q[0] and (p[1] + q[1]) % P256_P == 0:
+            return None
+        if p == q:
+            slope = (3 * p[0] * p[0] + P256_A) * pow(2 * p[1], -1, P256_P) % P256_P
+        else:
+            slope = (q[1] - p[1]) * pow(q[0] - p[0], -1, P256_P) % P256_P
+        x = (slope * slope - p[0] - q[0]) % P256_P
+        return x, (slope * (p[0] - x) - p[1]) % P256_P
+
+    d = secrets.randbelow(P256_N - 1) + 1
+    point, addend, k = None, P256_G, d
+    while k:
+        if k & 1:
+            point = add(point, addend)
+        addend = add(addend, addend)
+        k >>= 1
+
+    def b64(number: int) -> str:
+        return base64.urlsafe_b64encode(number.to_bytes(32, "big")).rstrip(b"=").decode()
+
+    kid = "conformance-" + "".join(ch for ch in name.lower() if ch.isalnum())[:24]
+    return {"kty": "EC", "crv": "P-256", "x": b64(point[0]), "y": b64(point[1]), "d": b64(d),
+            "alg": "ES256", "use": "sig", "kid": kid}
 
 
 def give_profile(opener, management: str, token: str, email: str, password: str | None) -> None:

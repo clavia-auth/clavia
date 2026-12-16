@@ -82,7 +82,12 @@ final readonly class DeviceCodeGrant implements Grant
     #[\Override]
     public function acceptedAuthMethods(): array
     {
-        return [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost, ClientAuthMethod::None];
+        return [
+            ClientAuthMethod::ClientSecretBasic,
+            ClientAuthMethod::ClientSecretPost,
+            ClientAuthMethod::PrivateKeyJwt,
+            ClientAuthMethod::None,
+        ];
     }
 
     #[\Override]

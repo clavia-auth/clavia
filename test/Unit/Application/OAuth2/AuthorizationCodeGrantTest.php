@@ -156,7 +156,12 @@ final class AuthorizationCodeGrantTest extends TestCase
     {
         self::assertSame(GrantType::AuthorizationCode, $this->grant->type());
         self::assertSame(
-            [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost, ClientAuthMethod::None],
+            [
+                ClientAuthMethod::ClientSecretBasic,
+                ClientAuthMethod::ClientSecretPost,
+                ClientAuthMethod::PrivateKeyJwt,
+                ClientAuthMethod::None,
+            ],
             $this->grant->acceptedAuthMethods(),
         );
     }

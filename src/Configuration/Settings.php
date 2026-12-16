@@ -256,6 +256,12 @@ final readonly class Settings
         #[Range(min: 30, max: 3600)]
         public int $dpopNonceLifetime = 300,
         /**
+         * The longest a client assertion (`private_key_jwt`, RFC 7523 §3) may live, seconds: `exp` at most this far
+         * from now and from its `iat`. Its `jti` is remembered as long, against replay.
+         */
+        #[Range(min: 30, max: 600)]
+        public int $clientAssertionLifetime = 300,
+        /**
          * Who may register a client at `/oauth2/register` (RFC 7591; docs/design/
          * dynamic-client-registration.md): nobody (`off`, the default), a bearer of an initial
          * access token an operator issued (`token`), or anybody (`open`, docs/design/

@@ -95,6 +95,32 @@ name (`createManagementClient({ issuer, baseUrl, audience, clientId, clientSecre
 A client created with `--third-party` is somebody else's machine. It can never be granted the
 Management API.
 
+### Proving itself with a key
+
+Instead of a secret, a confidential client can prove itself with a key that never leaves it
+(`private_key_jwt`, OpenID Connect Core §9, RFC 7523). Register the client with
+`token_endpoint_auth_method: private_key_jwt` and its public key, as `jwks` or as the `jwks_uri` it publishes
+them at (`POST /api/v1/clients`); it is given no secret. Then, at every endpoint that authenticates a client,
+it sends a JWT it signs instead of HTTP Basic:
+
+```bash
+curl -s https://auth.example.com/oauth2/token \
+  -d grant_type=client_credentials \
+  -d audience=https://management.example.com/api/v1/ \
+  -d client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer \
+  -d client_assertion=<signed JWT>
+```
+
+- **The JWT names the client and this server**: `iss` and `sub` the client's id; `aud` the issuer
+  (`https://auth.example.com`), or the URL of the token endpoint, as one string, never a list; at the pushed
+  authorization request endpoint its own URL also counts.
+- **It lives a few minutes and counts once**: `exp` at most five minutes ahead (`CLAVIA_CLIENT_ASSERTION_LIFETIME`),
+  a fresh `jti` every time; one sent twice is refused.
+- **Its header** says `typ: client-authentication+jwt` (or no `typ`), and an `alg` the key suits: `ES256`,
+  `Ed25519`, `EdDSA` or `RS256` (`token_endpoint_auth_signing_alg_values_supported` in discovery).
+- **Every refusal is the same `401 invalid_client`**, as a wrong secret's is; the server's log says which check
+  failed.
+
 ## A person
 
 People reach the Management API through the [dashboard](https://github.com/clavia-auth/clavia-dashboard).

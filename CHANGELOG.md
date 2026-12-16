@@ -6,6 +6,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **A key instead of a secret: `private_key_jwt`** (#509, OIDC Core §9, RFC 7523): a confidential client registered
+  with `token_endpoint_auth_method: private_key_jwt` and its public keys (`jwks` or `jwks_uri`) is given no secret
+  and proves itself with a short JWT it signs, at the token, PAR, introspection, revocation and device code
+  endpoints. The JWT's `aud` is the issuer or the token endpoint's URL (at PAR, its own URL too), its `jti` counts
+  once, and it lives at most `CLAVIA_CLIENT_ASSERTION_LIFETIME` (300 seconds, 30–600). Discovery lists the method and
+  `token_endpoint_auth_signing_alg_values_supported` (and introspection's and revocation's). Dynamic registration
+  takes it with an initial access token and keys. **Migration `0072`** lets such a client hold no secret.
+
 ### Fixed
 
 - **`/dashboard` on a tenant's management host is `404`** (#508): the dashboard serves the system tenant alone, so its

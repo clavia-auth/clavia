@@ -45,7 +45,7 @@ final readonly class DeviceAuthorizationHandler implements RequestHandlerInterfa
                 ClientAddress::of($request),
             ));
         } catch (OAuth2Error $error) {
-            return $this->responder->tokenError($error);
+            return $this->responder->tokenError($error, 'device_authorization');
         } catch (TooManyFailedRequests $refusal) {
             return $this->responder->tooManyFailures($refusal);
         }

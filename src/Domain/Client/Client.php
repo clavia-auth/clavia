@@ -163,13 +163,21 @@ final readonly class Client
             throw new InvalidValue('A client name is at most 120 bytes.');
         }
 
-        // RFC 6749 §2.1: the type is whether the client can keep a secret, so the type,
-        // the secret and the authentication method have to tell the same story.
-        if ($type === ClientType::Public && ($authMethod->usesASecret() || $secretHash !== null)) {
+        // RFC 6749 §2.1: the type is whether the client can keep a credential, so the type,
+        // the credential and the authentication method have to tell the same story.
+        if ($type === ClientType::Public && ($authMethod->authenticates() || $secretHash !== null)) {
             throw new InvalidValue('A public client has no secret and authenticates with "none".');
         }
-        if ($type === ClientType::Confidential && (! $authMethod->usesASecret() || $secretHash === null)) {
-            throw new InvalidValue('A confidential client has a secret and authenticates with it.');
+        if ($type === ClientType::Confidential && ! $authMethod->authenticates()) {
+            throw new InvalidValue('A confidential client authenticates with a secret or with its key.');
+        }
+        if ($authMethod->usesASecret() && $secretHash === null) {
+            throw new InvalidValue('A client that authenticates with a secret has one.');
+        }
+        // OIDC Core §9: private_key_jwt is verified with the keys the client registered. A secret it may still
+        // hold (from before it moved to its key) proves nothing: a client authenticates with its own method only.
+        if ($authMethod === ClientAuthMethod::PrivateKeyJwt && $jwks === null && $jwksUri === null) {
+            throw new InvalidValue('A client that authenticates with its key registers it (jwks or jwks_uri).');
         }
 
         foreach ($redirectUris as $redirectUri) {

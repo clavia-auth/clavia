@@ -156,6 +156,36 @@ final class RegistrationMetadataTest extends TestCase
     }
 
     /**
+     * #509: a client proving itself by key registers that key, and an initial access token stands behind it
+     * (docs/design/multi-tenancy-organisations.md §6).
+     */
+    public function testAKeyAsCredentialNeedsItsKeysAndAnInitialAccessToken(): void
+    {
+        $members = self::APP + [
+            'token_endpoint_auth_method' => 'private_key_jwt',
+            'jwks' => ['keys' => [self::EC_KEY]],
+        ];
+
+        $metadata = self::policy()->read($members, RegistrationAccess::Protected);
+        self::assertSame(ClientAuthMethod::PrivateKeyJwt, $metadata->authMethod);
+        self::assertSame(ClientType::Confidential, $metadata->type);
+
+        foreach (
+            [
+                [$members, RegistrationAccess::Open],
+                [self::APP + ['token_endpoint_auth_method' => 'private_key_jwt'], RegistrationAccess::Protected],
+            ] as [$refused, $access]
+        ) {
+            try {
+                self::policy()->read($refused, $access);
+                self::fail('Refused: ' . $access->value);
+            } catch (RegistrationRefused $refusal) {
+                self::assertStringContainsString("'private_key_jwt'", $refusal->getMessage());
+            }
+        }
+    }
+
+    /**
      * @param array<string, mixed> $members
      */
     #[DataProvider('refusals')]

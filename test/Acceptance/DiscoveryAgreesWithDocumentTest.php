@@ -38,6 +38,9 @@ final class DiscoveryAgreesWithDocumentTest extends AcceptanceTestCase
                 'grant_types_supported',
                 'code_challenge_methods_supported',
                 'dpop_signing_alg_values_supported',
+                'token_endpoint_auth_signing_alg_values_supported',
+                'introspection_endpoint_auth_signing_alg_values_supported',
+                'revocation_endpoint_auth_signing_alg_values_supported',
                 'request_object_signing_alg_values_supported',
                 'request_object_encryption_alg_values_supported',
                 'request_object_encryption_enc_values_supported',
@@ -50,10 +53,10 @@ final class DiscoveryAgreesWithDocumentTest extends AcceptanceTestCase
                 $member,
             );
         }
-        // Introspection answers only a client with a secret (RFC 7662 §2.1 leaves it to the server).
+        // Introspection answers only a client that proves itself (RFC 7662 §2.1 leaves it to the server).
         $methods = [
             'token' => 'ClientAuthMethod',
-            'introspection' => 'SecretClientAuthMethod',
+            'introspection' => 'ConfidentialClientAuthMethod',
             'revocation' => 'ClientAuthMethod',
         ];
         foreach ($methods as $endpoint => $schema) {

@@ -20,7 +20,6 @@ use Clavia\Domain\OAuth2\OAuth2Error;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Psr\Log\LoggerInterface;
 
 /**
  * `POST /oauth2/token` — the token endpoint (RFC 6749 §3.2).
@@ -33,7 +32,6 @@ final readonly class TokenHandler implements RequestHandlerInterface
     public function __construct(
         private IssueToken $issueToken,
         private OAuth2Responder $responder,
-        private LoggerInterface $logger,
     ) {
     }
 
@@ -50,13 +48,7 @@ final readonly class TokenHandler implements RequestHandlerInterface
                 array_values($request->getHeader('DPoP')),
             ));
         } catch (OAuth2Error $error) {
-            if ($error->reason !== null) {
-                $this->logger->info('A DPoP proof was refused at the token endpoint: {reason}', [
-                    'reason' => $error->reason,
-                ]);
-            }
-
-            return $this->responder->tokenError($error);
+            return $this->responder->tokenError($error, 'token');
         } catch (TooManyFailedRequests $refusal) {
             return $this->responder->tooManyFailures($refusal);
         }

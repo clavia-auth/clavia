@@ -26,6 +26,8 @@ use Laminas\Diactoros\Response\JsonResponse;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 /**
  * Encodes what the OAuth2 use cases decided as HTTP: the JSON bodies of RFC 6749 §5,
@@ -51,6 +53,7 @@ final readonly class OAuth2Responder
         private ErrorResponder $errors,
         private CurrentHosts $tenant,
         private Metrics $metrics = new NoMetrics(),
+        private LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
@@ -92,9 +95,20 @@ final readonly class OAuth2Responder
      * §11.6.1 requires the header on every 401, and RFC 6749 §5.2 specifically when the
      * client used the `Authorization` header. Everything else is a 400.
      */
-    public function tokenError(OAuth2Error $error): ResponseInterface
+    /**
+     * @param string $endpoint Which endpoint answers, for the log: a refusal's reason (a DPoP proof's, a request
+     *                         object's, a client assertion's) is logged there, never sent.
+     */
+    public function tokenError(OAuth2Error $error, string $endpoint = 'token'): ResponseInterface
     {
         $this->metrics->count(Metric::OAuthErrors, ['endpoint' => 'token', 'error' => $error->error->value]);
+        if ($error->reason !== null) {
+            $this->logger->info('The {endpoint} endpoint answered {error}: {reason}', [
+                'endpoint' => $endpoint,
+                'error' => $error->error->value,
+                'reason' => $error->reason,
+            ]);
+        }
         if ($error->dpopNonce !== null) {
             // RFC 9449 §8: `use_dpop_nonce` is a 400 carrying the nonce to use.
             return new JsonResponse(

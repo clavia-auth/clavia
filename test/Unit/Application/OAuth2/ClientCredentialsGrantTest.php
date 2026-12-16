@@ -97,11 +97,11 @@ final class ClientCredentialsGrantTest extends TestCase
         ));
     }
 
-    public function testItIsTheClientCredentialsGrantAndOnlyForClientsWithASecret(): void
+    public function testItIsTheClientCredentialsGrantAndOnlyForClientsThatProveThemselves(): void
     {
         self::assertSame(GrantType::ClientCredentials, $this->grant->type());
         self::assertSame(
-            [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost],
+            [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost, ClientAuthMethod::PrivateKeyJwt],
             $this->grant->acceptedAuthMethods(),
         );
     }

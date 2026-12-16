@@ -121,6 +121,9 @@ final readonly class ProviderMetadata
                 static fn (ClientAuthMethod $method): string => $method->value,
                 $this->tokenAuthMethods,
             ),
+            // OIDC Discovery §3, RFC 8414 §2: what a client assertion (private_key_jwt) may be signed with, which
+            // must be stated wherever the method is listed. The algorithms a client's registered key may use.
+            'token_endpoint_auth_signing_alg_values_supported' => RequestObjectAlgorithm::supported(),
             // RFC 8414 §2: introspection (RFC 7662) takes a secret; revocation (RFC 7009) a public
             // client's id too.
             'introspection_endpoint' => $issuer . self::INTROSPECTION_ENDPOINT,
@@ -130,8 +133,10 @@ final readonly class ProviderMetadata
             // RFC 9449 §5.1: the algorithms a DPoP proof may be signed with.
             'dpop_signing_alg_values_supported' => DpopAlgorithm::supported(),
             'introspection_endpoint_auth_methods_supported' => self::methods(IntrospectToken::AUTH_METHODS),
+            'introspection_endpoint_auth_signing_alg_values_supported' => RequestObjectAlgorithm::supported(),
             'revocation_endpoint' => $issuer . self::REVOCATION_ENDPOINT,
             'revocation_endpoint_auth_methods_supported' => self::methods(RevokeToken::AUTH_METHODS),
+            'revocation_endpoint_auth_signing_alg_values_supported' => RequestObjectAlgorithm::supported(),
             // RFC 8628 §4.
             'device_authorization_endpoint' => $issuer . self::DEVICE_AUTHORIZATION_ENDPOINT,
             'claim_types_supported' => ['normal'],

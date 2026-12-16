@@ -37,6 +37,7 @@ use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\TestClientAssertions;
 use PHPUnit\Framework\TestCase;
 
 final class IssueTokenTest extends TestCase
@@ -67,7 +68,12 @@ final class IssueTokenTest extends TestCase
             60,
             new NoMetrics(),
         );
-        $this->authenticator = new ClientAuthenticator($this->clients, new FakePasswordHasher(), $this->throttle);
+        $this->authenticator = new ClientAuthenticator(
+            $this->clients,
+            new FakePasswordHasher(),
+            $this->throttle,
+            TestClientAssertions::reader(),
+        );
     }
 
     public function testAnAuthenticatedClientIsHandedToTheGrantItAskedFor(): void
@@ -212,7 +218,7 @@ final class IssueTokenTest extends TestCase
         $hasher = new FakePasswordHasher();
         $this->clients->save(Clients::confidential('backend', $hasher->hash('s3cret')));
         $throttle = new ClientFailureThrottle(new InMemoryAttemptCounter(new FrozenClock()), 2, 300);
-        $authenticator = new ClientAuthenticator($this->clients, $hasher, $throttle);
+        $authenticator = new ClientAuthenticator($this->clients, $hasher, $throttle, TestClientAssertions::reader());
         $request = new TokenRequest(
             RequestParameters::fromMap(['grant_type' => 'authorization_code']),
             'Basic ' . base64_encode('backend:s3cret'),

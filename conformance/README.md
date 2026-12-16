@@ -64,6 +64,15 @@ the plan's alias and holds **both to the same baseline**: a tenant is an OpenID 
 and nothing in the protocol may differ. The system tenant's outcomes are `results.json`, `acme`'s
 `results-clavia-acme.json`, and `report.md` has a section for each.
 
+## A key instead of a secret
+
+`run.sh` also runs the suite's comprehensive OIDC plan with its clients proving themselves by key
+(`oidcc-test-plan[client_auth_type=private_key_jwt][response_type=code][…]`, #509): `provision.py --auth
+private_key_jwt` makes an ES256 key for each of the suite's clients, registers its public half with Clavia and
+hands the suite the private one. The suite sends its assertions with the token endpoint's URL as `aud`, which
+Clavia accepts as it accepts the issuer. This plan runs other modules than the Basic OP plan, so its outcomes
+are held to a baseline of their own, `baseline-clavia-private-key-jwt.json`.
+
 ## Nightly, against the baseline
 
 `.github/workflows/conformance.yml` runs both plans every night (and on manual dispatch) against the
