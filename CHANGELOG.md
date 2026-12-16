@@ -6,6 +6,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Security
+
+- **Symfony's mail and serializer advisories of 2026-12-16**: `symfony/mailer`, `symfony/mime` and
+  `symfony/serializer` move to 8.2.2 (and `egulias/email-validator` to 4.0.5), for ten advisories reported that day.
+  Among them: bare line feeds that let a message's content be sent as SMTP commands (CVE-2026-149610), an address with
+  angle brackets in its local part sent to another domain (CVE-2026-149607), and email headers that exhaust memory or
+  take quadratic time (CVE-2026-149604, CVE-2026-149605, CVE-2026-149606). Clavia sends its mail through the first two
+  (every sign-in code and link); the serializer is web-auth's, which reads passkey responses with it, where nested
+  union types could be denormalized in exponential time (CVE-2026-151725).
+
 ### Added
 
 - **A key instead of a secret: `private_key_jwt`** (#509, OIDC Core §9, RFC 7523): a confidential client registered
