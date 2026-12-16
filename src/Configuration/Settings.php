@@ -608,6 +608,13 @@ final readonly class Settings
             $warnings[] = 'Only the system tenant\'s keys are the provider\'s: every other tenant keeps its signing, '
                 . 'encryption and SAML keys in the database, sealed with CLAVIA_SECRET_ENCRYPTION_KEY.';
         }
+        if ($this->passkeysEnabled && $this->webauthnRpId === $this->rootDomain) {
+            // docs/design/multi-tenancy.md §7 rule 7: the id stays the system tenant's, and every tenant's
+            // sign-in host (auth.{slug}.{root}) is under it.
+            $warnings[] = 'CLAVIA_WEBAUTHN_RP_ID is ' . $this->rootDomain . ': the system tenant\'s passkeys can be '
+                . 'asked for from any of its subdomains, every tenant\'s sign-in host among them. Only Clavia\'s '
+                . 'pages, which never ask for them there, stand in between.';
+        }
         if ($this->signingBackend === 'postgres' && $this->env === Environment::Production) {
             $warnings[] = 'CLAVIA_SIGNING_BACKEND=postgres in production keeps the private signing key in the '
                 . 'database, where anyone holding both a backup and CLAVIA_SECRET_ENCRYPTION_KEY can mint '

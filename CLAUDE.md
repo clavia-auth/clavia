@@ -289,8 +289,9 @@ published. The production kit runs it only under the `fga` profile; the chart na
 
 ### Tenants
 
-Being built (`docs/design/multi-tenancy.md`, #27, milestone 0.17): one instance serves several
-isolated tenants, each its own OpenID provider. Today's deployment is the **system tenant**: no slug,
+Built (`docs/design/multi-tenancy.md`, #27, milestone 0.17; organisations and the rest in its part 2,
+`docs/design/multi-tenancy-organisations.md`): one instance serves several isolated tenants, each its own
+OpenID provider. Today's deployment is the **system tenant**: no slug,
 the hosts above, its issuer unchanged (`CLAVIA_ISSUER_URL`, `CLAVIA_WEBAUTHN_RP_ID` and
 `CLAVIA_MANAGEMENT_API_IDENTIFIER` are its own). Every other tenant has a **slug**, one DNS label
 (`TenantSlug`: 3 to 40 of `a-z0-9-`, no `xn--`, never a reserved label such as `auth`, `management`,
@@ -429,6 +430,11 @@ API reaches `/access/v1` alone, and only the store of the API its client speaks 
 
 Authorization codes and refresh tokens look like Redis material and deliberately are not:
 single use needs a `SELECT … FOR UPDATE`, and replay detection must outlive any sensible TTL.
+
+Each of the three keeps tenants apart ([Tenants](#tenants)): in PostgreSQL every table but `tenants` and
+`schema_migrations` has a `tenant_id` and row-level security, read and written by an application role that owns
+nothing and bypasses no policy, the owner's role running the migrations alone; in Redis a tenant's state is keyed
+by its id; in OpenFGA each API's store is named with its tenant's.
 
 ## The domain
 
@@ -1812,6 +1818,30 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 - Caddy sets `Cache-Control: no-store` on `auth.*` except discovery, the JWKS and static files,
   whose caching the application owns.
 
+**Tenants** (`docs/design/multi-tenancy.md` §7; the CSRF-less forms are under *Browser*)
+
+- **No tenant from an unknown host.** A host selects a tenant only by exact equality with a host Clavia
+  derives; anything else is `404` before routing, and nothing Clavia writes is built from the header.
+- **No query outside a scope.** Outside `TenantScope::within()`, `current()` throws and `clavia.tenant_id` is
+  unset: every policy matches nothing, so a read finds no row and an insert fails.
+- **No row of another tenant.** Each repository names its tenant, and each table's policy filters again; the
+  application's role can bypass neither (`RowSecurityBypassed` at its first statement).
+- **No reference across tenants.** Every foreign key between tenant tables leads with `tenant_id`.
+- **No oracle across tenants.** Every unique constraint leads with `tenant_id`, Redis keys of tenant state with
+  the tenant id; no answer names another tenant.
+- **No token across tenants.** A tenant's tokens are its rows, its JWTs carry its `iss` and are signed with its
+  keys, published at its JWKS alone; its Management API's audience names its management host. Introspection,
+  revocation, userinfo, the Management API, SCIM and the Authorization API find nothing of another tenant's.
+- **A passkey belongs to its tenant's host**: a tenant's relying party id is its sign-in host. A
+  `CLAVIA_WEBAUTHN_RP_ID` at the root stays the system tenant's, and `Settings::warnings()` says every tenant's
+  host is under it.
+- **The system tenant manages tenants, never their content**: its tokens reach nothing of another tenant's, and
+  the tenants' scopes exist on its Management API alone.
+- **Work after the response and in workers is scoped**: a deferred task runs in its tenant, a worker enters
+  each tenant's scope before touching its rows.
+- **A certificate only for a tenant's host**: Caddy asks `/tls/ask` before one on demand.
+- **Secrets stay once**: a bootstrap client's secret is returned once and stored as its hash.
+
 ## Conventions
 
 ### PHP
@@ -2033,14 +2063,16 @@ Three suites, three base classes, all under `test/`:
   acceptance request to `auth.*` that matches one of its operations has its response checked against
   it (`AuthorizationServerContract`, from `request()`); `AuthorizationServerCoverageTest` keeps its
   operations and the routes the same set. It describes, never gates: requests are not checked.
-- **End to end** (`test/e2e/`, `make e2e-up`, then `composer e2e`): Behat scenarios in Gherkin (`test/e2e/features/`, contexts in `test/e2e/Context/`, configured by `behat.php`) over HTTPS from outside, against the production topology (Caddy with the production Caddyfile, PHP-FPM, PostgreSQL, Redis, OpenFGA with its own PostgreSQL (`CLAVIA_FGA_URL` set, so fine-grained authorization is on and `up.sh` registers the Authorization API), and Mailpit as the SMTP server; with `CLAVIA_E2E_DASHBOARD=1`, the dashboard too, from `ghcr.io/clavia-auth/clavia-dashboard:edge` or the image `CLAVIA_E2E_DASHBOARD_IMAGE` names, for the dashboard's own Playwright suite; `CLAVIA_E2E_RECEIVER=1` adds a webhook receiver (`test/e2e/receiver.mjs`): Clavia delivers to `https://receiver.clavia.test/...` inside the stack, with the stack's certificate, and a suite reads what arrived at `http://127.0.0.1:8026/deliveries`. The stack's scheduler (`test/e2e/scheduler.sh`) runs `jobs:run` and `webhooks:deliver` every two seconds, not every minute, so a delivery does not make a scenario wait. `CLAVIA_E2E_IMAGE=<image>` runs a Clavia image as it is instead of building this checkout's, as the dashboard's workflow does with `ghcr.io/clavia-auth/clavia:edge`) built from the checkout on `127.0.0.1` ports 80 and 443, with a `mkcert` certificate for `*.clavia.test`. `up.sh` starts and seeds it, `verify.sh` checks it answers, `down.sh` forgets it; the `End to end` workflow runs the same. Each scenario makes its own people and applications through the Management API, under names no other scenario uses, and the stack is never wiped. The stack's failure throttle (20 per 5 minutes per address) is shared by the whole run: a scenario that provokes refusals spends from it, and `redis-cli flushall` in the stack's Redis resets it. `CLAVIA_E2E_ADDRESS` and `CLAVIA_E2E_HTTPS_PORT` say where Caddy is reached when it is not `127.0.0.1:443`, and `CLAVIA_E2E_MAIL_PORT` where Mailpit's API is (8025); a scenario reads the mail it provoked from there (`MailContext`), by recipient. Clavia in the stack can call the stack's own names (the dashboard's back-channel logout URI, a webhook): its container is on the `edge` network where Caddy answers to them, trusts the stack's CA (`test/e2e/php.ini`), and `CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES` is on, which development mode allows; production refuses private addresses. The stack raises the account-mail and sign-up send limits (`e2e.env`), which the acceptance suite tests, so the run does not spend a budget it shares. The design is `docs/design/end-to-end-scenarios.md`; its slices add the scenarios.
+- **End to end** (`test/e2e/`, `make e2e-up`, then `composer e2e`): Behat scenarios in Gherkin (`test/e2e/features/`, contexts in `test/e2e/Context/`, configured by `behat.php`) over HTTPS from outside, against the production topology (Caddy with the production Caddyfile, PHP-FPM, PostgreSQL, Redis, OpenFGA with its own PostgreSQL (`CLAVIA_FGA_URL` set, so fine-grained authorization is on and `up.sh` registers the Authorization API), and Mailpit as the SMTP server; with `CLAVIA_E2E_DASHBOARD=1`, the dashboard too, from `ghcr.io/clavia-auth/clavia-dashboard:edge` or the image `CLAVIA_E2E_DASHBOARD_IMAGE` names, for the dashboard's own Playwright suite; `CLAVIA_E2E_RECEIVER=1` adds a webhook receiver (`test/e2e/receiver.mjs`): Clavia delivers to `https://receiver.clavia.test/...` inside the stack, with the stack's certificate, and a suite reads what arrived at `http://127.0.0.1:8026/deliveries`. The stack's scheduler (`test/e2e/scheduler.sh`) runs `jobs:run` and `webhooks:deliver` every two seconds, not every minute, so a delivery does not make a scenario wait. `CLAVIA_E2E_IMAGE=<image>` runs a Clavia image as it is instead of building this checkout's, as the dashboard's workflow does with `ghcr.io/clavia-auth/clavia:edge`) built from the checkout on `127.0.0.1` ports 80 and 443, with a `mkcert` certificate for `*.clavia.test`. `up.sh` starts and seeds it, `verify.sh` checks it answers, `down.sh` forgets it; the `End to end` workflow runs the same. Each scenario makes its own people and applications through the Management API, under names no other scenario uses, and the stack is never wiped. The stack's failure throttle (20 per 5 minutes per address) is shared by the whole run: a scenario that provokes refusals spends from it, and `redis-cli flushall` in the stack's Redis resets it. `CLAVIA_E2E_ADDRESS` and `CLAVIA_E2E_HTTPS_PORT` say where Caddy is reached when it is not `127.0.0.1:443`, and `CLAVIA_E2E_MAIL_PORT` where Mailpit's API is (8025); a scenario reads the mail it provoked from there (`MailContext`), by recipient. Clavia in the stack can call the stack's own names (the dashboard's back-channel logout URI, a webhook): its container is on the `edge` network where Caddy answers to them, trusts the stack's CA (`test/e2e/php.ini`), and `CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES` is on, which development mode allows; production refuses private addresses. The stack raises the account-mail and sign-up send limits (`e2e.env`), which the acceptance suite tests, so the run does not spend a budget it shares. The design is `docs/design/end-to-end-scenarios.md`; its slices add the scenarios. `seed-dev` makes the tenant `acme` there, served at `auth.acme.clavia.test` and `management.acme.clavia.test`; `up.sh` keeps its bootstrap client, printed once, in `.work/tenants.txt` (`Stack::tenantCredentials()`), and `tenants.feature` (`TenantsContext`) signs the same address in to each tenant and crosses nothing: tokens, keys, sessions, passwords, Management API tokens.
 - **Use cases** take `new InMemoryDomainEvents()` and assert on `ofType()`.
 - **Conformance**: the OpenID Foundation suite passes the Config OP plan and the Basic OP plan but
   for two deliberate failures: a code flow without a nonce or PKCE, which OAuth 2.1 forbids, and a request
   for the advertised MFA level by an account with no second factor, sent to enrol. It runs nightly
   (`conformance.yml`, `conformance/run.sh`) against the end-to-end stack, and any module whose outcome
   differs from `conformance/baseline.json`, either way, fails the run and opens or updates one issue
-  labelled `conformance`. `conformance/README.md` explains the results and how to run it.
+  labelled `conformance`. Both plans run twice, against the system tenant and against `acme`
+  (`auth.acme.clavia.test`, `provision.py --alias clavia-acme`), and both are held to the same baseline: a tenant
+  is an OpenID provider like any other. `conformance/README.md` explains the results and how to run it.
 
 Tests state behaviour from the specifications, and name the RFC section where it matters.
 
@@ -2133,6 +2165,8 @@ Tests state behaviour from the specifications, and name the RFC section where it
   and [clavia-php](https://github.com/clavia-auth/clavia-php) (`clavia-auth/clavia-php`). They know this server by
   its discovery document and OpenAPI documents only, and test against `test/e2e`'s stack; a need one of them finds
   is an issue here, not a workaround there.
-- **Multi-tenancy is being built** ([Tenants](#tenants)): the infrastructure labels (`auth`,
-  `management`, `www`…) are reserved slugs, and a new tenant's hosts are a database row, not a
-  redeploy.
+- **Multi-tenancy** ([Tenants](#tenants), 0.17): a tenant per host, isolated by row-level security and by
+  every adapter naming its tenant, the system tenant managing the others. The infrastructure labels (`auth`,
+  `management`, `www`…) are reserved slugs, and a new tenant's hosts are a database row, not a redeploy (with
+  Caddy at the edge; behind an Ingress, its entry). Organisations, tenant branding, custom domains and KMS keys
+  for other tenants are part 2 (`docs/design/multi-tenancy-organisations.md`).

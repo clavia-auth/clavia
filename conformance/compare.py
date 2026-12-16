@@ -6,8 +6,13 @@ its status, such as INTERRUPTED), and compares them with the baseline, module by
 directions: a worse outcome is a regression, a better one means the baseline is stale, and a module
 appearing or disappearing is a change too. Any difference exits 1.
 
-It writes, under --out: `results.json` (every outcome, the baseline's form), `report.md` (the differences,
-for the issue a scheduled run opens) and each plan's HTML export. The outcomes are printed as well, so a
+Each server under test is a plan alias (`provision.py --alias`): `clavia`, the system tenant, and `clavia-acme`, the
+tenant acme (docs/design/multi-tenancy.md §8). Every one of them is held to the same baseline: a tenant is an OpenID
+provider like the system tenant, and nothing in the protocol may differ.
+
+It writes, under --out: `results.json` (the system tenant's outcomes, the baseline's form), `results-<alias>.json`
+for each other alias, `report.md` (the differences, for the issue a scheduled run opens) and each plan's HTML
+export. The outcomes are printed as well, so a
 run's log is enough to write a new baseline (or pass --write-baseline).
 
 Standard library only.
@@ -20,6 +25,9 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+# The system tenant's plans: provision.py's default alias, what baseline.json records.
+SYSTEM = "clavia"
 
 # Better first: a change towards the start is an improvement, towards the end a regression.
 ORDER = ["PASSED", "REVIEW", "WARNING", "SKIPPED", "FAILED"]
@@ -38,9 +46,12 @@ def main() -> int:
     suite = args.suite.rstrip("/")
     args.out.mkdir(parents=True, exist_ok=True)
 
-    results: dict[str, str] = {}
+    by_alias: dict[str, dict[str, str]] = {}
     for plan in fetch(context, f"{suite}/api/plan?" + urllib.parse.urlencode({"length": 100, "start": 0}))["data"]:
         name = plan["planName"] + variant(plan.get("variant"))
+        config = plan.get("config") or fetch(context, f"{suite}/api/plan/{plan['_id']}").get("config") or {}
+        alias = str(config.get("alias") or SYSTEM)
+        results = by_alias.setdefault(alias, {})
         for module in plan.get("modules", []):
             instances = module.get("instances") or []
             key = f"{name} / {module['testModule']}{variant(module.get('variant'))}"
@@ -52,30 +63,38 @@ def main() -> int:
             # outcome; the status only when there is none (a module that broke before deciding anything).
             results[key] = str(info.get("result") or info.get("status") or "UNKNOWN")
         export = download(context, f"{suite}/api/plan/exporthtml/{plan['_id']}")
-        (args.out / f"{plan['planName']}-{plan['_id']}.zip").write_bytes(export)
+        (args.out / f"{alias}-{plan['planName']}-{plan['_id']}.zip").write_bytes(export)
 
-    results = dict(sorted(results.items()))
-    (args.out / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    print("Outcomes of this run:")
-    print(json.dumps(results, indent=2))
+    by_alias.setdefault(SYSTEM, {})
+    for alias in by_alias:
+        by_alias[alias] = dict(sorted(by_alias[alias].items()))
+        name = "results.json" if alias == SYSTEM else f"results-{alias}.json"
+        (args.out / name).write_text(json.dumps(by_alias[alias], indent=2) + "\n")
+        print(f"Outcomes of this run against {alias}:")
+        print(json.dumps(by_alias[alias], indent=2))
 
     if args.write_baseline:
-        args.baseline.write_text(json.dumps(results, indent=2) + "\n")
-        print(f"Recorded as {args.baseline}.")
+        args.baseline.write_text(json.dumps(by_alias[SYSTEM], indent=2) + "\n")
+        print(f"Recorded the system tenant's as {args.baseline}.")
         return 0
 
     baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else {}
-    differences = []
-    for key in sorted(set(baseline) | set(results)):
-        expected, actual = baseline.get(key), results.get(key)
-        if expected != actual:
-            differences.append((key, expected, actual, direction(expected, actual)))
+    sections = []
+    differs = False
+    for alias, results in sorted(by_alias.items(), key=lambda item: item[0] != SYSTEM):
+        differences = []
+        for key in sorted(set(baseline) | set(results)):
+            expected, actual = baseline.get(key), results.get(key)
+            if expected != actual:
+                differences.append((key, expected, actual, direction(expected, actual)))
+        differs = differs or bool(differences)
+        sections.append(f"## Against `{alias}`\n\n" + render(differences, results))
 
-    report = render(differences, results)
+    report = "\n".join(sections)
     (args.out / "report.md").write_text(report)
     print(report)
 
-    return 1 if differences else 0
+    return 1 if differs else 0
 
 
 def variant(value) -> str:

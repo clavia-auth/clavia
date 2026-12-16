@@ -56,6 +56,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its own and publishes them alone; with a remote signing or SAML key backend, the provider's keys are the system
   tenant's, and every other tenant's are kept in the database and managed like a `postgres` deployment's, through its
   Management API and `bin/clavia … --tenant` (#495). The system tenant's key operations still answer `409` there.
+- **Tenant isolation, proved from outside** (#491): the end-to-end suite signs the same address in to the system
+  tenant and to `acme` and checks that nothing crosses (ID tokens and keys, userinfo, sessions, passwords,
+  Management API tokens); the OpenID Foundation plans run against `acme` too, held to the same baseline. With
+  passkeys on, a `CLAVIA_WEBAUTHN_RP_ID` set to the root domain is now a warning: every tenant's sign-in host is
+  under it.
 - **Tenants' hosts at the edge** (#490): the production Caddyfile (Compose and Helm) serves every tenant's
   `auth.{slug}.{domain}` and `management.{slug}.{domain}` under the system tenant's rules, with a certificate got
   on demand at the first handshake, once Clavia confirms some tenant has the host (`/tls/ask`, on the internal

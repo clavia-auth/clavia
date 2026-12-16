@@ -56,6 +56,16 @@ python3 "${here}/provision.py" --domain "${domain}" --suite "${suite}" \
   --m2m-id "${credentials%%:*}" --m2m-secret "${credentials#*:}" \
   --email "dev@${domain}" --password devpassword --ca "${ca}" --profile >"${work}/plan.json"
 
+# The same plans against the tenant acme (docs/design/multi-tenancy.md §8): its own issuer at
+# auth.acme.clavia.test, its own clients, made with its bootstrap client, and its administrator, whom
+# seed-dev only invited, given the password the suite types. Held to the same baseline.
+tenant="$(grep '^Created tenant acme ' "${root}/test/e2e/.work/tenants.txt" | tail -1 || true)"
+[[ "${tenant}" =~ bootstrap\ client\ ([^,]+),\ secret\ ([^ ]+) ]] \
+  || { echo "No tenant acme in test/e2e/.work/tenants.txt." >&2; exit 1; }
+python3 "${here}/provision.py" --domain "acme.${domain}" --suite "${suite}" \
+  --m2m-id "${BASH_REMATCH[1]}" --m2m-secret "${BASH_REMATCH[2]}" --alias clavia-acme \
+  --email "dev@${domain}" --password devpassword --set-password --ca "${ca}" --profile >"${work}/plan-acme.json"
+
 # 4. Both plans. The suite's script exits non-zero for the deliberate failure, among others: the
 # comparison with the baseline decides, not that exit code.
 python3 -m pip install --quiet --disable-pip-version-check -r "${work}/suite/scripts/requirements.txt" 2>/dev/null \
@@ -64,7 +74,8 @@ python3 -m pip install --quiet --disable-pip-version-check -r "${work}/suite/scr
   cd "${work}/suite/scripts"
   CONFORMANCE_SERVER="${suite}/" CONFORMANCE_SERVER_MTLS="https://suite.${domain}:8444/" CONFORMANCE_DEV_MODE=1 \
     REQUESTS_CA_BUNDLE="${ca}" python3 run-test-plan.py --no-parallel \
-    "${basic}" "${work}/plan.json" "${config}" "${work}/plan.json"
+    "${basic}" "${work}/plan.json" "${config}" "${work}/plan.json" \
+    "${basic}" "${work}/plan-acme.json" "${config}" "${work}/plan-acme.json"
 ) || echo "run-test-plan.py exited with $?; the baseline decides."
 
 # 5. Every module's outcome against the baseline.

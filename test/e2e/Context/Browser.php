@@ -34,8 +34,8 @@ final class Browser
     {
         $this->cookies = new CookieJar();
         $connectTo = [];
-        foreach (['auth', 'management'] as $host) {
-            $connectTo[] = sprintf('%s.%s:443:%s:%d', $host, Stack::DOMAIN, $stack->address, $stack->httpsPort);
+        foreach (Stack::hosts() as $host) {
+            $connectTo[] = sprintf('%s:443:%s:%d', $host, $stack->address, $stack->httpsPort);
         }
         $this->client = new Client([
             'allow_redirects' => false,
@@ -87,6 +87,22 @@ final class Browser
     }
 
     /**
+     * The cookies this browser holds for `$host`, as a `Cookie` header: what a thief who copied them would
+     * send elsewhere.
+     */
+    public function cookieHeaderFor(string $host): string
+    {
+        $pairs = [];
+        foreach ($this->cookies as $cookie) {
+            if ($cookie->getDomain() === $host) {
+                $pairs[] = (string) $cookie->getName() . '=' . (string) $cookie->getValue();
+            }
+        }
+
+        return implode('; ', $pairs);
+    }
+
+    /**
      * The suite follows redirects, so it checks where they lead: the stack's own hosts, over https, and
      * nowhere else.
      *
@@ -95,8 +111,7 @@ final class Browser
     private function ofTheStack(string $url): string
     {
         $host = (string) parse_url($url, PHP_URL_HOST);
-        $hosts = ['auth.' . Stack::DOMAIN, 'management.' . Stack::DOMAIN];
-        if (! str_starts_with($url, 'https://') || ! in_array($host, $hosts, true)) {
+        if (! str_starts_with($url, 'https://') || ! in_array($host, Stack::hosts(), true)) {
             throw new \RuntimeException(sprintf('%s is not on the stack.', $url));
         }
 

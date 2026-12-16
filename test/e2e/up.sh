@@ -81,6 +81,9 @@ build=(--build)
 [[ -n "${CLAVIA_E2E_IMAGE:-}" ]] && build=(--no-build)
 "${compose[@]}" up -d "${build[@]}" --wait
 "${compose[@]}" exec -T php php bin/clavia seed-dev >"${work}/seed.txt"
+# The tenants seed-dev made, with their bootstrap clients: printed once, when the tenant is made, so kept
+# apart from the seed output a rerun overwrites (test/e2e/Context/Stack.php reads them).
+grep '^Created tenant ' "${work}/seed.txt" >>"${work}/tenants.txt" || true
 # seed-dev registers the Management API; with CLAVIA_FGA_URL set (e2e.env), this registers the Authorization
 # API beside it, so an API's client can be granted on it (`clients:grant`). Safe to run again.
 "${compose[@]}" exec -T php php bin/clavia management-api:register >"${work}/register.txt"
