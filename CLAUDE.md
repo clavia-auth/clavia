@@ -472,7 +472,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and the encryption keys (`EncryptionKeys`,
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
 `EncryptionKeyStore`).
 
 ### Fine-grained authorization
@@ -773,11 +773,29 @@ DPoP request is challenged with `WWW-Authenticate: DPoP` and the `algs` accepted
 
 ### Client authentication
 
-One method per request, read from what the request carries: an `Authorization` header is
-Basic, a body `client_secret` is `client_secret_post`, a bare `client_id` is `none`. Methods are
-never tried in turn, and mixing them is refused. The method must equal the client's registered
-`token_endpoint_auth_method`, so the right secret through the wrong door fails. Every failure
-is the same `invalid_client` (401 with `WWW-Authenticate` at the token endpoint).
+One method per request, read from what the request carries: a body `client_assertion` (or
+`client_assertion_type`) is `private_key_jwt`, an `Authorization` header is Basic, a body `client_secret` is
+`client_secret_post`, a bare `client_id` is `none`. Methods are never tried in turn, and mixing them is refused.
+The method must equal the client's registered `token_endpoint_auth_method`, so the right secret through the wrong
+door fails. Every failure is the same `invalid_client` (401 with `WWW-Authenticate` at the token endpoint); its
+reason, when there is one, goes to the log alone (`OAuth2Error::$reason`, logged by `OAuth2Responder::tokenError()`
+with the endpoint's name).
+
+**A key instead of a secret** (#509, `docs/design/multi-tenancy-organisations.md` §5.6; OIDC Core §9, RFC 7523 §2.2
+and §3): a confidential client registered with `private_key_jwt` and keys (`jwks` or `jwks_uri`) is given no secret
+(a secret kept from before proves nothing; moving back to a secret method needs one, rotated first), and proves
+itself with a JWT it signs, at every endpoint that authenticates a client. `ReadClientAssertion` is the one door:
+the client the assertion's `iss` names, registered with this method before any signature is checked; the signature
+(`ClientAssertionVerifier`, `JoseClientAssertionVerifier`, read as a request object is by `SignedClientJwt`: `typ`
+`client-authentication+jwt` or none, an `alg` the key suits, the key by `kid`, never tried in turn; a `jwks_uri`
+read again for an unknown `kid`); the claims (`ClientAssertionClaims`: no authorization request parameter, `client_id` above all, so a signed request
+object a browser saw never passes for the client's credential; `iss` and `sub` the client, `aud` **one
+string**, the issuer or the token endpoint's URL, and at PAR its own URL too (RFC 9126 §2), never a list; `exp` within
+`CLAVIA_CLIENT_ASSERTION_LIFETIME` of now and of `iat`; a short `jti`); then the `jti` spent once per client
+(`ClientAssertionReplayCache`, Redis, the tenant's). The audience was the issuer alone in the design
+(`draft-ietf-oauth-rfc7523bis`); the maintainer widened it to the endpoint URLs for interoperability (the OpenID
+conformance suite and most libraries send the token endpoint's). Self-registration takes it under the protected
+policy only, with keys. Migration `0072` lets a confidential client hold no secret when it authenticates by key.
 
 **Failures are limited** (`ClientFailureThrottle`) at the four endpoints that authenticate a
 client: token, introspection, revocation, device authorization. Only failures count, so a busy,
@@ -1189,7 +1207,7 @@ User-code guesses are throttled (`UserCodeThrottle`, §5.1).
 
 ### Introspection and revocation
 
-- `POST /oauth2/introspect` (RFC 7662) answers only a client authenticating with a secret, and
+- `POST /oauth2/introspect` (RFC 7662) answers only a client that proves itself (a secret or a key), and
   only about a token it has a stake in: its own, or one for an API it holds a grant on.
   Everything else, including unknown, expired, revoked and someone else's, is `{"active":
   false}`.

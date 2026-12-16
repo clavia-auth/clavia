@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientFailureThrottle;
+use Clavia\Application\OAuth2\ClientAuthentication\ReadClientAssertion;
 use Clavia\Application\Port\PasswordHasher;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -29,6 +30,9 @@ final class ClientAuthenticatorFactory
         /** @var ClientFailureThrottle $throttle */
         $throttle = $container->get(ClientFailureThrottle::class);
 
-        return new ClientAuthenticator($clients, $hasher, $throttle);
+        /** @var ReadClientAssertion $assertions */
+        $assertions = $container->get(ReadClientAssertion::class);
+
+        return new ClientAuthenticator($clients, $hasher, $throttle, $assertions);
     }
 }

@@ -28,7 +28,21 @@ enum ClientAuthMethod: string
     /** `client_id` and `client_secret` in the request body. */
     case ClientSecretPost = 'client_secret_post';
 
+    /**
+     * A JWT the client signs with a key it registered (OIDC Core §9, RFC 7523 §2.2): `client_assertion_type`
+     * and `client_assertion` in the request body. The key never leaves the client; only its public half is
+     * registered (`jwks` or `jwks_uri`).
+     */
+    case PrivateKeyJwt = 'private_key_jwt';
+
+    /** Whether the client proves itself with a secret this server keeps a hash of. */
     public function usesASecret(): bool
+    {
+        return $this === self::ClientSecretBasic || $this === self::ClientSecretPost;
+    }
+
+    /** Whether the client proves itself at all: every method but `none`, a confidential client's. */
+    public function authenticates(): bool
     {
         return $this !== self::None;
     }

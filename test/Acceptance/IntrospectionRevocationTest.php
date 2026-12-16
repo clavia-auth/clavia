@@ -352,11 +352,16 @@ final class IntrospectionRevocationTest extends AcceptanceTestCase
         self::assertSame('https://auth.clavia.test/oauth2/introspect', $document['introspection_endpoint']);
         self::assertSame('https://auth.clavia.test/oauth2/revoke', $document['revocation_endpoint']);
         self::assertSame(
-            ['client_secret_basic', 'client_secret_post'],
+            ['client_secret_basic', 'client_secret_post', 'private_key_jwt'],
             $document['introspection_endpoint_auth_methods_supported'],
         );
         self::assertSame(
-            ['client_secret_basic', 'client_secret_post', 'none'],
+            ['ES256', 'Ed25519', 'EdDSA', 'RS256'],
+            $document['introspection_endpoint_auth_signing_alg_values_supported'],
+            'Whatever lists private_key_jwt names what its assertions may be signed with.',
+        );
+        self::assertSame(
+            ['client_secret_basic', 'client_secret_post', 'private_key_jwt', 'none'],
             $document['revocation_endpoint_auth_methods_supported'],
         );
         self::assertSame(

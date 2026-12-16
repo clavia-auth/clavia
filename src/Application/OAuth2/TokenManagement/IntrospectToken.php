@@ -47,7 +47,11 @@ use Clavia\Domain\Shared\Clock;
 final readonly class IntrospectToken
 {
     /** No `none`: introspection open to anyone who can name a client id is a token oracle. */
-    public const array AUTH_METHODS = [ClientAuthMethod::ClientSecretBasic, ClientAuthMethod::ClientSecretPost];
+    public const array AUTH_METHODS = [
+        ClientAuthMethod::ClientSecretBasic,
+        ClientAuthMethod::ClientSecretPost,
+        ClientAuthMethod::PrivateKeyJwt,
+    ];
 
     public function __construct(
         private ClientAuthenticator $authenticator,

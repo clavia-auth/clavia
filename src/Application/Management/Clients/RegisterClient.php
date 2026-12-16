@@ -80,7 +80,8 @@ final readonly class RegisterClient
             ? ($type === ClientType::Confidential ? ClientAuthMethod::ClientSecretBasic : ClientAuthMethod::None)
             : RegistrationValues::authMethod($new->authMethod);
 
-        $secret = $type === ClientType::Confidential ? $this->secrets->token() : null;
+        // A client proving itself by key (private_key_jwt) holds no secret of this server's to be given once.
+        $secret = $authMethod->usesASecret() ? $this->secrets->token() : null;
 
         $client = Client::register(
             ClientId::generate($this->secrets, $new->firstParty ? Ownership::FirstParty : Ownership::ThirdParty),

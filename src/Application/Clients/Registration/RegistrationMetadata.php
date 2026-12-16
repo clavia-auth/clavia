@@ -62,6 +62,7 @@ final readonly class RegistrationMetadata
         ClientAuthMethod::None,
         ClientAuthMethod::ClientSecretBasic,
         ClientAuthMethod::ClientSecretPost,
+        ClientAuthMethod::PrivateKeyJwt,
     ];
 
     /** Loopback literals (RFC 8252 §7.3). Never `localhost` by name, which can resolve elsewhere (§8.3). */
@@ -110,6 +111,12 @@ final readonly class RegistrationMetadata
             ClientAuthMethod::tryFrom(...),
         ) ?? ClientAuthMethod::ClientSecretBasic;
         $type = $authMethod === ClientAuthMethod::None ? ClientType::Public : ClientType::Confidential;
+        // docs/design/multi-tenancy-organisations.md §6: a client that proves itself by key is one somebody let in.
+        if ($authMethod === ClientAuthMethod::PrivateKeyJwt && ! $access->isVetted()) {
+            throw RegistrationRefused::metadata(
+                "'private_key_jwt' needs an initial access token: nobody vouches for this client.",
+            );
+        }
 
         // RFC 7591 §2: authorization_code, and code, when the client names none.
         $grantTypes = self::listOf($members, 'grant_types', self::GRANT_TYPES, GrantType::tryFrom(...))
@@ -147,6 +154,11 @@ final readonly class RegistrationMetadata
             throw RegistrationRefused::metadata("No key of 'jwks' suits 'request_object_signing_alg'.");
         }
         $requireSigned = self::bool($members, 'require_signed_request_object') ?? false;
+        if ($authMethod === ClientAuthMethod::PrivateKeyJwt && $jwks === null && $jwksUri === null) {
+            throw RegistrationRefused::metadata(
+                "'private_key_jwt' needs the keys that verify the client's assertions: 'jwks' or 'jwks_uri'.",
+            );
+        }
         if ($requireSigned && $jwks === null && $jwksUri === null) {
             throw RegistrationRefused::metadata(
                 "'require_signed_request_object' needs the keys that verify the objects: 'jwks' or 'jwks_uri'.",

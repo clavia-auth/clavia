@@ -64,6 +64,24 @@ the plan's alias and holds **both to the same baseline**: a tenant is an OpenID 
 and nothing in the protocol may differ. The system tenant's outcomes are `results.json`, `acme`'s
 `results-clavia-acme.json`, and `report.md` has a section for each.
 
+## A key instead of a secret
+
+`run.sh` also runs the suite's comprehensive OIDC plan with its clients proving themselves by key
+(`oidcc-test-plan[client_auth_type=private_key_jwt][response_type=code][…]`, #509): `provision.py --auth
+private_key_jwt` makes an ES256 key for each of the suite's clients, registers its public half with Clavia and
+hands the suite the private one. The suite sends its assertions with the token endpoint's URL as `aud`, which
+Clavia accepts as it accepts the issuer. This plan runs other modules than the Basic OP plan, so its outcomes
+are held to a baseline of their own, `baseline-clavia-private-key-jwt.json`.
+
+Of its 37 modules, 22 pass, nearly all of them redeeming a code with an assertion, and
+`oidcc-ensure-client-assertion-with-iss-aud-succeeds`, the issuer as `aud`, passes too. The rest are the Basic OP
+plan's outcomes (the same two deliberate failures, the same warnings, reviews and skips), and two modules a run
+cannot complete on its own:
+- `oidcc-server-rotate-keys` asks a person to rotate the signing keys while it waits: it fails unattended, as it would
+  for any server (`keys:rotate` does it; certification accepts an attestation instead);
+- `oidcc-redirect-uri-query-added` expects the error page for a redirect URI with a query the registration lacks,
+  a screenshot for review, like `oidcc-ensure-registered-redirect-uri`.
+
 ## Nightly, against the baseline
 
 `.github/workflows/conformance.yml` runs both plans every night (and on manual dispatch) against the

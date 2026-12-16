@@ -58,6 +58,7 @@ final readonly class PushAuthorizationRequest
     public const array AUTH_METHODS = [
         ClientAuthMethod::ClientSecretBasic,
         ClientAuthMethod::ClientSecretPost,
+        ClientAuthMethod::PrivateKeyJwt,
         ClientAuthMethod::None,
     ];
 
@@ -84,7 +85,12 @@ final readonly class PushAuthorizationRequest
      */
     public function __invoke(TokenRequest $request): PushedRequestAccepted
     {
-        $client = $this->authenticator->authenticate($request->credentials(), self::AUTH_METHODS);
+        // RFC 9126 §2: a client assertion may name this endpoint as its audience.
+        $client = $this->authenticator->authenticate(
+            $request->credentials(),
+            self::AUTH_METHODS,
+            [ProviderMetadata::PUSHED_AUTHORIZATION_REQUEST_ENDPOINT],
+        );
         $parameters = $request->parameters;
 
         if ($parameters->get('request_uri') !== null) {

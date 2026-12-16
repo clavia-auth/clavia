@@ -24,6 +24,7 @@ use Clavia\Domain\OAuth2\OAuth2Error;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\TestClientAssertions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +54,7 @@ final class ClientAuthenticatorTest extends TestCase
             $clients,
             $hasher,
             new ClientFailureThrottle(new InMemoryAttemptCounter(new FrozenClock()), 1000, 300),
+            TestClientAssertions::reader(),
         );
     }
 

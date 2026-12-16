@@ -18,6 +18,7 @@ use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Log\LoggerInterface;
 
 final class OAuth2ResponderFactory
 {
@@ -35,6 +36,9 @@ final class OAuth2ResponderFactory
         /** @var Metrics $metrics */
         $metrics = $container->get(Metrics::class);
 
-        return new OAuth2Responder($responses, $errors, $tenant, $metrics);
+        /** @var LoggerInterface $logger */
+        $logger = $container->get(LoggerInterface::class);
+
+        return new OAuth2Responder($responses, $errors, $tenant, $metrics, $logger);
     }
 }

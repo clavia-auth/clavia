@@ -43,6 +43,7 @@ final readonly class RequestDeviceAuthorization
     public const array AUTH_METHODS = [
         ClientAuthMethod::ClientSecretBasic,
         ClientAuthMethod::ClientSecretPost,
+        ClientAuthMethod::PrivateKeyJwt,
         ClientAuthMethod::None,
     ];
 

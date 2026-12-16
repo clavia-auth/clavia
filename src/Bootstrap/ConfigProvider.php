@@ -390,6 +390,7 @@ use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
 use Clavia\Application\OAuth2\Authorize\Authorize;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientFailureThrottle;
+use Clavia\Application\OAuth2\ClientAuthentication\ReadClientAssertion;
 use Clavia\Application\OAuth2\Consent\DecideConsent;
 use Clavia\Application\OAuth2\Consent\DescribeConsent;
 use Clavia\Application\OAuth2\Consent\HeldConsents;
@@ -1018,6 +1019,7 @@ final class ConfigProvider
                     SchemaMigrator::class => Container\SchemaMigratorFactory::class,
                     RedisConnection::class => Container\RedisConnectionFactory::class,
                     Keys::class => Container\KeysFactory::class,
+                    ReadClientAssertion::class => Container\ReadClientAssertionFactory::class,
                     SecretCipher::class => Container\SecretCipherFactory::class,
                     UserRepository::class => Container\UserRepositoryFactory::class,
                     ClientRepository::class => Container\ClientRepositoryFactory::class,

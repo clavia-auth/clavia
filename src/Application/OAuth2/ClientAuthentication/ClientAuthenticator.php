@@ -46,25 +46,28 @@ final readonly class ClientAuthenticator
         private ClientRepository $clients,
         private PasswordHasher $hasher,
         private ClientFailureThrottle $throttle,
+        private ReadClientAssertion $assertions,
     ) {
     }
 
     /**
-     * @param list<ClientAuthMethod> $accepted The methods the endpoint accepts.
+     * @param list<ClientAuthMethod> $accepted  The methods the endpoint accepts.
+     * @param list<string>           $endpoints Paths besides the token endpoint's whose URL a client assertion's
+     *                                          `aud` may name: the endpoint's own, where a specification says so.
      *
      * @throws OAuth2Error           `invalid_client` when the request does not authenticate a client with
      *                               one accepted method, the one that client is registered with.
      * @throws TooManyFailedRequests When the address, or the client it proves, has failed too often.
      */
-    public function authenticate(ClientCredentials $credentials, array $accepted): Client
+    public function authenticate(ClientCredentials $credentials, array $accepted, array $endpoints = []): Client
     {
         $this->throttle->refuseIfLimited($credentials->clientAddress);
-        [$method, $client] = $this->presented($credentials);
+        [$method, $client, $reason] = $this->presented($credentials, $endpoints);
 
         if ($client === null || ! in_array($method, $accepted, true) || $client->authMethod !== $method) {
             $this->throttle->recordFailedAuthentication($credentials->clientAddress);
 
-            throw OAuth2Error::invalidClient('Client authentication failed.');
+            throw OAuth2Error::invalidClient('Client authentication failed.', $reason);
         }
         $this->throttle->refuseIfLimited($credentials->clientAddress, $client);
 
@@ -72,19 +75,29 @@ final readonly class ClientAuthenticator
     }
 
     /**
-     * The one method the request uses, and the client it proves — null when it proves none.
+     * The one method the request uses, the client it proves — null when it proves none — and, for an assertion
+     * that does not stand, why not, for the log.
      *
-     * @return array{ClientAuthMethod, Client|null}
+     * @param list<string> $endpoints
+     *
+     * @return array{ClientAuthMethod, Client|null, string|null}
      */
-    private function presented(ClientCredentials $credentials): array
+    private function presented(ClientCredentials $credentials, array $endpoints): array
     {
         $clientId = $credentials->body->get('client_id');
         $secret = $credentials->body->get('client_secret');
+        $assertion = $credentials->body->get('client_assertion');
+        $assertionType = $credentials->body->get('client_assertion_type');
+
+        if ($assertion !== null || $assertionType !== null) {
+            return $this->withAssertion($credentials, $assertion, $assertionType, $clientId, $secret, $endpoints);
+        }
 
         if ($credentials->authorizationHeader !== null) {
             return [
                 ClientAuthMethod::ClientSecretBasic,
                 $this->withBasic($credentials->authorizationHeader, $clientId, $secret),
+                null,
             ];
         }
 
@@ -92,10 +105,50 @@ final readonly class ClientAuthenticator
             return [
                 ClientAuthMethod::ClientSecretPost,
                 $clientId === null ? null : $this->verified($clientId, $secret),
+                null,
             ];
         }
 
-        return [ClientAuthMethod::None, $clientId === null ? null : $this->find($clientId)];
+        return [ClientAuthMethod::None, $clientId === null ? null : $this->find($clientId), null];
+    }
+
+    /**
+     * `private_key_jwt` (OIDC Core §9, RFC 7523 §2.2): an assertion commits the request to this method, so a
+     * secret or an `Authorization` header beside it fails it, as a `client_id` naming another client does. The
+     * client is the one its `iss` names, and must be registered with this method before any signature is checked.
+     *
+     * @param list<string> $endpoints
+     *
+     * @return array{ClientAuthMethod, Client|null, string|null}
+     */
+    private function withAssertion(
+        ClientCredentials $credentials,
+        ?string $assertion,
+        ?string $assertionType,
+        ?string $clientId,
+        #[\SensitiveParameter] ?string $secret,
+        array $endpoints,
+    ): array {
+        $method = ClientAuthMethod::PrivateKeyJwt;
+        if (
+            $assertion === null
+            || $assertionType !== ReadClientAssertion::ASSERTION_TYPE
+            || $credentials->authorizationHeader !== null
+            || $secret !== null
+        ) {
+            return [$method, null, 'mixed_or_incomplete'];
+        }
+        $issuer = ReadClientAssertion::issuerOf($assertion);
+        if ($issuer === null || ($clientId !== null && $clientId !== $issuer)) {
+            return [$method, null, 'malformed'];
+        }
+        $client = $this->find($issuer);
+        if ($client === null || $client->authMethod !== $method) {
+            return [$method, null, 'unknown_client'];
+        }
+        $refusal = ($this->assertions)($client, $assertion, $endpoints);
+
+        return $refusal === null ? [$method, $client, null] : [$method, null, $refusal->value];
     }
 
     /**

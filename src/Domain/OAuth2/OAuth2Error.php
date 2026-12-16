@@ -26,8 +26,8 @@ final class OAuth2Error extends DomainException
 {
     /**
      * @param string|null $dpopNonce The nonce to send in `DPoP-Nonce` (RFC 9449 §8), for `use_dpop_nonce`.
-     * @param string|null $reason    Why, for the log and never the client: a DPoP proof's or a request
-     *                               object's refusal.
+     * @param string|null $reason    Why, for the log and never the client: a DPoP proof's, a request
+     *                               object's or a client assertion's refusal.
      */
     private function __construct(
         public readonly ErrorCode $error,
@@ -55,9 +55,10 @@ final class OAuth2Error extends DomainException
         return new self(ErrorCode::InvalidRequest, $description);
     }
 
-    public static function invalidClient(string $description): self
+    /** `$reason`, for the log, says which check a client assertion failed: the client is told nothing more. */
+    public static function invalidClient(string $description, ?string $reason = null): self
     {
-        return new self(ErrorCode::InvalidClient, $description);
+        return new self(ErrorCode::InvalidClient, $description, null, $reason);
     }
 
     public static function invalidGrant(string $description): self

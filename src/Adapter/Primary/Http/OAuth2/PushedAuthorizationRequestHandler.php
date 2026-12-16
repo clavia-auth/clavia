@@ -20,7 +20,6 @@ use Clavia\Domain\OAuth2\OAuth2Error;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Psr\Log\LoggerInterface;
 
 /**
  * `POST /oauth2/par` — the pushed authorization request endpoint (RFC 9126 §2).
@@ -33,7 +32,6 @@ final readonly class PushedAuthorizationRequestHandler implements RequestHandler
     public function __construct(
         private PushAuthorizationRequest $push,
         private OAuth2Responder $responder,
-        private LoggerInterface $logger,
     ) {
     }
 
@@ -50,15 +48,8 @@ final readonly class PushedAuthorizationRequestHandler implements RequestHandler
                 array_values($request->getHeader('DPoP')),
             ));
         } catch (OAuth2Error $error) {
-            if ($error->reason !== null) {
-                // A DPoP proof's or a request object's refusal: the client is told one answer, the log why.
-                $this->logger->info('The PAR endpoint answered {error}: {reason}', [
-                    'error' => $error->error->value,
-                    'reason' => $error->reason,
-                ]);
-            }
-
-            return $this->responder->tokenError($error);
+            // A DPoP proof's, a request object's or a client assertion's refusal: one answer, the log why.
+            return $this->responder->tokenError($error, 'par');
         } catch (TooManyFailedRequests $refusal) {
             return $this->responder->tooManyFailures($refusal);
         }

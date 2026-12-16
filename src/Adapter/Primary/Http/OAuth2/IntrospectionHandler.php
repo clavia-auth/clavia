@@ -55,7 +55,7 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
                 ClientAddress::of($request),
             ));
         } catch (OAuth2Error $error) {
-            return $this->responder->tokenError($error);
+            return $this->responder->tokenError($error, 'introspection');
         } catch (TooManyFailedRequests $refusal) {
             return $this->responder->tooManyFailures($refusal);
         }

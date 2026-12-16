@@ -29,6 +29,10 @@ from pathlib import Path
 # The system tenant's plans: provision.py's default alias, what baseline.json records.
 SYSTEM = "clavia"
 
+# Aliases that run other plans, each held to a baseline of its own, `baseline-<alias>.json` beside baseline.json:
+# the comprehensive plan with private_key_jwt (#509). Any other alias (a tenant) is held to baseline.json.
+OWN_BASELINES = ["clavia-private-key-jwt"]
+
 # Better first: a change towards the start is an improvement, towards the end a regression.
 ORDER = ["PASSED", "REVIEW", "WARNING", "SKIPPED", "FAILED"]
 
@@ -40,6 +44,8 @@ def main() -> int:
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--write-baseline", action="store_true", help="Record this run as the baseline")
+    parser.add_argument("--expect", nargs="*", default=[SYSTEM],
+                        help="The aliases that must have run: a plan the suite refused to create is a failure")
     args = parser.parse_args()
 
     context = ssl.create_default_context(cafile=args.ca)
@@ -73,22 +79,32 @@ def main() -> int:
         print(f"Outcomes of this run against {alias}:")
         print(json.dumps(by_alias[alias], indent=2))
 
+    def baseline_of(alias: str) -> Path:
+        return args.baseline.with_name(f"baseline-{alias}.json") if alias in OWN_BASELINES else args.baseline
+
     if args.write_baseline:
-        args.baseline.write_text(json.dumps(by_alias[SYSTEM], indent=2) + "\n")
-        print(f"Recorded the system tenant's as {args.baseline}.")
+        for alias in [SYSTEM, *[own for own in OWN_BASELINES if own in by_alias]]:
+            baseline_of(alias).write_text(json.dumps(by_alias[alias], indent=2) + "\n")
+            print(f"Recorded {alias}'s as {baseline_of(alias)}.")
         return 0
 
-    baseline = json.loads(args.baseline.read_text()) if args.baseline.exists() else {}
     sections = []
     differs = False
+    # A plan that never ran (the suite refused to create it, its provisioning failed) has no outcome to compare:
+    # without this, its absence would read as every module matching.
+    for missing in [alias for alias in args.expect if alias not in by_alias or not by_alias[alias]]:
+        differs = True
+        sections.append(f"## Against `{missing}`\n\nNo plan ran against it: read the run's log for why.\n")
     for alias, results in sorted(by_alias.items(), key=lambda item: item[0] != SYSTEM):
+        path = baseline_of(alias)
+        baseline = json.loads(path.read_text()) if path.exists() else {}
         differences = []
         for key in sorted(set(baseline) | set(results)):
             expected, actual = baseline.get(key), results.get(key)
             if expected != actual:
                 differences.append((key, expected, actual, direction(expected, actual)))
         differs = differs or bool(differences)
-        sections.append(f"## Against `{alias}`\n\n" + render(differences, results))
+        sections.append(f"## Against `{alias}` (held to `{path.name}`)\n\n" + render(differences, results))
 
     report = "\n".join(sections)
     (args.out / "report.md").write_text(report)
@@ -117,7 +133,7 @@ def render(differences, results) -> str:
     if not differences:
         return f"Every one of the {len(results)} modules has its baseline outcome.\n"
     lines = [
-        f"{len(differences)} of {len(results)} modules differ from `conformance/baseline.json`:",
+        f"{len(differences)} of {len(results)} modules differ from the baseline:",
         "",
         "| Module | Baseline | This run | |",
         "|---|---|---|---|",
