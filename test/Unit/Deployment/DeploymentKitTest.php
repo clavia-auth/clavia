@@ -124,7 +124,8 @@ final class DeploymentKitTest extends TestCase
      */
     public function testTheDashboardIsTheSystemTenantsAlone(): void
     {
-        $refusal = '/' . preg_quote("\t@management host management.*.{\$CLAVIA_ROOT_DOMAIN}\n\thandle @management {\n", '/')
+        $site = "\t@management host management.*.{\$CLAVIA_ROOT_DOMAIN}\n\thandle @management {\n";
+        $refusal = '/' . preg_quote($site, '/')
             . '(?:\t\t#[^\n]*\n)*'
             . preg_quote(
                 "\t\t@tenant_dashboard path /dashboard /dashboard/*\n"
@@ -136,7 +137,8 @@ final class DeploymentKitTest extends TestCase
             $caddyfile = self::read($path);
 
             self::assertMatchesRegularExpression($refusal, $caddyfile, $path);
-            self::assertSame(1, substr_count($caddyfile, '@tenant_dashboard path'), $path . ': the tenants\' site alone.');
+            $refused = substr_count($caddyfile, '@tenant_dashboard path');
+            self::assertSame(1, $refused, $path . ': the tenants\' site alone.');
             self::assertStringContainsString("@dashboard path /dashboard /dashboard/*", $caddyfile, $path);
         }
     }
