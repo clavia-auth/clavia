@@ -66,6 +66,14 @@ for host in auth.clavia.test management.clavia.test auth.acme.clavia.test; do
   fi
 done
 echo "ok   /tls/ask answers on no public host"
+dashboard="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 --cacert "${here}/.work/rootCA.pem" \
+  --connect-to "management.acme.clavia.test:443:127.0.0.1:${port}" https://management.acme.clavia.test/dashboard)"
+if [[ "${dashboard}" == 404 ]]; then
+  echo "ok   the dashboard is the system tenant's alone (#508)"
+else
+  echo "FAIL https://management.acme.clavia.test/dashboard answers ${dashboard}, not 404"
+  exit 1
+fi
 
 if grep -q '^Authorization API registered as ' "${here}/.work/register.txt" 2>/dev/null; then
   echo "ok   the Authorization API is registered"

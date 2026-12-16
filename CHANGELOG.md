@@ -6,6 +6,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- **`/dashboard` on a tenant's management host is `404`** (#508): the dashboard serves the system tenant alone, so its
+  sign-in there could be completed only by the system tenant's people, and a tenant's administrator met a refusal
+  that read like a wrong password. It comes back when the dashboard serves every tenant.
+
 ## [0.17.1] - 2026-12-16
 
 **A dependency's security patch.** `simplesamlphp/saml2` moves to 6.3.6 for three advisories that did not reach

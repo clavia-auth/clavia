@@ -29,7 +29,7 @@ final class DeploymentKitTest extends TestCase
     private const string SECURITY_RULE = '/^(Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options'
         . '|Referrer-Policy|-Status|Cache-Control "no-store"|@sensitive'
         . '|handle \/(api|scim|auth\/static|metrics|tls\/ask)|try_files|@dashboard|redir \* \/dashboard'
-        . '|strict_sni_host|ask http|@(auth|management) host|import (auth|management)_host)/';
+        . '|strict_sni_host|ask http|@(auth|management) host|import (auth|management)_host|@tenant_dashboard)/';
 
     /** What the console's commands ask to be run on a schedule (their own descriptions say so). */
     private const array SCHEDULED = ['jobs:run', 'webhooks:deliver', 'fga:sync', 'audit:purge', 'clients:purge-unused'];
@@ -115,6 +115,29 @@ final class DeploymentKitTest extends TestCase
             self::assertStringContainsString("on_demand_tls {\n\t\task http://localhost:8081/tls/ask\n\t}", $caddyfile);
             self::assertStringContainsString('strict_sni_host on', $caddyfile, $path);
             self::assertSame(1, substr_count($caddyfile, "on_demand\n"), $path . ': the tenants\' site alone.');
+        }
+    }
+
+    /**
+     * The dashboard serves the system tenant alone (#508): on another tenant's management host it is refused before
+     * the management rules, which would forward it, are taken; the system tenant's own host keeps it.
+     */
+    public function testTheDashboardIsTheSystemTenantsAlone(): void
+    {
+        $refusal = '/' . preg_quote("\t@management host management.*.{\$CLAVIA_ROOT_DOMAIN}\n\thandle @management {\n", '/')
+            . '(?:\t\t#[^\n]*\n)*'
+            . preg_quote(
+                "\t\t@tenant_dashboard path /dashboard /dashboard/*\n"
+                . "\t\thandle @tenant_dashboard {\n\t\t\trespond 404\n\t\t}\n"
+                . "\t\timport management_host\n",
+                '/',
+            ) . '/';
+        foreach (['Caddyfile', 'deploy/helm/clavia/files/Caddyfile'] as $path) {
+            $caddyfile = self::read($path);
+
+            self::assertMatchesRegularExpression($refusal, $caddyfile, $path);
+            self::assertSame(1, substr_count($caddyfile, '@tenant_dashboard path'), $path . ': the tenants\' site alone.');
+            self::assertStringContainsString("@dashboard path /dashboard /dashboard/*", $caddyfile, $path);
         }
     }
 

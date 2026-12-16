@@ -379,7 +379,8 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   asks `GET /tls/ask?domain=` on its internal listener (`TlsAskHandler`: `200` for a host `ResolveTenant::byHost()`
   knows, `404` otherwise and on every public host, where Caddy refuses it too). `strict_sni_host on`: a request
   naming another host than its handshake is `421`. Any other host gets no certificate (the handshake fails), or
-  `404` behind an Ingress. Development issues tenants' certificates from Caddy's local CA (`tls internal`), from the intermediate
+  `404` behind an Ingress. `/dashboard` is the system tenant's alone: the tenants' site answers it `404`
+  (`@tenant_dashboard`, #508) until the dashboard serves every tenant (clavia-dashboard#267). Development issues tenants' certificates from Caddy's local CA (`tls internal`), from the intermediate
   `setup-ssl.sh` makes under a tenants' root of its own (mkcert's root is `pathlen:0`), installed with mkcert, the
   root's key deleted, both name-constrained to the domain, the intermediate and its key in
   `~/.local/share/clavia/tenants-ca`, which Caddy alone mounts; the end-to-end stack from a name-constrained CA of
