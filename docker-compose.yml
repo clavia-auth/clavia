@@ -48,6 +48,10 @@ services:
         aliases:
           - auth.${CLAVIA_ROOT_DOMAIN}
           - management.${CLAVIA_ROOT_DOMAIN}
+          # The development tenant `seed-dev` makes (an alias names one host, no wildcard): without it the
+          # name is the Mac's /etc/hosts answer, 127.0.0.1, which in a container is the container itself.
+          - auth.acme.${CLAVIA_ROOT_DOMAIN}
+          - management.acme.${CLAVIA_ROOT_DOMAIN}
     # As in production (deploy/compose/compose.yaml): /healthz on the internal listener, through
     # Caddy to PHP-FPM, so healthy means serving. Not `caddy validate` on the mounted Caddyfile: a
     # checkout replaces that file, the single-file mount keeps the deleted one, and the check failed
