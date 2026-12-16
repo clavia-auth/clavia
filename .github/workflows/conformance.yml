@@ -35,7 +35,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq mkcert
 
       - name: Resolve the stack's names
-        run: echo '127.0.0.1 clavia.test auth.clavia.test management.clavia.test suite.clavia.test' | sudo tee -a /etc/hosts
+        run: echo '127.0.0.1 clavia.test auth.clavia.test management.clavia.test auth.acme.clavia.test management.acme.clavia.test suite.clavia.test' | sudo tee -a /etc/hosts
 
       - uses: actions/setup-java@v6
         with:

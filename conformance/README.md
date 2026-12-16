@@ -74,8 +74,8 @@ either direction, fails the run. A scheduled or dispatched run that fails opens 
 `conformance` artifact. A module that now does better means the baseline is stale: update it in the
 change that improved it (`compare.py --write-baseline`, or by hand).
 
-The same on one machine (Docker, mkcert, Java 17 with Maven, Python 3, and `auth.`, `management.` and
-`suite.clavia.test` resolving to `127.0.0.1`):
+The same on one machine (Docker, mkcert, Java 17 with Maven, Python 3, and `auth.`, `management.`,
+`auth.acme.`, `management.acme.` and `suite.clavia.test` resolving to `127.0.0.1`):
 
 ```sh
 conformance/run.sh        # the outcomes and the differences are in conformance/.work/report
