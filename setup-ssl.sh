@@ -38,6 +38,12 @@ DOMAIN="$CLAVIA_ROOT_DOMAIN"
 # The two subdomains CLAUDE.md ("Domain configuration") makes non-negotiable,
 # plus the apex — every host this script provisions a cert/hosts entry for.
 DOMAINS=("$DOMAIN" "auth.$DOMAIN" "management.$DOMAIN")
+# And the development tenants' (`clavia seed-dev` makes acme), each served at auth.{slug}.$DOMAIN and
+# management.{slug}.$DOMAIN: /etc/hosts has no wildcard, so their names are mapped one by one.
+read -r -a TENANTS <<< "${CLAVIA_DEV_TENANTS:-acme}"
+for tenant in "${TENANTS[@]}"; do
+  DOMAINS+=("auth.$tenant.$DOMAIN" "management.$tenant.$DOMAIN")
+done
 
 # ── 1. Install mkcert ─────────────────────────────────────────
 install_mkcert() {
@@ -145,7 +151,44 @@ generate_certs() {
   echo "   • $CERTS_DIR/rootCA.pem        (root CA)"
 }
 
-# ── 5. Check .gitignore ───────────────────────────────────────
+# ── 5. The tenants' CA ────────────────────────────────────────
+# A tenant's hosts get their certificates on demand from Caddy's local CA (the Caddyfile's tenants'
+# site, docs/design/multi-tenancy.md §6.4): a wildcard certificate covers one label, never
+# auth.{slug}.$DOMAIN. Caddy issues them from this intermediate, signed here by mkcert's root, so the
+# browser and PHP-FPM, which trust that root already, trust them too. mkcert's root key is read where it
+# is and never copied; the intermediate's own key stays in certs/, which git ignores, and signs nothing
+# but leaf certificates (pathlen:0). Made again only when it is missing, or no longer signed by the
+# current mkcert root.
+generate_tenants_ca() {
+  local ca_root ca ca_key work
+  ca_root=$(mkcert -CAROOT)
+  ca="$CERTS_DIR/tenants-ca.pem"
+  ca_key="$CERTS_DIR/tenants-ca-key.pem"
+
+  if [[ -f "$ca" && -f "$ca_key" ]] && openssl verify -CAfile "$ca_root/rootCA.pem" "$ca" &>/dev/null; then
+    success "The tenants' CA is already signed by the mkcert root"
+    return
+  fi
+  command -v openssl &>/dev/null || { warn "openssl is needed for the tenants' CA"; exit 1; }
+
+  info "Making the tenants' CA, an intermediate of the mkcert root..."
+  work=$(mktemp -d)
+  printf '%s\n' \
+    'basicConstraints=critical,CA:TRUE,pathlen:0' \
+    'keyUsage=critical,keyCertSign,cRLSign' \
+    'subjectKeyIdentifier=hash' \
+    'authorityKeyIdentifier=keyid' > "$work/ext.cnf"
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=Clavia development tenants CA" \
+    -keyout "$ca_key" -out "$work/tenants-ca.csr" &>/dev/null
+  openssl x509 -req -in "$work/tenants-ca.csr" -days 825 -sha256 \
+    -CA "$ca_root/rootCA.pem" -CAkey "$ca_root/rootCA-key.pem" -set_serial "0x$(openssl rand -hex 16)" \
+    -extfile "$work/ext.cnf" -out "$ca" &>/dev/null
+  rm -rf "$work"
+  chmod 600 "$ca_key"
+  success "Tenants' CA: $ca"
+}
+
+# ── 6. Check .gitignore ───────────────────────────────────────
 check_gitignore() {
   local GITIGNORE="$REPO_ROOT/.gitignore"
   if [[ -f "$GITIGNORE" ]] && grep -qE '^\s*certs/\*\.pem\s*$' "$GITIGNORE"; then
@@ -167,6 +210,7 @@ install_mkcert
 install_ca
 update_hosts
 generate_certs
+generate_tenants_ca
 check_gitignore
 
 echo ""
@@ -176,6 +220,9 @@ echo ""
 echo "  Available hosts:"
 echo "   https://auth.$DOMAIN         → OAuth2 / OIDC, sign-in page"
 echo "   https://management.$DOMAIN   → Backoffice + Management API (/api/v1/*)"
+for tenant in "${TENANTS[@]}"; do
+  echo "   https://auth.$tenant.$DOMAIN, https://management.$tenant.$DOMAIN → the tenant $tenant"
+done
 echo ""
 echo "  Next step: docker compose up -d"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
