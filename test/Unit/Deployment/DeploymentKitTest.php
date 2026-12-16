@@ -245,9 +245,11 @@ final class DeploymentKitTest extends TestCase
             self::assertArrayNotHasKey('ports', $services[$name], $name . ' publishes nothing in ' . $path);
         }
         foreach (['openfga-migrate', 'openfga'] as $name) {
+            // The same pinned image, whichever registry serves it: the end-to-end stack pulls Docker Hub's images
+            // through Google's mirror of it (mirror.gcr.io), which CI runners are not rate-limited by.
             self::assertSame(
                 $reference[$name]['image'] ?? null,
-                $services[$name]['image'] ?? null,
+                self::fromDockerHub($services[$name]['image'] ?? null),
                 $name . ' in ' . $path,
             );
         }
@@ -286,6 +288,17 @@ final class DeploymentKitTest extends TestCase
             $dependsOn = $services[$name]['depends_on'] ?? [];
             self::assertFalse($dependsOn['openfga']['required'] ?? true, $name);
         }
+    }
+
+    /** A Docker Hub image as Docker Hub names it, when it is pulled through Google's mirror of it. */
+    private static function fromDockerHub(?string $image): ?string
+    {
+        if ($image === null || !str_starts_with($image, 'mirror.gcr.io/')) {
+            return $image;
+        }
+        $name = substr($image, strlen('mirror.gcr.io/'));
+
+        return str_starts_with($name, 'library/') ? substr($name, strlen('library/')) : $name;
     }
 
     /**

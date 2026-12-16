@@ -6,6 +6,9 @@
 #   test/e2e/down.sh    stop it and forget its data
 #
 # Not a deployment: the settings in e2e.env are throwaways, and the data is seeded by `seed-dev`.
+#
+# Docker Hub's images come through Google's mirror of it (mirror.gcr.io): the same images, which Docker Hub
+# refuses to CI runners past its rate limit.
 
 name: clavia-e2e
 
@@ -72,7 +75,7 @@ services:
         condition: service_healthy
 
   caddy:
-    image: caddy:2-alpine
+    image: mirror.gcr.io/library/caddy:2-alpine
     ports:
       - "127.0.0.1:${CLAVIA_E2E_HTTP_PORT:-80}:80"
       - "127.0.0.1:${CLAVIA_E2E_HTTPS_PORT:-443}:443"
@@ -111,7 +114,7 @@ services:
   # The mail server: Clavia sends through SMTP as in production, and the suites read what arrived through
   # Mailpit's HTTP API. Nothing is relayed anywhere.
   mailpit:
-    image: axllent/mailpit:v1.27.0
+    image: mirror.gcr.io/axllent/mailpit:v1.27.0
     ports:
       - "127.0.0.1:${CLAVIA_E2E_MAIL_PORT:-8025}:8025"
     networks: [clavia]
@@ -145,7 +148,7 @@ services:
   # port published on this machine (receiver.mjs). Off unless asked for (CLAVIA_E2E_RECEIVER=1, see up.sh).
   receiver:
     profiles: [receiver]
-    image: node:22-alpine
+    image: mirror.gcr.io/library/node:22-alpine
     command: ["node", "/app/receiver.mjs"]
     ports:
       - "127.0.0.1:${CLAVIA_E2E_RECEIVER_PORT:-8026}:8026"
@@ -163,7 +166,7 @@ services:
       retries: 30
 
   db:
-    image: postgres:17-alpine
+    image: mirror.gcr.io/library/postgres:17-alpine
     environment:
       POSTGRES_USER: clavia
       POSTGRES_PASSWORD: clavia
@@ -184,7 +187,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: mirror.gcr.io/library/redis:7-alpine
     networks: [clavia]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -196,7 +199,7 @@ services:
   # with its own database (docs/design/fine-grained-authorization.md §2), reached by Clavia alone with the
   # preshared key of e2e.env, published on no port, every cache off so every answer is strongly consistent.
   openfga-db:
-    image: postgres:17-alpine
+    image: mirror.gcr.io/library/postgres:17-alpine
     environment:
       POSTGRES_USER: openfga
       POSTGRES_PASSWORD: openfga
@@ -213,7 +216,7 @@ services:
 
   # OpenFGA's schema, brought up to date before the server starts; exits when done.
   openfga-migrate:
-    image: openfga/openfga:v1.22.1
+    image: mirror.gcr.io/openfga/openfga:v1.22.1
     command: migrate
     environment:
       OPENFGA_DATASTORE_ENGINE: postgres
@@ -224,7 +227,7 @@ services:
     networks: [clavia]
 
   openfga:
-    image: openfga/openfga:v1.22.1
+    image: mirror.gcr.io/openfga/openfga:v1.22.1
     command: run
     environment:
       OPENFGA_DATASTORE_ENGINE: postgres

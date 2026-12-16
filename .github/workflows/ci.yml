@@ -16,7 +16,7 @@ jobs:
     # The integration and acceptance tests run against the real things.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine # Docker Hub's official image, by Google's mirror: Docker Hub rate-limits runners
         env:
           POSTGRES_USER: clavia
           POSTGRES_PASSWORD: clavia
@@ -57,7 +57,7 @@ jobs:
       - name: Start OpenFGA
         if: steps.changes.outputs.code == 'true'
         run: |
-          docker run -d --name openfga -p 8080:8080 openfga/openfga:v1.22.1 run \
+          docker run -d --name openfga -p 8080:8080 mirror.gcr.io/openfga/openfga:v1.22.1 run \
             --datastore-engine memory \
             --authn-method preshared --authn-preshared-keys "$CLAVIA_TEST_FGA_API_KEY" \
             --check-query-cache-enabled=false --check-iterator-cache-enabled=false \
