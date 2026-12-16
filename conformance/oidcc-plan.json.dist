@@ -234,6 +234,30 @@
           ]
         }
       ]
+    },
+    "oidcc-redirect-uri-query-added": {
+      "browser": [
+        {
+          "comment": "expect an immediate error page: a query added to the registered redirect URI is another URI",
+          "match": "https://auth.{DOMAIN}/oauth2/authorize*",
+          "tasks": [
+            {
+              "task": "Expect redirect uri mismatch error page",
+              "match": "https://auth.{DOMAIN}/oauth2/authorize*",
+              "commands": [
+                [
+                  "wait",
+                  "xpath",
+                  "//*",
+                  10,
+                  "redirect URI",
+                  "update-image-placeholder"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
     }
   }
 }
