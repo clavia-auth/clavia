@@ -596,6 +596,22 @@ final class SettingsTest extends TestCase
         }
     }
 
+    /** docs/design/multi-tenancy.md §7 rule 7: passkeys scoped to the root are within reach of every tenant. */
+    public function testARelyingPartyAtTheRootSaysEveryTenantsHostIsUnderIt(): void
+    {
+        $atTheRoot = Settings::fromEnvironment(self::MINIMAL + [
+            'CLAVIA_ISSUER_URL' => 'https://auth.acme.com',
+            'CLAVIA_WEBAUTHN_RP_ID' => 'acme.com',
+        ]);
+        self::assertStringContainsString(
+            'every tenant\'s sign-in host among them',
+            implode("\n", $atTheRoot->warnings()),
+        );
+
+        $atTheHost = Settings::fromEnvironment(self::MINIMAL + ['CLAVIA_ISSUER_URL' => 'https://auth.acme.com']);
+        self::assertSame([], $atTheHost->warnings(), 'The sign-in host is no parent of a tenant\'s.');
+    }
+
     public function testThePostgresSigningBackendInProductionIsAWarningNotAnError(): void
     {
         $settings = Settings::fromEnvironment([

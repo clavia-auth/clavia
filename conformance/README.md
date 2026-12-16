@@ -53,6 +53,17 @@ Two more warnings of the first run (2026-11-21), `oidcc-scope-email` and
 `oidcc-ensure-other-scope-order-succeeds`, "`email` in the ID token", are gone since: the ID token
 carries `sub` and the protocol claims only, and scope claims come from userinfo (OIDC Core §5.4).
 
+## Against a tenant too
+
+The stack serves a second tenant, `acme` (`seed-dev` makes it), its own OpenID provider at
+`https://auth.acme.clavia.test` (docs/design/multi-tenancy.md §8). `run.sh` runs both plans a second time against
+it: `provision.py --domain acme.clavia.test --alias clavia-acme` registers the suite's clients there with `acme`'s
+bootstrap client (which `test/e2e/up.sh` keeps in `test/e2e/.work/tenants.txt`), and gives `acme`'s administrator,
+whom `seed-dev` only invited, the password the suite types (`--set-password`). `compare.py` tells the two apart by
+the plan's alias and holds **both to the same baseline**: a tenant is an OpenID provider like the system tenant,
+and nothing in the protocol may differ. The system tenant's outcomes are `results.json`, `acme`'s
+`results-clavia-acme.json`, and `report.md` has a section for each.
+
 ## Nightly, against the baseline
 
 `.github/workflows/conformance.yml` runs both plans every night (and on manual dispatch) against the
@@ -63,8 +74,8 @@ either direction, fails the run. A scheduled or dispatched run that fails opens 
 `conformance` artifact. A module that now does better means the baseline is stale: update it in the
 change that improved it (`compare.py --write-baseline`, or by hand).
 
-The same on one machine (Docker, mkcert, Java 17 with Maven, Python 3, and `auth.`, `management.` and
-`suite.clavia.test` resolving to `127.0.0.1`):
+The same on one machine (Docker, mkcert, Java 17 with Maven, Python 3, and `auth.`, `management.`,
+`auth.acme.`, `management.acme.` and `suite.clavia.test` resolving to `127.0.0.1`):
 
 ```sh
 conformance/run.sh        # the outcomes and the differences are in conformance/.work/report

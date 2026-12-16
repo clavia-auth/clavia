@@ -22,6 +22,7 @@ use ClaviaTest\E2e\Context\MailContext;
 use ClaviaTest\E2e\Context\ManagementContext;
 use ClaviaTest\E2e\Context\RefreshContext;
 use ClaviaTest\E2e\Context\SignInContext;
+use ClaviaTest\E2e\Context\TenantsContext;
 
 // The end-to-end scenarios (docs/design/end-to-end-scenarios.md): HTTP, from outside, against the
 // stack of test/e2e. `test/e2e/up.sh` first, then `composer e2e`.
@@ -34,6 +35,6 @@ return new Config()
             ->withSuite(
                 new Suite('default')
                     ->withPaths(__DIR__ . '/test/e2e/features')
-                    ->withContexts(HttpContext::class, ManagementContext::class, SignInContext::class, RefreshContext::class, MailContext::class, AccountContext::class, MachineContext::class, DeviceContext::class),
+                    ->withContexts(HttpContext::class, ManagementContext::class, SignInContext::class, RefreshContext::class, MailContext::class, AccountContext::class, MachineContext::class, DeviceContext::class, TenantsContext::class),
             ),
     );

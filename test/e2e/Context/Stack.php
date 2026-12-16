@@ -27,12 +27,16 @@ final readonly class Stack
 {
     public const string DOMAIN = 'clavia.test';
 
+    /** The tenant `seed-dev` makes beside the system tenant (docs/design/multi-tenancy.md §8). */
+    public const string TENANT = 'acme';
+
     public function __construct(
         public string $address,
         public int $httpsPort,
         public int $mailPort,
         public string $certificateAuthority,
         public string $seedFile,
+        public string $tenantsFile,
     ) {
     }
 
@@ -46,17 +50,60 @@ final readonly class Stack
             self::port(self::setting('CLAVIA_E2E_MAIL_PORT', '8025')),
             self::existing(self::setting('CLAVIA_E2E_CA', $work . '/rootCA.pem')),
             self::existing(self::setting('CLAVIA_E2E_SEED', $work . '/seed.txt')),
+            self::setting('CLAVIA_E2E_TENANTS', $work . '/tenants.txt'),
         );
     }
 
-    public function authUrl(string $path = ''): string
+    /** On the system tenant's sign-in host, or on `$tenant`'s (`auth.{slug}.clavia.test`). */
+    public function authUrl(string $path = '', ?string $tenant = null): string
     {
-        return 'https://auth.' . self::DOMAIN . $path;
+        return 'https://' . self::host('auth', $tenant) . $path;
     }
 
-    public function managementUrl(string $path = ''): string
+    public function managementUrl(string $path = '', ?string $tenant = null): string
     {
-        return 'https://management.' . self::DOMAIN . $path;
+        return 'https://' . self::host('management', $tenant) . $path;
+    }
+
+    /**
+     * Every host the stack serves: the system tenant's two and {@see TENANT}'s two.
+     *
+     * @return list<string>
+     */
+    public static function hosts(): array
+    {
+        return [
+            self::host('auth', null),
+            self::host('management', null),
+            self::host('auth', self::TENANT),
+            self::host('management', self::TENANT),
+        ];
+    }
+
+    /**
+     * A tenant's bootstrap client, as `id:secret`, which `up.sh` kept from the line `seed-dev` printed once.
+     *
+     * @throws RuntimeException when the stack made no such tenant
+     */
+    public function tenantCredentials(string $tenant): string
+    {
+        $tenants = (string) file_get_contents(self::existing($this->tenantsFile));
+        $pattern = sprintf(
+            '/^Created tenant %s at .*; bootstrap client (\\S+), secret (\\S+) /m',
+            preg_quote($tenant, '/'),
+        );
+        preg_match_all($pattern, $tenants, $matches, PREG_SET_ORDER);
+        $last = end($matches);
+        if ($last === false) {
+            throw new RuntimeException(sprintf('No tenant %s in %s: run test/e2e/up.sh.', $tenant, $this->tenantsFile));
+        }
+
+        return self::credentials($last[1] . ':' . $last[2]);
+    }
+
+    private static function host(string $kind, ?string $tenant): string
+    {
+        return $kind . '.' . ($tenant === null ? '' : $tenant . '.') . self::DOMAIN;
     }
 
     /** Mailpit's HTTP API, where what the stack mailed is read back. */

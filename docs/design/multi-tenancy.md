@@ -1,6 +1,6 @@
 # Design: multi-tenancy, part 1, tenants
 
-**Status:** agreed · **Date:** 2026-12-15 · **Issue:** clavia-auth/clavia#27
+**Status:** built · **Date:** 2026-12-15 · **Issue:** clavia-auth/clavia#27
 
 This document builds the tenancy foundation (milestone 0.17). Organisations, tenant branding, custom
 CSS, custom domains and KMS keys for tenants other than the system one follow in

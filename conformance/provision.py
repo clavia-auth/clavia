@@ -45,6 +45,10 @@ def main() -> int:
     parser.add_argument("--ca", help="A CA bundle to trust, for a server with a local certificate")
     parser.add_argument("--profile", action="store_true",
                         help="Give the account a profile first: the suite asks for the profile scope's claims")
+    parser.add_argument("--set-password", action="store_true",
+                        help="Give the account --password, verified: a tenant's administrator was invited without one")
+    parser.add_argument("--alias", default=ALIAS,
+                        help="The plan's alias, in the clients' redirect URIs: one per server under test")
     args = parser.parse_args()
 
     context = ssl.create_default_context(cafile=args.ca)
@@ -58,8 +62,8 @@ def main() -> int:
     }, urllib.parse.urlencode({"grant_type": "client_credentials", "audience": management}).encode(),
         "application/x-www-form-urlencoded")["access_token"]
 
-    if args.profile:
-        give_profile(opener, management, token, args.email)
+    if args.profile or args.set_password:
+        give_profile(opener, management, token, args.email, args.password if args.set_password else None)
 
     def client(name: str, method: str) -> dict:
         created = call(opener, management + "clients", {"Authorization": f"Bearer {token}"}, json.dumps({
@@ -68,8 +72,8 @@ def main() -> int:
             "token_endpoint_auth_method": method,
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
-            "redirect_uris": [f"{suite}/test/a/{ALIAS}/callback"],
-            "post_logout_redirect_uris": [f"{suite}/test/a/{ALIAS}/post_logout_redirect"],
+            "redirect_uris": [f"{suite}/test/a/{args.alias}/callback"],
+            "post_logout_redirect_uris": [f"{suite}/test/a/{args.alias}/post_logout_redirect"],
             "require_pkce": False,
         }).encode(), "application/json")
         return {"client_id": created["client_id"], "client_secret": created["client_secret"]}
@@ -83,25 +87,33 @@ def main() -> int:
     plan = json.loads(template.replace("{DOMAIN}", args.domain).replace("{EMAIL}", args.email)
                       .replace("{PASSWORD}", args.password))
     plan.update(clients)
+    plan["alias"] = args.alias
+    if args.alias != ALIAS:
+        plan["description"] = f"{plan['description']}, {args.domain}"
     json.dump(plan, sys.stdout, indent=2)
     print()
     return 0
 
 
-def give_profile(opener, management: str, token: str, email: str) -> None:
-    """The account the suite signs in as, with the profile claims Clavia keeps (README, step 1)."""
+def give_profile(opener, management: str, token: str, email: str, password: str | None) -> None:
+    """The account the suite signs in as, with the profile claims Clavia keeps (README, step 1), and, for a
+    tenant whose administrator was only invited, the password the suite types, the address verified."""
     headers = {"Authorization": f"Bearer {token}"}
     found = call(opener, management + "users?" + urllib.parse.urlencode({"q": email}), headers, None, None, "GET")
     user = next((item for item in found["items"] if item["email"] == email), None)
     if user is None:
         sys.exit(f"No account {email}: run `clavia seed-dev` first.")
-    call(opener, management + "users/" + urllib.parse.quote(user["id"]), headers, json.dumps({
+    change = {
         "name": "Ada Lovelace",
         "given_name": "Ada",
         "family_name": "Lovelace",
         "nickname": "ada",
         "locale": "en-GB",
-    }).encode(), "application/json", "PATCH")
+    }
+    if password is not None:
+        change |= {"password": password, "email_verified": True}
+    call(opener, management + "users/" + urllib.parse.quote(user["id"]), headers, json.dumps(change).encode(),
+         "application/json", "PATCH")
 
 
 def call(opener, url: str, headers: dict, body: bytes | None, content_type: str | None,
