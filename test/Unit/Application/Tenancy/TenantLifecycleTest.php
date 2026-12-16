@@ -21,10 +21,13 @@ use Clavia\Application\Tenancy\RegisterDashboardClient;
 use Clavia\Application\Tenancy\RegisterDashboardClients;
 use Clavia\Application\Tenancy\SystemTenantRequired;
 use Clavia\Domain\Audit\Actor;
+use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Authorization\AuthorizationModel;
 use Clavia\Domain\Authorization\AuthorizationSettings;
+use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\Event\ClientChanged;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
@@ -313,6 +316,53 @@ final class TenantLifecycleTest extends TestCase
         });
         $this->expectException(DashboardClientDeclined::class);
         (new RegisterDashboardClients($this->tenants->tenants, $this->tenants->scope, $this->tenants->dashboard))(true);
+    }
+
+    /** Running it again never lowers a policy an operator set on the client, and records only what it changes. */
+    public function testRegisteringAgainKeepsWhatAnOperatorSetAndRecordsOnlyWhatChanged(): void
+    {
+        $this->held->release();
+        $this->tenants = new TenantLifecycle(dashboardJwksUri: self::DASHBOARD_KEYS);
+        $this->held = HeldScope::enter($this->tenants->scope, TenantIdentity::system());
+        $created = $this->create('globex');
+        $id = ClientId::fromString(RegisterDashboardClient::CLIENT_ID);
+
+        $this->inTenant($created, function () use ($id): void {
+            $client = $this->tenants->clients->find($id);
+            self::assertNotNull($client);
+            $this->tenants->clients->save(Client::register(
+                $client->id,
+                'Globex console',
+                $client->type,
+                $client->authMethod,
+                null,
+                $client->redirectUris,
+                $client->grantTypes,
+                $client->responseTypes,
+                $client->createdAt,
+                $client->postLogoutRedirectUris,
+                $client->connections,
+                $client->backChannelLogout,
+                true,
+                MfaPolicy::Required,
+                true,
+                true,
+                initiateLoginUri: $client->initiateLoginUri,
+                jwksUri: $client->jwksUri,
+            ));
+            $changes = count($this->tenants->events->ofType(ClientChanged::class));
+
+            self::assertFalse(($this->tenants->dashboard)(), 'Found, not made.');
+
+            $kept = $this->tenants->clients->find($id);
+            self::assertNotNull($kept);
+            self::assertSame(MfaPolicy::Required, $kept->mfaPolicy);
+            self::assertTrue($kept->requiresDpop);
+            self::assertTrue($kept->requiresPushedAuthorizationRequests);
+            self::assertSame('Globex console', $kept->name);
+            $after = $this->tenants->events->ofType(ClientChanged::class);
+            self::assertCount($changes, $after, 'Nothing of its shape moved.');
+        });
     }
 
     /** The system tenant's client moves to the key only when asked: the second step of the upgrade (§10, q. 5). */

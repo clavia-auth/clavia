@@ -15,6 +15,7 @@ use Clavia\Application\Management\Clients\KeySetUrlRefused;
 use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Client\BackChannelLogout;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -38,8 +39,11 @@ use Clavia\Domain\Shared\Url;
  *
  * First-party and confidential, with the code flow and refresh tokens; its redirect, post-logout and back-channel
  * logout URIs (`sid` required) and the URI a stale sign-in restarts at are on this tenant's management host alone, so
- * no other tenant's dashboard can use it. Made, or brought back to this shape, at once: the connections an operator
- * enabled are kept. A secret it held before proves nothing once it authenticates by key.
+ * no other tenant's dashboard can use it. Made, or brought back to this shape: only what makes it the dashboard's
+ * client (its type, its method and keys, its grants and URIs) is imposed; its name, connections and every policy an
+ * operator set on it (MFA, DPoP, pushed or signed requests, PKCE, claims, colour) are kept, so running it again never
+ * lowers one. A change records the fields it touched, and a run that changes nothing records nothing. A secret it held
+ * before proves nothing once it authenticates by key.
  */
 final readonly class RegisterDashboardClient
 {
@@ -69,7 +73,7 @@ final readonly class RegisterDashboardClient
     }
 
     /**
-     * @return bool Whether it was made now, rather than brought back to its shape.
+     * @return bool Whether it was made now, rather than found (and brought back to its shape where it had left it).
      *
      * @throws DashboardClientDeclined Without `CLAVIA_DASHBOARD_JWKS_URI`.
      * @throws KeySetUrlRefused        When that URL is not one this server may read keys at.
@@ -87,7 +91,7 @@ final readonly class RegisterDashboardClient
             $existing = $this->clients->lockForChange($id);
             $client = Client::register(
                 $id,
-                self::NAME,
+                $existing->name ?? self::NAME,
                 ClientType::Confidential,
                 ClientAuthMethod::PrivateKeyJwt,
                 null,
@@ -99,15 +103,63 @@ final readonly class RegisterDashboardClient
                 // Operators sign in with a password; other connections an operator enabled are kept.
                 $existing->connections ?? [ConnectionName::defaultPool()],
                 new BackChannelLogout(Url::fromString($base . '/auth/backchannel-logout'), sessionRequired: true),
-                initiateLoginUri: InitiateLoginUri::fromString($base . '/auth/sign-in'),
-                jwksUri: $jwksUri,
+                $existing->requiresPkce ?? true,
+                $existing->mfaPolicy ?? MfaPolicy::Optional,
+                $existing->requiresPushedAuthorizationRequests ?? false,
+                $existing->requiresDpop ?? false,
+                $existing?->claims,
+                $existing?->accentColor,
+                InitiateLoginUri::fromString($base . '/auth/sign-in'),
+                null,
+                $existing?->requestObjectAlgorithm,
+                $existing->requiresSignedRequestObject ?? false,
+                $jwksUri,
+                $existing?->requestObjectEncryption,
             );
-            $this->clients->save($client);
-            $this->events->dispatch($existing === null
-                ? new ClientRegistered($client)
-                : new ClientChanged($id, ['token_endpoint_auth_method', 'jwks_uri', 'redirect_uris']));
+            if ($existing === null) {
+                $this->clients->save($client);
+                $this->events->dispatch(new ClientRegistered($client));
 
-            return $existing === null;
+                return true;
+            }
+            $changed = self::changed($existing, $client);
+            if ($changed !== []) {
+                $this->clients->save($client);
+                $this->events->dispatch(new ClientChanged($id, $changed));
+            }
+
+            return false;
         });
+    }
+
+    /**
+     * What makes it the dashboard's client, by the Management API's names, where `$after` differs from `$before`: the
+     * fields this use case imposes; the rest it keeps.
+     *
+     * @return list<string>
+     */
+    private static function changed(Client $before, Client $after): array
+    {
+        $uris = static fn (array $list): array => array_map(static fn (Url $uri): string => $uri->value, $list);
+        $fields = [
+            'client_type' => [$before->type, $after->type],
+            'token_endpoint_auth_method' => [$before->authMethod, $after->authMethod],
+            'jwks' => [$before->jwks?->toArray(), $after->jwks?->toArray()],
+            'jwks_uri' => [$before->jwksUri?->uri->value, $after->jwksUri?->uri->value],
+            'grant_types' => [$before->grantTypes, $after->grantTypes],
+            'response_types' => [$before->responseTypes, $after->responseTypes],
+            'redirect_uris' => [$uris($before->redirectUris), $uris($after->redirectUris)],
+            'post_logout_redirect_uris' => [
+                $uris($before->postLogoutRedirectUris),
+                $uris($after->postLogoutRedirectUris),
+            ],
+            'backchannel_logout_uri' => [
+                [$before->backChannelLogout?->uri->value, $before->backChannelLogout?->sessionRequired],
+                [$after->backChannelLogout?->uri->value, $after->backChannelLogout?->sessionRequired],
+            ],
+            'initiate_login_uri' => [$before->initiateLoginUri?->uri->value, $after->initiateLoginUri?->uri->value],
+        ];
+
+        return array_keys(array_filter($fields, static fn (array $pair): bool => $pair[0] != $pair[1]));
     }
 }
