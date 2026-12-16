@@ -6,6 +6,17 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **Organizations** (#511): the companies an application serves, inside a tenant, and who belongs to them. The
+  Management API makes, lists, reads, renames and deletes them (`/api/v1/organizations`), adds and removes members
+  (`…/{organization_id}/members`) and lists a person's (`/api/v1/users/{user_id}/organizations`), with four scopes,
+  `read:organizations`, `create:organizations`, `update:organizations` and `delete:organizations`. An organization has
+  an id that never changes, a name unique in the tenant, a display name and metadata (the rules of `app_metadata`);
+  any person of the tenant may belong, to several. Each change is in the audit trail (`organization.*`). The guide,
+  *Organizations*, says how. **Migration `0073`**. After upgrading, run `bin/clavia management-api:register` in each
+  tenant (`--tenant`) to define the four scopes, then grant them: an `Administrator` role does not gain them by itself.
+
 ## [0.18.0] - 2026-12-17
 
 **The dashboard of every tenant.** One dashboard serves each tenant on that tenant's own management host

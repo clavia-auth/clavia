@@ -45,6 +45,7 @@ use Clavia\Domain\Client\Registration\ClientRegistration;
 use Clavia\Domain\Client\Registration\InitialAccessToken;
 use Clavia\Domain\Oidc\EncryptionJwk;
 use Clavia\Domain\Oidc\SigningKey;
+use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\Provisioning\ProvisioningToken;
 use Clavia\Domain\Client\ResponseType;
 use Clavia\Domain\Connection\ConnectionName;
@@ -279,6 +280,20 @@ final class ManagementViews
             'model' => json_decode($settings->model->json, false, 64, JSON_THROW_ON_ERROR),
             'clients' => array_map(static fn (ClientId $client): string => $client->value, $settings->clients),
             'denial_reasons' => $settings->denialReasons,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function organization(Organization $organization): array
+    {
+        return [
+            'id' => $organization->id->value,
+            'name' => $organization->name->value,
+            'display_name' => $organization->displayName,
+            'metadata' => json_decode($organization->metadata->toJson(), false, 64, JSON_THROW_ON_ERROR),
+            'created_at' => self::instant($organization->createdAt),
         ];
     }
 

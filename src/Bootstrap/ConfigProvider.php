@@ -97,6 +97,9 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionMetadataRefreshHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
@@ -131,6 +134,7 @@ use Clavia\Adapter\Primary\Http\Management\UserImportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserJobHandler;
 use Clavia\Adapter\Primary\Http\Management\UserJobOutputHandler;
 use Clavia\Adapter\Primary\Http\Management\UserMfaHandler;
+use Clavia\Adapter\Primary\Http\Management\UserOrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPasskeysHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPasswordLinkHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPermissionsHandler;
@@ -330,6 +334,11 @@ use Clavia\Application\Management\InitialAccessTokens\IssueInitialAccessToken;
 use Clavia\Application\Management\InitialAccessTokens\ReadInitialAccessTokens;
 use Clavia\Application\Management\InitialAccessTokens\RevokeInitialAccessToken;
 use Clavia\Application\Management\MfaPolicies;
+use Clavia\Application\Management\Organizations\CreateOrganization;
+use Clavia\Application\Management\Organizations\DeleteOrganization;
+use Clavia\Application\Management\Organizations\OrganizationMembers;
+use Clavia\Application\Management\Organizations\ReadOrganizations;
+use Clavia\Application\Management\Organizations\UpdateOrganization;
 use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
 use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
 use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
@@ -518,6 +527,7 @@ use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
 use Clavia\Domain\Client\ClientLogoRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Client\ClientRepository;
@@ -963,6 +973,11 @@ final class ConfigProvider
                     RolePermissions::class => Container\RolePermissionsFactory::class,
                     ReadRoles::class => Container\ReadRolesFactory::class,
                     CreateRole::class => Container\CreateRoleFactory::class,
+                    CreateOrganization::class => Container\CreateOrganizationFactory::class,
+                    ReadOrganizations::class => Container\ReadOrganizationsFactory::class,
+                    UpdateOrganization::class => Container\UpdateOrganizationFactory::class,
+                    DeleteOrganization::class => Container\DeleteOrganizationFactory::class,
+                    OrganizationMembers::class => Container\OrganizationMembersFactory::class,
                     IssueInitialAccessToken::class => Container\IssueInitialAccessTokenFactory::class,
                     WebhookSecrets::class => Container\WebhookSecretsFactory::class,
                     RegisterWebhook::class => Container\RegisterWebhookFactory::class,
@@ -1039,6 +1054,7 @@ final class ConfigProvider
                     ResourceServerRepository::class => Container\ResourceServerRepositoryFactory::class,
                     ClientGrantRepository::class => Container\ClientGrantRepositoryFactory::class,
                     RoleRepository::class => Container\RoleRepositoryFactory::class,
+                    OrganizationRepository::class => Container\OrganizationRepositoryFactory::class,
                     InitialAccessTokenRepository::class => Container\InitialAccessTokenRepositoryFactory::class,
                     ProvisioningTokenRepository::class => Container\ProvisioningTokenRepositoryFactory::class,
                     ProvisionedAccountRepository::class => Container\ProvisionedAccountRepositoryFactory::class,
@@ -1155,6 +1171,10 @@ final class ConfigProvider
                     RolesHandler::class => Container\RolesHandlerFactory::class,
                     RoleHandler::class => Container\RoleHandlerFactory::class,
                     RoleUsersHandler::class => Container\RoleUsersHandlerFactory::class,
+                    OrganizationsHandler::class => Container\OrganizationsHandlerFactory::class,
+                    OrganizationHandler::class => Container\OrganizationHandlerFactory::class,
+                    OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,
+                    UserOrganizationsHandler::class => Container\UserOrganizationsHandlerFactory::class,
                     UserRolesHandler::class => Container\UserRolesHandlerFactory::class,
                     UserPermissionsHandler::class => Container\UserPermissionsHandlerFactory::class,
                     UserConsentsHandler::class => Container\UserConsentsHandlerFactory::class,

@@ -112,7 +112,7 @@ src/
   Domain/                   pure PHP: aggregates, value objects, policies, repository interfaces
     Shared/  Identity/  Client/  Connection/  ResourceServer/  Rbac/  Consent/
     OAuth2/  Oidc/  Authentication/  Audit/  Claims/  Webhook/  Provisioning/  Authorization/
-    Tenancy/
+    Tenancy/  Organization/
   Application/              use cases, by context, and the technical ports
     OAuth2/  Oidc/  Authentication/  Management/  Connection/  Clients/  Audit/
     Event/  Secrets/  Development/  Tenancy/  Port/
@@ -373,6 +373,12 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   system one, whose client keeps its secret until `--include-system` moves it, once a dashboard that signs in by key
   runs (the design's two-step upgrade); `seed-dev` runs it. One key opens every tenant's client: an assertion names the
   tenant it is for (`aud`), so it counts there alone.
+- **Organisations** (#511, `docs/design/multi-tenancy-organisations.md` §2, part 2's first slice): a tenant's companies
+  and who belongs to them, through the Management API (`/api/v1/organizations`, `…/members`,
+  `/api/v1/users/{user_id}/organizations`; `read|create|update|delete:organizations`, on every tenant's Management
+  API). Use cases in `Application\Management\Organizations`; recorded by the directory trail
+  (`organization.created|updated|deleted|member_added|member_removed`); a membership changed again records nothing.
+  Authorizing for one, roles within one and the `organization` type in OpenFGA are the slices after (#512 to #514).
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -469,6 +475,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Webhook` | `WebhookEndpoint`, `WebhookEndpointId`, `WebhookSecret`, `EventFilter`, `WebhookEndpointRepository` | An endpoint is https, at most twenty, listening to known audit event types or `*`; its secret (`whsec_`, 32 random bytes) is the server's, shown once, sealed (`webhook:<id>:secret`), never hashed; after a rotation the previous one signs beside it for a day |
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
+| `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,

@@ -26,4 +26,5 @@ enum TargetType: string
     case ProvisioningToken = 'provisioning_token';
     case Webhook = 'webhook';
     case Tenant = 'tenant';
+    case Organization = 'organization';
 }

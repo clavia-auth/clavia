@@ -23,6 +23,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbExternalIdentityRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbIdentityFeedOutbox;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbInitialAccessTokenRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbMfaFactorRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbOrganizationRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbPasskeyRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisionedAccountRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisioningTokenRepository;
@@ -66,6 +67,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
@@ -96,6 +98,7 @@ use ClaviaTest\Support\Contract\ExternalIdentityRepositoryContract;
 use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
+use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
@@ -133,6 +136,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use PasskeyRepositoryContract;
     use ExternalIdentityRepositoryContract;
     use RoleRepositoryContract;
+    use OrganizationRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -193,6 +197,12 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     protected function userJobs(): UserJobRepository
     {
         return new PhpDbUserJobRepository(TestStorage::database());
+    }
+
+    #[\Override]
+    protected function organizations(): OrganizationRepository
+    {
+        return new PhpDbOrganizationRepository(TestStorage::database());
     }
 
     #[\Override]

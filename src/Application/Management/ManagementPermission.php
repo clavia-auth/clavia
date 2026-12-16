@@ -103,6 +103,11 @@ enum ManagementPermission: string
     case CreateTenants = 'create:tenants';
     case UpdateTenants = 'update:tenants';
     case DeleteTenants = 'delete:tenants';
+    /** The tenant's organisations and their members (docs/design/multi-tenancy-organisations.md §2). */
+    case ReadOrganizations = 'read:organizations';
+    case CreateOrganizations = 'create:organizations';
+    case UpdateOrganizations = 'update:organizations';
+    case DeleteOrganizations = 'delete:organizations';
 
     /** A sentence for the permission, shown wherever one is assigned. */
     /**
@@ -149,6 +154,7 @@ enum ManagementPermission: string
             'provisioning_tokens' => 'the tokens directories provision accounts with',
             'relationships' => 'the relationships of APIs, and what they decide',
             'tenants' => 'the tenants of this instance',
+            'organizations' => 'organizations and who belongs to them',
             default => 'APIs',
         };
     }

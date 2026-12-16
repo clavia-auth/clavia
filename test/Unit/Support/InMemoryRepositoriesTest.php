@@ -28,6 +28,7 @@ use Clavia\Domain\Identity\Jobs\UserJobRepository;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
@@ -50,6 +51,7 @@ use ClaviaTest\Support\Contract\ExternalIdentityRepositoryContract;
 use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
+use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
@@ -73,6 +75,7 @@ use ClaviaTest\Support\Fake\InMemoryExternalIdentityRepository;
 use ClaviaTest\Support\Fake\InMemoryIdentityFeedOutbox;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryProvisionedAccountRepository;
 use ClaviaTest\Support\Fake\InMemoryProvisioningTokenRepository;
@@ -106,6 +109,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use PasskeyRepositoryContract;
     use ExternalIdentityRepositoryContract;
     use RoleRepositoryContract;
+    use OrganizationRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -121,6 +125,8 @@ final class InMemoryRepositoriesTest extends TestCase
     private ?InMemoryClientLogoRepository $clientLogos = null;
 
     private InMemoryRoleRepository $roles;
+
+    private InMemoryOrganizationRepository $organizations;
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryTransactionManager $transactions;
@@ -167,12 +173,14 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->passkeys = new InMemoryPasskeyRepository();
         $this->identities = new InMemoryExternalIdentityRepository();
         $this->roles = new InMemoryRoleRepository($this->resourceServers, $this->users);
+        $this->organizations = new InMemoryOrganizationRepository($this->users);
         $this->consents = new InMemoryConsentRepository($this->users, $this->clients, $this->resourceServers);
         $this->initialAccessTokens = new InMemoryInitialAccessTokenRepository();
         $this->provisioningTokens = new InMemoryProvisioningTokenRepository();
         $this->webhookEndpoints = new InMemoryWebhookEndpointRepository($this->transactions);
         $this->clientRegistrations = new InMemoryClientRegistrationRepository($this->clients);
-        foreach ([$this->clients, $this->connections, $this->resourceServers, $this->roles] as $lockable) {
+        $lockables = [$this->clients, $this->connections, $this->resourceServers, $this->roles, $this->organizations];
+        foreach ($lockables as $lockable) {
             $lockable->transactions = $this->transactions;
         }
         $this->scope = TestTenancy::scope();
@@ -181,7 +189,7 @@ final class InMemoryRepositoriesTest extends TestCase
                 $this->users, $this->clients, $this->connections, $this->codes, $this->clientGrants, $this->feed,
                 $this->resourceServers, $this->factors, $this->recoveryCodes, $this->passkeys, $this->identities,
                 $this->roles, $this->consents, $this->initialAccessTokens, $this->provisioningTokens,
-                $this->webhookEndpoints, $this->clientRegistrations,
+                $this->webhookEndpoints, $this->clientRegistrations, $this->organizations,
             ] as $double
         ) {
             $double->inScopeOf($this->scope);
@@ -264,6 +272,12 @@ final class InMemoryRepositoriesTest extends TestCase
     protected function userJobs(): UserJobRepository
     {
         return $this->userJobs ??= new InMemoryUserJobRepository()->inScopeOf($this->scope);
+    }
+
+    #[\Override]
+    protected function organizations(): OrganizationRepository
+    {
+        return $this->organizations;
     }
 
     #[\Override]

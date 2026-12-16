@@ -13,6 +13,7 @@ namespace Clavia\Domain\Audit;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\Registration\InitialAccessTokenId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Provisioning\ProvisioningTokenId;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
@@ -111,5 +112,10 @@ final readonly class AuditTarget
     public static function tenant(TenantId $id): self
     {
         return self::of(TargetType::Tenant, $id->value);
+    }
+
+    public static function organization(OrganizationId $id): self
+    {
+        return self::of(TargetType::Organization, $id->value);
     }
 }
