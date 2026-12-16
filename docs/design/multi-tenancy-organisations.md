@@ -1,11 +1,13 @@
-# Design: multi-tenancy, part 2, organisations, branding, domains and keys
+# Design: multi-tenancy, part 2, organisations, branding, domains, keys and the dashboard
 
-**Status:** proposed · **Date:** 2026-12-15 · **Issue:** clavia-auth/clavia#27
+**Status:** proposed · **Date:** 2026-12-16 (revised from 2026-12-15) · **Issue:** clavia-auth/clavia#27
 
 This document follows [part 1](multi-tenancy.md), which builds tenants (milestone 0.17), and is
 written for the milestone after it. It assumes everything part 1 sets: the host per tenant, the
 `TenantScope`, `tenant_id` and row-level security on every table, the system tenant managing the
-others. It comes from the maintainer's architecture decision record of 2026-12-13 (*Multi-tenancy et
+others, the edge of part 1 §6.4 (Caddy's tenants' site and `/tls/ask`) and `KeyCustody`, as built in
+0.17. The revision of 2026-12-16 adds the sixth feature, which part 1 left open (its open question 1):
+how a tenant's operators reach the dashboard on their own management host. It comes from the maintainer's architecture decision record of 2026-12-13 (*Multi-tenancy et
 organisations*), §4 to §6, and answers its open questions.
 
 ## 1. Summary
@@ -23,11 +25,17 @@ Five features, each usable without the others:
    (`login.acme.example`), proven by DNS.
 5. **KMS keys for tenants other than the system one**: their signing, encryption and SAML keys in the
    instance's key management service, named by references the system tenant's operators set.
+6. **The dashboard for every tenant**: one dashboard deployment serving each tenant's operators on their
+   own management host (`management.{slug}.{root}/dashboard`), signing them in through their own tenant,
+   with a client Clavia registers in every tenant and authenticates by the dashboard's key
+   (`private_key_jwt`), never by a secret per tenant.
 
 ### Goals
 
 - An organisation is optional: a tenant without one, and an application that does not ask for one,
   behave exactly as in part 1. `organization` and `org_id` appear only when used.
+- A tenant's operators administer their tenant in the dashboard as the system tenant's do theirs, and
+  nothing the dashboard holds for one tenant (a session, a token, a refresh token) is usable on another.
 - Nothing a tenant's operators can set reaches another tenant, another origin, or the server's
   templates.
 
@@ -39,7 +47,8 @@ Five features, each usable without the others:
 - Invitations to an organisation by mail; administration delegated to an organisation's own
   administrators (open questions 3 and 4).
 - Templates edited by anybody but the instance's operator; SVG logos; fonts other than Clavia's own.
-- A custom domain for the management host.
+- A custom domain for the management host, and so the dashboard on a custom domain.
+- A dashboard deployment per tenant, or a tenant's own dashboard: one deployment serves the instance.
 
 ## 2. Decisions
 
@@ -88,7 +97,8 @@ Five features, each usable without the others:
 | Proof | A DNS `TXT` record, `_clavia-challenge.<domain>`, holding a value Clavia gave; checked when the operator asks and again every day; a domain whose record goes is switched off after seven days | Whoever controls the zone controls the name; switching off a lapsed domain stops it serving a tenant it no longer belongs to |
 | Uniqueness | A domain belongs to one tenant in the instance (a table read before any scope, like `tenants`) | A host must name one tenant; that a domain is taken is no secret, DNS publishes it |
 | The issuer | Open question 1 | |
-| TLS | Caddy's `ask` (part 1, §6.4) also approves verified domains | Nothing more at the edge |
+| TLS | Caddy's `ask` (part 1, §6.4) also approves verified domains | The certificate is got on demand, as a tenant's derived hosts are |
+| The edge | With `CLAVIA_CUSTOM_DOMAINS` on, the tenants' catch-all site serves a host matching neither `auth.*.{root}` nor `management.*.{root}` with the auth host's rules (`import auth_host`) instead of `404`; off, it stays `404`. Chosen by the setting through Caddy's environment (`import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}`) | Part 1's site refuses every other host, so a verified domain would get its certificate and a `404`. A host reaching PHP is still resolved by `ResolveTenant`, which knows only verified domains: at the edge the setting opens the door, in PHP the domain's row does |
 | A passkey | Belongs to the host it was made on | Its RP ID is a host (WebAuthn L3 §5.1.3): passkeys made on the derived host are not offered on the custom domain, and the guide says so |
 
 ### Keys for tenants other than the system one
@@ -98,8 +108,21 @@ Five features, each usable without the others:
 | Where references live | In an instance table, `tenant_key_references` (tenant, usage, state, reference), written only from the system tenant's scope; the system tenant keeps its settings | References are settings of the instance's provider account, which every tenant shares. A tenant's operators naming them could name another tenant's key |
 | One reference, one tenant | A unique index across the instance on the reference | Two tenants signing with one key would be one provider |
 | What is checked | The provider's form, as at boot (`EncryptionKeyReferences`, `SamlKeyReferences`; an alias refused); then the public key read once and its algorithm and size checked, and for a signing key one signature verified, before the reference is saved | A reference is accepted only once it is known to work |
-| The backend per tenant | `postgres` (part 1's default) or the instance's remote backend, when `CLAVIA_SIGNING_BACKEND` names one; the credentials stay the instance's | One provider account per instance; separate accounts per tenant would be per-tenant credentials, a later step |
+| The backend per tenant | `postgres` (part 1's default) or the instance's remote backend, when `CLAVIA_SIGNING_BACKEND` names one; the credentials stay the instance's. `KeyCustody` (part 1, #495) answers per tenant and usage from these rows: a tenant with references keeps no key of that usage in the database, and its key operations answer `409` as the system tenant's do | One provider account per instance; separate accounts per tenant would be per-tenant credentials, a later step |
 | Rotation | As for the system tenant with a remote backend: the operator moves references (next, active, retired); the retired key stays published for its grace | The rotation rules of `docs/design/signing-key-rotation.md`, with the references in a table instead of the environment |
+
+### The dashboard of every tenant
+
+| Topic | Decision | Why (alternatives rejected) |
+|---|---|---|
+| One deployment | The dashboard serves every tenant, told apart by the host it is served on: `management.{root}` is the system tenant, `management.{slug}.{root}` the tenant `slug`. It derives the tenant's issuer by Clavia's own rule (`auth.` for `management.`), and accepts it only when that issuer's discovery names it exactly | Caddy already forwards `/dashboard` on every tenant's management host, `Host` kept. Rejected: a deployment per tenant (a configuration and a release to run per customer) |
+| A client in each tenant | Clavia registers a client `clavia-dashboard` in every tenant: first-party, confidential, `authorization_code` and `refresh_token`, its redirect, post-logout and back-channel logout URIs on that tenant's management host. `TenantSetUp` makes it with the tenant; `dashboard:register` makes or updates it in every tenant (an upgrade, a changed key URL) | Part 1 §7 rule 6: a client of one tenant reaches nothing of another. Rejected: the system tenant's client accepted by every tenant, a client across tenants, which every isolation rule would have to except |
+| How it authenticates | `private_key_jwt` (OIDC Core §9, RFC 7523 §2.2): every tenant's `clavia-dashboard` names the dashboard's keys by URL (`jwks_uri`, `CLAVIA_DASHBOARD_JWKS_URI`), and the dashboard signs a short assertion with its one private key | One key, held by the dashboard alone, opens every tenant's client; Clavia holds only public keys. Rejected: a secret per tenant held by the dashboard (a vault of secrets, and a channel to hand each one over at creation); secrets derived from a master key shared with Clavia (not a standard, and Clavia, holding the master, could act as the dashboard) |
+| `private_key_jwt` for every client | A client method of its own, `ClientAuthMethod::PrivateKeyJwt`, open to any client that registered keys (`jwks` or `jwks_uri`, which signed request objects brought, #383), at every endpoint that authenticates a client (token, PAR, introspection, revocation, device code). The dashboard is its first user | Clavia already keeps and fetches clients' public keys and verifies JWTs against them; a machine client gains a credential that never leaves it. The conformance suite's OIDC plan has a `client_auth_type=private_key_jwt` variant to hold it to |
+| The assertion | `typ` `client-authentication+jwt` or none (any other is refused, so an ID token or a request object is never taken for one); `alg` one the key suits (ES256, Ed25519, EdDSA, RS256; never `none`, a MAC or PS256); `iss` and `sub` the client id; `aud` **the issuer, exactly, alone** (`draft-ietf-oauth-rfc7523bis`: an audience naming an endpoint let one server's assertion be replayed at another's); `exp` at most five minutes after `iat`, `iat` not ahead; `jti` spent once per client until `exp` (Redis, like DPoP's). Read by one door, `ReadClientAssertion`, as `ReadRequestObject` reads request objects | RFC 7523 §3 and its revision. Every check is one the request object's door already makes, held to the token endpoint's rules (one method per request, `invalid_client`) |
+| Who may use a tenant's dashboard | That tenant's people holding its Management API's roles, as in the system tenant: the administrator a tenant is created with holds `Administrator`. The tenants' scopes stay the system tenant's, so the Tenants page shows only there | Nothing new to decide: the dashboard asks the tenant's own Management API, which already decides |
+| Sessions | Each session is the host's: `__Host-` cookies are host-only, and the dashboard records the issuer a session was made with and refuses it on any other host. A back-channel logout token is accepted only from the issuer of the host it is posted to | A session handle carried by hand to another tenant's host must mean nothing there (part 1 §7 rule 6, for the dashboard) |
+| The system tenant's client | Also `private_key_jwt`, registered by `dashboard:register` like every other; the dashboard still accepts a client secret for the system tenant alone, for one minor version, so an upgrade can move in two steps | One mechanism in the dashboard, and no secret left in its configuration after the move (open question 5) |
 
 ## 3. Settings
 
@@ -107,6 +130,11 @@ Five features, each usable without the others:
 |---|---|---|
 | `CLAVIA_CUSTOM_DOMAINS` | `false` | Whether tenants may add custom domains: the edge must be ready for names outside `{root}` |
 | `CLAVIA_CUSTOM_DOMAIN_TARGET` | unset | The name a custom domain's `CNAME` points at, shown to operators; required when `CLAVIA_CUSTOM_DOMAINS` is on |
+| `CLAVIA_DASHBOARD_JWKS_URI` | unset | Where the dashboard publishes its public keys (`https://management.{root}/dashboard/.well-known/jwks.json` in the kits); unset, no tenant gets a dashboard client and `dashboard:register` refuses. Held to `OutboundUrlPolicy` like any `jwks_uri` |
+| `CLAVIA_CLIENT_ASSERTION_LIFETIME` | `300` | The longest an assertion may live, `exp` minus `iat`, seconds (30–600) |
+
+The dashboard gains `DASHBOARD_CLIENT_KEY` (its private key, a JWK) and publishes the public half; its
+`CLAVIA_CLIENT_SECRET` becomes optional (§2, *The system tenant's client*).
 
 ## 4. Model
 
@@ -127,6 +155,14 @@ Five features, each usable without the others:
   parser (in the Vendor layer, behind the port).
 - **`Domain\Tenancy`**: `CustomDomain` (the host, the challenge, verified since, lapsed since);
   `TenantKeyReference`.
+- **`Domain\Client`**: `ClientAuthMethod::PrivateKeyJwt` (refused without registered keys, like
+  `require_signed_request_object`); `ClientAssertionClaims` (the claims' rules, §2). Port
+  `Application\Port\ClientAssertionVerifier` (its adapter on `web-token/jwt-library`, beside
+  `JoseRequestObjectVerifier`, verifying with `ClientKeySets`) and `ClientAssertionReplayCache` (Redis,
+  instance-wide by client and `jti`, like `DpopReplayCache`); `ReadClientAssertion`, the one door.
+- **`Application\Tenancy`**: `RegisterDashboardClient` (in a tenant's scope; `TenantSetUp` calls it,
+  `dashboard:register` calls it in every tenant through `EveryTenant`), and `DashboardClientDeclined` when
+  `CLAVIA_DASHBOARD_JWKS_URI` is unset.
 - **Migrations**: organisations, memberships and their policies; `user_roles.organization_id` with
   the key rebuilt; the organisation on codes, refresh tokens and access tokens; `branding_logos`; the
   branding columns; `tenant_domains` and `tenant_key_references` (instance tables).
@@ -179,6 +215,36 @@ The body names the references by usage and state. Each is checked (§2), then sa
 that retires the tenant's `postgres` keys of that usage with their grace, if the tenant changes
 backend. `tenant.updated` lists the usages changed, never a reference.
 
+### 5.6 Authenticating a client by its key (`private_key_jwt`)
+
+At the token endpoint (and PAR, introspection, revocation, device code), after the request's own checks:
+
+1. `client_assertion_type` and `client_assertion` together, and nothing else of a client's credentials
+   (no `Authorization` header, no `client_secret`): anything mixed is `invalid_client`, as today.
+2. The client the assertion's `iss` names (and `client_id`, when sent, the same) must be registered with
+   `private_key_jwt`: the method is the client's, never the request's choice.
+3. `ReadClientAssertion`: the header (`typ`, `alg`, `kid`), the signature with the client's keys
+   (`ClientKeySets`: a `jwks_uri` read again for an unknown `kid`, at most once a minute), then the claims
+   (§2), then the `jti` spent. Every refusal is the same `invalid_client` (401 with `WWW-Authenticate`), the
+   reason logged, and counts in `ClientFailureThrottle` as a wrong secret does; once verified, the client has
+   proved itself, so failures count against it too.
+
+### 5.7 A tenant's operator in the dashboard
+
+1. The operator opens `https://management.unyc.{root}/dashboard`. The dashboard reads the host, derives
+   the issuer `https://auth.unyc.{root}`, and reads its discovery (cached), which must name that issuer.
+   A host outside `{root}`'s two patterns, or an issuer whose discovery does not answer, is the dashboard's
+   own `404`.
+2. Sign-in as today (pushed request, PKCE, the tenant's Management API as audience), with the client
+   `clavia-dashboard` of that tenant, authenticated by its key at that tenant's token endpoint. The operator
+   signs in on `auth.unyc.{root}`, with that tenant's account and factors.
+3. The session is recorded with its issuer; a request on another host with that handle is refused and the
+   session left alone.
+4. Every page calls `https://management.unyc.{root}/api/v1/` with the session's token; Clavia decides as
+   for any caller of that tenant's Management API.
+5. Sign-out through that tenant's end-session endpoint; a back-channel logout from that tenant ends its
+   sessions only.
+
 ## 6. Interfaces
 
 - **Management API**: `/api/v1/organizations` (list with `q` and `ids`, create, read, update, delete),
@@ -197,7 +263,20 @@ backend. `tenant.updated` lists the usages changed, never a reference.
   domains (for an operator).
 - **The dashboard**: organisations, members and their roles; the tenant's branding with a preview;
   custom CSS with the refusals pointed at their line; custom domains with the record to publish.
-- **The SDKs**: an `organization` option on sign-in; `org_id` read from the tokens.
+- **The SDKs**: an `organization` option on sign-in; `org_id` read from the tokens. `@clavia-auth/core`:
+  `private_key_jwt` client authentication, and a client configured per issuer, chosen per request (the
+  dashboard's need, and any multi-tenant application's).
+- **Client authentication**: `client_assertion_type` and `client_assertion` on every endpoint that
+  authenticates a client, in `docs/openapi/authorization-server.yaml`; discovery's
+  `token_endpoint_auth_methods_supported` (and introspection's, revocation's) gain `private_key_jwt`, with
+  `token_endpoint_auth_signing_alg_values_supported`; the Management API's and dynamic registration's
+  `token_endpoint_auth_method` take it (registration's under the protected policy only, with keys).
+- **The console**: `dashboard:register` (every tenant, or `--tenant`), idempotent; `seed-dev` runs it.
+- **The dashboard**: served for every tenant by host; its keys at `/dashboard/.well-known/jwks.json`; the
+  Tenants page on the system tenant alone, as today.
+- **Deployment kits**: `CLAVIA_DASHBOARD_JWKS_URI` and the dashboard's `DASHBOARD_CLIENT_KEY` in the
+  Compose kit and the chart; `docs/PRODUCTION.md` on registering the dashboard and moving the system
+  tenant's client off its secret.
 
 ## 7. Security rules
 
@@ -211,6 +290,14 @@ backend. `tenant.updated` lists the usages changed, never a reference.
    lapses.
 6. A key reference is set only by the system tenant's operators, after it has been checked to work,
    and names one tenant's key only.
+7. A tenant's dashboard client is that tenant's: it is registered in its scope, its URIs are on its
+   management host, and its tokens reach that tenant's Management API alone. No client is shared across
+   tenants.
+8. The dashboard's private key never reaches Clavia, and no tenant's client secret reaches the dashboard.
+9. A client assertion counts only once, only at the issuer it names, only for the client that signed it,
+   and only with a key that client registered; it is never taken for another kind of JWT.
+10. A dashboard session is usable on the host that made it alone, and a logout token ends sessions of its
+    own issuer alone.
 
 ## 8. Tests
 
@@ -225,6 +312,16 @@ backend. `tenant.updated` lists the usages changed, never a reference.
   port's adapter; a tenant's KMS references against the providers' doubles, as the remote signers are
   tested today.
 - Isolation (part 1's contract) for every new table.
+- Client assertions: unit tests of `ClientAssertionClaims` (each claim, the lifetime, an endpoint as `aud`,
+  a foreign `typ`); a contract for the verifier (genuine assertions signed with ES256, Ed25519 and RS256 keys;
+  `none`, HS256, a key of another client, a tampered signature); acceptance at every endpoint, a replayed
+  `jti`, a method mixed with a secret, the throttle; the conformance suite's OIDC plan with
+  `client_auth_type=private_key_jwt`, its outcomes recorded as a baseline of their own.
+- The dashboard client: acceptance that `TenantSetUp` and `dashboard:register` make one per tenant with
+  that tenant's URIs, refuse without the setting, and that one tenant's client gets no token at another's
+  token endpoint; end to end (the dashboard's Playwright suite), an operator of `acme` signing in on
+  `management.acme.clavia.test/dashboard` and seeing `acme`'s accounts alone, and a session handle of
+  `acme` refused on the system tenant's host.
 
 ## 9. Slices
 
@@ -247,8 +344,22 @@ backend. `tenant.updated` lists the usages changed, never a reference.
 9. **KMS keys for every tenant**. *Done when* a second tenant signs with a provider's key through its
    double, and a reference held by one tenant is refused to another.
 
-Slices 1 to 4 make a coherent release on their own; so do 5 to 7, and 8 and 9. If the milestone is too
-large, it splits there.
+10. **Client authentication by key** (clavia): `private_key_jwt` at every endpoint, the assertion's door and
+    replay cache, discovery, both OpenAPI documents, registration. *Done when* §5.6 passes at each endpoint and
+    the conformance suite's `private_key_jwt` plan passes its client authentication modules.
+11. **A dashboard client in every tenant** (clavia): `CLAVIA_DASHBOARD_JWKS_URI`, `RegisterDashboardClient`,
+    `TenantSetUp`, `dashboard:register`, `seed-dev`, the kits and `docs/PRODUCTION.md`. *Done when* every tenant
+    of the end-to-end stack has one, with its own URIs, and none can be used at another tenant.
+12. **The SDK** (clavia-js-core, clavia-js-next): `private_key_jwt`, and a client per issuer chosen per request.
+    *Done when* the SDK signs in to two tenants of the end-to-end stack from one process.
+13. **The dashboard for every tenant** (clavia-dashboard): the host to tenant rule, sessions bound to their
+    issuer, the key and its JWKS endpoint, the system tenant's secret as a fallback. *Done when* an operator of
+    `acme` administers `acme` on its own host, and nothing of a session crosses hosts (Playwright, against the
+    end-to-end stack).
+
+Slices 1 to 4 make a coherent release on their own; so do 5 to 7, 8 and 9, and 10 to 13. If the milestone
+is too large, it splits there; **10 to 13 are recommended first**, since tenants are not administrable in the
+dashboard until they land (open question 6).
 
 ## 10. Open questions
 
@@ -268,3 +379,12 @@ large, it splits there.
 4. **Administration by an organisation's own administrators** (the ADR: they edit their design tokens).
    It needs a token scoped to one organisation on the Management API. *Recommendation:* after this
    milestone; until then the tenant's operators edit an organisation's look.
+5. **Moving the system tenant's dashboard client off its secret.** `dashboard:register` switches it to
+   `private_key_jwt` like every other tenant's, which breaks a dashboard still configured with only its secret.
+   *Recommendation:* the dashboard release of slice 13 accepts both for the system tenant; the release notes say
+   to deploy that dashboard with its key first, then run `dashboard:register`; the secret's support goes a minor
+   version later.
+6. **Until slice 13 ships.** Today `/dashboard` on a tenant's management host shows the system tenant's
+   dashboard, whose sign-in only system tenant accounts can complete: a tenant's administrator meets a refusal
+   that reads like a wrong password. *Recommendation:* now, as a fix outside this milestone, Caddy answers `404`
+   for `/dashboard` on `management.*.{root}` (both Caddyfiles, `DeploymentKitTest`); slice 13 lifts it.
