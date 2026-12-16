@@ -159,6 +159,24 @@ services:
       timeout: 3s
       retries: 20
 
+  # The development mail server: Clavia sends to it over SMTP as it would to a real one, and every message
+  # stays here, read in Mailpit's interface at http://127.0.0.1:8025 (CLAVIA_MAILPIT_PORT); nothing is relayed.
+  # Clavia uses it once .env says CLAVIA_EMAIL_BACKEND=smtp, CLAVIA_SMTP_HOST=mailpit, CLAVIA_SMTP_PORT=1025 and
+  # CLAVIA_SMTP_STARTTLS=false; with the default console backend, `bin/clavia mail:outbox` lists what was sent.
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    container_name: clavia-mailpit
+    restart: unless-stopped
+    ports:
+      - "${CLAVIA_BIND_ADDRESS:-127.0.0.1}:${CLAVIA_MAILPIT_PORT:-8025}:8025"
+    networks:
+      - clavia-net
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # Separate database for the test suite so it never touches dev data.
   # The database name is the dev one with a _test suffix, so the two stay in step
   # when CLAVIA_POSTGRES_DB is overridden.
