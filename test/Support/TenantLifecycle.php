@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support;
 
+use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Application\Audit\AuditContext;
 use Clavia\Application\Authentication\Account\AccountMail;
 use Clavia\Application\Authentication\Account\PasswordScreen;
@@ -20,6 +21,7 @@ use Clavia\Application\Clients\RegisterMachineClient;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Connection\Saml\GenerateServiceProviderKeys;
 use Clavia\Application\Development\SeedDevelopmentTenant;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\EnsureRole;
 use Clavia\Application\Management\Provisioning\GrantClientAccess;
@@ -31,6 +33,7 @@ use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Tenancy\CreateTenant;
 use Clavia\Application\Tenancy\DeleteTenant;
 use Clavia\Application\Tenancy\ReadTenants;
+use Clavia\Application\Tenancy\RegisterDashboardClient;
 use Clavia\Application\Tenancy\RenameTenant;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Application\Tenancy\TenantSetUp;
@@ -84,7 +87,10 @@ final class TenantLifecycle
     public readonly RenameTenant $rename;
     public readonly DeleteTenant $delete;
 
-    public function __construct(bool $mailCanBeSent = true)
+    public readonly RegisterDashboardClient $dashboard;
+
+    /** @param string|null $dashboardJwksUri Where the dashboard's keys are; null for no dashboard client. */
+    public function __construct(bool $mailCanBeSent = true, ?string $dashboardJwksUri = null)
     {
         $this->scope = TestTenancy::scope();
         $scope = $this->scope;
@@ -154,6 +160,15 @@ final class TenantLifecycle
             new EnsureRole($this->roles, $this->apis, $transactions, $secrets, $this->clock, $this->events),
             new AssignRole($this->roles, $this->users, $this->clock, $this->events, $transactions),
             $this->clock,
+            $this->dashboard = new RegisterDashboardClient(
+                $this->clients,
+                new KeySetUrlRegistration(new OutboundUrlPolicy(false, static fn (): array => ['93.184.216.34'])),
+                $scope,
+                $transactions,
+                $this->events,
+                $this->clock,
+                $dashboardJwksUri,
+            ),
         );
         $invite = new SendPasswordLink(
             $this->users,

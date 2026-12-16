@@ -15,11 +15,19 @@ use Clavia\Application\Management\Conflict;
 use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Tenancy\CreatedTenant;
+use Clavia\Application\Tenancy\DashboardClientDeclined;
 use Clavia\Application\Tenancy\Invitation;
+use Clavia\Application\Tenancy\RegisterDashboardClient;
+use Clavia\Application\Tenancy\RegisterDashboardClients;
 use Clavia\Application\Tenancy\SystemTenantRequired;
 use Clavia\Domain\Audit\Actor;
+use Clavia\Domain\Authentication\MfaPolicy;
 use Clavia\Domain\Authorization\AuthorizationModel;
 use Clavia\Domain\Authorization\AuthorizationSettings;
+use Clavia\Domain\Client\Client;
+use Clavia\Domain\Client\ClientAuthMethod;
+use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\Event\ClientChanged;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
@@ -31,6 +39,7 @@ use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\PageRequest;
+use Clavia\Domain\Shared\Url;
 use Clavia\Domain\Tenancy\Event\TenantCreated;
 use Clavia\Domain\Tenancy\Event\TenantDeleted;
 use Clavia\Domain\Tenancy\Event\TenantRenamed;
@@ -45,6 +54,8 @@ use PHPUnit\Framework\TestCase;
 /** docs/design/multi-tenancy.md §5.3, §5.4: making, reading, renaming and deleting a tenant. */
 final class TenantLifecycleTest extends TestCase
 {
+    private const string DASHBOARD_KEYS = 'https://management.clavia.test/dashboard/.well-known/jwks.json';
+
     private const string MODEL = '{"schema_version":"1.1","type_definitions":[{"type":"user"},{"type":"document",'
         . '"relations":{"viewer":{"this":{}}},"metadata":{"relations":{"viewer":{"directly_related_user_types":'
         . '[{"type":"user"}]}}}}]}';
@@ -264,6 +275,122 @@ final class TenantLifecycleTest extends TestCase
         self::assertNull($seed('dev@clavia.test'), 'A rerun keeps it.');
         $this->expectException(LogicException::class);
         $this->tenants->seedTenant(false)('dev@clavia.test');
+    }
+
+    /** #510: with the dashboard's keys named, a tenant starts with the dashboard's client, on its own host. */
+    public function testANewTenantGetsTheDashboardsClientOnItsOwnHost(): void
+    {
+        $this->held->release();
+        $this->tenants = new TenantLifecycle(dashboardJwksUri: self::DASHBOARD_KEYS);
+        $this->held = HeldScope::enter($this->tenants->scope, TenantIdentity::system());
+
+        $created = $this->create('globex');
+
+        $this->inTenant($created, function (): void {
+            $client = $this->tenants->clients->find(ClientId::fromString(RegisterDashboardClient::CLIENT_ID));
+            self::assertNotNull($client);
+            self::assertSame(ClientAuthMethod::PrivateKeyJwt, $client->authMethod);
+            self::assertSame(self::DASHBOARD_KEYS, $client->jwksUri?->uri->value);
+            self::assertNull($client->secretHash(), 'Its key is its credential.');
+            self::assertSame(
+                ['https://management.globex.clavia.test/dashboard/auth/callback'],
+                array_map(static fn (Url $uri): string => $uri->value, $client->redirectUris),
+            );
+            self::assertSame(
+                'https://management.globex.clavia.test/dashboard/auth/backchannel-logout',
+                $client->backChannelLogout?->uri->value,
+            );
+        });
+        self::assertNull(
+            $this->tenants->clients->find(ClientId::fromString(RegisterDashboardClient::CLIENT_ID)),
+            "Nothing of it in the system tenant's.",
+        );
+    }
+
+    public function testWithoutTheDashboardsKeysNoTenantGetsItsClient(): void
+    {
+        $created = $this->create('globex');
+
+        $this->inTenant($created, function (): void {
+            self::assertNull($this->tenants->clients->find(ClientId::fromString(RegisterDashboardClient::CLIENT_ID)));
+        });
+        $this->expectException(DashboardClientDeclined::class);
+        (new RegisterDashboardClients($this->tenants->tenants, $this->tenants->scope, $this->tenants->dashboard))(true);
+    }
+
+    /** Running it again never lowers a policy an operator set on the client, and records only what it changes. */
+    public function testRegisteringAgainKeepsWhatAnOperatorSetAndRecordsOnlyWhatChanged(): void
+    {
+        $this->held->release();
+        $this->tenants = new TenantLifecycle(dashboardJwksUri: self::DASHBOARD_KEYS);
+        $this->held = HeldScope::enter($this->tenants->scope, TenantIdentity::system());
+        $created = $this->create('globex');
+        $id = ClientId::fromString(RegisterDashboardClient::CLIENT_ID);
+
+        $this->inTenant($created, function () use ($id): void {
+            $client = $this->tenants->clients->find($id);
+            self::assertNotNull($client);
+            $this->tenants->clients->save(Client::register(
+                $client->id,
+                'Globex console',
+                $client->type,
+                $client->authMethod,
+                null,
+                $client->redirectUris,
+                $client->grantTypes,
+                $client->responseTypes,
+                $client->createdAt,
+                $client->postLogoutRedirectUris,
+                $client->connections,
+                $client->backChannelLogout,
+                true,
+                MfaPolicy::Required,
+                true,
+                true,
+                initiateLoginUri: $client->initiateLoginUri,
+                jwksUri: $client->jwksUri,
+            ));
+            $changes = count($this->tenants->events->ofType(ClientChanged::class));
+
+            self::assertFalse(($this->tenants->dashboard)(), 'Found, not made.');
+
+            $kept = $this->tenants->clients->find($id);
+            self::assertNotNull($kept);
+            self::assertSame(MfaPolicy::Required, $kept->mfaPolicy);
+            self::assertTrue($kept->requiresDpop);
+            self::assertTrue($kept->requiresPushedAuthorizationRequests);
+            self::assertSame('Globex console', $kept->name);
+            $after = $this->tenants->events->ofType(ClientChanged::class);
+            self::assertCount($changes, $after, 'Nothing of its shape moved.');
+        });
+    }
+
+    /** The system tenant's client moves to the key only when asked: the second step of the upgrade (§10, q. 5). */
+    public function testRegisteringLeavesTheSystemTenantsClientUnlessAsked(): void
+    {
+        $this->held->release();
+        $this->tenants = new TenantLifecycle(dashboardJwksUri: self::DASHBOARD_KEYS);
+        $this->held = HeldScope::enter($this->tenants->scope, TenantIdentity::system());
+        $this->create('globex');
+        $everyTenant = new RegisterDashboardClients(
+            $this->tenants->tenants,
+            $this->tenants->scope,
+            $this->tenants->dashboard,
+        );
+        $id = ClientId::fromString(RegisterDashboardClient::CLIENT_ID);
+
+        $served = $everyTenant(false);
+        self::assertSame(['globex'], array_map(static fn (array $one): ?string => $one[0]->slug?->value, $served));
+        self::assertFalse($served[0][1], 'Brought back to its shape: it existed.');
+        self::assertNull($this->tenants->clients->find($id));
+
+        $everyTenant(true);
+        $system = $this->tenants->clients->find($id);
+        self::assertNotNull($system);
+        self::assertSame(
+            ['https://management.clavia.test/dashboard/auth/callback'],
+            array_map(static fn (Url $uri): string => $uri->value, $system->redirectUris),
+        );
     }
 
     private function create(string $slug, ?string $administrator = null): CreatedTenant

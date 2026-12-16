@@ -35,7 +35,8 @@ use Clavia\Domain\Shared\Clock;
  * built-in connections every deployment has (the default pool, `email`, Google, GitHub, as `0019` and
  * `0020` made the system tenant's), its Management API and, with a decision engine, its Authorization API;
  * its signing key with the next one, its encryption keys and its SAML service provider keys; a bootstrap
- * machine client granted every permission of its Management API, so somebody can call it; and, when asked
+ * machine client granted every permission of its Management API, so somebody can call it; the dashboard's client,
+ * when `CLAVIA_DASHBOARD_JWKS_URI` names its keys ({@see RegisterDashboardClient}); and, when asked
  * for, an administrator: an account in the default pool without a password, holding an `Administrator` role
  * with every permission of the Management API.
  */
@@ -59,6 +60,7 @@ final readonly class TenantSetUp
         private EnsureRole $ensureRole,
         private AssignRole $assignRole,
         private Clock $clock,
+        private RegisterDashboardClient $dashboard,
     ) {
     }
 
@@ -93,6 +95,10 @@ final readonly class TenantSetUp
 
         $bootstrap = ($this->registerMachineClient)(self::BOOTSTRAP_CLIENT_NAME);
         ($this->grantClientAccess)($bootstrap->client->id, $api->identifier);
+        // The dashboard's client (#510), when the dashboard publishes keys to authenticate it by.
+        if ($this->dashboard->isConfigured()) {
+            ($this->dashboard)();
+        }
 
         if ($administrator === null) {
             return [$bootstrap, null];

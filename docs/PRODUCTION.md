@@ -334,6 +334,16 @@ Once, on a new installation. `$CLAVIA` stands for how you run a command:
    ```
    Put them in the dashboard's settings (`dashboard.env`, or its Secret), with a fresh
    `DASHBOARD_SESSION_SECRET`, and start the dashboard.
+
+   **The dashboard in every tenant.** One dashboard serves each tenant on its own management host
+   (`management.{slug}.{domain}/dashboard`), through a client Clavia registers in each tenant, `clavia-dashboard`,
+   authenticated by the dashboard's key (`private_key_jwt`), never by a secret per tenant. Once the dashboard you run
+   signs in by key, set `CLAVIA_DASHBOARD_JWKS_URI` to where it publishes its public keys
+   (`https://management.example.com/dashboard/.well-known/jwks.json`). New tenants then get the client when they are
+   made, and `$CLAVIA dashboard:register` gives it to the tenants that exist (again whenever the URL changes; it brings
+   each client back to its shape). The system tenant's client above keeps its secret until you move it:
+   `$CLAVIA dashboard:register --include-system` registers `clavia-dashboard` there too, by key; point the dashboard's
+   `CLAVIA_CLIENT_ID` at it, drop its `CLAVIA_CLIENT_SECRET`, and delete the client it replaces.
 5. **The first administrator**: an account, then the role.
    - Create the account with a password:
      ```bash
@@ -448,6 +458,10 @@ backup.
      comes with `helm upgrade`. A request whose TLS handshake named another host is now `421`.
    - Make a tenant (`bin/clavia tenants:create`), then its DNS records, and, on Kubernetes, its
      `ingress.tenants` entry.
+6. **The dashboard in every tenant**, in two steps (§7): deploy a dashboard that signs in by key, set
+   `CLAVIA_DASHBOARD_JWKS_URI` and run `bin/clavia dashboard:register`, which serves every tenant but the system
+   one; then, when ready, `bin/clavia dashboard:register --include-system` and the dashboard's settings without its
+   secret.
 
 ## 11. Operating it
 

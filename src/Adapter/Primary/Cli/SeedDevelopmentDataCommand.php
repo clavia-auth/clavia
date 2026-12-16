@@ -17,6 +17,8 @@ use Clavia\Application\Development\SeedDevelopmentTenant;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Application\Tenancy\DashboardClientDeclined;
+use Clavia\Application\Tenancy\RegisterDashboardClients;
 use Clavia\Domain\Shared\InvalidValue;
 use LogicException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -46,6 +48,7 @@ final class SeedDevelopmentDataCommand extends Command
         private readonly SeedManagementAccess $seedManagementAccess,
         private readonly SeedDashboardClient $seedDashboard,
         private readonly SeedDevelopmentTenant $seedTenant,
+        private readonly RegisterDashboardClients $dashboards,
         private readonly string $rootDomain,
         private readonly CurrentHosts $tenant,
     ) {
@@ -91,6 +94,8 @@ final class SeedDevelopmentDataCommand extends Command
             $dashboard = ($this->seedDashboard)($this->tenant->hosts()->managementHost);
             // A second tenant, made from the system tenant's scope alone (`seed-dev --tenant=acme` seeds acme).
             $acme = $this->tenant->hosts()->system ? ($this->seedTenant)($email) : null;
+            // Every other tenant's dashboard client (#510), when the dashboard publishes keys to authenticate by.
+            $dashboards = $this->tenant->hosts()->system ? $this->dashboards(...) : null;
         } catch (LogicException | InvalidValue | NotFound $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
 
@@ -145,6 +150,9 @@ final class SeedDevelopmentDataCommand extends Command
                 $email,
             ), OutputInterface::OUTPUT_RAW);
         }
+        if ($dashboards !== null) {
+            $dashboards($output);
+        }
         $output->writeln('');
         $output->writeln("The dashboard's .env.local (clavia-dashboard) for this deployment:");
         $output->writeln('');
@@ -190,5 +198,24 @@ final class SeedDevelopmentDataCommand extends Command
         $value = $input->getOption($name);
 
         return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /** Each tenant's dashboard client but the system one's, or why there is none. */
+    private function dashboards(OutputInterface $output): void
+    {
+        try {
+            $served = ($this->dashboards)(false);
+        } catch (DashboardClientDeclined) {
+            $output->writeln('No dashboard client in the other tenants: CLAVIA_DASHBOARD_JWKS_URI names no keys.');
+
+            return;
+        }
+        foreach ($served as [$tenant, $made]) {
+            $output->writeln(sprintf(
+                "%s the dashboard's client in tenant %s, authenticated by its key",
+                $made ? 'Registered' : 'Updated',
+                $tenant->slug->value ?? '',
+            ), OutputInterface::OUTPUT_RAW);
+        }
     }
 }

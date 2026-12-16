@@ -15,6 +15,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   once, and it lives at most `CLAVIA_CLIENT_ASSERTION_LIFETIME` (300 seconds, 30–600). Discovery lists the method and
   `token_endpoint_auth_signing_alg_values_supported` (and introspection's and revocation's). Dynamic registration
   takes it with an initial access token and keys. **Migration `0072`** lets such a client hold no secret.
+- **The dashboard's client in every tenant** (#510): with `CLAVIA_DASHBOARD_JWKS_URI` naming where the dashboard
+  publishes its keys, every tenant gets `clavia-dashboard`, on its own management host, authenticated by that key
+  (`private_key_jwt`), never by a secret per tenant: new tenants when made, the others with `bin/clavia
+  dashboard:register`. The system tenant's dashboard client keeps its secret until `dashboard:register
+  --include-system`, once a dashboard that signs in by key runs (docs/PRODUCTION.md §7, §10).
 
 ### Fixed
 

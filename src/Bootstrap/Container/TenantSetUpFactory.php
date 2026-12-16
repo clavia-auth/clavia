@@ -21,6 +21,7 @@ use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Management\Users\CreateUser;
 use Clavia\Application\Oidc\Keys\GenerateEncryptionKeys;
 use Clavia\Application\Oidc\Keys\GenerateSigningKey;
+use Clavia\Application\Tenancy\RegisterDashboardClient;
 use Clavia\Application\Tenancy\TenantSetUp;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Connection\ConnectionRepository;
@@ -59,6 +60,8 @@ final class TenantSetUpFactory
         $assignRole = $container->get(AssignRole::class);
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
+        /** @var RegisterDashboardClient $dashboard */
+        $dashboard = $container->get(RegisterDashboardClient::class);
 
         return new TenantSetUp(
             $connections,
@@ -73,6 +76,7 @@ final class TenantSetUpFactory
             $ensureRole,
             $assignRole,
             $clock,
+            $dashboard,
         );
     }
 }

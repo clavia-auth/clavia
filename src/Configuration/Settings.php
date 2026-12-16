@@ -315,6 +315,13 @@ final readonly class Settings
          */
         #[Range(min: 1, max: 3650)]
         public int $clientRegistrationOpenIdleLifetime = 45,
+        /**
+         * Where the dashboard publishes its public keys (docs/design/multi-tenancy-organisations.md §2, #510):
+         * every tenant's `clavia-dashboard` client authenticates by them (`private_key_jwt`), never by a secret per
+         * tenant. Unset, no tenant gets a dashboard client and `dashboard:register` refuses. Held to the outbound
+         * policy, as any client's `jwks_uri` is.
+         */
+        public ?string $dashboardJwksUri = null,
         /** How long the audit trail keeps an event, days; `clavia audit:purge` removes what is older. */
         #[Range(min: 1)]
         public int $auditRetentionDays = 90,
