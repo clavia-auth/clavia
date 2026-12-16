@@ -56,7 +56,7 @@ Everything runs in the `php` container, so the host needs only Docker and mkcert
 
 | Command | What it does |
 |---|---|
-| `make up` / `make down` | Start or stop Caddy, PHP-FPM, PostgreSQL (development and test), Redis, OpenFGA with its own PostgreSQL, and Mailpit (development mail, read at `http://127.0.0.1:8025` once `.env` sends SMTP to `mailpit:1025`); the ports are published on `127.0.0.1` only (`CLAVIA_BIND_ADDRESS` changes it), and Caddy answers to `auth.*` and `management.*` on the `clavia-edge` network, which another development stack joins as an external network; PHP-FPM trusts the mkcert CA of `certs/rootCA.pem` and may call private addresses (`CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES`, development only), so it reaches such a stack's back-channel logout URI or webhook |
+| `make up` / `make down` | Start or stop Caddy, PHP-FPM, PostgreSQL (development and test), Redis, OpenFGA with its own PostgreSQL, and Mailpit (development mail, read at `http://127.0.0.1:8025`: `.env.example` sends SMTP to `mailpit:1025`); the ports are published on `127.0.0.1` only (`CLAVIA_BIND_ADDRESS` changes it), and Caddy answers to `auth.*` and `management.*` on the `clavia-edge` network, which another development stack joins as an external network; PHP-FPM trusts the mkcert CA of `certs/rootCA.pem` and may call private addresses (`CLAVIA_OUTBOUND_ALLOW_PRIVATE_ADDRESSES`, development only), so it reaches such a stack's back-channel logout URI or webhook |
 | `make key` | Write a fresh `CLAVIA_SECRET_ENCRYPTION_KEY` to `.env` unless one is set (`clavia secrets:generate-key`); after `make install` |
 | `make install` | `composer install` |
 | `make migrate` / `make db-status` | Apply pending migrations / list them |
