@@ -6,6 +6,16 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-16
+
+**A dependency's security patch.** `simplesamlphp/saml2` moves to 6.3.6 for three advisories that did not reach
+Clavia, whose SAML adapter already made the checks they concern.
+
+**Upgrading from 0.17.0**: nothing to do but take the image. The dashboard default moves with it to 0.17.1, the
+first dashboard of this minor version, which follows with its Tenants page: until it is published, keep the dashboard
+pinned to 0.16.0 (`CLAVIA_DASHBOARD_VERSION=0.16.0` with Compose, `dashboard.image.tag: "0.16.0"` with Helm), which
+works with this release.
+
 ### Security
 
 - **`simplesamlphp/saml2` 6.3.6** (#502), and no older version may be installed (`^6.3.6`). It fixes three advisories
@@ -1589,7 +1599,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/clavia-auth/clavia/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/clavia-auth/clavia/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/clavia-auth/clavia/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/clavia-auth/clavia/compare/v0.14.0...v0.15.0
