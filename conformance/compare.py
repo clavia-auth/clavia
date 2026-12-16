@@ -44,6 +44,8 @@ def main() -> int:
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--write-baseline", action="store_true", help="Record this run as the baseline")
+    parser.add_argument("--expect", nargs="*", default=[SYSTEM],
+                        help="The aliases that must have run: a plan the suite refused to create is a failure")
     args = parser.parse_args()
 
     context = ssl.create_default_context(cafile=args.ca)
@@ -88,6 +90,11 @@ def main() -> int:
 
     sections = []
     differs = False
+    # A plan that never ran (the suite refused to create it, its provisioning failed) has no outcome to compare:
+    # without this, its absence would read as every module matching.
+    for missing in [alias for alias in args.expect if alias not in by_alias or not by_alias[alias]]:
+        differs = True
+        sections.append(f"## Against `{missing}`\n\nNo plan ran against it: read the run's log for why.\n")
     for alias, results in sorted(by_alias.items(), key=lambda item: item[0] != SYSTEM):
         path = baseline_of(alias)
         baseline = json.loads(path.read_text()) if path.exists() else {}

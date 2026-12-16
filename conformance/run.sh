@@ -23,7 +23,8 @@ basic='oidcc-basic-certification-test-plan[server_metadata=discovery][client_reg
 config='oidcc-config-certification-test-plan'
 # private_key_jwt (OIDC Core §9, #509): the suite's comprehensive plan, the code flow, its clients proving themselves
 # with keys made by provision.py. Its outcomes are held to a baseline of their own, baseline-clavia-private-key-jwt.json.
-keyed='oidcc-test-plan[client_auth_type=private_key_jwt][response_type=code][response_mode=default][server_metadata=discovery][client_registration=static_client]'
+# The plan sets server_metadata=discovery itself, for every module, and refuses it set again.
+keyed='oidcc-test-plan[client_auth_type=private_key_jwt][response_type=code][response_mode=default][client_registration=static_client]'
 
 mkdir -p "${work}/report"
 
@@ -88,4 +89,4 @@ python3 -m pip install --quiet --disable-pip-version-check -r "${work}/suite/scr
 
 # 5. Every module's outcome against the baseline.
 python3 "${here}/compare.py" --suite "${suite}" --ca "${ca}" --baseline "${here}/baseline.json" \
-  --out "${work}/report"
+  --expect clavia clavia-acme clavia-private-key-jwt --out "${work}/report"
