@@ -273,6 +273,13 @@
 
 	@management host management.*.{$CLAVIA_ROOT_DOMAIN}
 	handle @management {
+		# The dashboard serves the system tenant alone, so on another tenant's host its sign-in could be
+		# completed only by the system tenant's people: nothing here until it serves every tenant
+		# (clavia-dashboard#267, docs/design/multi-tenancy-organisations.md §10, question 6), which lifts this.
+		@tenant_dashboard path /dashboard /dashboard/*
+		handle @tenant_dashboard {
+			respond 404
+		}
 		import management_host
 	}
 
