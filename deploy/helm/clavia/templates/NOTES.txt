@@ -2,6 +2,9 @@ Clavia {{ .Chart.AppVersion }} is installed as {{ include "clavia.fullname" . }}
 
   https://auth.{{ .Values.rootDomain }}         sign-in, OAuth 2.1 and OpenID Connect
   https://management.{{ .Values.rootDomain }}   the Management API, SCIM{{ if .Values.dashboard.enabled }} and the dashboard{{ end }}
+{{- range .Values.ingress.tenants }}
+  https://auth.{{ .slug }}.{{ $.Values.rootDomain }}, https://management.{{ .slug }}.{{ $.Values.rootDomain }}   the tenant {{ .slug }}
+{{- end }}
 
 The migrations ran before the pods started. On a first install, bootstrap it from a pod
 (docs/PRODUCTION.md, "First start"):

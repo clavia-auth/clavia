@@ -27,8 +27,9 @@ final class DeploymentKitTest extends TestCase
 
     /** The directives of a Caddyfile that are security rules. */
     private const string SECURITY_RULE = '/^(Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options'
-        . '|Referrer-Policy|-Status|Cache-Control "no-store"|@sensitive|handle \/(api|scim|auth\/static|metrics)'
-        . '|try_files|@dashboard|redir \* \/dashboard)/';
+        . '|Referrer-Policy|-Status|Cache-Control "no-store"|@sensitive'
+        . '|handle \/(api|scim|auth\/static|metrics|tls\/ask)|try_files|@dashboard|redir \* \/dashboard'
+        . '|strict_sni_host|ask http|@(auth|management) host|import (auth|management)_host)/';
 
     /** What the console's commands ask to be run on a schedule (their own descriptions say so). */
     private const array SCHEDULED = ['jobs:run', 'webhooks:deliver', 'fga:sync', 'audit:purge', 'clients:purge-unused'];
@@ -77,9 +78,43 @@ final class DeploymentKitTest extends TestCase
             $caddyfile = self::read($path);
 
             self::assertSame(1, substr_count($caddyfile, 'env CLAVIA_LISTENER internal'), $path);
-            self::assertSame(2, substr_count($caddyfile, 'import clavia_internal'), $path . ': /healthz and /metrics.');
-            $refused = substr_count($caddyfile, "handle /metrics {\n\t\trespond 404");
-            self::assertSame(2, $refused, $path . ': both hosts.');
+            self::assertSame(
+                3,
+                substr_count($caddyfile, 'import clavia_internal'),
+                $path . ': /healthz, /metrics and /tls/ask.',
+            );
+            foreach (['/metrics', '/tls/ask'] as $internal) {
+                $refused = substr_count($caddyfile, "handle {$internal} {\n\t\trespond 404");
+                self::assertSame(2, $refused, $path . ': ' . $internal . ' on both kinds of host.');
+            }
+        }
+    }
+
+    /**
+     * docs/design/multi-tenancy.md §6.4: every tenant's hosts follow the system tenant's rules, by the same
+     * snippets, and a certificate is got on demand only for a host Clavia says some tenant has.
+     */
+    public function testEveryTenantsHostsAreServedByTheSameRules(): void
+    {
+        foreach (['Caddyfile', 'deploy/helm/clavia/files/Caddyfile'] as $path) {
+            $caddyfile = self::read($path);
+
+            foreach (['auth', 'management'] as $kind) {
+                self::assertSame(1, substr_count($caddyfile, "({$kind}_host) {"), $path);
+                self::assertSame(
+                    2,
+                    substr_count($caddyfile, "import {$kind}_host"),
+                    $path . ': the system tenant\'s site and the tenants\'.',
+                );
+                self::assertStringContainsString(
+                    "@{$kind} host {$kind}.*.{\$CLAVIA_ROOT_DOMAIN}",
+                    $caddyfile,
+                    $path,
+                );
+            }
+            self::assertStringContainsString("on_demand_tls {\n\t\task http://localhost:8081/tls/ask\n\t}", $caddyfile);
+            self::assertStringContainsString('strict_sni_host on', $caddyfile, $path);
+            self::assertSame(1, substr_count($caddyfile, "on_demand\n"), $path . ': the tenants\' site alone.');
         }
     }
 

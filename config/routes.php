@@ -118,6 +118,7 @@ use Clavia\Adapter\Primary\Http\Scim\ScimUsersHandler;
 use Clavia\Adapter\Primary\Http\Scim\ServiceProviderConfigHandler;
 use Clavia\Adapter\Primary\Http\Shared\HealthHandler;
 use Clavia\Adapter\Primary\Http\Shared\MetricsHandler;
+use Clavia\Adapter\Primary\Http\Shared\TlsAskHandler;
 use Clavia\Configuration\ClientRegistration;
 use Clavia\Configuration\Settings;
 use Fig\Http\Message\RequestMethodInterface;
@@ -139,6 +140,8 @@ return static function (Application $app, ContainerInterface $container): void {
     $app->get('/healthz', HealthHandler::class, 'ops.healthz');
     // Answers only on the internal listener (CLAVIA_LISTENER=internal): 404 everywhere else.
     $app->get('/metrics', MetricsHandler::class, 'ops.metrics');
+    // Caddy's question before a certificate on demand (docs/design/multi-tenancy.md §6.4): internal only.
+    $app->get('/tls/ask', TlsAskHandler::class, 'ops.tls-ask');
 
     // ── /oauth2/* — the authorization server. Callers authenticate as clients. ──
     $app->route('/oauth2/authorize', AuthorizeHandler::class, $getAndPost, 'oauth2.authorize');

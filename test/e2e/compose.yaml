@@ -97,6 +97,9 @@ services:
         aliases:
           - auth.clavia.test
           - management.clavia.test
+          # The tenant `seed-dev` makes (an alias names one host: no wildcard).
+          - auth.acme.clavia.test
+          - management.acme.clavia.test
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
       interval: 5s

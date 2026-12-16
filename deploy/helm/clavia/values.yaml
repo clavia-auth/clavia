@@ -95,6 +95,14 @@ ingress:
   # A Secret with a certificate for both hosts (a wildcard, or one cert-manager issues). TLS is off
   # at the Ingress when empty: then something in front of it must terminate it.
   tlsSecretName: ""
+  # The tenants other than the system one, by slug: their hosts, auth.{slug}.{rootDomain} and
+  # management.{slug}.{rootDomain}, reach Caddy too. A tenant made with `tenants:create` or the
+  # Management API is added here, then `helm upgrade`: an Ingress rule cannot match two labels with one
+  # wildcard. tlsSecretName: a certificate for both its hosts (*.{slug}.{rootDomain}, or one cert-manager
+  # issues); none when TLS is terminated in front of the Ingress.
+  tenants: []
+  #  - slug: acme
+  #    tlsSecretName: clavia-acme-tls
 
 # The administration dashboard (clavia-dashboard), served under management.{rootDomain}/dashboard.
 dashboard:
