@@ -6,6 +6,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-17
+
+**Branding.** A tenant's sign-in pages can wear its look instead of Clavia's: a name, an accent colour, page
+backgrounds and a logo, for the tenant and for each of its organisations, falling back value by value (the
+organisation's, the application's, the tenant's, Clavia's); and a stylesheet of the tenant's own, held to an
+allowlist and served as Clavia writes it out.
+
+**Upgrading from 0.19**: deploy dashboard 0.20.0 with this release (the kits default to it). Then:
+
+1. Run `bin/clavia db:migrate` (migrations `0077` to `0079`).
+2. Run `bin/clavia management-api:register` in each tenant (`--tenant=<slug>`, and once without for the system
+   tenant) to define `read:branding` and `update:branding`, then grant them to whoever sets the tenant's look.
+
+No new setting. Three migrations, `0077` to `0079`. One new dependency, `sabberworm/php-css-parser`.
+
 ### Added
 
 - **A tenant's branding** (#515): a tenant's sign-in pages can wear its look instead of Clavia's: a display name above
@@ -1747,7 +1762,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/clavia-auth/clavia/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/clavia-auth/clavia/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/clavia-auth/clavia/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/clavia-auth/clavia/compare/v0.17.0...v0.17.1
