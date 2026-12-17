@@ -2742,7 +2742,9 @@ paths:
       tags: [organizations]
       operationId: listOrganizationMembers
       summary: List an organization's members
-      description: The people who belong to an organization, most recently joined first.
+      description: |
+        The people who belong to an organization, most recently joined first, as the users' list
+        shows them. Also needs `read:users` (403 without it): the members are accounts.
       security:
         - managementToken: [read:organizations]
       parameters:

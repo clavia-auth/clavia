@@ -85,9 +85,9 @@ Adding a member again changes nothing. A user id that names nobody refuses the w
 so nobody is added in part. Take one person out with
 `DELETE /api/v1/organizations/{organization_id}/members/{user_id}`; they stay an account of the tenant.
 
-With `read:organizations`, `GET /api/v1/organizations/{organization_id}/members` lists the members, most
-recently joined first, and `GET /api/v1/users/{user_id}/organizations` the organizations one person
-belongs to.
+With `read:organizations` and `read:users`, `GET /api/v1/organizations/{organization_id}/members` lists
+the members, most recently joined first, as accounts; with `read:organizations`,
+`GET /api/v1/users/{user_id}/organizations` lists the organizations one person belongs to.
 
 ## Deleting
 

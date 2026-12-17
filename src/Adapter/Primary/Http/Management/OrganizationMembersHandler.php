@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Management;
 
+use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\Organizations\OrganizationMembers;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Organization\OrganizationId;
@@ -22,7 +23,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Who belongs to an organisation: `GET /api/v1/organizations/{organization_id}/members`
- * (`listOrganizationMembers`), `POST` to add some people (`addOrganizationMembers`), and
+ * (`listOrganizationMembers`, which also needs `read:users`: it shows the accounts), `POST` to add some people
+ * (`addOrganizationMembers`), and
  * `DELETE …/members/{user_id}` to remove one (`removeOrganizationMember`).
  */
 final readonly class OrganizationMembersHandler implements RequestHandlerInterface
@@ -41,6 +43,10 @@ final readonly class OrganizationMembersHandler implements RequestHandlerInterfa
 
         switch ($request->getMethod()) {
             case RequestMethodInterface::METHOD_GET:
+                // The members are accounts, as the users' list shows them: reading them is reading users, so a token
+                // that may see the organisations alone does not read the people in them.
+                $management->caller->require(ManagementPermission::ReadUsers);
+
                 return $this->responder->json(ManagementViews::page(
                     $this->members->page($organization, Paging::fromRequest($management)),
                     ManagementViews::user(...),

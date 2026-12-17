@@ -174,6 +174,22 @@ final class ManagementOrganizationsTest extends AcceptanceTestCase
         )->getStatusCode());
     }
 
+    public function testTheMembersAreAccountsAndReadingThemNeedsReadUsers(): void
+    {
+        $this->adminToken();
+        $initech = $this->anOrganization('initech');
+        $this->adminToken(['read:organizations']);
+
+        $refused = $this->api(RequestMethodInterface::METHOD_GET, self::ORGANIZATIONS . '/' . $initech . '/members');
+
+        self::assertSame(StatusCodeInterface::STATUS_FORBIDDEN, $refused->getStatusCode());
+        $this->adminToken(['read:organizations', 'read:users']);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $this->api(
+            RequestMethodInterface::METHOD_GET,
+            self::ORGANIZATIONS . '/' . $initech . '/members',
+        )->getStatusCode());
+    }
+
     public function testEachOperationAsksItsScope(): void
     {
         $this->adminToken(['read:organizations']);
