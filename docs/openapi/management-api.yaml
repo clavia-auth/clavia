@@ -2839,6 +2839,188 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
 
+  /api/v1/organizations/{organization_id}/branding:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [branding]
+      operationId: getOrganizationBranding
+      summary: Get an organization's branding
+      description: |
+        An organization's look on the sign-in pages of a request for it: its display name, which is the
+        organization's, then its own colours and logo. A value it never set is null: the pages take the
+        application's there, or the tenant's, or this server's.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The organization's look.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationBranding'
+              examples:
+                OrganizationBranding:
+                  $ref: '#/components/examples/OrganizationBranding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [branding]
+      operationId: updateOrganizationBranding
+      summary: Update an organization's branding
+      description: |
+        Change an organization's accent colour or page backgrounds, under the tenant's rules: a member left
+        out is kept, a null one is cleared; a page background is refused (`422`, at its member) unless the
+        pages' text keeps a contrast of 4.5:1 on it. Its name is its display name, changed with the
+        organization (`PATCH /api/v1/organizations/{organization_id}`). The pages of a request naming the
+        organization wear it over the application's and the tenant's, value by value, from
+        `https://auth.{domain}/auth/branding/organizations/{organization_id}/style.css`. Recorded in the
+        audit trail as `branding.updated`, the organization as its target.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationBrandingUpdate'
+            examples:
+              OrganizationBrandingUpdate:
+                $ref: '#/components/examples/OrganizationBrandingUpdate'
+      responses:
+        '200':
+          description: The organization's look, as updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationBranding'
+              examples:
+                OrganizationBranding:
+                  $ref: '#/components/examples/OrganizationBranding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}/branding/logo:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [branding]
+      operationId: getOrganizationBrandingLogo
+      summary: Download an organization's logo
+      description: |
+        The image the pages of a request for the organization show, as it was recognised: PNG, JPEG or
+        WebP. `404` when it set none, or does not exist.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+              examples:
+                ClientLogo:
+                  $ref: '#/components/examples/ClientLogo'
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [branding]
+      operationId: setOrganizationBrandingLogo
+      summary: Set an organization's logo
+      description: |
+        The organization's logo on the pages of a request for it, over the application's and the tenant's.
+        The body is the image itself, held to a logo's rules by its content: a PNG, JPEG or WebP image, 16
+        to 1024 pixels a side, at most 256 KiB; anything else, SVG included, is `422`. Served from
+        `https://auth.{domain}/auth/branding/organizations/{organization_id}/logo`. Recorded in the audit
+        trail as `branding.updated`, naming the field `logo`.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+            examples:
+              ClientLogo:
+                $ref: '#/components/examples/ClientLogo'
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Set. The organization's branding names the new image by its `logo_version`.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [branding]
+      operationId: removeOrganizationBrandingLogo
+      summary: Remove an organization's logo
+      description: |
+        The pages of a request for the organization show the application's logo again, or the tenant's,
+        or this server's. `404` when it has none.
+      security:
+        - managementToken: [update:branding]
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/organizations/{organization_id}:
     parameters:
       - $ref: '#/components/parameters/OrganizationId'
@@ -5896,6 +6078,19 @@ components:
         accent_color: "#0f766e"
         page_background:
           light: "#f7f4ee"
+    OrganizationBranding:
+      summary: Initech's look
+      value:
+        display_name: "Initech"
+        accent_color: "#1f2a44"
+        page_background:
+          light: null
+          dark: null
+        logo_version: "9a8b7c6d5e4f3a2b"
+    OrganizationBrandingUpdate:
+      summary: A colour
+      value:
+        accent_color: "#1f2a44"
     Organization:
       summary: Acme Reports' customer Initech
       value:
@@ -10184,6 +10379,52 @@ components:
           type: string
           nullable: true
           pattern: '^#[0-9a-f]{6}$'
+
+    OrganizationBranding:
+      type: object
+      additionalProperties: false
+      required: [display_name, accent_color, page_background, logo_version]
+      properties:
+        display_name:
+          type: string
+          description: The organization's display name, which the pages show for it.
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9a-f]{6}$'
+          description: The pages' colour for it (see `AccentColor`); null for the next level's.
+        page_background:
+          $ref: '#/components/schemas/PageBackgrounds'
+        logo_version:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name its logo by; null for none.
+
+    OrganizationBrandingUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: '`#` and six hexadecimal digits, kept in lower case; null for the next level''s.'
+        page_background:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: Either scheme's colour, held to the tenant's rule, or null for the next level's.
+          properties:
+            light:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
+            dark:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
 
     BrandingUpdate:
       type: object

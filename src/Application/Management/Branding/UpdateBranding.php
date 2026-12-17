@@ -15,7 +15,7 @@ use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Branding\Event\BrandingChanged;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\ColorScheme;
 
@@ -34,9 +34,9 @@ final readonly class UpdateBranding
     ) {
     }
 
-    public function __invoke(BrandingChanges $changes): TenantBranding
+    public function __invoke(BrandingChanges $changes): Branding
     {
-        return $this->transactions->transactional(function () use ($changes): TenantBranding {
+        return $this->transactions->transactional(function () use ($changes): Branding {
             $current = $this->branding->lockForChange();
             $changed = $current;
             if ($changes->changesName) {

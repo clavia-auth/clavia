@@ -77,8 +77,28 @@ above the heading of the pages that name no application.
 An application nobody vetted (one that registered itself with no initial access token) never wears a
 look of its own: its pages wear the tenant's.
 
+## An organization's look
+
+Each of the tenant's [organizations](organizations.md) can have a look of its own, worn by the pages of a request
+that names it (`organization`, by its id or its name): its accent colour, its page backgrounds and its logo, under
+the tenant's rules. Its name is its display name, which the pages show above their heading. With `update:branding`:
+
+```bash
+curl -s -X PATCH https://management.example.com/api/v1/organizations/org_K4q8Zt2Lm6Xp9Wd3/branding \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"accent_color": "#1f2a44"}'
+```
+
+`GET` reads it (`read:branding`), and `…/branding/logo` takes its logo as the tenant's does. Deleting the
+organization takes its look along.
+
+On a page, each value is the last level's that sets it: the organization's, then the application's, then the
+tenant's, then Clavia's. An organization with a logo alone keeps every colour of the others. A page wears the
+organization's look from the moment the request names it, the login page included; a request that names none, and
+the page where a person chooses one, wear the application's and the tenant's.
+
 ## In the audit trail
 
 Every change is recorded as `branding.updated`, by whoever made it, naming the values that changed
-(`display_name`, `accent_color`, `page_background`, `logo`), never what they became. Changing nothing
-records nothing.
+(`display_name`, `accent_color`, `page_background`, `logo`), never what they became; its target is the tenant, or
+the organization whose look it is. Changing nothing records nothing.

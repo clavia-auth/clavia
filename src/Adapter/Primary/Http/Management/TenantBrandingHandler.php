@@ -11,14 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Management;
 
-use Clavia\Application\Management\Branding\BrandingChanges;
 use Clavia\Application\Management\Branding\ReadBranding;
 use Clavia\Application\Management\Branding\UpdateBranding;
-use Clavia\Domain\Branding\BrandName;
-use Clavia\Domain\Branding\PageBackground;
-use Clavia\Domain\Client\AccentColor;
-use Clavia\Domain\Client\ColorScheme;
-use Clavia\Domain\Shared\InvalidValue;
 use Fig\Http\Message\RequestMethodInterface;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
@@ -46,7 +40,7 @@ final readonly class TenantBrandingHandler implements RequestHandlerInterface
                 return $this->responder->json(ManagementViews::branding(($this->read)()));
             case RequestMethodInterface::METHOD_PATCH:
                 try {
-                    $changes = self::changes(ManagementRequest::of($request)->body);
+                    $changes = BrandingFields::changes(ManagementRequest::of($request)->body);
                 } catch (FieldRefused $refused) {
                     return $this->responder->problem(OrganizationFields::problem($refused));
                 }
@@ -54,61 +48,6 @@ final readonly class TenantBrandingHandler implements RequestHandlerInterface
                 return $this->responder->json(ManagementViews::branding(($this->update)($changes)));
             default:
                 throw new LogicException('Routed with a method the handler does not serve.');
-        }
-    }
-
-    /** @throws FieldRefused */
-    private static function changes(JsonObject $body): BrandingChanges
-    {
-        $backgrounds = $body->object('page_background') ?? JsonObject::empty();
-        $name = $body->string('display_name');
-        $accent = $body->string('accent_color');
-        $light = $backgrounds->string('light');
-        $dark = $backgrounds->string('dark');
-
-        return new BrandingChanges(
-            $body->has('display_name'),
-            self::refusedAt(
-                '/display_name',
-                static fn (): ?BrandName => $name === null ? null : BrandName::fromString($name),
-            ),
-            $body->has('accent_color'),
-            self::refusedAt(
-                '/accent_color',
-                static fn (): ?AccentColor => $accent === null ? null : AccentColor::fromString($accent),
-            ),
-            $backgrounds->has('light'),
-            self::refusedAt(
-                '/page_background/light',
-                static fn (): ?PageBackground => $light === null
-                    ? null
-                    : PageBackground::fromString($light, ColorScheme::Light),
-            ),
-            $backgrounds->has('dark'),
-            self::refusedAt(
-                '/page_background/dark',
-                static fn (): ?PageBackground => $dark === null
-                    ? null
-                    : PageBackground::fromString($dark, ColorScheme::Dark),
-            ),
-        );
-    }
-
-    /**
-     * @template T
-     *
-     * @param \Closure(): T $value
-     *
-     * @return T
-     *
-     * @throws FieldRefused
-     */
-    private static function refusedAt(string $pointer, \Closure $value): mixed
-    {
-        try {
-            return $value();
-        } catch (InvalidValue $refusal) {
-            throw new FieldRefused($pointer, $refusal->getMessage());
         }
     }
 }

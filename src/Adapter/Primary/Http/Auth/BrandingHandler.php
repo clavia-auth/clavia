@@ -13,11 +13,12 @@ namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Domain\Branding\Logo;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogo;
 use Clavia\Domain\Client\ColorScheme;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\InvalidValue;
 use Fig\Http\Message\StatusCodeInterface;
 use Laminas\Diactoros\Response;
@@ -33,7 +34,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * - `GET /auth/branding/{client_id}/logo` and `…/style.css` (#25): an application's;
  * - `GET /auth/branding/tenant-logo` and `/auth/branding/tenant.css` (docs/design/multi-tenancy-organisations.md
- *   §2, *Branding*): the tenant's the host names, linked before an application's, so the application's colours win.
+ *   §2, *Branding*): the tenant's the host names, linked before an application's, so the application's colours win;
+ * - `GET /auth/branding/organizations/{organization_id}/logo` and `…/style.css`: an organisation's of that tenant,
+ *   linked last.
  *
  * A logo goes out with the media type its content was recognised as, `nosniff`, and a policy of its own that
  * allows nothing, so it is only ever an image. A stylesheet is custom properties built from colours already checked
@@ -64,6 +67,19 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         if ($file === 'tenant.css') {
             return self::style($this->describe->tenant());
         }
+        /** @var mixed $organization */
+        $organization = $request->getAttribute('organization_id');
+        if ($organization !== null) {
+            try {
+                $id = OrganizationId::fromString(is_string($organization) ? $organization : '');
+            } catch (InvalidValue) {
+                return self::notFound();
+            }
+
+            return $file === 'logo'
+                ? self::logo($this->describe->organizationLogo($id))
+                : self::style($this->describe->organization($id));
+        }
         /** @var mixed $raw */
         $raw = $request->getAttribute('client_id');
         try {
@@ -92,7 +108,7 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         return $response;
     }
 
-    private static function style(TenantBranding $branding): ResponseInterface
+    private static function style(Branding $branding): ResponseInterface
     {
         $declarations = self::accent($branding->accentColor);
         if ($branding->lightBackground !== null || $branding->darkBackground !== null) {

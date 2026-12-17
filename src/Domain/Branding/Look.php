@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Branding;
 
+use Clavia\Domain\Organization\Organization;
+
 /**
  * One level's look, as a page names it: its name, and the versions of its logo and its stylesheet, each null
  * where the level sets none.
@@ -19,7 +21,8 @@ final readonly class Look
 {
     /**
      * @param string                $owner        Whose files they are within the level: the application's client
-     *                                            id; empty for the tenant, which the page's host names.
+     *                                            id, the organisation's id; empty for the tenant, which the page's
+     *                                            host names.
      * @param non-empty-string|null $logoVersion
      * @param non-empty-string|null $styleVersion
      */
@@ -32,7 +35,19 @@ final readonly class Look
     ) {
     }
 
-    public static function ofTenant(TenantBranding $branding): self
+    /** An organisation's look: its display name, and its colours and logo. */
+    public static function ofOrganization(Organization $organization, Branding $branding): self
+    {
+        return new self(
+            BrandingLevel::Organization,
+            $organization->id->value,
+            $organization->displayName,
+            $branding->logoVersion,
+            $branding->styleVersion(),
+        );
+    }
+
+    public static function ofTenant(Branding $branding): self
     {
         return new self(
             BrandingLevel::Tenant,

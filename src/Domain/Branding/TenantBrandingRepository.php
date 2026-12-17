@@ -17,16 +17,16 @@ namespace Clavia\Domain\Branding;
 interface TenantBrandingRepository
 {
     /** The tenant's look, its logo's version included; Clavia's own when it set nothing. */
-    public function find(): TenantBranding;
+    public function find(): Branding;
 
     /**
      * The tenant's look, held until the transaction ends, so a change is saved on it as it is then. Only inside a
      * transaction.
      */
-    public function lockForChange(): TenantBranding;
+    public function lockForChange(): Branding;
 
     /** The values; the logo is saved apart. */
-    public function save(TenantBranding $branding): void;
+    public function save(Branding $branding): void;
 
     public function logo(): ?Logo;
 

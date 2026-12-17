@@ -14,7 +14,7 @@ namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 use Clavia\Domain\Branding\BrandName;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\PageBackground;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ColorScheme;
@@ -37,18 +37,18 @@ final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepo
     }
 
     #[\Override]
-    public function find(): TenantBranding
+    public function find(): Branding
     {
         /** @var Row|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM tenant_branding WHERE tenant_id = :tenant',
         );
 
-        return $row === null ? TenantBranding::none() : self::hydrate($row);
+        return $row === null ? Branding::none() : self::hydrate($row);
     }
 
     #[\Override]
-    public function lockForChange(): TenantBranding
+    public function lockForChange(): Branding
     {
         if (! $this->database->inTransaction()) {
             throw new LogicException("A tenant's branding can only be locked inside a transaction.");
@@ -64,7 +64,7 @@ final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepo
     }
 
     #[\Override]
-    public function save(TenantBranding $branding): void
+    public function save(Branding $branding): void
     {
         $this->database->execute(
             <<<'SQL'
@@ -124,9 +124,9 @@ final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepo
     }
 
     /** @param Row $row */
-    private static function hydrate(array $row): TenantBranding
+    private static function hydrate(array $row): Branding
     {
-        return TenantBranding::restore(
+        return Branding::restore(
             $row['display_name'] === null ? null : BrandName::fromString($row['display_name']),
             $row['accent_color'] === null ? null : AccentColor::fromString($row['accent_color']),
             $row['background_light'] === null

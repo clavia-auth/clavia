@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Management;
 
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Application\Audit\AuditEventDocument;
 use Clavia\Application\Connection\Saml\ServiceProviderKeyRotation;
 use Clavia\Application\Management\ClientGrants\DescribedClientGrant;
@@ -288,10 +288,28 @@ final class ManagementViews
     /**
      * @return array<string, mixed>
      */
-    public static function branding(TenantBranding $branding): array
+    public static function branding(Branding $branding): array
     {
         return [
             'display_name' => $branding->name?->value,
+            'accent_color' => $branding->accentColor?->hex,
+            'page_background' => [
+                'light' => $branding->lightBackground?->hex,
+                'dark' => $branding->darkBackground?->hex,
+            ],
+            'logo_version' => $branding->logoVersion,
+        ];
+    }
+
+    /**
+     * An organisation's look: its display name, which is its look's name, then its own values.
+     *
+     * @return array<string, mixed>
+     */
+    public static function organizationBranding(Organization $organization, Branding $branding): array
+    {
+        return [
+            'display_name' => $organization->displayName,
             'accent_color' => $branding->accentColor?->hex,
             'page_background' => [
                 'light' => $branding->lightBackground?->hex,

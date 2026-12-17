@@ -126,6 +126,21 @@ final readonly class RequestParameters
     }
 
     /**
+     * Parameters read back from a query string {@see self::toQueryString()} wrote (RFC 3986 encoding): a member
+     * without `=` is a name with an empty value.
+     */
+    public static function fromQueryString(string $query): self
+    {
+        $pairs = [];
+        foreach ($query === '' ? [] : explode('&', $query) as $member) {
+            [$name, $value] = explode('=', $member, 2) + [1 => ''];
+            $pairs[] = [rawurldecode($name), rawurldecode($value)];
+        }
+
+        return self::fromPairs($pairs);
+    }
+
+    /**
      * The names given more than once.
      *
      * @return list<string>

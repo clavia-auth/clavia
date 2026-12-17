@@ -11,14 +11,24 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Branding\Event;
 
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\DomainEvent;
 use Clavia\Domain\Tenancy\TenantId;
 
-/** The tenant's look on its sign-in pages changed: which values, by their names in the Management API, never what. */
+/**
+ * A look on the sign-in pages changed, the tenant's or one of its organisations': which values, by their names in
+ * the Management API, never what.
+ */
 final readonly class BrandingChanged implements DomainEvent
 {
-    /** @param non-empty-list<non-empty-string> $fields */
-    public function __construct(public TenantId $tenant, public array $fields)
-    {
+    /**
+     * @param non-empty-list<non-empty-string> $fields
+     * @param OrganizationId|null              $organization The organisation whose look it is; null for the tenant's.
+     */
+    public function __construct(
+        public TenantId $tenant,
+        public array $fields,
+        public ?OrganizationId $organization = null,
+    ) {
     }
 }

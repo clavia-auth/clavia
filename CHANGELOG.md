@@ -16,6 +16,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
   its logo and its name. Each change is in the audit trail (`branding.updated`). The guide, *Branding*, says how.
   **Migration `0077`**. After upgrading, run `bin/clavia management-api:register` in each tenant (`--tenant`) to define
   the two scopes, then grant them.
+- **An organization's branding** (#516): an organization's colours, page backgrounds and logo
+  (`/api/v1/organizations/{organization_id}/branding` and `…/logo`, the same two scopes), worn by the pages of a request
+  that names it, over the application's and the tenant's, value by value; its name is its display name, shown above
+  the heading. **Migration `0078`**.
 
 ### Changed
 

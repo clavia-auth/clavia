@@ -14,7 +14,9 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Psr\Container\ContainerInterface;
@@ -31,9 +33,21 @@ final class DescribeBrandingFactory
         $vetted = $container->get(VettedClients::class);
         /** @var TenantBrandingRepository $tenantBranding */
         $tenantBranding = $container->get(TenantBrandingRepository::class);
+        /** @var OrganizationBrandingRepository $organizationBranding */
+        $organizationBranding = $container->get(OrganizationBrandingRepository::class);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
         /** @var TenantScope $scope */
         $scope = $container->get(TenantScope::class);
 
-        return new DescribeBranding($clients, $logos, $vetted, $tenantBranding, $scope);
+        return new DescribeBranding(
+            $clients,
+            $logos,
+            $vetted,
+            $tenantBranding,
+            $organizationBranding,
+            $organizations,
+            $scope,
+        );
     }
 }

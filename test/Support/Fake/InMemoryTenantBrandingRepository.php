@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Domain\Branding\Logo;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 
 /** The tenant's look in memory, one per tenant, held to {@see \ClaviaTest\Support\Contract\TenantBrandingRepositoryContract}. */
@@ -24,20 +24,20 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
     /** The arrays kept apart per tenant. */
     private const array PARTITIONED = ['branding', 'logo'];
 
-    /** @var array{0?: TenantBranding} The tenant's values, once saved. */
+    /** @var array{0?: Branding} The tenant's values, once saved. */
     private array $branding = [];
 
     /** @var array{0?: Logo} */
     private array $logo = [];
 
     #[\Override]
-    public function find(): TenantBranding
+    public function find(): Branding
     {
         $this->partition();
-        $values = $this->branding[0] ?? TenantBranding::none();
+        $values = $this->branding[0] ?? Branding::none();
         $logo = $this->logo[0] ?? null;
 
-        return TenantBranding::restore(
+        return Branding::restore(
             $values->name,
             $values->accentColor,
             $values->lightBackground,
@@ -47,7 +47,7 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
     }
 
     #[\Override]
-    public function lockForChange(): TenantBranding
+    public function lockForChange(): Branding
     {
         $this->partition();
         $this->assertLockable("A tenant's branding");
@@ -56,7 +56,7 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
     }
 
     #[\Override]
-    public function save(TenantBranding $branding): void
+    public function save(Branding $branding): void
     {
         $this->partition();
         $this->branding = [$branding];

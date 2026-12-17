@@ -13,10 +13,12 @@ namespace Clavia\Domain\Branding;
 
 /**
  * Who a look on the sign-in pages comes from (docs/design/multi-tenancy-organisations.md §2, *Branding*), in
- * the order a later one wins: Clavia's own look first, then the tenant's, then the application's the page serves.
+ * the order a later one wins: Clavia's own look first, then the tenant's, the application's the page serves, and
+ * the organisation's the request is for, once a page knows it.
  */
 enum BrandingLevel: string
 {
     case Tenant = 'tenant';
     case Application = 'application';
+    case Organization = 'organization';
 }

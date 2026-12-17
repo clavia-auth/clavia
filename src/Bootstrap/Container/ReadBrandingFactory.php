@@ -12,16 +12,22 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Management\Branding\ReadBranding;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Psr\Container\ContainerInterface;
 
 final class ReadBrandingFactory
 {
     public function __invoke(ContainerInterface $container): ReadBranding
     {
-        /** @var TenantBrandingRepository $branding */
-        $branding = $container->get(TenantBrandingRepository::class);
+        /** @var TenantBrandingRepository $tenantBranding */
+        $tenantBranding = $container->get(TenantBrandingRepository::class);
+        /** @var OrganizationBrandingRepository $organizationBranding */
+        $organizationBranding = $container->get(OrganizationBrandingRepository::class);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
 
-        return new ReadBranding($branding);
+        return new ReadBranding($tenantBranding, $organizationBranding, $organizations);
     }
 }

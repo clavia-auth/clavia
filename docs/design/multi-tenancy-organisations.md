@@ -82,7 +82,8 @@ Five features, each usable without the others:
 
 Built (#515), with two departures. The tenant's values are not columns of `tenants`, which only the system
 tenant's scope may write (part 1's policy), but a table of their own, `tenant_branding`, one row per tenant, the
-logo beside them; slice 6 decides where an organisation's go. And the tenant's files are
+logo beside them; an organisation's (#516) likewise in `organization_branding`, so the logo is never read with the
+organisation, its name being its display name. And the tenant's files are
 `/auth/branding/tenant.css` and `/auth/branding/tenant-logo`, one path segment: `/auth/branding/tenant/style.css`
 would have been an application's route with the client id `tenant`.
 

@@ -29,6 +29,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\Organization\OrganizationRepository;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
@@ -53,6 +54,7 @@ use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
 use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
+use ClaviaTest\Support\Contract\OrganizationBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
@@ -78,6 +80,7 @@ use ClaviaTest\Support\Fake\InMemoryIdentityFeedOutbox;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationBrandingRepository;
 use ClaviaTest\Support\Fake\InMemoryTenantBrandingRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryProvisionedAccountRepository;
@@ -114,6 +117,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use RoleRepositoryContract;
     use OrganizationRepositoryContract;
     use TenantBrandingRepositoryContract;
+    use OrganizationBrandingRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -133,6 +137,8 @@ final class InMemoryRepositoriesTest extends TestCase
     private InMemoryOrganizationRepository $organizations;
 
     private InMemoryTenantBrandingRepository $tenantBranding;
+
+    private InMemoryOrganizationBrandingRepository $organizationBranding;
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryTransactionManager $transactions;
@@ -180,6 +186,7 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->identities = new InMemoryExternalIdentityRepository();
         $this->organizations = new InMemoryOrganizationRepository($this->users);
         $this->tenantBranding = new InMemoryTenantBrandingRepository();
+        $this->organizationBranding = new InMemoryOrganizationBrandingRepository($this->organizations);
         $this->roles = new InMemoryRoleRepository($this->resourceServers, $this->users, $this->organizations);
         $this->consents = new InMemoryConsentRepository(
             $this->users,
@@ -193,7 +200,7 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->clientRegistrations = new InMemoryClientRegistrationRepository($this->clients);
         $lockables = [
             $this->clients, $this->connections, $this->resourceServers, $this->roles, $this->organizations,
-            $this->tenantBranding,
+            $this->tenantBranding, $this->organizationBranding,
         ];
         foreach ($lockables as $lockable) {
             $lockable->transactions = $this->transactions;
@@ -205,6 +212,7 @@ final class InMemoryRepositoriesTest extends TestCase
                 $this->resourceServers, $this->factors, $this->recoveryCodes, $this->passkeys, $this->identities,
                 $this->roles, $this->consents, $this->initialAccessTokens, $this->provisioningTokens,
                 $this->webhookEndpoints, $this->clientRegistrations, $this->organizations, $this->tenantBranding,
+                $this->organizationBranding,
             ] as $double
         ) {
             $double->inScopeOf($this->scope);
@@ -299,6 +307,12 @@ final class InMemoryRepositoriesTest extends TestCase
     protected function tenantBranding(): TenantBrandingRepository
     {
         return $this->tenantBranding;
+    }
+
+    #[\Override]
+    protected function organizationBranding(): OrganizationBrandingRepository
+    {
+        return $this->organizationBranding;
     }
 
     #[\Override]
