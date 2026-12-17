@@ -31,6 +31,7 @@ use ClaviaTest\Support\Fake\FakeDecisionEngine;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -92,6 +93,7 @@ final class SearchAccessTest extends TestCase
                 new InMemoryRoleRepository($apis, $users),
                 new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
                 new InMemoryPasskeyRepository(),
+                new InMemoryOrganizationRepository($users),
             ),
             $users,
             $clients,

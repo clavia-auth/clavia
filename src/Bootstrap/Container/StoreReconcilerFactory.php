@@ -15,6 +15,7 @@ use Clavia\Application\Authorization\Feed\StoreReconciler;
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Psr\Container\ContainerInterface;
 
@@ -31,11 +32,15 @@ final class StoreReconcilerFactory
         /** @var ClientRepository $clients */
         $clients = $container->get(ClientRepository::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new StoreReconciler(
             $engine,
             $roles,
             $users,
             $clients,
+            $organizations,
         );
     }
 }

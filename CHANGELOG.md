@@ -31,6 +31,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   for an organization (`invalid_request`), so a role given within one never counts towards them. `org_id` and `org_name` are reserved claim names: **before
   upgrading, rename a custom claim called so** (an API's or an application's `claims`), or every token it would go into
   fails (`500`), as a stored mapping with a reserved name always does. **Migration `0075`**.
+- **Organizations in fine-grained authorization** (#514): `organization` joins Clavia's types in an authorization model,
+  declared exactly `define member: [user]`. In the store of every API whose model declares it, Clavia writes who
+  belongs to each organization (`organization:<id>#member@user:<id>`) as members join and leave and organizations are
+  deleted, and `fga:resync` writes them all; an API cannot write them itself. The facts a condition reads
+  (`clavia.subject`) gain `organizations`, the ids of the person's organizations. **Migration `0076`**, which refuses to
+  run while an API's model declares a type of its own called `organization`: rename it in that model before upgrading.
 
 ### Security
 

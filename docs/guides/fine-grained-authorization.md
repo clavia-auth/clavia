@@ -62,11 +62,16 @@ your API.
 
    - **`type user` is required.** It stands for the people Clavia knows, by the `sub` of their
      tokens.
-   - **`user`, `client`, `role` and `group` belong to Clavia.** `user` and `client` have no
-     relations of their own. `role` and `group`, when the model declares them, are exactly
-     `define member: [user]`. Clavia writes their relationships itself: who holds a role (one with
-     a permission on your API) comes from Clavia's roles, by the role's id. Your API cannot write
-     them.
+   - **`user`, `client`, `role`, `group` and `organization` belong to Clavia.** `user` and `client`
+     have no relations of their own. `role`, `group` and `organization`, when the model declares
+     them, are exactly `define member: [user]`. Clavia writes their relationships itself: who holds a
+     role (one with a permission on your API) comes from Clavia's roles, by the role's id; who belongs
+     to an organization comes from its members, by the organization's id (`org_…`, see
+     [Organizations](organizations.md)), as people join and leave. Your API cannot write them. A model
+     that declares `organization` decides what belonging means, for example
+     `define viewer: [organization#member]` on a document its customer may read. A model set up before
+     organizations came, with a type of its own called `organization`, is to be renamed before the upgrade
+     that brings them: the upgrade refuses to run until it is.
 
 2. **Authorization switched on**, with the model and the client that speaks for your API, through
    `PUT /api/v1/resource-servers/{resource_server_id}/authorization` (`update:resource_servers`):
@@ -328,7 +333,7 @@ For each evaluation, resource search and action search, Clavia adds what it know
 
 | Subject | Facts |
 |---|---|
-| A person | `id`, `connection`, `app_metadata`, `roles` (the names of their roles holding a permission on **your** API), `mfa_enrolled` |
+| A person | `id`, `connection`, `app_metadata`, `roles` (the names of their roles holding a permission on **your** API), `mfa_enrolled`, `organizations` (the ids of the organizations they belong to) |
 | An application | `id`, `type` (`confidential` or `public`), `first_party` |
 
 - **Your API cannot forge them.** A request whose `context` has a `clavia` member is refused (`400`).

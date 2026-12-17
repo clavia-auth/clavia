@@ -26,6 +26,8 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
@@ -38,8 +40,11 @@ use Clavia\Domain\Shared\PageRequest;
  * from Clavia as it is now: what the store holds of it is read, what Clavia says it should hold is
  * worked out, and only the difference is written. Run twice, the second run writes nothing.
  *
- * What Clavia writes is role membership alone, `role:<id>#member@user:<id>`, and only in the stores
- * of the APIs the role holds a permission on. A person or an application that no longer exists loses
+ * What Clavia writes is membership alone: of a role, `role:<id>#member@user:<id>`, only in the stores of the APIs the
+ * role holds a permission on; of an organisation, `organization:<id>#member@user:<id>`, in the store of every API
+ * whose model declares the type (docs/design/multi-tenancy-organisations.md §2: Clavia says who belongs, the model
+ * what belonging means). A role given within an organisation is no membership of the role there, and is not
+ * written. A person or an application that no longer exists loses
  * every relationship naming them in the store, those the API wrote included, so a reused id could
  * never inherit them.
  */
@@ -55,6 +60,7 @@ final readonly class StoreReconciler
         private RoleRepository $roles,
         private UserRepository $users,
         private ClientRepository $clients,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -73,33 +79,47 @@ final readonly class StoreReconciler
             FeedSubjectKind::User => $this->user($api, $settings, UserId::fromString($subject->id)),
             FeedSubjectKind::Role => $this->role($api, $settings, RoleId::fromString($subject->id)),
             FeedSubjectKind::Client => $this->client($settings, $subject->id),
-            FeedSubjectKind::EveryRole => $this->everyRole($api, $settings),
+            FeedSubjectKind::Organization => $this->organization(
+                $settings,
+                OrganizationId::fromString($subject->id),
+            ),
+            FeedSubjectKind::WholeStore => $this->wholeStore($api, $settings),
         };
     }
 
-    /** The roles the person holds there; every relationship naming them once the account is gone. */
+    /**
+     * The roles the person holds there and the organisations they belong to; every relationship naming them once the
+     * account is gone.
+     */
     private function user(ResourceServer $api, AuthorizationSettings $settings, UserId $id): Reconciled
     {
-        $person = self::object(ReservedType::User, $id->value);
+        $person = SubjectRef::object(self::object(ReservedType::User, $id->value));
         if ($this->users->find($id) === null) {
-            return $this->forget($settings, SubjectRef::object($person));
-        }
-        if (! self::takesRoles($settings)) {
-            return Reconciled::nothing();
+            return $this->forget($settings, $person);
         }
 
-        $held = $this->engine->readBySubject(
-            $settings->store,
-            SubjectRef::object($person),
-            ObjectType::fromString(ReservedType::Role->value),
-        );
-        $wanted = array_map(
-            static fn (Role $role): Tuple => self::membership($role->id, $id->value),
-            array_values(array_filter(
-                $this->roles->rolesOf($id),
-                static fn (Role $role): bool => self::reaches($role, $api),
-            )),
-        );
+        $held = [];
+        $wanted = [];
+        if (self::declares($settings, ReservedType::Role)) {
+            array_push(
+                $held,
+                ...$this->engine->readBySubject($settings->store, $person, self::type(ReservedType::Role)),
+            );
+            foreach ($this->roles->rolesOf($id) as $role) {
+                if (self::reaches($role, $api)) {
+                    $wanted[] = self::membership(ReservedType::Role, $role->id->value, $id->value);
+                }
+            }
+        }
+        if (self::declares($settings, ReservedType::Organization)) {
+            array_push(
+                $held,
+                ...$this->engine->readBySubject($settings->store, $person, self::type(ReservedType::Organization)),
+            );
+            foreach ($this->organizations->organizationsOf($id) as $organization) {
+                $wanted[] = self::membership(ReservedType::Organization, $organization->id->value, $id->value);
+            }
+        }
 
         return $this->apply($settings, $held, $wanted);
     }
@@ -107,7 +127,7 @@ final readonly class StoreReconciler
     /** The role's members there: none once it is deleted, or holds no permission on the API. */
     private function role(ResourceServer $api, AuthorizationSettings $settings, RoleId $id): Reconciled
     {
-        if (! self::takesRoles($settings)) {
+        if (! self::declares($settings, ReservedType::Role)) {
             return Reconciled::nothing();
         }
         $role = $this->roles->find($id);
@@ -136,16 +156,32 @@ final readonly class StoreReconciler
         return $this->forget($settings, SubjectRef::object($application));
     }
 
+    /** The organisation's members there: none once it is deleted. */
+    private function organization(AuthorizationSettings $settings, OrganizationId $id): Reconciled
+    {
+        if (! self::declares($settings, ReservedType::Organization)) {
+            return Reconciled::nothing();
+        }
+        return $this->apply(
+            $settings,
+            $this->engine->readByObject($settings->store, self::object(ReservedType::Organization, $id->value)),
+            $this->organizations->find($id) === null ? [] : $this->membersOf($id),
+        );
+    }
+
     /**
-     * Every role Clavia knows, one by one: what enabling an API, a new model, or `fga:resync` asks
-     * for. A role deleted while the feed could not say so is not among them; its own entry, which is
-     * never given up, removes its members.
+     * Every role and every organisation Clavia knows, one by one: what enabling an API, a new model, or
+     * `fga:resync` asks for. One deleted while the feed could not say so is not among them; its own entry,
+     * which is never given up, removes its members.
      */
-    private function everyRole(ResourceServer $api, AuthorizationSettings $settings): Reconciled
+    private function wholeStore(ResourceServer $api, AuthorizationSettings $settings): Reconciled
     {
         $done = Reconciled::nothing();
         foreach ($this->roles->all() as $role) {
             $done = $done->and($this->role($api, $settings, $role->id));
+        }
+        if (self::declares($settings, ReservedType::Organization)) {
+            $done = $done->and($this->everyOrganization($settings));
         }
 
         return $done;
@@ -212,7 +248,7 @@ final readonly class StoreReconciler
         do {
             $holders = $this->roles->holders($role->id, PageRequest::of($page++, self::HOLDERS_PER_PAGE));
             foreach ($holders->items as $user) {
-                $members[] = self::membership($role->id, $user->value);
+                $members[] = self::membership(ReservedType::Role, $role->id->value, $user->value);
             }
         } while ($holders->items !== [] && count($members) < $holders->total);
 
@@ -225,16 +261,62 @@ final readonly class StoreReconciler
         return ! $role->grantsOn($api->id)->isEmpty();
     }
 
-    /** A model without `role` takes no membership: nothing is written there. */
-    private static function takesRoles(AuthorizationSettings $settings): bool
+    /**
+     * Every organisation's members, against every relationship on the type in the store: whatever Clavia does not
+     * vouch for goes, an organisation deleted while the model did not declare the type, or a relationship written
+     * before the type was Clavia's, included (docs/design/multi-tenancy-organisations.md §2).
+     */
+    private function everyOrganization(AuthorizationSettings $settings): Reconciled
     {
-        return $settings->model->declares(ObjectType::fromString(ReservedType::Role->value));
+        $wanted = [];
+        $page = 1;
+        $seen = 0;
+        do {
+            $found = $this->organizations->page(PageRequest::of($page++, self::HOLDERS_PER_PAGE));
+            foreach ($found->items as $organization) {
+                array_push($wanted, ...$this->membersOf($organization->id));
+                ++$seen;
+            }
+        } while ($found->items !== [] && $seen < $found->total);
+
+        return $this->apply(
+            $settings,
+            $this->engine->readByType($settings->store, self::type(ReservedType::Organization)),
+            $wanted,
+        );
     }
 
-    private static function membership(RoleId $role, string $user): Tuple
+    /** @return list<Tuple> A membership for each member of the organisation. */
+    private function membersOf(OrganizationId $id): array
+    {
+        $members = [];
+        $page = 1;
+        do {
+            $found = $this->organizations->members($id, PageRequest::of($page++, self::HOLDERS_PER_PAGE));
+            foreach ($found->items as $user) {
+                $members[] = self::membership(ReservedType::Organization, $id->value, $user->value);
+            }
+        } while ($found->items !== [] && count($members) < $found->total);
+
+        return $members;
+    }
+
+    /** A model without `role` (or `organization`) takes no membership of one: nothing of it is written there. */
+    private static function declares(AuthorizationSettings $settings, ReservedType $type): bool
+    {
+        return $settings->model->declares(self::type($type));
+    }
+
+    private static function type(ReservedType $type): ObjectType
+    {
+        return ObjectType::fromString($type->value);
+    }
+
+    /** `<role or organization>:<id>#member@user:<id>`. */
+    private static function membership(ReservedType $group, string $id, string $user): Tuple
     {
         return Tuple::of(
-            self::object(ReservedType::Role, $role->value),
+            self::object($group, $id),
             Relation::fromString(self::MEMBER),
             SubjectRef::object(self::object(ReservedType::User, $user)),
         );

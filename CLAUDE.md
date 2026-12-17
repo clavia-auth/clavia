@@ -393,7 +393,13 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   within it, consent is per organisation (`user_consents.organization_id`), and the code, the refresh family and every
   access token carry it (`organization_id`, cascading with the organisation): `org_id`, `org_name` in the ID token,
   JWT access tokens, introspection and userinfo (reserved names); `UserScope` asks the membership again at every
-  issuance, introspection and userinfo at every call. The `organization` type in OpenFGA is the slice after (#514).
+  issuance, introspection and userinfo at every call; no request for a system API names one. **In fine-grained
+  authorization** (#514): `organization` is a reserved type (`member: [user]`); the identity feed writes
+  `organization:<id>#member@user:<id>` in the store of every API whose model declares it (`MemberAdded`,
+  `MemberRemoved`, `OrganizationDeleted`; migration `0076` lets the outbox name `organization:`, and refuses a stored
+  model declaring a type of that name), and the facts gain `organizations`, the person's ids. The whole-store pass is
+  Clavia's word on the type: it reads every `organization` relationship (`DecisionEngine::readByType()`, the whole
+  store read) and deletes what Clavia does not vouch for.
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -489,7 +495,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Claims` | `ClaimName`, `ClaimSource`, `ClaimMapping`, `ClaimMappings`, `ClaimSubject`, `CustomClaims` | A custom claim never has a reserved name (registered, standard, or this server's), checked when saved and again at issuance; its source is the account (address, connection, profile, `app_metadata`, roles) or a constant, never the request; a source with no value leaves its claim out; at most twenty per API, no two reading nested metadata; 32 KiB per token, refused rather than cut |
 | `Webhook` | `WebhookEndpoint`, `WebhookEndpointId`, `WebhookSecret`, `EventFilter`, `WebhookEndpointRepository` | An endpoint is https, at most twenty, listening to known audit event types or `*`; its secret (`whsec_`, 32 random bytes) is the server's, shown once, sealed (`webhook:<id>:secret`), never hashed; after a rotation the previous one signs beside it for a day |
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
-| `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
+| `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
@@ -555,13 +561,17 @@ dashboard.
   (`RegisterAuthorizationApi`, through `SystemApiRegistration`, the Management API's too), with
   `AuthorizationPermission`'s scopes: `evaluate:access`, `search:access`, `write:relationships`.
   A speaking client is granted on it from the shell (`clients:grant`).
-- **The identity feed** (#137, §5.4): Clavia writes role memberships (`role:<id>#member@user:<id>`)
-  in the store of each API the role holds a permission on, and nothing else. `IdentityFeed`, a
+- **The identity feed** (#137, §5.4): Clavia writes memberships and nothing else: of a role
+  (`role:<id>#member@user:<id>`) in the store of each API the role holds a permission on (a role given within an
+  organisation is not one), of an organisation (`organization:<id>#member@user:<id>`, #514) in the store of each API
+  whose model declares the type. `IdentityFeed`, a
   subscriber, queues entries in `fga_outbox` (`IdentityFeedOutbox`) in the transaction of the change
   (`RoleGiven`, `RoleTaken`, `UserRolesReplaced`, `RoleChanged` and `ResourceServerChanged` on
   permissions, `RoleDeleted`, `UserDeleted`, `ClientDeleted`, `AuthorizationEnabled`,
-  `AuthorizationModelWritten`), for every API with a store, on or off. **An entry names a subject,
-  never tuples** (`FeedSubject`: `user:`, `role:`, `client:` or `*` for every role): the events say
+  `AuthorizationModelWritten`; `MemberAdded`, `MemberRemoved` and `OrganizationDeleted` for the stores declaring
+  `organization`), for every API with a store, on or off. **An entry names a subject,
+  never tuples** (`FeedSubject`: `user:`, `role:`, `client:`, `organization:` or `*` for the whole store, every role's
+  and every organisation's members): the events say
   what is, not what was, so `StoreReconciler` reads the store and Clavia when it sends, writes the
   difference (deletions first, 100 at a time) and is idempotent. A person or an application gone
   from Clavia loses every relationship naming them, the API's own included, on every type of the
@@ -570,7 +580,7 @@ dashboard.
   while one was sent is sent again. Sent after the response (`DeferredTasks`, 5 s), then by
   `fga:sync` (`SyncIdentityFeed`, every minute, 50 s); a failure waits 5 s, 1 min, 5 min, then 10 min
   at a time, and is never given up. `fga:resync <api>` (`ResyncStore`, by id or identifier)
-  reconciles every role Clavia knows, past the outbox. With `CLAVIA_FGA_URL` unset, entries are still
+  reconciles every role and organisation Clavia knows, past the outbox. With `CLAVIA_FGA_URL` unset, entries are still
   queued for the APIs that kept a store (one per subject) and `fga:sync` sends nothing until it is set.
 - **The Authorization API** (`/access/v1/*`, #139, §5.3), only while `CLAVIA_FGA_URL` is set, is
   contract-first like the Management API: `docs/openapi/authorization-api.yaml` (`AccessContract`) is
@@ -596,7 +606,8 @@ dashboard.
   `EvaluationRefused`). **A subject Clavia does not know, a deactivated account or a deleted client is
   denied before OpenFGA is asked.** Clavia adds `context.clavia.subject` (`SubjectFacts`, once per
   subject per request): a person's `id`, `connection`, `app_metadata` (always an object), `roles` (the
-  names of their roles holding a permission on this API only) and `mfa_enrolled`; a client's `id`,
+  names of their roles holding a permission on this API only), `mfa_enrolled` and `organizations` (their ids); a
+  client's `id`,
   `type`, `first_party`. A model reads them through a condition parameter `clavia` of type `map<any>`.
   A batch: at most 50, defaults merged member by member, answers in order, `execute_all`,
   `deny_on_first_deny` or `permit_on_first_permit` (truncated after the deciding answer); an item that

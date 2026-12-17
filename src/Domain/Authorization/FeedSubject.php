@@ -13,30 +13,35 @@ namespace Clavia\Domain\Authorization;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
  * What one entry of the identity feed brings into step with Clavia, in one API's store
- * (docs/design/fine-grained-authorization.md §5.4): a person's role memberships, a role's members,
- * a deleted application's relationships, or every role's members at once.
+ * (docs/design/fine-grained-authorization.md §5.4): a person's role and organisation memberships, a role's
+ * members, an organisation's members (docs/design/multi-tenancy-organisations.md §2), a deleted application's
+ * relationships, or everything Clavia writes there at once.
  *
  * An entry names what changed, never the tuples to write: the sender reads Clavia as it is when it
  * sends, so an entry sent late, twice or out of order still leaves the store as Clavia says.
  */
 final readonly class FeedSubject
 {
-    /** The whole store's role memberships, as a resync writes them. */
-    public const string EVERY_ROLE = '*';
+    /** Everything Clavia writes in the store, every role's and every organisation's members, as a resync does. */
+    public const string WHOLE_STORE = '*';
 
     private function __construct(
         public FeedSubjectKind $kind,
-        /** The person's, the role's or the application's id; empty for every role. */
+        /** The person's, the role's, the organisation's or the application's id; empty for the whole store. */
         public string $id,
     ) {
     }
 
-    /** The roles the person holds there; every relationship naming them once the account is gone. */
+    /**
+     * The roles the person holds there and the organisations they belong to; every relationship naming them once the
+     * account is gone.
+     */
     public static function user(UserId $user): self
     {
         return new self(FeedSubjectKind::User, $user->value);
@@ -54,9 +59,15 @@ final readonly class FeedSubject
         return new self(FeedSubjectKind::Client, $client->value);
     }
 
-    public static function everyRole(): self
+    /** The organisation's members there: none once it is deleted. */
+    public static function organization(OrganizationId $organization): self
     {
-        return new self(FeedSubjectKind::EveryRole, '');
+        return new self(FeedSubjectKind::Organization, $organization->value);
+    }
+
+    public static function wholeStore(): self
+    {
+        return new self(FeedSubjectKind::WholeStore, '');
     }
 
     /**
@@ -64,8 +75,8 @@ final readonly class FeedSubject
      */
     public static function fromString(string $value): self
     {
-        if ($value === self::EVERY_ROLE) {
-            return self::everyRole();
+        if ($value === self::WHOLE_STORE) {
+            return self::wholeStore();
         }
         [$kind, $id] = explode(':', $value, 2) + [1 => ''];
 
@@ -73,14 +84,17 @@ final readonly class FeedSubject
             FeedSubjectKind::User->value => self::user(UserId::fromString($id)),
             FeedSubjectKind::Role->value => self::role(RoleId::fromString($id)),
             FeedSubjectKind::Client->value => self::client(ClientId::fromString($id)),
-            default => throw new InvalidValue('An identity feed subject is a person, a role, an application or `*`.'),
+            FeedSubjectKind::Organization->value => self::organization(OrganizationId::fromString($id)),
+            default => throw new InvalidValue(
+                'An identity feed subject is a person, a role, an application, an organisation or `*`.',
+            ),
         };
     }
 
-    /** `user:<id>`, `role:<id>`, `client:<id>`, or `*`. */
+    /** `user:<id>`, `role:<id>`, `client:<id>`, `organization:<id>`, or `*`. */
     public function toString(): string
     {
-        return $this->kind === FeedSubjectKind::EveryRole ? self::EVERY_ROLE : $this->kind->value . ':' . $this->id;
+        return $this->kind === FeedSubjectKind::WholeStore ? self::WHOLE_STORE : $this->kind->value . ':' . $this->id;
     }
 
     public function equals(self $other): bool

@@ -17,9 +17,14 @@ use Clavia\Domain\Authorization\Event\AuthorizationEnabled;
 use Clavia\Domain\Authorization\Event\AuthorizationModelWritten;
 use Clavia\Domain\Authorization\FeedSubject;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
+use Clavia\Domain\Authorization\ObjectType;
+use Clavia\Domain\Authorization\ReservedType;
 use Clavia\Domain\Client\Event\ClientDeleted;
 use Clavia\Domain\Identity\Event\UserDeleted;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\Event\MemberAdded;
+use Clavia\Domain\Organization\Event\MemberRemoved;
+use Clavia\Domain\Organization\Event\OrganizationDeleted;
 use Clavia\Domain\Rbac\Event\RoleChanged;
 use Clavia\Domain\Rbac\Event\RoleDeleted;
 use Clavia\Domain\Rbac\Event\RoleGiven;
@@ -35,7 +40,8 @@ use Clavia\Domain\Shared\Clock;
 
 /**
  * What Clavia knows of people, fed to the decision engine (docs/design/fine-grained-authorization.md
- * §5.4): each change to who holds a role, to what a role grants, or to who exists, queues an entry in
+ * §5.4): each change to who holds a role, to what a role grants, to who belongs to an organisation
+ * (docs/design/multi-tenancy-organisations.md §2), or to who exists, queues an entry in
  * the identity feed's outbox for each API store it may touch, in the transaction of the change; the
  * entries are sent after the response, and `fga:sync` sends what failed.
  *
@@ -80,7 +86,30 @@ final class IdentityFeed implements EventSubscriber
             AuthorizationEnabled::class => $this->authorizationEnabled(...),
             AuthorizationModelWritten::class => $this->modelWritten(...),
             ResourceServerChanged::class => $this->apiChanged(...),
+            MemberAdded::class => $this->memberAdded(...),
+            MemberRemoved::class => $this->memberRemoved(...),
+            OrganizationDeleted::class => $this->organizationDeleted(...),
         ];
+    }
+
+    /** A person joined an organisation: their memberships, in every store whose model declares the type. */
+    private function memberAdded(MemberAdded $event): void
+    {
+        $this->queue($this->apisDeclaring(ReservedType::Organization), FeedSubject::user($event->userId));
+    }
+
+    private function memberRemoved(MemberRemoved $event): void
+    {
+        $this->queue($this->apisDeclaring(ReservedType::Organization), FeedSubject::user($event->userId));
+    }
+
+    /** Its members, none now, wherever it was written. */
+    private function organizationDeleted(OrganizationDeleted $event): void
+    {
+        $this->queue(
+            $this->apisDeclaring(ReservedType::Organization),
+            FeedSubject::organization($event->organization->id),
+        );
     }
 
     private function roleGiven(RoleGiven $event): void
@@ -170,7 +199,7 @@ final class IdentityFeed implements EventSubscriber
     {
         $api = $this->resourceServers->find($id);
         if ($api !== null && $api->authorization !== null) {
-            $this->queue([$api], FeedSubject::everyRole());
+            $this->queue([$api], FeedSubject::wholeStore());
         }
     }
 
@@ -218,5 +247,20 @@ final class IdentityFeed implements EventSubscriber
     private function apis(): array
     {
         return $this->resourceServers->withAuthorization();
+    }
+
+    /**
+     * The APIs with a store whose model declares `$type`: only there is anything of it written. A model that
+     * declares it later is written whole ({@see self::modelWritten()}).
+     *
+     * @return list<ResourceServer>
+     */
+    private function apisDeclaring(ReservedType $type): array
+    {
+        return array_values(array_filter(
+            $this->apis(),
+            static fn (ResourceServer $api): bool
+                => $api->authorization?->model->declares(ObjectType::fromString($type->value)) === true,
+        ));
     }
 }

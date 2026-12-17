@@ -440,6 +440,27 @@ abstract class DecisionEngineContract extends TestCase
         self::assertSame([], $this->engine()->readByObject($store, ObjectRef::fromString('team:nobody')));
     }
 
+    public function testEveryRelationshipOnATypeIsReadBack(): void
+    {
+        [$store, $model] = $this->modelled();
+        $members = array_map(static fn (int $i): string => "team:t$i#member@user:u$i", range(1, 120));
+        // More than OpenFGA returns in one page (100), among relationships of other types.
+        $this->write($store, $model, ...array_slice($members, 0, 100));
+        $this->write($store, $model, ...array_slice($members, 100));
+        $this->write($store, $model, 'folder:sales#viewer@user:u1', 'document:1#editor@team:t1#member');
+
+        $found = array_map(
+            static fn (Tuple $tuple): string => $tuple->toString(),
+            $this->engine()->readByType($store, ObjectType::fromString('team')),
+        );
+
+        sort($found);
+        $expected = $members;
+        sort($expected);
+        self::assertSame($expected, $found);
+        self::assertSame([], $this->engine()->readByType($store, ObjectType::fromString('nothing')));
+    }
+
     public function testARelationshipKeepsItsConditionAndContext(): void
     {
         $store = $this->store();
