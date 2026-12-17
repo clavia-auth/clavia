@@ -47,6 +47,10 @@ All notable changes to Clavia are written here, for the people who run it. The f
   work or the connection), and Clavia is read while it is held. A worker that finds a store held puts the entry back
   for five seconds; `fga:resync` waits up to a minute for it. To check a store after upgrading, run
   `bin/clavia fga:resync <api>`.
+- **Guzzle's advisory of 2026-12-17** (GHSA-jxpx-53gf-mvvw): `guzzlehttp/guzzle` moves to 8.8.1 (and
+  `guzzlehttp/psr7` to 3.7.0). On a PHP application server running in the CLI, a request's `Proxy` header could be
+  taken as the HTTP proxy for the calls it caused. Clavia runs under PHP-FPM, where Guzzle never read it, so no
+  deployment of the kits was exposed; the update keeps it so whatever runs it.
 - **Who holds a role is read with `read:users` too** (`GET /api/v1/roles/{role_id}/users`): it lists the holders as
   accounts, `app_metadata`, factors and passkeys included, which `read:roles` alone let a token read. A caller with
   `read:roles` and not `read:users` now gets `403`; grant it `read:users`, or count holders with `user_count` on the
