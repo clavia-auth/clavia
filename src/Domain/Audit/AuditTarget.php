@@ -20,6 +20,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\CustomDomainId;
 use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Webhook\WebhookEndpointId;
 
@@ -117,5 +118,10 @@ final readonly class AuditTarget
     public static function organization(OrganizationId $id): self
     {
         return self::of(TargetType::Organization, $id->value);
+    }
+
+    public static function customDomain(CustomDomainId $id): self
+    {
+        return self::of(TargetType::CustomDomain, $id->value);
     }
 }

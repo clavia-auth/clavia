@@ -322,6 +322,18 @@ final readonly class Settings
          * policy, as any client's `jwks_uri` is.
          */
         public ?string $dashboardJwksUri = null,
+        /**
+         * Whether a tenant may serve its sign-in pages on a domain of its own, proven by a DNS `TXT` record
+         * (docs/design/multi-tenancy-organisations.md §2, *Custom domains*, #518). The edge must be ready for
+         * hosts outside the root domain: Caddy reads the same variable, `true` or `false`, and serves such a host
+         * only when it is on. Off, no domain is added, and none resolves to a tenant.
+         */
+        public bool $customDomains = false,
+        /**
+         * The host a custom domain's `CNAME` points at, shown to operators with the record to publish: the
+         * edge's own name. Required when custom domains are on.
+         */
+        public ?string $customDomainTarget = null,
         /** How long the audit trail keeps an event, days; `clavia audit:purge` removes what is older. */
         #[Range(min: 1)]
         public int $auditRetentionDays = 90,

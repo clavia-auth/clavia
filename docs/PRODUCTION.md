@@ -47,6 +47,7 @@ setting is declared and documented in
   | `bin/clavia fga:sync` | every minute | identity changes OpenFGA has not taken yet; nothing while `CLAVIA_FGA_URL` is unset |
   | `bin/clavia audit:purge` | daily | audit events older than `CLAVIA_AUDIT_RETENTION_DAYS` |
   | `bin/clavia clients:purge-unused` | daily | self-registered clients never used |
+  | `bin/clavia domains:check` | daily | each custom domain's `TXT` record; a domain missing it for seven days is switched off; nothing while `CLAVIA_CUSTOM_DOMAINS` is off |
 
   Running one twice at once is safe. The Compose file runs them from its `scheduler` service, and
   the chart as CronJobs.
@@ -502,6 +503,21 @@ backup.
   clients never used (`CLAVIA_CLIENT_REGISTRATION_OPEN_MAX_UNUSED`, past which open registration is
   `503` and a warning is logged), and in time (`clients:purge-unused`, daily: a day unused, 45 days
   idle). Watch `clavia_client_registrations_total{access="open"}`.
+- **Custom domains** (`CLAVIA_CUSTOM_DOMAINS=true`, `CLAVIA_CUSTOM_DOMAIN_TARGET`): a tenant serves its
+  sign-in pages on a host of its own (`login.acme.example`) once a DNS `TXT` record proves it controls
+  it (the guide, *Custom domains*). The edge must take hosts outside your domain:
+  - Caddy reads the same `CLAVIA_CUSTOM_DOMAINS` (`true` or `false`, nothing else), and serves such a
+    host with the sign-in host's rules only when it is `true`. At the edge, it gets the domain's
+    certificate on demand, once `/tls/ask` says the domain is verified.
+  - Behind an Ingress, each custom domain is a rule and a certificate of the Ingress's, as a tenant's
+    hosts are, or something in front that issues certificates on demand.
+  - `CLAVIA_CUSTOM_DOMAIN_TARGET` is the name operators point their domain's `CNAME` at: your edge's
+    own name, outside your domain's tenants' hosts.
+
+  The server resolves the `TXT` record through the resolver it runs with (`/etc/resolv.conf`), when an
+  operator asks and daily with `domains:check`. A domain whose record stays missing for seven days is
+  switched off (`custom_domain.lapsed` in the tenant's audit trail). Each host is an issuer of its own:
+  passkeys belong to the host they were made on, so people make new ones on a custom domain.
 
 ## 12. Before you go live
 
@@ -510,8 +526,8 @@ backup.
 - [ ] Signing keys are in a KMS, or you accept the postgres backend's warning.
 - [ ] `CLAVIA_SECRET_ENCRYPTION_KEY` is kept apart from the database backups, and a restore has
       been practised.
-- [ ] The scheduled commands run: `jobs:run`, `webhooks:deliver` and `fga:sync` every minute, `audit:purge`
-      and `clients:purge-unused` daily.
+- [ ] The scheduled commands run: `jobs:run`, `webhooks:deliver` and `fga:sync` every minute, `audit:purge`,
+      `clients:purge-unused` and `domains:check` daily.
 - [ ] The Bootstrap client is deleted, and administrators hold a second factor.
 - [ ] Nothing but Caddy (or your Ingress) is reachable from outside: PHP-FPM, PostgreSQL,
       Redis and OpenFGA listen on the private network only.

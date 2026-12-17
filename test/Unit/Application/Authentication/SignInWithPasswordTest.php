@@ -22,10 +22,10 @@ use Clavia\Application\Authentication\SignIn\EmailVerificationRequired;
 use Clavia\Application\Authentication\SignIn\PasswordSignIn;
 use Clavia\Application\Authentication\SignIn\PasswordSignInUnavailable;
 use Clavia\Application\Authentication\SignIn\SecondFactorRequired;
-use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Authentication\SignIn\SignInOutcome;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
 use Clavia\Application\Authentication\SignIn\SignInWithPassword;
+use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\Port\AddressCounter;
 use Clavia\Application\Port\AttemptSubject;
@@ -103,6 +103,7 @@ final class SignInWithPasswordTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->factors = new InMemoryMfaFactorRepository(new InMemoryTransactionManager());
         $this->challenges = new InMemoryMfaChallengeStore($this->clock);

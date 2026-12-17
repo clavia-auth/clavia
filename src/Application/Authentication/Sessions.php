@@ -13,6 +13,7 @@ namespace Clavia\Application\Authentication;
 
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\SessionStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Authentication\Event\SessionSteppedUp;
 use Clavia\Domain\Authentication\Event\SignedIn;
@@ -45,6 +46,7 @@ final readonly class Sessions
         private int $idleLifetime,
         private int $absoluteLifetime,
         private DomainEvents $events,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -78,6 +80,8 @@ final readonly class Sessions
             $this->secrets->token(),
             $now,
             $this->absoluteLifetime,
+            // The host its cookie is set on, whose issuer its applications know.
+            $this->tenant->hosts()->customDomain,
         );
         $sessionId = $this->secrets->token();
 
@@ -142,7 +146,9 @@ final readonly class Sessions
         }
 
         $session = $this->store->find($sessionId);
-        if ($session === null) {
+        // Its cookie is the host's that made it; an identifier carried to another of the tenant's hosts by hand opens
+        // nothing there, and leaves the session alone.
+        if ($session === null || ! $session->wasMadeOn($this->tenant->hosts()->customDomain)) {
             return null;
         }
 

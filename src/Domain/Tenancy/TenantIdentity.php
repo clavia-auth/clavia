@@ -19,12 +19,18 @@ use InvalidArgumentException;
  *
  * The system tenant has no slug: its hosts are the instance's own (`auth.{root}`), named by
  * configuration, so it is known without reading the database.
+ *
+ * A request reaching the tenant at one of its custom domains carries the domain too ({@see reachedAt()}):
+ * every host is an issuer of its own (docs/design/multi-tenancy-organisations.md §10, question 1), so the
+ * addresses the work writes are that host's. It is the same tenant all the same: {@see equals()} compares
+ * the ids alone.
  */
 final readonly class TenantIdentity
 {
     private function __construct(
         public TenantId $id,
         public ?TenantSlug $slug,
+        public ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -45,6 +51,14 @@ final readonly class TenantIdentity
         }
 
         return new self($id, $slug);
+    }
+
+    /**
+     * The tenant as reached at a host: one of its custom domains, or its own hosts for null.
+     */
+    public function reachedAt(?CustomDomainName $domain): self
+    {
+        return new self($this->id, $this->slug, $domain);
     }
 
     public function isSystem(): bool

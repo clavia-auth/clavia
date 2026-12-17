@@ -27,6 +27,12 @@ final class TenantIsolationSchemaTest extends IntegrationTestCase
     /** Not a tenant's: the tenants themselves, and the migration history. */
     private const array INSTANCE_TABLES = ['schema_migrations', 'tenants'];
 
+    /**
+     * The unique indexes that answer across tenants on purpose: a custom domain serves one tenant of the
+     * instance (docs/design/multi-tenancy-organisations.md §2, *Custom domains*), which DNS publishes anyway.
+     */
+    private const array INSTANCE_WIDE_INDEXES = ['uq_tenant_domains_serving'];
+
     public function testEveryTenantTableIsIsolated(): void
     {
         $tables = $this->tables();
@@ -93,7 +99,7 @@ final class TenantIsolationSchemaTest extends IntegrationTestCase
             ['relation' => $relation],
         );
         foreach ($unique as $index) {
-            if ($index['first'] !== 'tenant_id') {
+            if ($index['first'] !== 'tenant_id' && ! in_array($index['name'], self::INSTANCE_WIDE_INDEXES, true)) {
                 $broken[] = 'unique index ' . $index['name'] . ' led by tenant_id';
             }
         }

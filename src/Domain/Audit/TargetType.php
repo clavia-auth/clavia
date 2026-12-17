@@ -27,4 +27,5 @@ enum TargetType: string
     case Webhook = 'webhook';
     case Tenant = 'tenant';
     case Organization = 'organization';
+    case CustomDomain = 'custom_domain';
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Tenancy;
 
+use Clavia\Domain\Tenancy\CustomDomainName;
 use Clavia\Domain\Tenancy\TenantHosts;
 
 /**
@@ -30,4 +31,14 @@ interface CurrentHosts
      * @throws NoTenantInScope Outside a scope.
      */
     public function hosts(): TenantHosts;
+
+    /**
+     * The addresses of the tenant in scope as reached at a host, whichever the work was entered at: one of
+     * its custom domains, or its own hosts for null. For what names the issuer something was made under, a
+     * session or a token, from a request or a worker at another host (docs/design/multi-tenancy-organisations.md
+     * §10, question 1).
+     *
+     * @throws NoTenantInScope Outside a scope.
+     */
+    public function hostsFor(?CustomDomainName $domain): TenantHosts;
 }

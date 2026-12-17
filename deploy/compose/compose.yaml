@@ -96,6 +96,8 @@ services:
       - "443:443/udp"
     environment:
       CLAVIA_ROOT_DOMAIN: ${CLAVIA_ROOT_DOMAIN:?set CLAVIA_ROOT_DOMAIN in .env}
+      # Read by PHP too: true serves the tenants' custom domains, false (the default) refuses every other host.
+      CLAVIA_CUSTOM_DOMAINS: ${CLAVIA_CUSTOM_DOMAINS:-false}
       CLAVIA_PHP_FASTCGI: php:9000
       CLAVIA_DASHBOARD_UPSTREAM: dashboard:3000
     volumes:

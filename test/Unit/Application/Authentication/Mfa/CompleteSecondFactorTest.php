@@ -34,6 +34,7 @@ use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakeSecretCipher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
@@ -89,6 +90,7 @@ final class CompleteSecondFactorTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $seeds = new TotpSeeds(new FakeSecretCipher(), 'Clavia');
         $this->complete = new CompleteSecondFactor(

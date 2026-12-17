@@ -6,6 +6,21 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **Custom domains** (#518): a tenant's sign-in pages and endpoints on a domain of its own (`login.acme.example`),
+  beside `auth.{slug}.{domain}`, which keeps serving. Its operators add one (`POST /api/v1/custom-domains`, with three
+  new scopes: `read:custom_domains`, `create:custom_domains`, `delete:custom_domains`), publish the `TXT` record it
+  names, and ask for it to be looked for (`POST …/{custom_domain_id}/verify`); from then on the domain serves the
+  tenant, and Caddy gets its certificate on demand. A new daily command, `bin/clavia domains:check`, looks for every
+  verified domain's record again, and switches off one missing it for seven days. Each host is an issuer of its own:
+  what a host issues (a code, a refresh token, a device code, a pushed request, a session) is used there alone, and
+  introspection and back-channel logout name the issuer it was issued by. The guide, *Custom domains*, says how.
+  **Two settings**, `CLAVIA_CUSTOM_DOMAINS` (off by default; Caddy reads it too, so pass it to Caddy's container) and
+  `CLAVIA_CUSTOM_DOMAIN_TARGET` (the host a domain's `CNAME` points at, required with it). **Migration `0080`**. After
+  upgrading, schedule `domains:check` daily (both kits do), and run `bin/clavia management-api:register` in each
+  tenant to define the scopes.
+
 ## [0.20.0] - 2026-12-17
 
 **Branding.** A tenant's sign-in pages can wear its look instead of Clavia's: a name, an accent colour, page

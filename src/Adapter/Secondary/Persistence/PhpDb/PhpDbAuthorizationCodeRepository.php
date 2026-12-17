@@ -25,6 +25,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use LogicException;
 
 /**
@@ -44,11 +45,11 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
                 INSERT INTO oauth2_authorization_codes (
                     id, code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
                     code_challenge_method, audience, nonce, auth_time, amr, sid, expires_at, used_at, created_at,
-                    dpop_jkt, organization_id
+                    dpop_jkt, organization_id, custom_domain
                 ) VALUES (
                     :id, :code_hash, :client_id, :user_id, :redirect_uri, :scope, :code_challenge,
                     :code_challenge_method, :audience, :nonce, :auth_time, CAST(:amr AS jsonb), :sid, :expires_at,
-                    :used_at, :created_at, :dpop_jkt, :organization_id
+                    :used_at, :created_at, :dpop_jkt, :organization_id, :custom_domain
                 )
                 SQL,
             [
@@ -70,6 +71,7 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
                 'created_at' => Timestamp::toDatabase($code->createdAt),
                 'dpop_jkt' => $code->dpopJkt?->value,
                 'organization_id' => $code->organizationId?->value,
+                'custom_domain' => $code->customDomain?->value,
             ],
         );
     }
@@ -88,13 +90,13 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
          *            scope: string, code_challenge: string|null, audience: string|null, nonce: string|null,
          *            auth_time: string|null, amr: string, sid: string|null, expires_at: string,
          *            used_at: string|null, created_at: string, dpop_jkt: string|null,
-         *            organization_id: string|null}|null $row
+         *            organization_id: string|null, custom_domain: string|null}|null $row
          */
         $row = $this->database->fetchOne(
             <<<'SQL'
                 SELECT id, code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
                        audience, nonce, auth_time, amr, sid, expires_at, used_at, created_at, dpop_jkt,
-                       organization_id
+                       organization_id, custom_domain
                 FROM oauth2_authorization_codes
                 WHERE tenant_id = :tenant AND code_hash = :code_hash
                 FOR UPDATE
@@ -126,6 +128,7 @@ final readonly class PhpDbAuthorizationCodeRepository implements AuthorizationCo
             Timestamp::fromDatabase($row['created_at']),
             $row['dpop_jkt'] === null ? null : JwkThumbprint::fromString($row['dpop_jkt']),
             $row['organization_id'] === null ? null : OrganizationId::fromString($row['organization_id']),
+            $row['custom_domain'] === null ? null : CustomDomainName::fromString($row['custom_domain']),
         );
     }
 

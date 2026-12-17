@@ -113,8 +113,8 @@ written out parsed again and required to write out the same.
 |---|---|---|
 | Which host | The auth host only; the management host stays the derived one | The sign-in pages are what people see; the Management API is for programs, and its audience would otherwise change |
 | Proof | A DNS `TXT` record, `_clavia-challenge.<domain>`, holding a value Clavia gave; checked when the operator asks and again every day; a domain whose record goes is switched off after seven days | Whoever controls the zone controls the name; switching off a lapsed domain stops it serving a tenant it no longer belongs to |
-| Uniqueness | A domain belongs to one tenant in the instance (a table read before any scope, like `tenants`) | A host must name one tenant; that a domain is taken is no secret, DNS publishes it |
-| The issuer | Open question 1 | |
+| Uniqueness | A domain belongs to one tenant in the instance: verified for one tenant at a time (a unique index across tenants on the domains serving, `uq_tenant_domains_serving`), though several may add it; resolved before any scope by one function that answers a serving domain's tenant alone (`clavia_tenant_served_at()`), the rows otherwise the tenant's (`tenant_domains`, row-level security) | A host must name one tenant; that a domain is taken is no secret, DNS publishes it. Uniqueness at adding would let a tenant hold a name it never proves |
+| The issuer | Each host is an issuer of its own (open question 1, settled on #518): tokens name the issuer of the host they were minted on, the derived auth host keeps serving beside the domain, and both publish and sign with the tenant's keys. What crosses requests records its host (`custom_domain`: codes, refresh families, access tokens, pushed requests, device requests, sessions) and is used there alone; introspection and back-channel logout name the issuer recorded | Relying parties move one by one; one issuer per tenant would move them all at once, and a lapsed domain would move them back |
 | TLS | Caddy's `ask` (part 1, §6.4) also approves verified domains | The certificate is got on demand, as a tenant's derived hosts are |
 | The edge | With `CLAVIA_CUSTOM_DOMAINS` on, the tenants' catch-all site serves a host matching neither `auth.*.{root}` nor `management.*.{root}` with the auth host's rules (`import auth_host`) instead of `404`; off, it stays `404`. Chosen by the setting through Caddy's environment (`import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}`) | Part 1's site refuses every other host, so a verified domain would get its certificate and a `404`. A host reaching PHP is still resolved by `ResolveTenant`, which knows only verified domains: at the edge the setting opens the door, in PHP the domain's row does |
 | A passkey | Belongs to the host it was made on | Its RP ID is a host (WebAuthn L3 §5.1.3): passkeys made on the derived host are not offered on the custom domain, and the guide says so |
@@ -224,9 +224,11 @@ the name from the first level that has one. Custom CSS is linked last, inside it
    when another tenant holds it (`409`). The answer gives the `TXT` record to publish and the `CNAME`
    target.
 2. `POST …/{id}/verify` reads the record through `DnsTxtRecords` (a port); found, the domain is
-   verified, and from then on resolves to the tenant and passes Caddy's `ask`.
+   verified, and from then on resolves to the tenant and passes Caddy's `ask`. Not found, nothing changes
+   (`409`); verified by another tenant meanwhile, `409`.
 3. `domains:check` (daily) reads every verified domain's record again; one missing for seven days is
-   switched off, `CustomDomainLapsed` recorded in the tenant's trail.
+   switched off, `CustomDomainLapsed` recorded in the tenant's trail. A lapsed domain serves again once
+   verified again.
 
 ### 5.5 A tenant's KMS keys (`PUT /api/v1/tenants/{tenant_id}/keys`, `update:tenants`, system tenant)
 
@@ -382,7 +384,7 @@ dashboard until they land (open question 6).
 
 ## 10. Open questions
 
-1. **The issuer of a custom domain.** Either a tenant has one issuer, its primary auth host, and moving
+1. **The issuer of a custom domain.** *Settled on #518: an issuer per host* (§2). Either a tenant has one issuer, its primary auth host, and moving
    it to a custom domain is a deliberate migration for every relying party at once; or each host is an
    issuer of its own (Auth0's way): tokens carry the issuer of the host they were minted on, both share
    the tenant's keys, and relying parties move one by one, at the cost of recording the issuer on

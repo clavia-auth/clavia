@@ -76,7 +76,9 @@ final readonly class AccessTokenMinter
     public function mint(Closure $record, ?JwkThumbprint $dpopKey = null): MintedAccessToken
     {
         $value = $this->secrets->token();
-        $token = $record(AccessTokenId::generate($this->random), Digest::of($value));
+        // Issued on the host the grant was asked at, which is the token's issuer: each host is one of its own.
+        $token = $record(AccessTokenId::generate($this->random), Digest::of($value))
+            ->issuedOn($this->tenant->hosts()->customDomain);
         if ($dpopKey !== null) {
             $token = $token->boundTo($dpopKey);
         }

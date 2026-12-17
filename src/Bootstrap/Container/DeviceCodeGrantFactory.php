@@ -18,6 +18,7 @@ use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\RefreshTokenRepository;
@@ -62,6 +63,9 @@ final class DeviceCodeGrantFactory
         /** @var TransactionManager $transactions */
         $transactions = $container->get(TransactionManager::class);
 
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+
         return new DeviceCodeGrant(
             $requests,
             $accessTokens,
@@ -77,6 +81,7 @@ final class DeviceCodeGrantFactory
             $refreshAbsoluteLifetime,
             $events,
             $transactions,
+            $tenant,
         );
     }
 }

@@ -15,6 +15,7 @@ use Behat\Config\Formatter\PrettyFormatter;
 use Behat\Config\Profile;
 use Behat\Config\Suite;
 use ClaviaTest\E2e\Context\AccountContext;
+use ClaviaTest\E2e\Context\CustomDomainsContext;
 use ClaviaTest\E2e\Context\DeviceContext;
 use ClaviaTest\E2e\Context\HttpContext;
 use ClaviaTest\E2e\Context\MachineContext;
@@ -35,6 +36,6 @@ return new Config()
             ->withSuite(
                 new Suite('default')
                     ->withPaths(__DIR__ . '/test/e2e/features')
-                    ->withContexts(HttpContext::class, ManagementContext::class, SignInContext::class, RefreshContext::class, MailContext::class, AccountContext::class, MachineContext::class, DeviceContext::class, TenantsContext::class),
+                    ->withContexts(HttpContext::class, ManagementContext::class, SignInContext::class, RefreshContext::class, MailContext::class, AccountContext::class, MachineContext::class, DeviceContext::class, TenantsContext::class, CustomDomainsContext::class),
             ),
     );

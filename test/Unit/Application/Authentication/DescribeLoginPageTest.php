@@ -29,6 +29,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProvider;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
@@ -67,6 +68,7 @@ final class DescribeLoginPageTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->user = User::register(
             UserId::generate(new SeededRandomSource(2)),

@@ -12,19 +12,27 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\Tenancy;
 
 use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Shared\SecretGenerator;
+use Clavia\Domain\Tenancy\CustomDomain;
+use Clavia\Domain\Tenancy\CustomDomainId;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantSlug;
 use ClaviaTest\Support\Fake\FrozenClock;
+use ClaviaTest\Support\Fake\InMemoryCustomDomainRepository;
 use ClaviaTest\Support\Fake\InMemoryTenantRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * docs/design/multi-tenancy.md §5.1, §7 rule 1: a host selects a tenant only by being one Clavia
- * derives; nothing else names one.
+ * derives; nothing else names one. With custom domains on, a verified domain names its tenant
+ * (docs/design/multi-tenancy-organisations.md §5.4).
  */
 final class TenantResolutionTest extends TestCase
 {
@@ -32,10 +40,17 @@ final class TenantResolutionTest extends TestCase
 
     private Tenant $acme;
 
+    private InMemoryTenantRepository $tenants;
+
+    private InMemoryCustomDomainRepository $customDomains;
+
+    private InstanceAddresses $instance;
+
     #[\Override]
     protected function setUp(): void
     {
         $tenants = new InMemoryTenantRepository();
+        $this->tenants = $tenants;
         $this->acme = Tenant::create(
             TenantSlug::fromString('acme'),
             TenantName::fromString('Acme'),
@@ -43,10 +58,9 @@ final class TenantResolutionTest extends TestCase
             new SeededRandomSource(479),
         );
         $tenants->add($this->acme);
-        $this->resolve = new ResolveTenant(
-            $tenants,
-            InstanceAddresses::of('clavia.test', 'https://login.clavia.test:8443', 'clavia.test', null),
-        );
+        $this->instance = InstanceAddresses::of('clavia.test', 'https://login.clavia.test:8443', 'clavia.test', null);
+        $this->customDomains = new InMemoryCustomDomainRepository();
+        $this->resolve = new ResolveTenant($tenants, $this->instance, $this->customDomains, true);
     }
 
     /** @return iterable<string, array{string}> */
@@ -105,5 +119,50 @@ final class TenantResolutionTest extends TestCase
         self::assertNull($this->resolve->bySlug('system'));
         self::assertNull($this->resolve->bySlug('ACME'));
         self::assertNull($this->resolve->bySlug('globex'));
+    }
+
+    public function testAVerifiedCustomDomainNamesItsTenantAsReachedThere(): void
+    {
+        $this->aDomainOfAcme('login.acme.example', verified: true);
+
+        foreach (['login.acme.example', 'Login.ACME.example'] as $host) {
+            $tenant = $this->resolve->byHost($host);
+            self::assertNotNull($tenant, $host);
+            self::assertTrue($tenant->id->equals($this->acme->id));
+            self::assertSame('login.acme.example', $tenant->customDomain?->value);
+        }
+        self::assertNull($this->resolve->byHost('auth.acme.clavia.test')?->customDomain, 'Its own hosts stay its own.');
+    }
+
+    public function testADomainNotVerifiedOrWithCustomDomainsOffNamesNoTenant(): void
+    {
+        $this->aDomainOfAcme('pending.acme.example', verified: false);
+        $this->aDomainOfAcme('login.acme.example', verified: true);
+
+        self::assertNull($this->resolve->byHost('pending.acme.example'));
+        self::assertNull($this->resolve->byHost('login.acme.example.'));
+        self::assertNull($this->resolve->byHost('other.acme.example'));
+        $off = new ResolveTenant($this->tenants, $this->instance, $this->customDomains, false);
+        self::assertNull($off->byHost('login.acme.example'), 'Off, the table is not asked.');
+        self::assertTrue($off->byHost('auth.acme.clavia.test')?->id->equals($this->acme->id));
+    }
+
+    private function aDomainOfAcme(string $name, bool $verified): void
+    {
+        $scope = new TenantScope($this->instance);
+        $this->customDomains->inScopeOf($scope);
+        $random = new SeededRandomSource(crc32($name));
+        $domain = CustomDomain::add(
+            CustomDomainId::generate($random),
+            CustomDomainName::fromString($name),
+            new SecretGenerator($random),
+            new DateTimeImmutable('2026-12-17T09:00:00Z'),
+        );
+        $scope->within($this->acme->identity(), function () use ($domain, $verified): void {
+            $this->customDomains->add($domain);
+            if ($verified) {
+                $this->customDomains->save($domain->verified(new DateTimeImmutable('2026-12-17T10:00:00Z')));
+            }
+        });
     }
 }

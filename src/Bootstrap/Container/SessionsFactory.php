@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\SessionStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -39,6 +40,9 @@ final class SessionsFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
-        return new Sessions($store, $secrets, $clock, $idle, $absolute, $events);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+
+        return new Sessions($store, $secrets, $clock, $idle, $absolute, $events, $tenant);
     }
 }

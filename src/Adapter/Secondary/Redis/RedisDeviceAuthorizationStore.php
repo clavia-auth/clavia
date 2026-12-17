@@ -25,6 +25,7 @@ use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 use JsonException;
 use LogicException;
@@ -143,6 +144,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
                 'authenticated_at' => $authentication?->authenticatedAt?->format(self::INSTANT),
                 'amr' => $authentication?->methodValues(),
                 'organization_id' => $authorization->organizationId?->value,
+                'custom_domain' => $authorization->customDomain?->value,
             ],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
         );
@@ -171,6 +173,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
             $audience = self::optionalString($data, 'audience');
             $lastPolledAt = self::optionalString($data, 'last_polled_at');
             $organizationId = self::optionalString($data, 'organization_id');
+            $customDomain = self::optionalString($data, 'custom_domain');
 
             return DeviceAuthorization::reconstitute(
                 Digest::fromHex(self::string($data, 'device_code')),
@@ -192,6 +195,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
                     ),
                 ),
                 $organizationId === null ? null : OrganizationId::fromString($organizationId),
+                $customDomain === null ? null : CustomDomainName::fromString($customDomain),
             );
         } catch (JsonException | InvalidValue | ValueError | LogicException) {
             // An entry this code cannot read is an entry that is not there.

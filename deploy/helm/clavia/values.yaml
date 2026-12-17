@@ -37,6 +37,10 @@ env:
   # the address the server pods reach it by, with CLAVIA_FGA_API_KEY in existingSecret. docs/PRODUCTION.md
   # says how OpenFGA must be set up. The fga-sync CronJob below sends nothing while this is unset.
   # CLAVIA_FGA_URL: http://openfga.openfga.svc.cluster.local:8080
+  # Custom domains: tenants' sign-in pages on domains of their own, each a rule of the Ingress's. Caddy reads
+  # CLAVIA_CUSTOM_DOMAINS too ("true" or "false"); docs/PRODUCTION.md §11.
+  # CLAVIA_CUSTOM_DOMAINS: "true"
+  # CLAVIA_CUSTOM_DOMAIN_TARGET: ingress.example.com
 
 replicaCount: 2
 
@@ -66,6 +70,9 @@ schedules:
   - name: clients-purge
     schedule: "15 3 * * *"
     command: clients:purge-unused
+  - name: domains-check
+    schedule: "30 3 * * *"
+    command: domains:check
 
 caddy:
   image:

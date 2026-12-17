@@ -21,6 +21,7 @@ use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 
 /**
@@ -51,6 +52,7 @@ final class AuthorizationCode
         public readonly DateTimeImmutable $createdAt,
         public readonly ?JwkThumbprint $dpopJkt = null,
         public readonly ?OrganizationId $organizationId = null,
+        public readonly ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -68,6 +70,8 @@ final class AuthorizationCode
      * @param JwkThumbprint|null $dpopJkt   The DPoP key that must redeem it (`dpop_jkt`, RFC 9449 §10).
      * @param OrganizationId|null $organizationId The organisation the authorization is for
      *                                      (docs/design/multi-tenancy-organisations.md §5.1): its tokens name it.
+     * @param CustomDomainName|null $customDomain The host it is issued on, whose issuer it is redeemed at alone:
+     *                                      one of the tenant's custom domains, or its own sign-in host for null.
      *
      * @throws InvalidValue When the code would be bound by neither a challenge nor a nonce.
      */
@@ -86,6 +90,7 @@ final class AuthorizationCode
         int $lifetimeSeconds,
         ?JwkThumbprint $dpopJkt = null,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         if ($challenge === null && $nonce === null) {
             throw new InvalidValue('A code without a PKCE challenge is bound to its client by a nonce instead.');
@@ -107,6 +112,7 @@ final class AuthorizationCode
             $now,
             $dpopJkt,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -127,6 +133,7 @@ final class AuthorizationCode
         DateTimeImmutable $createdAt,
         ?JwkThumbprint $dpopJkt = null,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         return new self(
             $id,
@@ -144,6 +151,7 @@ final class AuthorizationCode
             $createdAt,
             $dpopJkt,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -178,6 +186,15 @@ final class AuthorizationCode
         $this->usedAt = $now;
 
         return Redemption::Redeemed;
+    }
+
+    /**
+     * Whether the code was issued on this host: one of the tenant's custom domains, or its own sign-in host for null.
+     * Each host is an issuer of its own, and a code is redeemed at its issuer alone (RFC 9207 §1).
+     */
+    public function wasIssuedOn(?CustomDomainName $host): bool
+    {
+        return CustomDomainName::same($this->customDomain, $host);
     }
 
     public function usedAt(): ?DateTimeImmutable

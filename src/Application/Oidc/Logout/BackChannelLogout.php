@@ -103,7 +103,10 @@ final readonly class BackChannelLogout implements EventSubscriber
         }
 
         $claims = LogoutTokenClaims::issue(
-            $this->tenant->hosts()->issuer,
+            // The issuer of the host the session was made on, which its applications know, wherever it ended: an
+            // operator on the management host, a worker, another host (docs/design/multi-tenancy-organisations.md
+            // §10, question 1).
+            $this->tenant->hostsFor($session->customDomain)->issuer,
             $client->id,
             $session->userId,
             $session->sid,

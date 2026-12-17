@@ -128,6 +128,7 @@ final readonly class IntrospectToken
             $token instanceof AccessToken ? $token->dpopJkt?->value : null,
             $this->customClaims($token),
             $organization,
+            $token->customDomain,
         );
     }
 

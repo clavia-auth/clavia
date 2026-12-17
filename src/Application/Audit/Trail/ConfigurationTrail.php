@@ -46,6 +46,11 @@ use Clavia\Domain\Authorization\Event\AuthorizationModelWritten;
 use Clavia\Domain\ResourceServer\Event\ResourceServerChanged;
 use Clavia\Domain\ResourceServer\Event\ResourceServerDeleted;
 use Clavia\Domain\ResourceServer\Event\ResourceServerRegistered;
+use Clavia\Domain\Tenancy\CustomDomain;
+use Clavia\Domain\Tenancy\Event\CustomDomainCreated;
+use Clavia\Domain\Tenancy\Event\CustomDomainDeleted;
+use Clavia\Domain\Tenancy\Event\CustomDomainLapsed;
+use Clavia\Domain\Tenancy\Event\CustomDomainVerified;
 use Clavia\Domain\Tenancy\Event\TenantCreated;
 use Clavia\Domain\Tenancy\Event\TenantDeleted;
 use Clavia\Domain\Tenancy\Event\TenantRenamed;
@@ -119,6 +124,10 @@ final readonly class ConfigurationTrail implements EventSubscriber
             TenantRenamed::class => $this->tenantRenamed(...),
             TenantDeleted::class => $this->tenantDeleted(...),
             BrandingChanged::class => $this->brandingChanged(...),
+            CustomDomainCreated::class => $this->customDomainCreated(...),
+            CustomDomainVerified::class => $this->customDomainVerified(...),
+            CustomDomainLapsed::class => $this->customDomainLapsed(...),
+            CustomDomainDeleted::class => $this->customDomainDeleted(...),
         ];
     }
 
@@ -450,6 +459,33 @@ final readonly class ConfigurationTrail implements EventSubscriber
             ? AuditTarget::tenant($event->tenant)
             : AuditTarget::organization($event->organization);
         $this->audit->record(AuditEventType::BrandingUpdated, $target, ['fields' => $event->fields]);
+    }
+
+    private function customDomainCreated(CustomDomainCreated $event): void
+    {
+        $this->customDomain(AuditEventType::CustomDomainCreated, $event->domain);
+    }
+
+    private function customDomainVerified(CustomDomainVerified $event): void
+    {
+        $this->customDomain(AuditEventType::CustomDomainVerified, $event->domain);
+    }
+
+    /** By the system: `domains:check` switched it off. */
+    private function customDomainLapsed(CustomDomainLapsed $event): void
+    {
+        $this->customDomain(AuditEventType::CustomDomainLapsed, $event->domain);
+    }
+
+    private function customDomainDeleted(CustomDomainDeleted $event): void
+    {
+        $this->customDomain(AuditEventType::CustomDomainDeleted, $event->domain);
+    }
+
+    /** A custom domain's step: its name, which DNS publishes, never its challenge. */
+    private function customDomain(AuditEventType $type, CustomDomain $domain): void
+    {
+        $this->audit->record($type, AuditTarget::customDomain($domain->id), ['domain' => $domain->name->value]);
     }
 
     private function tenantDeleted(TenantDeleted $event): void

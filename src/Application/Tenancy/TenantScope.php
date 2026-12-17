@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Application\Tenancy;
 
+use Clavia\Domain\Tenancy\CustomDomainName;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\TenantHosts;
 use Clavia\Domain\Tenancy\TenantIdentity;
@@ -95,5 +96,13 @@ final class TenantScope implements CurrentHosts
     public function hosts(): TenantHosts
     {
         return $this->hosts ??= TenantHosts::of($this->current(), $this->instance);
+    }
+
+    #[\Override]
+    public function hostsFor(?CustomDomainName $domain): TenantHosts
+    {
+        return CustomDomainName::same($domain, $this->current()->customDomain)
+            ? $this->hosts()
+            : TenantHosts::of($this->current()->reachedAt($domain), $this->instance);
     }
 }

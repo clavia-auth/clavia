@@ -22,6 +22,7 @@ use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Identity\UserRepository;
@@ -87,6 +88,8 @@ final class AuthorizeFactory
 
         /** @var OrganizationRepository $organizations */
         $organizations = $container->get(OrganizationRepository::class);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
 
         return new Authorize(
             $rules,
@@ -110,6 +113,7 @@ final class AuthorizeFactory
             $requestObjects,
             $parLifetime,
             $organizations,
+            $tenant,
         );
     }
 }

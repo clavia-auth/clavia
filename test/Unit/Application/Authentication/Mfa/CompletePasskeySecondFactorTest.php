@@ -111,6 +111,7 @@ final class CompletePasskeySecondFactorTest extends TestCase
                 28800,
                 604800,
                 $events,
+                FixedHosts::system(),
             ),
             $this->clock,
             5,

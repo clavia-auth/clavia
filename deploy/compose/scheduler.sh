@@ -8,6 +8,7 @@
 #   * * * * *   bin/clavia fga:sync              identity changes OpenFGA has not taken yet
 #   0 3 * * *   bin/clavia audit:purge           audit events past CLAVIA_AUDIT_RETENTION_DAYS
 #   15 3 * * *  bin/clavia clients:purge-unused  self-registered clients never used
+#   30 3 * * *  bin/clavia domains:check         custom domains' TXT records, those missing a week switched off
 #
 # Every command exits when done, and each is safe to run twice at once (jobs, deliveries and identity
 # changes are claimed with FOR UPDATE SKIP LOCKED), so a slow minute only delays the next. Times are UTC.
@@ -31,4 +32,5 @@ while true; do
     run fga:sync
     [ "$minute" = "0300" ] && run audit:purge
     [ "$minute" = "0315" ] && run clients:purge-unused
+    [ "$minute" = "0330" ] && run domains:check
 done

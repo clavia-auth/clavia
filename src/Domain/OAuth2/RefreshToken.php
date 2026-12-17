@@ -19,6 +19,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 use LogicException;
 
@@ -61,6 +62,7 @@ final class RefreshToken
         public readonly AuthenticationContext $authentication,
         public readonly ?JwkThumbprint $dpopJkt = null,
         public readonly ?OrganizationId $organizationId = null,
+        public readonly ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -96,6 +98,7 @@ final class RefreshToken
             $code->authentication,
             $dpopJkt,
             $code->organizationId,
+            $code->customDomain,
         );
     }
 
@@ -108,7 +111,8 @@ final class RefreshToken
      *
      * The family keeps how the person signed in to authorize it, so every access token it
      * mints reports the same `acr` and `auth_time` (RFC 9470 §6.1); the session, which may end
-     * long before the family does, is not kept.
+     * long before the family does, is not kept. It keeps the host it was issued on too: a family is refreshed
+     * there alone, its issuer's (docs/design/multi-tenancy-organisations.md §10, question 1).
      */
     public static function startFamilyFor(
         RefreshTokenId $id,
@@ -124,6 +128,7 @@ final class RefreshToken
         AuthenticationContext $authentication,
         ?JwkThumbprint $dpopJkt = null,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         $familyExpiresAt = self::after($now, $absoluteLifetimeSeconds);
 
@@ -144,6 +149,7 @@ final class RefreshToken
             $authentication->withoutSession(),
             $dpopJkt,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -171,6 +177,7 @@ final class RefreshToken
             $this->authentication,
             $this->dpopJkt,
             $this->organizationId,
+            $this->customDomain,
         );
     }
 
@@ -192,6 +199,7 @@ final class RefreshToken
         ?AuthenticationContext $authentication = null,
         ?JwkThumbprint $dpopJkt = null,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         return new self(
             $id,
@@ -210,6 +218,7 @@ final class RefreshToken
             $authentication ?? AuthenticationContext::unknown(),
             $dpopJkt,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -241,6 +250,15 @@ final class RefreshToken
         }
 
         $this->usedAt = $now;
+    }
+
+    /**
+     * Whether the family was issued on this host: one of the tenant's custom domains, or its own sign-in host for
+     * null. A family is refreshed on its issuer's host alone.
+     */
+    public function wasIssuedOn(?CustomDomainName $host): bool
+    {
+        return CustomDomainName::same($this->customDomain, $host);
     }
 
     public function usedAt(): ?DateTimeImmutable

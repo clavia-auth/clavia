@@ -18,6 +18,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 use LogicException;
 
@@ -61,6 +62,7 @@ final class DeviceAuthorization
         private ?UserId $userId,
         private ?AuthenticationContext $authentication,
         public readonly ?OrganizationId $organizationId = null,
+        public readonly ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -69,6 +71,9 @@ final class DeviceAuthorization
      * @param positive-int        $interval
      * @param OrganizationId|null $organizationId The organisation the request is for (`organization`,
      *                                            docs/design/multi-tenancy-organisations.md §5.1), if any.
+     * @param CustomDomainName|null $customDomain The host it was asked on, whose issuer its tokens name: one of the
+     *                                            tenant's custom domains, or its own sign-in host for null. It is
+     *                                            approved and polled there alone.
      */
     public static function request(
         Digest $deviceCode,
@@ -80,6 +85,7 @@ final class DeviceAuthorization
         int $lifetimeSeconds,
         int $interval,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         return new self(
             $deviceCode,
@@ -94,6 +100,7 @@ final class DeviceAuthorization
             null,
             null,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -117,6 +124,7 @@ final class DeviceAuthorization
         ?UserId $userId,
         ?AuthenticationContext $authentication,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         if (($decision === DeviceDecision::Pending) !== ($userId === null)) {
             throw new LogicException('A decided device request names who decided it, and only a decided one.');
@@ -135,6 +143,7 @@ final class DeviceAuthorization
             $userId,
             $authentication,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -197,6 +206,12 @@ final class DeviceAuthorization
     }
 
     /** @return positive-int */
+    /** Whether it was asked on this host: a device request is approved and polled at its issuer alone. */
+    public function wasRequestedOn(?CustomDomainName $host): bool
+    {
+        return CustomDomainName::same($this->customDomain, $host);
+    }
+
     public function interval(): int
     {
         return $this->interval;

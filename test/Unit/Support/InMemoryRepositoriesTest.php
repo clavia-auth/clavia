@@ -16,6 +16,8 @@ use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\ClientRepository;
@@ -29,18 +31,17 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\Organization\OrganizationRepository;
-use Clavia\Domain\Branding\OrganizationBrandingRepository;
-use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\ResourceServer\ClientGrantRepository;
+use Clavia\Domain\ResourceServer\ResourceServerRepository;
+use Clavia\Domain\Tenancy\CustomDomainRepository;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
-use Clavia\Domain\ResourceServer\ClientGrantRepository;
-use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use ClaviaTest\Support\Contract\AuthorizationCodeRepositoryContract;
@@ -49,19 +50,20 @@ use ClaviaTest\Support\Contract\ClientRegistrationRepositoryContract;
 use ClaviaTest\Support\Contract\ClientRepositoryContract;
 use ClaviaTest\Support\Contract\ConnectionRepositoryContract;
 use ClaviaTest\Support\Contract\ConsentRepositoryContract;
+use ClaviaTest\Support\Contract\CustomDomainRepositoryContract;
 use ClaviaTest\Support\Contract\ExternalIdentityRepositoryContract;
 use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
-use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\OrganizationBrandingRepositoryContract;
-use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
+use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\TenantIsolationContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
@@ -75,13 +77,13 @@ use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentRepository;
+use ClaviaTest\Support\Fake\InMemoryCustomDomainRepository;
 use ClaviaTest\Support\Fake\InMemoryExternalIdentityRepository;
 use ClaviaTest\Support\Fake\InMemoryIdentityFeedOutbox;
 use ClaviaTest\Support\Fake\InMemoryInitialAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
-use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryOrganizationBrandingRepository;
-use ClaviaTest\Support\Fake\InMemoryTenantBrandingRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryProvisionedAccountRepository;
 use ClaviaTest\Support\Fake\InMemoryProvisioningTokenRepository;
@@ -89,6 +91,7 @@ use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryScimGroupRepository;
+use ClaviaTest\Support\Fake\InMemoryTenantBrandingRepository;
 use ClaviaTest\Support\Fake\InMemoryTenantRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserJobRepository;
@@ -118,6 +121,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use OrganizationRepositoryContract;
     use TenantBrandingRepositoryContract;
     use OrganizationBrandingRepositoryContract;
+    use CustomDomainRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -139,6 +143,8 @@ final class InMemoryRepositoriesTest extends TestCase
     private InMemoryTenantBrandingRepository $tenantBranding;
 
     private InMemoryOrganizationBrandingRepository $organizationBranding;
+
+    private InMemoryCustomDomainRepository $customDomains;
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryTransactionManager $transactions;
@@ -187,6 +193,7 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->organizations = new InMemoryOrganizationRepository($this->users);
         $this->tenantBranding = new InMemoryTenantBrandingRepository();
         $this->organizationBranding = new InMemoryOrganizationBrandingRepository($this->organizations);
+        $this->customDomains = new InMemoryCustomDomainRepository();
         $this->roles = new InMemoryRoleRepository($this->resourceServers, $this->users, $this->organizations);
         $this->consents = new InMemoryConsentRepository(
             $this->users,
@@ -200,7 +207,7 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->clientRegistrations = new InMemoryClientRegistrationRepository($this->clients);
         $lockables = [
             $this->clients, $this->connections, $this->resourceServers, $this->roles, $this->organizations,
-            $this->tenantBranding, $this->organizationBranding,
+            $this->tenantBranding, $this->organizationBranding, $this->customDomains,
         ];
         foreach ($lockables as $lockable) {
             $lockable->transactions = $this->transactions;
@@ -212,7 +219,7 @@ final class InMemoryRepositoriesTest extends TestCase
                 $this->resourceServers, $this->factors, $this->recoveryCodes, $this->passkeys, $this->identities,
                 $this->roles, $this->consents, $this->initialAccessTokens, $this->provisioningTokens,
                 $this->webhookEndpoints, $this->clientRegistrations, $this->organizations, $this->tenantBranding,
-                $this->organizationBranding,
+                $this->organizationBranding, $this->customDomains,
             ] as $double
         ) {
             $double->inScopeOf($this->scope);
@@ -313,6 +320,12 @@ final class InMemoryRepositoriesTest extends TestCase
     protected function organizationBranding(): OrganizationBrandingRepository
     {
         return $this->organizationBranding;
+    }
+
+    #[\Override]
+    protected function customDomains(): CustomDomainRepository
+    {
+        return $this->customDomains;
     }
 
     #[\Override]

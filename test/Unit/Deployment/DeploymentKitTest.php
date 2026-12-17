@@ -32,7 +32,14 @@ final class DeploymentKitTest extends TestCase
         . '|strict_sni_host|ask http|@(auth|management) host|import (auth|management)_host|@tenant_dashboard)/';
 
     /** What the console's commands ask to be run on a schedule (their own descriptions say so). */
-    private const array SCHEDULED = ['jobs:run', 'webhooks:deliver', 'fga:sync', 'audit:purge', 'clients:purge-unused'];
+    private const array SCHEDULED = [
+        'jobs:run',
+        'webhooks:deliver',
+        'fga:sync',
+        'audit:purge',
+        'clients:purge-unused',
+        'domains:check',
+    ];
 
     /**
      * The development Caddyfile's lines that are security rules: the response headers, what is
@@ -99,12 +106,12 @@ final class DeploymentKitTest extends TestCase
         foreach (['Caddyfile', 'deploy/helm/clavia/files/Caddyfile'] as $path) {
             $caddyfile = self::read($path);
 
-            foreach (['auth', 'management'] as $kind) {
+            foreach (['auth' => 3, 'management' => 2] as $kind => $imports) {
                 self::assertSame(1, substr_count($caddyfile, "({$kind}_host) {"), $path);
                 self::assertSame(
-                    2,
+                    $imports,
                     substr_count($caddyfile, "import {$kind}_host"),
-                    $path . ': the system tenant\'s site and the tenants\'.',
+                    $path . ': the system tenant\'s site and the tenants\' (and, for auth, a custom domain).',
                 );
                 self::assertStringContainsString(
                     "@{$kind} host {$kind}.*.{\$CLAVIA_ROOT_DOMAIN}",
@@ -115,6 +122,30 @@ final class DeploymentKitTest extends TestCase
             self::assertStringContainsString("on_demand_tls {\n\t\task http://localhost:8081/tls/ask\n\t}", $caddyfile);
             self::assertStringContainsString('strict_sni_host on', $caddyfile, $path);
             self::assertSame(1, substr_count($caddyfile, "on_demand\n"), $path . ': the tenants\' site alone.');
+        }
+    }
+
+    /**
+     * docs/design/multi-tenancy-organisations.md §2, *Custom domains*: a host outside the root domain's is served with
+     * the sign-in host's rules only while `CLAVIA_CUSTOM_DOMAINS` is true, Caddy reading the setting PHP reads, and
+     * refused otherwise, as it was before (`404`); a certificate for one is still asked of `/tls/ask` first.
+     */
+    public function testACustomDomainIsServedOnlyWithTheSetting(): void
+    {
+        foreach (['Caddyfile', 'deploy/helm/clavia/files/Caddyfile'] as $path) {
+            $caddyfile = self::read($path);
+
+            self::assertSame(1, substr_count($caddyfile, 'import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}'), $path);
+            self::assertSame(
+                "(other_hosts_true) {\n\thandle {\n\t\timport auth_host\n\t}",
+                self::snippet($caddyfile, 'other_hosts_true'),
+                $path,
+            );
+            self::assertSame(
+                "(other_hosts_false) {\n\thandle {\n\t\trespond 404\n\t}",
+                self::snippet($caddyfile, 'other_hosts_false'),
+                $path,
+            );
         }
     }
 

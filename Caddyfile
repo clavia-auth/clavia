@@ -101,6 +101,15 @@ http://:8081 {
 	}
 }
 
+# With custom domains on, any host may be one: every host goes to https, where only those Clavia knows get a
+# certificate.
+(plain_other_hosts_true) {
+	redir https://{host}{uri} permanent
+}
+(plain_other_hosts_false) {
+	respond 404
+}
+
 # ── HTTP → HTTPS redirect ─────────────────────────────────────
 # auto_https off disables the automatic redirect, so it is declared
 # explicitly to give the published port 80 something to do: every tenant's
@@ -108,7 +117,7 @@ http://:8081 {
 http:// {
 	@served host auth.{$CLAVIA_ROOT_DOMAIN} management.{$CLAVIA_ROOT_DOMAIN} auth.*.{$CLAVIA_ROOT_DOMAIN} management.*.{$CLAVIA_ROOT_DOMAIN}
 	redir @served https://{host}{uri} permanent
-	respond 404
+	import plain_other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}
 }
 
 # ── OAuth2 / OIDC / login — auth.{CLAVIA_ROOT_DOMAIN}, auth.{slug}.{CLAVIA_ROOT_DOMAIN} ─
@@ -279,6 +288,22 @@ http:// {
 	}
 }
 
+# A host outside the root domain's: a tenant's custom domain (docs/design/multi-tenancy-organisations.md §2,
+# *Custom domains*), served with the sign-in host's rules when CLAVIA_CUSTOM_DOMAINS is true, refused when it is
+# false, its default. Caddy reads the same variable as PHP, which serves a host only once its DNS record proved it
+# a tenant's: here the setting opens the door, there the domain's row does, and /tls/ask asks PHP before any
+# certificate.
+(other_hosts_true) {
+	handle {
+		import auth_host
+	}
+}
+(other_hosts_false) {
+	handle {
+		respond 404
+	}
+}
+
 # ── The system tenant: its two hosts, with the mkcert certificate ──
 auth.{$CLAVIA_ROOT_DOMAIN} {
 	import mkcert_tls
@@ -292,7 +317,8 @@ management.{$CLAVIA_ROOT_DOMAIN} {
 
 # ── Every other tenant: auth.{slug}.{domain}, management.{slug}.{domain} ──
 # A site address takes a wildcard in its first label only, so the tenants' hosts share one site and
-# are told apart by host. A host no tenant has gets no certificate: the handshake fails.
+# are told apart by host, a custom domain among them. A host no tenant has gets no certificate: the
+# handshake fails.
 https:// {
 	tls internal {
 		on_demand
@@ -310,7 +336,5 @@ https:// {
 		import management_host
 	}
 
-	handle {
-		respond 404
-	}
+	import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}
 }

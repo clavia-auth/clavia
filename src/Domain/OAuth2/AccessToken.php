@@ -19,6 +19,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 
 /**
@@ -56,6 +57,7 @@ final class AccessToken
         public readonly ?JwkThumbprint $dpopJkt = null,
         public readonly ?string $signingKid = null,
         public readonly ?OrganizationId $organizationId = null,
+        public readonly ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -218,6 +220,7 @@ final class AccessToken
         ?JwkThumbprint $dpopJkt = null,
         ?string $signingKid = null,
         ?OrganizationId $organizationId = null,
+        ?CustomDomainName $customDomain = null,
     ): self {
         return new self(
             $id,
@@ -235,6 +238,7 @@ final class AccessToken
             $dpopJkt,
             $signingKid === '' ? null : $signingKid,
             $organizationId,
+            $customDomain,
         );
     }
 
@@ -262,6 +266,34 @@ final class AccessToken
             $this->dpopJkt,
             $signedBy ?? $this->signingKid,
             $this->organizationId,
+            $this->customDomain,
+        );
+    }
+
+    /**
+     * The same token, issued on a host: one of the tenant's custom domains, or its own sign-in host for null. Each
+     * host is an issuer of its own (docs/design/multi-tenancy-organisations.md §10, question 1): introspection names
+     * the token's, wherever it is asked.
+     */
+    public function issuedOn(?CustomDomainName $domain): self
+    {
+        return self::reconstitute(
+            $this->id,
+            $this->digest,
+            $this->clientId,
+            $this->userId,
+            $this->authorizationCodeId,
+            $this->audience,
+            $this->scope,
+            $this->issuedAt,
+            $this->expiresAt,
+            $this->revokedAt,
+            $this->refreshFamilyId,
+            $this->authentication,
+            $this->dpopJkt,
+            $this->signingKid,
+            $this->organizationId,
+            $domain,
         );
     }
 
@@ -284,6 +316,7 @@ final class AccessToken
             $this->dpopJkt,
             $this->signingKid,
             $this->organizationId,
+            $this->customDomain,
         );
     }
 
@@ -309,6 +342,7 @@ final class AccessToken
             $key,
             $this->signingKid,
             $this->organizationId,
+            $this->customDomain,
         );
     }
 

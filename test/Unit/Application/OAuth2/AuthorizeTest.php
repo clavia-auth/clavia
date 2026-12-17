@@ -11,26 +11,15 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
-use ClaviaTest\Support\Fake\FixedHosts;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
-use ClaviaTest\Support\Fake\InMemoryClientKeySets;
-use Clavia\Application\Clients\VettedClients;
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
-use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
-use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
-use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
-use ClaviaTest\Support\Fake\InMemoryPushedAuthorizationRequestStore;
-use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
-use ClaviaTest\Support\Fake\InMemoryTransactionManager;
-use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\Authentication\Mfa\AskForStrongerSignIn;
 use Clavia\Application\Authentication\Mfa\BeginEnrolmentOnTheWay;
-use Clavia\Application\Authentication\Passkey\OfferPasskey;
-use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Mfa\BeginStepUp;
 use Clavia\Application\Authentication\Mfa\SecondFactors;
+use Clavia\Application\Authentication\Passkey\OfferPasskey;
+use Clavia\Application\Authentication\Passkey\RecentSignIn;
 use Clavia\Application\Authentication\Sessions;
+use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Application\OAuth2\Authorize\AuthorizationOutcome;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequest;
@@ -66,21 +55,32 @@ use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FakeIdentityProviders;
-use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
 use ClaviaTest\Support\Fake\FakeRequestObjectDecrypter;
+use ClaviaTest\Support\Fake\FakeRequestObjectVerifier;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAttemptCounter;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientKeySets;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentStateStore;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryLoginStateStore;
+use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
+use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryNonceRegistry;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
+use ClaviaTest\Support\Fake\InMemoryPushedAuthorizationRequestStore;
+use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemorySessionStore;
+use ClaviaTest\Support\Fake\InMemoryTransactionManager;
+use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\RecordingMailer;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
@@ -129,6 +129,7 @@ final class AuthorizeTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->authorize = new Authorize(
             new AuthorizationRequestRules(
@@ -169,6 +170,7 @@ final class AuthorizeTest extends TestCase
             ),
             60,
             $this->organizations,
+            FixedHosts::system(),
         );
 
         $this->clients->save(Clients::public('spa'));
@@ -495,6 +497,7 @@ final class AuthorizeTest extends TestCase
             ),
             60,
             $this->organizations,
+            FixedHosts::system(),
         );
 
         $outcome = $authorize(new AuthorizationRequest(

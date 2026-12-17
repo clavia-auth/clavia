@@ -57,6 +57,8 @@ use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMemberRolesHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
+use Clavia\Adapter\Primary\Http\Management\CustomDomainHandler;
+use Clavia\Adapter\Primary\Http\Management\CustomDomainsHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
@@ -457,6 +459,23 @@ return static function (Application $app, ContainerInterface $container): void {
         'api.resource-server.authorization.evaluation',
     );
     $app->route('/api/v1/organizations', $management(OrganizationsHandler::class), $getAndPost, 'api.organizations');
+    $app->route(
+        '/api/v1/custom-domains',
+        $management(CustomDomainsHandler::class),
+        $getAndPost,
+        'api.custom-domains',
+    );
+    $app->route(
+        '/api/v1/custom-domains/{custom_domain_id}',
+        $management(CustomDomainHandler::class),
+        [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_DELETE],
+        'api.custom-domain',
+    );
+    $app->post(
+        '/api/v1/custom-domains/{custom_domain_id}/verify',
+        $management(CustomDomainHandler::class),
+        'api.custom-domain.verify',
+    );
     $app->route(
         '/api/v1/branding',
         $management(TenantBrandingHandler::class),

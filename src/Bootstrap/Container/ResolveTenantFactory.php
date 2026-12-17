@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Tenancy\ResolveTenant;
+use Clavia\Configuration\Settings;
+use Clavia\Domain\Tenancy\CustomDomainRepository;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Psr\Container\ContainerInterface;
@@ -24,7 +26,11 @@ final class ResolveTenantFactory
         $tenants = $container->get(TenantRepository::class);
         /** @var InstanceAddresses $instance */
         $instance = $container->get(InstanceAddresses::class);
+        /** @var CustomDomainRepository $customDomains */
+        $customDomains = $container->get(CustomDomainRepository::class);
+        /** @var Settings $settings */
+        $settings = $container->get(Settings::class);
 
-        return new ResolveTenant($tenants, $instance);
+        return new ResolveTenant($tenants, $instance, $customDomains, $settings->customDomains);
     }
 }

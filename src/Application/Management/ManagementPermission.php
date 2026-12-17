@@ -111,6 +111,13 @@ enum ManagementPermission: string
     /** The tenant's look on its sign-in pages (docs/design/multi-tenancy-organisations.md §2, *Branding*). */
     case ReadBranding = 'read:branding';
     case UpdateBranding = 'update:branding';
+    /**
+     * The tenant's custom domains, its sign-in pages on hosts of its own (docs/design/multi-tenancy-organisations.md
+     * §2, *Custom domains*): adding one and proving it are `create`.
+     */
+    case ReadCustomDomains = 'read:custom_domains';
+    case CreateCustomDomains = 'create:custom_domains';
+    case DeleteCustomDomains = 'delete:custom_domains';
 
     /** A sentence for the permission, shown wherever one is assigned. */
     /**
@@ -159,6 +166,7 @@ enum ManagementPermission: string
             'tenants' => 'the tenants of this instance',
             'organizations' => 'organizations and who belongs to them',
             'branding' => "the look of this tenant's sign-in pages",
+            'custom_domains' => "the domains this tenant's sign-in pages are served on",
             default => 'APIs',
         };
     }

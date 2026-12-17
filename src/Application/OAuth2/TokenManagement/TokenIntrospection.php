@@ -16,6 +16,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 
 /**
@@ -35,6 +36,8 @@ final readonly class TokenIntrospection
      *                                                §6.2); null for a bearer token.
      * @param Organization|null      $organization    The organisation it was issued for, as it is now; null for
      *                                                none (docs/design/multi-tenancy-organisations.md §2).
+     * @param CustomDomainName|null  $customDomain    The custom domain it was issued on, whose issuer is its `iss`;
+     *                                                null for the tenant's own sign-in host.
      */
     public function __construct(
         public ClientId $clientId,
@@ -51,6 +54,7 @@ final readonly class TokenIntrospection
         /** @var array<non-empty-string, mixed> The API's custom claims, worked out when asked. */
         public array $claims = [],
         public ?Organization $organization = null,
+        public ?CustomDomainName $customDomain = null,
     ) {
     }
 }

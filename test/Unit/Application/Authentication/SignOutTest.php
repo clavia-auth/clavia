@@ -19,6 +19,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\BackChannelLogouts;
 use ClaviaTest\Support\Clients;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -43,6 +44,7 @@ final class SignOutTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $clients = new InMemoryClientRepository();
         $clients->save(Clients::public('spa', ['https://app.example/cb', 'http://localhost:3000/callback']));

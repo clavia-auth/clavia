@@ -24,6 +24,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 use LogicException;
 
@@ -34,13 +35,13 @@ use LogicException;
  *     user_id: string, authorization_code_id: string|null, scope: string, audience: string|null,
  *     issued_at: string, expires_at: string, family_expires_at: string, used_at: string|null,
  *     revoked_at: string|null, auth_time: string|null, amr: string, dpop_jkt: string|null,
- *     organization_id: string|null}
+ *     organization_id: string|null, custom_domain: string|null}
  */
 final readonly class PhpDbRefreshTokenRepository implements RefreshTokenRepository
 {
     private const string COLUMNS = 'id, token_hash, family_id, client_id, user_id, authorization_code_id, scope, '
         . 'audience, issued_at, expires_at, family_expires_at, used_at, revoked_at, auth_time, amr, dpop_jkt, '
-        . 'organization_id';
+        . 'organization_id, custom_domain';
 
     public function __construct(private Database $database)
     {
@@ -53,7 +54,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
             'INSERT INTO oauth2_refresh_tokens (' . self::COLUMNS . ') VALUES (:id, :token_hash, :family_id, '
             . ':client_id, :user_id, :authorization_code_id, :scope, :audience, :issued_at, :expires_at, '
             . ':family_expires_at, :used_at, :revoked_at, :auth_time, CAST(:amr AS jsonb), :dpop_jkt, '
-            . ':organization_id)',
+            . ':organization_id, :custom_domain)',
             [
                 'id' => $token->id->value,
                 'token_hash' => $token->digest->toString(),
@@ -72,6 +73,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
                 'amr' => Jsonb::encode($token->authentication->methodValues()),
                 'dpop_jkt' => $token->dpopJkt?->value,
                 'organization_id' => $token->organizationId?->value,
+                'custom_domain' => $token->customDomain?->value,
             ],
         );
     }
@@ -161,6 +163,7 @@ final readonly class PhpDbRefreshTokenRepository implements RefreshTokenReposito
             ),
             $row['dpop_jkt'] === null ? null : JwkThumbprint::fromString($row['dpop_jkt']),
             $row['organization_id'] === null ? null : OrganizationId::fromString($row['organization_id']),
+            $row['custom_domain'] === null ? null : CustomDomainName::fromString($row['custom_domain']),
         );
     }
 }

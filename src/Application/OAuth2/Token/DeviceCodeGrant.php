@@ -16,6 +16,7 @@ use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -70,6 +71,7 @@ final readonly class DeviceCodeGrant implements Grant
         private int $refreshTokenAbsoluteLifetimeSeconds,
         private DomainEvents $events,
         private TransactionManager $transactions,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -99,8 +101,12 @@ final readonly class DeviceCodeGrant implements Grant
         }
 
         $request = $this->requests->findByDeviceCode(Digest::of($deviceCode));
-        // Unknown, gone past its grace, or another client's: one answer.
-        if ($request === null || ! $request->clientId->equals($client->id)) {
+        // Unknown, gone past its grace, another client's, or asked at another of the tenant's issuers: one answer.
+        if (
+            $request === null
+            || ! $request->clientId->equals($client->id)
+            || ! $request->wasRequestedOn($this->tenant->hosts()->customDomain)
+        ) {
             throw OAuth2Error::invalidGrant("Invalid 'device_code'.");
         }
 
@@ -191,6 +197,7 @@ final readonly class DeviceCodeGrant implements Grant
                 $request->authentication() ?? AuthenticationContext::unknown(),
                 $familyKey,
                 $request->organizationId,
+                $request->customDomain,
             );
             $this->refreshTokens->add($refreshToken);
         }

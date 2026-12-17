@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
@@ -86,6 +87,7 @@ final readonly class AuthorizationCodeGrant implements Grant
         private int $refreshTokenLifetimeSeconds,
         private int $refreshTokenAbsoluteLifetimeSeconds,
         private DomainEvents $events,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -197,6 +199,12 @@ final readonly class AuthorizationCodeGrant implements Grant
         // RFC 6749 §4.1.3: the redirect URI must be the one the code was issued to.
         if ($parameters->get('redirect_uri') !== $code->redirectUri) {
             return OAuth2Error::invalidGrant("Invalid 'redirect_uri'.");
+        }
+        // Each of the tenant's hosts is an issuer of its own (docs/design/multi-tenancy-organisations.md §10,
+        // question 1): a code is redeemed at the issuer it was issued by, which its ID token names, or a client
+        // taking it elsewhere would be told of tokens from an issuer it never asked (RFC 9207 §1).
+        if (! $code->wasIssuedOn($this->tenant->hosts()->customDomain)) {
+            return OAuth2Error::invalidGrant("The 'code' was issued by another issuer.");
         }
 
         $verifier = $parameters->get('code_verifier');

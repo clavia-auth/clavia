@@ -16,8 +16,8 @@ use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Oidc\Logout\EndSession;
 use Clavia\Application\Oidc\Logout\EndSessionRequest;
-use Clavia\Application\Oidc\Logout\SignedOut;
 use Clavia\Application\Oidc\Logout\SignOutConfirmationNeeded;
+use Clavia\Application\Oidc\Logout\SignedOut;
 use Clavia\Domain\Authentication\AuthenticationMethod;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -64,6 +64,7 @@ final class EndSessionTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->keys = new InMemorySigningKeys($this->clock);
         $this->keys->create(SigningAlgorithm::RS256, $this->clock->now());

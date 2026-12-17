@@ -11,20 +11,15 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
-use ClaviaTest\Support\Fake\FixedHosts;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\RequestParameters;
+use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\ApiClaims;
 use Clavia\Application\OAuth2\Token\IssuedToken;
-use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\RefreshTokenGrant;
-use Clavia\Application\Oidc\CompactJws;
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
-use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
-use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use Clavia\Application\OAuth2\Token\UserScope;
+use Clavia\Application\Oidc\CompactJws;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -42,12 +37,17 @@ use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRefreshTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
+use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\SeededRandomSource;
@@ -106,6 +106,7 @@ final class RefreshTokenGrantTest extends TestCase
             3600,
             86_400,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
 
         $this->client = self::refreshing('spa');

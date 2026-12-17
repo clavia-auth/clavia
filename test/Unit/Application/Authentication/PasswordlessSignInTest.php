@@ -26,8 +26,8 @@ use Clavia\Application\Authentication\Passwordless\SignInMail;
 use Clavia\Application\Authentication\Passwordless\StartPasswordlessSignIn;
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Application\Authentication\SignIn\CompleteFirstFactor;
-use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Authentication\SignIn\SignInRequestExpired;
+use Clavia\Application\Authentication\SignIn\SignedIn;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Connection\ConnectionAccess;
 use Clavia\Domain\Authentication\AuthenticationMethod;
@@ -100,6 +100,7 @@ final class PasswordlessSignInTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $access = new ConnectionAccess(
             new InMemoryConnectionRepository($this->clients),
