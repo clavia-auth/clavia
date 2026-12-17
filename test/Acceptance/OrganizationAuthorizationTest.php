@@ -255,6 +255,33 @@ final class OrganizationAuthorizationTest extends AcceptanceTestCase
         );
     }
 
+    /**
+     * The tenant's own APIs answer for the whole tenant: a role given within an organisation must never count towards
+     * them, so no request for one is for an organisation, an application requiring one included.
+     */
+    public function testNoOrganizationIsNamedForASystemApi(): void
+    {
+        $user = $this->loggedIn();
+        $this->client(OrganizationUsage::Allow);
+        $this->organizations($user->id);
+        $api = $this->machineApi();
+        $system = $api->asSystem('Machine API', $api->permissions);
+        $this->container()->get(ResourceServerRepository::class)->save($system);
+        $this->roleWithin(self::INITECH, $user->id, $system);
+        $asked = ['scope' => 'openid api:read', 'audience' => self::TEST_M2M_AUDIENCE];
+        [, $challenge] = $this->makePkcePair();
+
+        $named = $this->get('/oauth2/authorize', $this->authorizeParams($challenge, $asked + [
+            'organization' => 'initech',
+        ]));
+        self::assertSame('invalid_request', self::locationQuery($named)['error'] ?? null);
+
+        $this->client(OrganizationUsage::Require);
+        $required = $this->get('/oauth2/authorize', $this->authorizeParams($challenge, $asked));
+        self::assertSame('invalid_request', self::locationQuery($required)['error'] ?? null, 'Before any picker.');
+        self::assertSame(0, TestStorage::database()->fetchValue('SELECT count(*) FROM oauth2_authorization_codes'));
+    }
+
     /** Step 6: a refresh asks again, and one refused spends nothing. */
     public function testARefreshAfterLeavingIsRefusedAndSpendsNothing(): void
     {

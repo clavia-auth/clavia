@@ -993,7 +993,9 @@ components:
       description: |
         The organisation the request is for, by its id (`org_…`) or its name: only for a client whose
         `organization_usage` is `allow` or `require`, and answered only for one of its members. Its tokens then
-        name it (`org_id`, `org_name`), and roles are counted with those given within it.
+        name it (`org_id`, `org_name`), and roles are counted with those given within it. Never for a system API
+        (the Management API, the Authorization API), which answers for the whole tenant: `invalid_request`, even for a
+        client that requires one.
       schema: {type: string, maxLength: 50, example: 'initech'}
     DpopJkt:
       name: dpop_jkt

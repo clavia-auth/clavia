@@ -1806,7 +1806,9 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 - A client grant and a user grant are never read for each other: every grant read names its
   subject type.
 - A token names an organisation only for one of its members, asked again at every issuance (a refresh
-  included), introspection and userinfo; `org_id` and `org_name` are no custom claim's.
+  included), introspection and userinfo; `org_id` and `org_name` are no custom claim's. No token for a
+  system API is for an organisation (refused at the request and again at issuance): a role given within
+  one never counts towards the tenant's own APIs.
 - A TOTP code is spent with its time step.
 - Tokens are signed and verified through the JWKS; retired keys stay published until every token
   they signed has expired.

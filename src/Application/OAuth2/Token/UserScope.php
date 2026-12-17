@@ -81,6 +81,10 @@ final readonly class UserScope
         if ($resourceServer === null) {
             return OAuth2Error::invalidGrant('The API this grant was issued for is no longer registered.');
         }
+        // Refused where it is asked for; here too, so a role given within an organisation never counts on a system API.
+        if ($organization !== null && $resourceServer->isSystem) {
+            return OAuth2Error::invalidGrant("The tenant's own APIs are never authorized for an organization.");
+        }
 
         // An API that stopped accepting applications nobody vetted stops their tokens at the next one
         // (docs/design/open-client-registration.md §5.2), as roles taken away do.

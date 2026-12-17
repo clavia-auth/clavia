@@ -137,7 +137,9 @@ https://auth.example.com/oauth2/authorize?response_type=code&client_id=acme-repo
 ```
 
 - An organization nobody has, or one named by an application whose usage is `deny`, is
-  `invalid_request`, sent back to the application.
+  `invalid_request`, sent back to the application. So is any request for the Management API or the
+  Authorization API, which answer for the whole tenant: a role given within an organization never
+  counts towards them.
 - Once the person has signed in, only a member is answered: anybody else gets `access_denied`.
 - With `require` and no organization named, the person chooses among theirs on a page of the sign-in
   host, after signing in; somebody who belongs to none gets `access_denied`, and `prompt=none` gets

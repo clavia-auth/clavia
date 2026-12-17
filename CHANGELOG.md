@@ -27,7 +27,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   Only a member is answered; with `require` and none named, the person chooses among theirs after signing in
   (`/auth/organization`). Roles are counted with those given there, consent is given for it, and every token names it
   (`org_id`, `org_name`), in the ID token, JWT access tokens, introspection and userinfo; a refresh, introspection and
-  userinfo ask again whether the person is still a member. `org_id` and `org_name` are reserved claim names: **before
+  userinfo ask again whether the person is still a member. A request for the Management or Authorization API is never
+  for an organization (`invalid_request`), so a role given within one never counts towards them. `org_id` and `org_name` are reserved claim names: **before
   upgrading, rename a custom claim called so** (an API's or an application's `claims`), or every token it would go into
   fails (`500`), as a stored mapping with a reserved name always does. **Migration `0075`**.
 

@@ -51,7 +51,7 @@ final readonly class ReadRequestedAccess
      *                     grant naming an API that admits only granted applications; `invalid_scope`
      *                     for a malformed scope, one nothing defines, or one beyond the user grant;
      *                     `invalid_request` for an `organization` the client may not name, or no organisation
-     *                     has.
+     *                     has, or for a system API whatever the client's usage.
      */
     public function __invoke(RequestParameters $parameters, Client $client): RequestedAccess
     {
@@ -62,6 +62,16 @@ final readonly class ReadRequestedAccess
             // operator's applications only: an outsider's application gets no token for it
             // on anybody's behalf, whatever the person would agree to.
             throw OAuth2Error::accessDenied('Third-party applications cannot access this API.');
+        }
+        // The server's own APIs answer for the whole tenant, never for one organisation: a role given within an
+        // organisation must not count towards them (docs/design/multi-tenancy-organisations.md §5.1). So no request
+        // for one is for an organisation, an application requiring one included.
+        if (
+            $target !== null
+            && $target->isSystem
+            && ($organization !== null || $client->organizationUsage === OrganizationUsage::Require)
+        ) {
+            throw OAuth2Error::invalidRequest("This API is the tenant's own: no organization is named for it.");
         }
         // An application nobody vetted reaches only the APIs that accept it
         // (docs/design/open-client-registration.md §5.2): refused before anyone signs in.
