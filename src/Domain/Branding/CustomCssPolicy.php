@@ -46,6 +46,12 @@ final class CustomCssPolicy
 
     private const string KEYFRAMES_NAME = '/^-?[A-Za-z_][A-Za-z0-9_-]*$/D';
 
+    /** A value's plain word: an identifier (a custom property's name included), or one of `calc()`'s operators. */
+    private const string WORD = '/^(?:-{0,2}[A-Za-z_][A-Za-z0-9_-]*|[-+*\/])$/D';
+
+    /** What a string or a selector never holds: a block, a statement's end, an at-rule, a comment, a control. */
+    private const string BREAKOUT = '/[{};@\x00-\x1F\x7F]|\/\*|\*\//';
+
     /**
      * What is refused before the text is parsed (its lines ending with LF, as {@see self::lines()} makes them): its
      * size, every backslash, and every control character but a tab.
@@ -64,6 +70,10 @@ final class CustomCssPolicy
             }
             if (preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $line) === 1) {
                 $refusals[] = new CustomCssRefusal($index + 1, 'A control character is not allowed.');
+            }
+            // A unicode range is a token of its own to a browser, and nothing allowed needs one.
+            if (stripos($line, 'u+') !== false) {
+                $refusals[] = new CustomCssRefusal($index + 1, 'A unicode range (U+) is not allowed.');
             }
         }
 
@@ -96,6 +106,15 @@ final class CustomCssPolicy
                     ? null
                     : sprintf('The function %s() is not allowed.', $feature->name),
                 StylesheetFeatureKind::Important => sprintf('!important is not allowed (on %s).', $feature->name),
+                StylesheetFeatureKind::Word => preg_match(self::WORD, $feature->prelude) === 1
+                    ? null
+                    : 'A value holds a word that is neither a name nor an operator.',
+                StylesheetFeatureKind::Text => preg_match(self::BREAKOUT, $feature->prelude) === 1
+                    ? 'A string holds a brace, a semicolon, an @ or a comment.'
+                    : null,
+                StylesheetFeatureKind::Selector => preg_match(self::BREAKOUT, $feature->prelude) === 1
+                    ? 'A selector holds a brace, a semicolon, an @ or a comment.'
+                    : null,
             };
             if ($reason !== null) {
                 $refusals[] = new CustomCssRefusal($feature->line, $reason);

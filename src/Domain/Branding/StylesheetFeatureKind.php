@@ -20,4 +20,10 @@ enum StylesheetFeatureKind
     case Function;
     /** A declaration marked `!important`: by its property. */
     case Important;
+    /** A plain word of a value (`red`, `to`, `--accent`, `+`): the word itself. */
+    case Word;
+    /** A quoted string of a value: its content. */
+    case Text;
+    /** A rule's selector: as written out. */
+    case Selector;
 }

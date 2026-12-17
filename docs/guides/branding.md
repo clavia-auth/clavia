@@ -118,11 +118,14 @@ The allowlist:
   `color-mix()`, `linear-gradient()` and `radial-gradient()`. Nothing can load anything: `url()`, `image-set()`,
   `@import` and `@font-face` are refused, and the pages' policy loads nothing from anywhere else anyway;
 - no `!important`, and nothing in an at-rule's condition or name but what a condition or a name needs (no quote,
-  brace, semicolon or comment).
+  brace, semicolon or comment);
+- a value's plain words are names or `calc()`'s operators, with no unicode range (`U+`), and a string or a selector
+  holds no brace, semicolon, `@` or comment.
 
-Anything else is `422`, each refusal at `/css` with its `line`, naming what was refused. A page carrying a notice,
-which tells a person what they decide on (an application nobody checked, where a consent sends them, a device's
-warning, a refused request's next step), is served without your stylesheet, in the branding's colours alone. `DELETE /api/v1/branding/css` takes it away. An
+Anything else is `422`, each refusal at `/css` with its `line`, naming what was refused. A page where a person
+decides what an application gets (a consent, a device's approval), or that carries a notice (an application nobody
+checked, where a consent sends them, a device's warning, a refused request's next step), is served without your
+stylesheet, in the branding's colours alone. `DELETE /api/v1/branding/css` takes it away. An
 organization has no stylesheet of its own.
 
 ### The stylesheet's contract

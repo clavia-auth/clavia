@@ -17,8 +17,9 @@ final readonly class StylesheetFeature
     /**
      * @param non-empty-string $name    In lower case.
      * @param positive-int     $line
-     * @param string           $prelude An at-rule's prelude, as the parser read it (`(max-width: 420px)`, a
-     *                                  keyframes' name); empty for anything else.
+     * @param string           $prelude What the feature holds, as the parser read it: an at-rule's prelude
+     *                                  (`(max-width: 420px)`, a keyframes' name), a word, a string's content, a
+     *                                  selector; empty for a function or an `!important`.
      */
     public function __construct(
         public StylesheetFeatureKind $kind,

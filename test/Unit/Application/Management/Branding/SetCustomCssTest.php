@@ -85,6 +85,11 @@ final class SetCustomCssTest extends TestCase
         yield 'a quote in a prelude' => ['@media "x" { .x { color: red } }', 1, '@media'];
         yield 'a bracket in a supports prelude' => ['@supports (x: y) or [c] { .x { color: red } }', 1, '@supports'];
         yield 'a keyframes name that is no name' => ['@keyframes "spin" { from { opacity: 0 } }', 1, '@keyframes'];
+        yield 'a unicode range' => ['.x { --range: U+0025-00FF }', 1, 'unicode range'];
+        yield 'a unicode range in lower case' => ['.x { --range: u+0-7f }', 1, 'unicode range'];
+        yield 'a brace in a string' => [".x::before {\n  content: \"} .y { color: red }\";\n}", 2, 'string'];
+        yield 'an at-rule in a string' => ['.x::before { content: "@import x" }', 1, 'string'];
+        yield 'a comment in a string' => ['.x::before { content: "/* x */" }', 1, 'string'];
     }
 
     #[DataProvider('attacks')]

@@ -24,7 +24,7 @@ foreach ($api['permissions'] ?? [] as $permission) {
 ?>
 <?php if ($items !== []): ?>
     <p class="list-label"><?= $this->escapeHtml($label) ?></p>
-    <ul class="scopes">
+    <ul class="scopes" data-clavia-decision>
 <?php foreach ($items as $item): ?>
       <li>
         <svg class="scope-mark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>

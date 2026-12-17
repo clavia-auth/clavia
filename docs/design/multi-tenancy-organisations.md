@@ -102,9 +102,10 @@ Built (#517), with one addition the layers needed: a style outside any layer win
 without it a tenant's stylesheet could style nothing. `clavia-protected` names its colours literally, since a
 tenant's stylesheet can set the custom properties. The parser is sabberworm/php-css-parser, strict. A security review
 found the layer too narrow a wall (a negative margin, `text-indent`, `zoom` or `-webkit-text-fill-color` still hide a
-notice), so a page carrying a notice is served without the tenant's stylesheet at all, the layer kept beside it; and
-what is served is held to what was judged: control characters refused, at-rule preludes checked, the text written out
-parsed again and required to write out the same.
+notice), so a page carrying a notice or a decision (the consent screen, a device's approval) is served without the
+tenant's stylesheet at all, the layer kept beside it; and what is served is held to what was judged: control
+characters and unicode ranges refused, at-rule preludes, a value's words, strings and selectors checked, the text
+written out parsed again and required to write out the same.
 
 ### Custom domains
 

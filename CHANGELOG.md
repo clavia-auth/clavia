@@ -24,8 +24,8 @@ All notable changes to Clavia are written here, for the people who run it. The f
   held to an allowlist (no at-rule but `@media`, `@supports`, `@keyframes`; no function but `var()`, `calc()`,
   `min()`, `max()`, `clamp()`, the colour functions and the two gradients; no escape, no `!important`, 32 KiB), each
   refusal pointed at its line, and served as Clavia writes it out from the parse, never as sent, in a cascade layer of
-  its own that styles over Clavia's rules; a page carrying a notice (an application nobody checked, a device's
-  warning) is served without it. The classes and custom properties a
+  its own that styles over Clavia's rules; a page where a person decides (a consent, a device's approval) or that
+  carries a notice (an application nobody checked, a device's warning) is served without it. The classes and custom properties a
   stylesheet may rely on are listed in the guide, *Branding*: they are public from this release, and a change to one
   is said here as a breaking change. **Migration `0079`**. A new dependency, `sabberworm/php-css-parser`.
 

@@ -46,8 +46,9 @@
   <!-- The tenant's colours, then the application's: stylesheets of this origin's, so no inline style is needed. -->
   <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($style) ?>">
 <?php endforeach ?>
-<?php if (($brand['custom'] ?? null) !== null && ! str_contains($content, 'data-clavia-notice')): ?>
-  <!-- The tenant's own stylesheet: never on a page carrying a notice, which tells a person what they decide on. -->
+<?php if (($brand['custom'] ?? null) !== null && ! str_contains($content, 'data-clavia-notice') && ! str_contains($content, 'data-clavia-decision')): ?>
+  <!-- The tenant's own stylesheet: never on a page carrying a notice or a decision (what an application would be
+       given), which a person reads to decide. -->
   <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($brand['custom']) ?>">
 <?php endif ?>
 <?php if ($script !== null): ?>

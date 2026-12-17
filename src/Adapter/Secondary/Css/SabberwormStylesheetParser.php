@@ -29,6 +29,7 @@ use Sabberworm\CSS\RuleSet\RuleSet;
 use Sabberworm\CSS\RuleSet\DeclarationBlock;
 use Sabberworm\CSS\Settings;
 use Sabberworm\CSS\Value\CSSFunction;
+use Sabberworm\CSS\Value\CSSString;
 use Sabberworm\CSS\Value\URL;
 use Sabberworm\CSS\Value\ValueList;
 
@@ -74,6 +75,16 @@ final readonly class SabberwormStylesheetParser implements StylesheetParser
             if ($item instanceof CSSList) {
                 self::list($item, $features);
             } elseif ($item instanceof DeclarationBlock || $item instanceof RuleSet) {
+                if ($item instanceof DeclarationBlock) {
+                    foreach ($item->getSelectors() as $selector) {
+                        $features[] = new StylesheetFeature(
+                            StylesheetFeatureKind::Selector,
+                            'selector',
+                            max(1, $item->getLineNumber() ?? 1),
+                            $selector->render(OutputFormat::create()),
+                        );
+                    }
+                }
                 foreach ($item->getDeclarations() as $declaration) {
                     self::declaration($declaration, $features);
                 }
@@ -108,6 +119,20 @@ final readonly class SabberwormStylesheetParser implements StylesheetParser
             foreach ($value->getListComponents() as $component) {
                 self::value($component, $at, $features);
             }
+        } elseif ($value instanceof CSSString) {
+            $features[] = new StylesheetFeature(
+                StylesheetFeatureKind::Text,
+                'string',
+                max(1, $at->getLineNumber() ?? 1),
+                $value->getString(),
+            );
+        } elseif (is_string($value)) {
+            $features[] = new StylesheetFeature(
+                StylesheetFeatureKind::Word,
+                'word',
+                max(1, $at->getLineNumber() ?? 1),
+                $value,
+            );
         }
     }
 

@@ -112,6 +112,27 @@ final class ConsentTest extends AcceptanceTestCase
         self::assertStringNotContainsString(self::TEST_REDIRECT_URI, $body);
     }
 
+    /**
+     * The consent screen is where a person decides what an application gets: a tenant's own stylesheet never styles it
+     * (docs/design/multi-tenancy-organisations.md §2, *Custom CSS*), a vetted application's included.
+     */
+    public function testTheConsentScreenIsNeverStyledByTheTenantsStylesheet(): void
+    {
+        $this->loggedIn();
+        $this->thirdPartyClient();
+        $this->adminToken();
+        $set = $this->api(RequestMethodInterface::METHOD_PUT, '/api/v1/branding/css', [
+            'css' => '.clavia-card { border-radius: 4px }',
+        ]);
+        self::assertSame(StatusCodeInterface::STATUS_OK, $set->getStatusCode());
+
+        $state = $this->consentState($this->asThirdParty('openid profile email'));
+        $body = html_entity_decode((string) $this->get('/auth/consent', ['state' => $state])->getBody());
+
+        self::assertStringContainsString('data-clavia-decision', $body);
+        self::assertStringNotContainsString('tenant-custom.css', $body);
+    }
+
     public function testAFirstPartyApplicationAsksWhenTheApiForbidsSkipping(): void
     {
         $this->loggedIn();
