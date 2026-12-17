@@ -53,7 +53,7 @@ final class SetCustomCssTest extends TestCase
         );
     }
 
-    /** @return iterable<string, array{string, int, string}> The stylesheet, the line refused, what the refusal names. */
+    /** @return iterable<string, array{string, int, string}> The stylesheet, its line refused, what that names. */
     public static function attacks(): iterable
     {
         yield 'url()' => ["a { color: red }\n.x { background: url(https://evil.example/x.png) }", 2, 'url()'];
@@ -79,6 +79,12 @@ final class SetCustomCssTest extends TestCase
         yield 'an unbalanced block' => ['.x { color: red', 1, 'cannot be read'];
         yield 'a block closed twice' => [".x { color: red }\n}", 2, 'cannot be read'];
         yield 'nesting' => ['.x { & .y { color: red } }', 1, 'cannot be read'];
+        yield 'a carriage return alone' => [".x { color: red }\r.y { background: url(x) }", 1, 'control character'];
+        yield 'a form feed' => [".x { color: red }\n\f.y { color: blue }", 2, 'control character'];
+        yield 'a NUL' => [".x { color: red\0 }", 1, 'control character'];
+        yield 'a quote in a prelude' => ['@media "x" { .x { color: red } }', 1, '@media'];
+        yield 'a bracket in a supports prelude' => ['@supports (x: y) or [c] { .x { color: red } }', 1, '@supports'];
+        yield 'a keyframes name that is no name' => ['@keyframes "spin" { from { opacity: 0 } }', 1, '@keyframes'];
     }
 
     #[DataProvider('attacks')]
@@ -110,6 +116,15 @@ final class SetCustomCssTest extends TestCase
                 self::assertStringNotContainsString('evil', $refusal->reason);
             }
         }
+    }
+
+    /** A CRLF is a line ending, not a control character: a stylesheet written on Windows is taken. */
+    public function testLinesEndingInCrlfAreTaken(): void
+    {
+        $kept = $this->set(".x {\r\n  color: red;\r\n}\r\n");
+
+        self::assertStringNotContainsString("\r", $kept->text);
+        self::assertStringContainsString('color: red;', $kept->text);
     }
 
     public function testAStylesheetOverThirtyTwoKilobytesIsRefusedUnread(): void

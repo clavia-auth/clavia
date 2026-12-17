@@ -16,7 +16,9 @@ use Clavia\Application\Port\StylesheetUnreadable;
 use Clavia\Domain\Branding\ParsedStylesheet;
 use Clavia\Domain\Branding\StylesheetFeature;
 use Clavia\Domain\Branding\StylesheetFeatureKind;
+use Sabberworm\CSS\CSSList\AtRuleBlockList;
 use Sabberworm\CSS\CSSList\CSSList;
+use Sabberworm\CSS\CSSList\KeyFrame;
 use Sabberworm\CSS\OutputFormat;
 use Sabberworm\CSS\Parser;
 use Sabberworm\CSS\Parsing\SourceException;
@@ -61,7 +63,13 @@ final readonly class SabberwormStylesheetParser implements StylesheetParser
             if ($item instanceof AtRule) {
                 // Every at-rule the parser knows is positioned: `@import`, `@namespace`, `@charset`, the blocks.
                 $line = $item instanceof Positionable ? $item->getLineNumber() : null;
-                $features[] = self::feature(StylesheetFeatureKind::AtRule, $item->atRuleName(), $line);
+                $features[] = new StylesheetFeature(
+                    StylesheetFeatureKind::AtRule,
+                    self::name($item->atRuleName()),
+                    max(1, $line ?? 1),
+                    // The preludes the allowlist may take: a block's (`@media`, `@supports`) and a keyframes' name.
+                    $item instanceof AtRuleBlockList || $item instanceof KeyFrame ? $item->atRuleArgs() : '',
+                );
             }
             if ($item instanceof CSSList) {
                 self::list($item, $features);
@@ -105,8 +113,14 @@ final readonly class SabberwormStylesheetParser implements StylesheetParser
 
     private static function feature(StylesheetFeatureKind $kind, string $name, ?int $line): StylesheetFeature
     {
+        return new StylesheetFeature($kind, self::name($name), max(1, $line ?? 1));
+    }
+
+    /** @return non-empty-string */
+    private static function name(string $name): string
+    {
         $name = strtolower($name);
 
-        return new StylesheetFeature($kind, $name === '' ? '?' : $name, max(1, $line ?? 1));
+        return $name === '' ? '?' : $name;
     }
 }

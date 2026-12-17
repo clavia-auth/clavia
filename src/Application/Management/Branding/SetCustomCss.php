@@ -42,6 +42,7 @@ final readonly class SetCustomCss
     /** @throws CustomCssRefused */
     public function __invoke(string $css): CustomCss
     {
+        $css = CustomCssPolicy::lines($css);
         $refusals = CustomCssPolicy::beforeParsing($css);
         if ($refusals !== []) {
             throw new CustomCssRefused($refusals);
@@ -54,6 +55,15 @@ final readonly class SetCustomCss
         $refusals = CustomCssPolicy::refusalsIn($parsed);
         if ($refusals !== []) {
             throw new CustomCssRefused($refusals);
+        }
+        // Read again as it will be served: a text the parser writes out differently from how it read it is refused.
+        try {
+            $again = $this->parser->parse($parsed->rendered);
+        } catch (StylesheetUnreadable) {
+            $again = null;
+        }
+        if ($again === null || ! CustomCssPolicy::readsTheSame($parsed, $again)) {
+            throw new CustomCssRefused([new CustomCssRefusal(1, 'The stylesheet cannot be read the same way twice.')]);
         }
         $kept = CustomCss::fromParse($parsed);
         $this->transactions->transactional(function () use ($kept): void {

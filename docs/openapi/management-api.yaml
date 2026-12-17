@@ -2802,16 +2802,17 @@ paths:
         own cascade layer, so it styles over this server's rules. It is held to an allowlist, then kept as
         it is written out again from its parse, never as it was sent:
 
-        - at most 32 KiB, and no backslash anywhere (no escape);
+        - at most 32 KiB, no backslash anywhere (no escape), and no control character but a tab (a CRLF
+          is taken as a line ending);
         - no at-rule but `@media`, `@supports` and `@keyframes`;
         - no function but `var`, `calc`, `min`, `max`, `clamp`, `rgb`, `rgba`, `hsl`, `hsla`, `color-mix`,
           `linear-gradient` and `radial-gradient`: nothing written can load anything (`url()`, `image-set()`,
           `@import`, `@font-face` are refused);
-        - no `!important`.
+        - no `!important`; an at-rule's condition or name holds no quote, brace, semicolon or comment.
 
         Anything else is `422`, every refusal at `/css` with its `line`, naming what was refused and never
-        the text around it. The notices of the pages, which carry what a person decides on, stay visible
-        whatever it says. The classes and custom properties it may rely on are listed in the guide,
+        the text around it. A page carrying a notice, which tells a person what they decide on (an
+        application nobody checked, a device's warning), is served without it. The classes and custom properties it may rely on are listed in the guide,
         *Branding*. Recorded in the audit trail as `branding.updated`, naming `css`.
       security:
         - managementToken: [update:branding]

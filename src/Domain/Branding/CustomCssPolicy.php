@@ -18,6 +18,11 @@ namespace Clavia\Domain\Branding;
  * named is refused, and so is any backslash, before anything is parsed. `!important` is refused too: the warnings
  * Clavia keeps visible are important declarations of an earlier layer, and a tenant's never compete with them.
  *
+ * What is kept is the parser's text, so what is judged must be what is served: a control character a browser and the
+ * parser could read apart (a carriage return, a form feed, a NUL) is refused before parsing, an at-rule's prelude
+ * holds only what a condition or a name needs (no quote, brace, semicolon or comment), and the text written out is
+ * parsed again and must read the same ({@see self::readsTheSame()}).
+ *
  * The page's policy (`style-src 'self'`, `img-src 'self'`, `font-src 'self'`) stands behind it.
  */
 final class CustomCssPolicy
@@ -36,8 +41,14 @@ final class CustomCssPolicy
     {
     }
 
+    /** A media or supports condition, a keyframes' name: letters, digits, spaces and a condition's punctuation. */
+    private const string PRELUDE = '/^[A-Za-z0-9 \t\n(),:.<>=%+\-_\/]*$/D';
+
+    private const string KEYFRAMES_NAME = '/^-?[A-Za-z_][A-Za-z0-9_-]*$/D';
+
     /**
-     * What is refused before the text is parsed: its size, and every backslash.
+     * What is refused before the text is parsed (its lines ending with LF, as {@see self::lines()} makes them): its
+     * size, every backslash, and every control character but a tab.
      *
      * @return list<CustomCssRefusal>
      */
@@ -51,9 +62,27 @@ final class CustomCssPolicy
             if (str_contains($line, '\\')) {
                 $refusals[] = new CustomCssRefusal($index + 1, 'A backslash (an escape) is not allowed.');
             }
+            if (preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $line) === 1) {
+                $refusals[] = new CustomCssRefusal($index + 1, 'A control character is not allowed.');
+            }
         }
 
         return $refusals;
+    }
+
+    /** The text with every line ending in LF: a CRLF is one line ending, not a control character to refuse. */
+    public static function lines(string $css): string
+    {
+        return str_replace("\r\n", "\n", $css);
+    }
+
+    /**
+     * Whether the text written out, parsed again (`$written`), is what is served and passes as well: it writes out the
+     * same text again, and holds nothing the allowlist refuses. What is served is then what was judged.
+     */
+    public static function readsTheSame(ParsedStylesheet $judged, ParsedStylesheet $written): bool
+    {
+        return $written->rendered === $judged->rendered && self::refusalsIn($written) === [];
     }
 
     /** @return list<CustomCssRefusal> What the parse holds that the allowlist does not. */
@@ -62,9 +91,7 @@ final class CustomCssPolicy
         $refusals = [];
         foreach ($stylesheet->features as $feature) {
             $reason = match ($feature->kind) {
-                StylesheetFeatureKind::AtRule => in_array($feature->name, self::AT_RULES, true)
-                    ? null
-                    : sprintf('The at-rule @%s is not allowed.', $feature->name),
+                StylesheetFeatureKind::AtRule => self::atRule($feature),
                 StylesheetFeatureKind::Function => in_array($feature->name, self::FUNCTIONS, true)
                     ? null
                     : sprintf('The function %s() is not allowed.', $feature->name),
@@ -76,5 +103,20 @@ final class CustomCssPolicy
         }
 
         return $refusals;
+    }
+
+    private static function atRule(StylesheetFeature $feature): ?string
+    {
+        if (! in_array($feature->name, self::AT_RULES, true)) {
+            return sprintf('The at-rule @%s is not allowed.', $feature->name);
+        }
+        $prelude = trim($feature->prelude);
+        $allowed = $feature->name === 'keyframes'
+            ? preg_match(self::KEYFRAMES_NAME, $prelude) === 1
+            : preg_match(self::PRELUDE, $prelude) === 1
+                && ! str_contains($prelude, '/*')
+                && ! str_contains($prelude, '*/');
+
+        return $allowed ? null : sprintf("The condition or name of @%s holds what it may not.", $feature->name);
     }
 }

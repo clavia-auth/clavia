@@ -418,11 +418,14 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   (`HeldRequests`: the `organization` its resumption address or the pushed request it refers to names, by id or name;
   a pending consent's recorded one), from `/auth/branding/organizations/{organization_id}/style.css` and `…/logo`.
   **A tenant's own stylesheet** (#517, §2 *Custom CSS*, §5.3): `PUT|GET|DELETE /api/v1/branding/css` (`SetCustomCss`),
-  over 32 KiB or a backslash refused unread (`CustomCssPolicy::beforeParsing()`), then parsed strictly through
+  CRLF read as LF, then over 32 KiB, a backslash or any control character but a tab refused unread
+  (`CustomCssPolicy::beforeParsing()`), then parsed strictly through
   `StylesheetParser` (`SabberwormStylesheetParser`, sabberworm/php-css-parser), what it cannot read and every at-rule,
-  function and `!important` outside the allowlist refused at once (`422`, each at `/css` with its `line`), and kept as
-  the parse writes it out (`CustomCss`, `tenant_branding.custom_css`, migration `0079`), never as sent. Served at
-  `/auth/branding/tenant-custom.css` inside `@layer tenant`, linked last. `auth.css` declares the layers
+  function and `!important` outside the allowlist, and an at-rule prelude holding a quote, brace, semicolon or comment,
+  refused at once (`422`, each at `/css` with its `line`); the text written out is parsed again and must write out the
+  same and pass (`readsTheSame()`), and is kept (`CustomCss`, `tenant_branding.custom_css`, migration `0079`), never
+  as sent. Served at `/auth/branding/tenant-custom.css` inside `@layer tenant`, linked last, **never on a page carrying
+  a notice** (the layout looks for the partial's `data-clavia-notice`). `auth.css` declares the layers
   (`clavia, clavia-branding, clavia-protected, tenant`): Clavia's rules in `clavia`, the branding stylesheets'
   properties in `clavia-branding`, and `clavia-protected` keeps the notices visible with `!important` and literal
   colours, which a later layer's declarations never undo (CSS Cascade 5 §6.4). The classes and custom properties the

@@ -124,6 +124,27 @@ final class CustomCssTest extends AcceptanceTestCase
         );
     }
 
+    /** Stronger than any layer: a page carrying a notice is served without the tenant's stylesheet at all. */
+    public function testAPageCarryingANoticeLinksNoStylesheetOfTheTenants(): void
+    {
+        $this->put('.clavia-card { border-radius: 4px }');
+
+        $refused = (string) $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/oauth2/authorize?client_id=nobody',
+            ['Accept' => 'text/html'],
+        )->getBody();
+        $login = (string) $this->request(
+            RequestMethodInterface::METHOD_GET,
+            '/auth/login',
+            ['Accept' => 'text/html'],
+        )->getBody();
+
+        self::assertStringContainsString('data-clavia-notice', $refused);
+        self::assertStringNotContainsString('tenant-custom.css', html_entity_decode($refused));
+        self::assertStringContainsString('tenant-custom.css', html_entity_decode($login), 'Where there is none.');
+    }
+
     public function testRemovingItAndTheTrail(): void
     {
         $this->put('.clavia-card { border-radius: 4px }');

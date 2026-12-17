@@ -15,10 +15,16 @@ namespace Clavia\Domain\Branding;
 final readonly class StylesheetFeature
 {
     /**
-     * @param non-empty-string $name In lower case.
+     * @param non-empty-string $name    In lower case.
      * @param positive-int     $line
+     * @param string           $prelude An at-rule's prelude, as the parser read it (`(max-width: 420px)`, a
+     *                                  keyframes' name); empty for anything else.
      */
-    public function __construct(public StylesheetFeatureKind $kind, public string $name, public int $line)
-    {
+    public function __construct(
+        public StylesheetFeatureKind $kind,
+        public string $name,
+        public int $line,
+        public string $prelude = '',
+    ) {
     }
 }

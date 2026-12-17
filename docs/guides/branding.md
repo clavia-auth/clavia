@@ -112,16 +112,17 @@ and over the branding's colours. Clavia never serves what was sent: it parses it
 writes it out again from the parse, which is what `GET /api/v1/branding/css` and the pages get (comments dropped).
 The allowlist:
 
-- at most 32 KiB, and no backslash anywhere: no escape;
+- at most 32 KiB, no backslash anywhere (no escape), and no control character but a tab (lines may end in CRLF);
 - no at-rule but `@media`, `@supports` and `@keyframes`;
 - no function but `var()`, `calc()`, `min()`, `max()`, `clamp()`, `rgb()`, `rgba()`, `hsl()`, `hsla()`,
   `color-mix()`, `linear-gradient()` and `radial-gradient()`. Nothing can load anything: `url()`, `image-set()`,
   `@import` and `@font-face` are refused, and the pages' policy loads nothing from anywhere else anyway;
-- no `!important`.
+- no `!important`, and nothing in an at-rule's condition or name but what a condition or a name needs (no quote,
+  brace, semicolon or comment).
 
-Anything else is `422`, each refusal at `/css` with its `line`, naming what was refused. A stylesheet cannot hide the
-notices, which carry what a person decides on (an application nobody checked, where a consent sends them, a device's
-warning): Clavia keeps them visible, whatever yours says. `DELETE /api/v1/branding/css` takes it away. An
+Anything else is `422`, each refusal at `/css` with its `line`, naming what was refused. A page carrying a notice,
+which tells a person what they decide on (an application nobody checked, where a consent sends them, a device's
+warning, a refused request's next step), is served without your stylesheet, in the branding's colours alone. `DELETE /api/v1/branding/css` takes it away. An
 organization has no stylesheet of its own.
 
 ### The stylesheet's contract
