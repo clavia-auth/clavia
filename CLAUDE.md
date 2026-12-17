@@ -417,6 +417,16 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   organisation). The last level, over the application's: a page wears it once its request names the organisation
   (`HeldRequests`: the `organization` its resumption address or the pushed request it refers to names, by id or name;
   a pending consent's recorded one), from `/auth/branding/organizations/{organization_id}/style.css` and `…/logo`.
+  **A tenant's own stylesheet** (#517, §2 *Custom CSS*, §5.3): `PUT|GET|DELETE /api/v1/branding/css` (`SetCustomCss`),
+  over 32 KiB or a backslash refused unread (`CustomCssPolicy::beforeParsing()`), then parsed strictly through
+  `StylesheetParser` (`SabberwormStylesheetParser`, sabberworm/php-css-parser), what it cannot read and every at-rule,
+  function and `!important` outside the allowlist refused at once (`422`, each at `/css` with its `line`), and kept as
+  the parse writes it out (`CustomCss`, `tenant_branding.custom_css`, migration `0079`), never as sent. Served at
+  `/auth/branding/tenant-custom.css` inside `@layer tenant`, linked last. `auth.css` declares the layers
+  (`clavia, clavia-branding, clavia-protected, tenant`): Clavia's rules in `clavia`, the branding stylesheets'
+  properties in `clavia-branding`, and `clavia-protected` keeps the notices visible with `!important` and literal
+  colours, which a later layer's declarations never undo (CSS Cascade 5 §6.4). The classes and custom properties the
+  guide *Branding* lists are a public contract (`StylesheetContractTest`).
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -514,7 +524,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
-| `Branding` | `Branding`, `TenantBrandingRepository`, `OrganizationBrandingRepository`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application, the organisation), the later winning value by value; an organisation's name is its display name |
+| `Branding` | `Branding`, `TenantBrandingRepository`, `OrganizationBrandingRepository`, `CustomCss`, `CustomCssPolicy`, `ParsedStylesheet`, `StylesheetFeature`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application, the organisation), the later winning value by value; an organisation's name is its display name; a tenant's stylesheet holds only the allowlist's at-rules and functions, no escape, no `!important`, and is kept as its parse writes it out |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
@@ -2236,13 +2246,15 @@ Tests state behaviour from the specifications, and name the RFC section where it
   for verification only; `web-auth/webauthn-lib` behind `PasskeyVerifier` (one adapter,
   `WebAuthn\WebAuthnLibPasskeyVerifier`); `simplesamlphp/saml2` and `xml-security` behind
   `Saml\SamlServiceProvider` (`Saml\SimpleSamlServiceProvider`; RSA signatures only, its plugin
-  denied, `bcmath` in the image; `docs/design/saml-connections.md` §11); `bacon/bacon-qr-code`;
+  denied, `bcmath` in the image; `docs/design/saml-connections.md` §11); `sabberworm/php-css-parser` behind `StylesheetParser` (strict);
+  `bacon/bacon-qr-code`;
   monolog. No Twig, no front-end framework.
 - **The passkey verifier has no double that runs its contract.** `PasskeyVerifierContract` feeds
   it genuine responses from `test/Support/SoftwareAuthenticator` (real EdDSA, ES256 and RS256 keys,
   real CBOR), which a double could only pass by being the adapter again. Use cases are tested with
-  `FakePasskeyVerifier`, which answers what it is told; the exception to rule 9 is this port and
-  the SAML service provider's: `SamlServiceProviderContract` signs genuine responses with
+  `FakePasskeyVerifier`, which answers what it is told; the exception to rule 9 is this port,
+  the stylesheet parser's (`StylesheetParser`: the policy judges what the parser reads, so its tests run the adapter,
+  which is pure, `SetCustomCssTest`) and the SAML service provider's: `SamlServiceProviderContract` signs genuine responses with
   `test/Support/Saml/TestIdentityProvider` (real RSA keys, attacks included), and use cases take
   `FakeSamlServiceProvider`.
 - **The dashboard** is the Next.js application of the

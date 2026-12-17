@@ -20,13 +20,16 @@ namespace Clavia\Domain\Branding;
 final readonly class EffectiveBranding
 {
     /**
-     * @param list<Look> $stylesheets The levels with a stylesheet, the one that wins last.
+     * @param list<Look>            $stylesheets The levels with a stylesheet, the one that wins last.
+     * @param non-empty-string|null $customCss   The version of the tenant's own stylesheet, linked after them all,
+     *                                           in its own cascade layer.
      */
     private function __construct(
         public ?string $name,
         public ?Look $logo,
         public array $stylesheets,
         public ?string $applicationName,
+        public ?string $customCss = null,
     ) {
     }
 
@@ -38,7 +41,9 @@ final readonly class EffectiveBranding
         $logo = null;
         $application = null;
         $stylesheets = [];
+        $customCss = null;
         foreach ($levels as $look) {
+            $customCss = $look->customCssVersion ?? $customCss;
             $name = $look->name ?? $name;
             $logo = $look->logoVersion === null ? $logo : $look;
             if ($look->styleVersion !== null) {
@@ -49,13 +54,13 @@ final readonly class EffectiveBranding
             }
         }
 
-        return new self($name, $logo, $stylesheets, $application);
+        return new self($name, $logo, $stylesheets, $application, $customCss);
     }
 
     /** Whether the page wears Clavia's own look alone: no level sets anything. */
     public function isClavias(): bool
     {
-        return $this->name === null && $this->logo === null && $this->stylesheets === [];
+        return $this->name === null && $this->logo === null && $this->stylesheets === [] && $this->customCss === null;
     }
 
     private static function rank(BrandingLevel $level): int

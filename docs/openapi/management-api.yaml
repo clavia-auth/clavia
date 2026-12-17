@@ -2765,6 +2765,104 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/branding/css:
+    get:
+      tags: [branding]
+      operationId: getCustomCss
+      summary: Get the stylesheet
+      description: |
+        The tenant's own stylesheet, as its pages are served it: written out again from its parse, never
+        as it was sent. `404` when it has none.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The stylesheet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomCss'
+              examples:
+                CustomCss:
+                  $ref: '#/components/examples/CustomCss'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [branding]
+      operationId: setCustomCss
+      summary: Set the stylesheet
+      description: |
+        A stylesheet of the tenant's own, linked by every page of the tenant after the branding's, in its
+        own cascade layer, so it styles over this server's rules. It is held to an allowlist, then kept as
+        it is written out again from its parse, never as it was sent:
+
+        - at most 32 KiB, and no backslash anywhere (no escape);
+        - no at-rule but `@media`, `@supports` and `@keyframes`;
+        - no function but `var`, `calc`, `min`, `max`, `clamp`, `rgb`, `rgba`, `hsl`, `hsla`, `color-mix`,
+          `linear-gradient` and `radial-gradient`: nothing written can load anything (`url()`, `image-set()`,
+          `@import`, `@font-face` are refused);
+        - no `!important`.
+
+        Anything else is `422`, every refusal at `/css` with its `line`, naming what was refused and never
+        the text around it. The notices of the pages, which carry what a person decides on, stay visible
+        whatever it says. The classes and custom properties it may rely on are listed in the guide,
+        *Branding*. Recorded in the audit trail as `branding.updated`, naming `css`.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomCssUpdate'
+            examples:
+              CustomCssUpdate:
+                $ref: '#/components/examples/CustomCssUpdate'
+      responses:
+        '200':
+          description: The stylesheet, as it is kept and served.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomCss'
+              examples:
+                CustomCss:
+                  $ref: '#/components/examples/CustomCss'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [branding]
+      operationId: removeCustomCss
+      summary: Remove the stylesheet
+      description: The tenant's pages go without a stylesheet of its own. `404` when it has none.
+      security:
+        - managementToken: [update:branding]
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/organizations:
     get:
       tags: [organizations]
@@ -6071,6 +6169,16 @@ components:
           light: "#f7f4ee"
           dark: null
         logo_version: "3f1c2a9b8d7e6f50"
+        css_version: "7d6c5b4a39281706"
+    CustomCssUpdate:
+      summary: Squarer cards
+      value:
+        css: ".clavia-card { border-radius: 4px; }"
+    CustomCss:
+      summary: Squarer cards, as kept
+      value:
+        css: ".clavia-card {\n\tborder-radius: 4px;\n}"
+        version: "7d6c5b4a39281706"
     BrandingUpdate:
       summary: A name, a colour, and a light background
       value:
@@ -7257,6 +7365,10 @@ components:
               parameter:
                 type: string
                 description: The name of the parameter at fault, when the problem is one.
+              line:
+                type: integer
+                minimum: 1
+                description: The line at fault, beside its pointer, when the member is a text of lines (a stylesheet).
               detail:
                 type: string
 
@@ -10346,7 +10458,7 @@ components:
     Branding:
       type: object
       additionalProperties: false
-      required: [display_name, accent_color, page_background, logo_version]
+      required: [display_name, accent_color, page_background, logo_version, css_version]
       properties:
         display_name:
           type: string
@@ -10364,6 +10476,11 @@ components:
           nullable: true
           pattern: '^[0-9a-f]{16}$'
           description: What the pages name the logo by, read at `GET /api/v1/branding/logo`; null for none.
+        css_version:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name the tenant's own stylesheet by, read at `GET /api/v1/branding/css`; null for none.
 
     PageBackgrounds:
       type: object
@@ -10379,6 +10496,29 @@ components:
           type: string
           nullable: true
           pattern: '^#[0-9a-f]{6}$'
+
+    CustomCss:
+      type: object
+      additionalProperties: false
+      required: [css, version]
+      properties:
+        css:
+          type: string
+          description: The stylesheet as it is served, inside the cascade layer `tenant`.
+        version:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name it by.
+
+    CustomCssUpdate:
+      type: object
+      additionalProperties: false
+      required: [css]
+      properties:
+        css:
+          type: string
+          minLength: 1
+          description: The stylesheet; at most 32 KiB, held to the allowlist the operation describes.
 
     OrganizationBranding:
       type: object

@@ -16,10 +16,11 @@
  * @var string|null $script   A module of this server's the page loads; null for none.
  * @var string      $stylesheet The stylesheet's address, versioned by its content (StaticAssets).
  * @var string      $icon       The icon's address, versioned likewise.
- * @var array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null $brand
+ * @var array{name: string|null, application: string|null, logo: string|null, styles: list<string>, custom: string|null}|null $brand
  *                              The look the page wears, the tenant's and the application's it serves: the name
  *                              above the heading, the application's name, and the logo's and the stylesheets'
- *                              addresses on this origin, the one that wins last; null for this server's own.
+ *                              addresses on this origin, the one that wins last, and the tenant's own
+ *                              stylesheet's (its cascade layer, `tenant`, comes last); null for this server's own.
  * @var string      $host     The sign-in host, from the settings (never the request's Host header), which
  *                            the footer names after the wordmark.
  * @var string      $content  The page itself, already rendered.
@@ -45,13 +46,16 @@
   <!-- The tenant's colours, then the application's: stylesheets of this origin's, so no inline style is needed. -->
   <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($style) ?>">
 <?php endforeach ?>
+<?php if (($brand['custom'] ?? null) !== null): ?>
+  <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($brand['custom']) ?>">
+<?php endif ?>
 <?php if ($script !== null): ?>
   <script type="module" src="<?= $this->escapeHtmlAttr($script) ?>"></script>
 <?php endif ?>
 </head>
-<body>
-  <main class="card<?php if ($wide): ?> card-wide<?php endif ?>">
-    <header class="brand">
+<body class="clavia-page">
+  <main class="card clavia-card<?php if ($wide): ?> card-wide<?php endif ?>">
+    <header class="brand clavia-brand">
 <?php if ($brand !== null && $brand['logo'] !== null): ?>
       <img class="brand-logo" src="<?= $this->escapeHtmlAttr($brand['logo']) ?>" alt="">
 <?php else: ?>
@@ -70,11 +74,11 @@
 
 <?= $content ?>
 
-    <footer class="footer"><?= $this->escapeHtml($this->t('layout.secured_by')) ?> <span class="wordmark">Clavia</span> <span class="footer-host"><span aria-hidden="true">·</span> <?= $this->escapeHtml($host) ?></span></footer>
+    <footer class="footer clavia-footer"><?= $this->escapeHtml($this->t('layout.secured_by')) ?> <span class="wordmark">Clavia</span> <span class="footer-host"><span aria-hidden="true">·</span> <?= $this->escapeHtml($host) ?></span></footer>
   </main>
 
 <?php if ($returnTo !== null): ?>
-  <div class="preferences">
+  <div class="preferences clavia-preferences">
 <?php if ($languages !== []): ?>
   <!-- The language, as the colour scheme: one form, a button per language named in itself. -->
   <form class="toggle" method="post" action="/auth/language" aria-label="<?= $this->escapeHtmlAttr($this->t('layout.language.label')) ?>">

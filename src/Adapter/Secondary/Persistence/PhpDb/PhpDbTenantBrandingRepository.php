@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 
 use Clavia\Domain\Branding\BrandName;
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\PageBackground;
 use Clavia\Domain\Branding\Branding;
@@ -26,11 +27,13 @@ use LogicException;
  * asked for: a page reads its version alone.
  *
  * @psalm-type Row = array{display_name: string|null, accent_color: string|null, background_light: string|null,
- *     background_dark: string|null, logo_version: non-empty-string|null}
+ *     background_dark: string|null, logo_version: non-empty-string|null,
+ *     custom_css_version: non-empty-string|null}
  */
 final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepository
 {
-    private const string COLUMNS = 'display_name, accent_color, background_light, background_dark, logo_version';
+    private const string COLUMNS = 'display_name, accent_color, background_light, background_dark, logo_version,'
+        . ' custom_css_version';
 
     public function __construct(private Database $database)
     {
@@ -123,6 +126,29 @@ final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepo
         ) > 0;
     }
 
+    #[\Override]
+    public function css(): ?CustomCss
+    {
+        /** @var string|null $css */
+        $css = $this->database->fetchValue('SELECT custom_css FROM tenant_branding WHERE tenant_id = :tenant');
+
+        return $css === null ? null : CustomCss::restore($css);
+    }
+
+    #[\Override]
+    public function saveCss(?CustomCss $css): void
+    {
+        $this->database->execute(
+            <<<'SQL'
+                INSERT INTO tenant_branding (custom_css, custom_css_version) VALUES (:css, :version)
+                ON CONFLICT (tenant_id) DO UPDATE SET
+                    custom_css = EXCLUDED.custom_css,
+                    custom_css_version = EXCLUDED.custom_css_version
+                SQL,
+            ['css' => $css?->text, 'version' => $css?->version],
+        );
+    }
+
     /** @param Row $row */
     private static function hydrate(array $row): Branding
     {
@@ -136,6 +162,7 @@ final readonly class PhpDbTenantBrandingRepository implements TenantBrandingRepo
                 ? null
                 : PageBackground::fromString($row['background_dark'], ColorScheme::Dark),
             $row['logo_version'],
+            $row['custom_css_version'],
         );
     }
 }

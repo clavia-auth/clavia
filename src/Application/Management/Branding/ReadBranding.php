@@ -14,6 +14,7 @@ namespace Clavia\Application\Management\Branding;
 use Clavia\Application\Management\NotFound;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\Branding;
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Organization\Organization;
@@ -42,6 +43,12 @@ final readonly class ReadBranding
     public function logo(): Logo
     {
         return $this->branding->logo() ?? throw NotFound::of('logo');
+    }
+
+    /** @throws NotFound When the tenant has no stylesheet of its own. */
+    public function css(): CustomCss
+    {
+        return $this->branding->css() ?? throw NotFound::of('stylesheet');
     }
 
     /**

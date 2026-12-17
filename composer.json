@@ -54,6 +54,7 @@
         "psr/http-server-handler": "^1.0",
         "psr/http-server-middleware": "^1.0",
         "psr/log": "^3.0",
+        "sabberworm/php-css-parser": "^9.5",
         "simplesamlphp/saml2": "^6.3.6",
         "simplesamlphp/xml-security": "^2.3",
         "symfony/console": "^8.1",

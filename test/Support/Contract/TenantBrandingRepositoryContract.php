@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Contract;
 
 use Clavia\Domain\Branding\BrandName;
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\PageBackground;
 use Clavia\Domain\Branding\Branding;
@@ -68,6 +69,23 @@ trait TenantBrandingRepositoryContract
 
         $this->tenantBranding()->save(Branding::none());
         self::assertNull($this->tenantBranding()->find()->styleVersion(), 'Every value cleared.');
+    }
+
+    #[Test]
+    public function theTenantsOwnStylesheetIsKeptAndTakenAway(): void
+    {
+        $css = CustomCss::restore(".clavia-card {\n\tborder-radius: 4px;\n}");
+        self::assertNull($this->tenantBranding()->css());
+
+        $this->tenantBranding()->saveCss($css);
+        $this->tenantBranding()->save(Branding::none()->withName(BrandName::fromString('Acme')));
+
+        self::assertSame($css->text, $this->tenantBranding()->css()?->text);
+        self::assertSame($css->version, $this->tenantBranding()->find()->cssVersion);
+        $this->tenantBranding()->saveCss(null);
+        self::assertNull($this->tenantBranding()->css());
+        self::assertNull($this->tenantBranding()->find()->cssVersion);
+        self::assertSame('Acme', $this->tenantBranding()->find()->name?->value);
     }
 
     #[Test]

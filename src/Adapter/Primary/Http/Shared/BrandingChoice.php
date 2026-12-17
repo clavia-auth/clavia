@@ -42,6 +42,7 @@ final readonly class BrandingChoice
     /** The tenant's files: one segment, so no client id, which takes two (`{client_id}/logo`), can be one of them. */
     public const string TENANT_STYLE = self::PATH . 'tenant.css';
     public const string TENANT_LOGO = self::PATH . 'tenant-logo';
+    public const string TENANT_CUSTOM = self::PATH . 'tenant-custom.css';
 
     /** An organisation's files, `{organization_id}/logo` and `…/style.css` under it: three segments, a client's two. */
     public const string ORGANIZATIONS = self::PATH . 'organizations/';
@@ -63,9 +64,11 @@ final readonly class BrandingChoice
 
     /**
      * What the layout prints, or null for this server's own look: the name above the heading, the application's
-     * name a heading may say, the logo's address, and the stylesheets' addresses, the one that wins last.
+     * name a heading may say, the logo's address, the stylesheets' addresses, the one that wins last, and the
+     * tenant's own stylesheet's, linked after them.
      *
-     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null
+     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>,
+     *     custom: string|null}|null
      */
     public static function view(EffectiveBranding $branding): ?array
     {
@@ -81,6 +84,7 @@ final readonly class BrandingChoice
                 static fn (Look $look): string => self::address($look, 'style'),
                 $branding->stylesheets,
             ),
+            'custom' => $branding->customCss === null ? null : self::TENANT_CUSTOM . '?v=' . $branding->customCss,
         ];
     }
 

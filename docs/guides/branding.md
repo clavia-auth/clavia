@@ -97,8 +97,59 @@ tenant's, then Clavia's. An organization with a logo alone keeps every colour of
 organization's look from the moment the request names it, the login page included; a request that names none, and
 the page where a person chooses one, wear the application's and the tenant's.
 
+## A stylesheet of your own
+
+Beyond the values, a tenant can give its pages a stylesheet of its own, with `update:branding`:
+
+```bash
+curl -s -X PUT https://management.example.com/api/v1/branding/css \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"css": ".clavia-card { border-radius: 4px; box-shadow: none; }"}'
+```
+
+Every page of the tenant links it last, in a cascade layer of its own, `tenant`, so its rules style over Clavia's
+and over the branding's colours. Clavia never serves what was sent: it parses it, holds it to an allowlist, and
+writes it out again from the parse, which is what `GET /api/v1/branding/css` and the pages get (comments dropped).
+The allowlist:
+
+- at most 32 KiB, and no backslash anywhere: no escape;
+- no at-rule but `@media`, `@supports` and `@keyframes`;
+- no function but `var()`, `calc()`, `min()`, `max()`, `clamp()`, `rgb()`, `rgba()`, `hsl()`, `hsla()`,
+  `color-mix()`, `linear-gradient()` and `radial-gradient()`. Nothing can load anything: `url()`, `image-set()`,
+  `@import` and `@font-face` are refused, and the pages' policy loads nothing from anywhere else anyway;
+- no `!important`.
+
+Anything else is `422`, each refusal at `/css` with its `line`, naming what was refused. A stylesheet cannot hide the
+notices, which carry what a person decides on (an application nobody checked, where a consent sends them, a device's
+warning): Clavia keeps them visible, whatever yours says. `DELETE /api/v1/branding/css` takes it away. An
+organization has no stylesheet of its own.
+
+### The stylesheet's contract
+
+These classes and custom properties are public: a release that renames or removes one says so in its changelog as a
+breaking change. Anything else of the pages' markup may change in any release.
+
+Classes:
+
+- `clavia-page`: the page's `<body>`;
+- `clavia-card`: the card holding the page;
+- `clavia-brand`: the top of the card, its logo, its name and the heading (`.clavia-brand h1`);
+- `clavia-footer`: the line at the foot of the card;
+- `clavia-preferences`: the language and colour scheme choices under the card.
+
+Custom properties, each a colour unless said otherwise:
+
+- `--ground`: behind the card;
+- `--surface`: the card;
+- `--ink`, `--ink-secondary`, `--ink-muted`: the text;
+- `--line`: the borders;
+- `--link`: the links;
+- `--accent`, `--accent-hover`, `--accent-text`: the primary button, and its text;
+- `--radius-md`, `--radius-xl`: the corners, of the controls and of the card (lengths);
+- `--font-sans`: the typeface (a font family; Clavia's own fonts alone can be loaded).
+
 ## In the audit trail
 
 Every change is recorded as `branding.updated`, by whoever made it, naming the values that changed
-(`display_name`, `accent_color`, `page_background`, `logo`), never what they became; its target is the tenant, or
+(`display_name`, `accent_color`, `page_background`, `logo`, `css`), never what they became; its target is the tenant, or
 the organization whose look it is. Changing nothing records nothing.

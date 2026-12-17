@@ -14,6 +14,7 @@ namespace Clavia\Application\Authentication\Branding;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Branding\BrandingLevel;
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\EffectiveBranding;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\Look;
@@ -109,6 +110,12 @@ final readonly class DescribeBranding
     public function tenant(): Branding
     {
         return $this->scope->entered() === null ? Branding::none() : $this->tenantBranding->find();
+    }
+
+    /** The tenant's own stylesheet, as it is served. */
+    public function tenantCss(): ?CustomCss
+    {
+        return $this->scope->entered() === null ? null : $this->tenantBranding->css();
     }
 
     public function tenantLogo(): ?Logo

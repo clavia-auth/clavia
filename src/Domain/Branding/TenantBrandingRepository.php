@@ -34,4 +34,10 @@ interface TenantBrandingRepository
 
     /** @return bool Whether there was one. */
     public function deleteLogo(): bool;
+
+    /** The tenant's own stylesheet, as it is served. */
+    public function css(): ?CustomCss;
+
+    /** Its own stylesheet, or none. */
+    public function saveCss(?CustomCss $css): void;
 }

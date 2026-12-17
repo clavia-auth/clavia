@@ -96,6 +96,12 @@ would have been an application's route with the client id `tenant`.
 | What it cannot undo | Clavia serves it inside `@layer tenant`, after a `@layer clavia-protected` holding, with `!important`, what keeps Clavia's warnings and the facts a person decides on visible (the notices, an unvetted application's warning, the redirect host on consent, the device's warning) | In the cascade, an earlier layer's important declaration wins over a later layer's (CSS Cascade 5 §6.4), and the tenant's has no `!important` at all. A tenant's operators are trusted with their own tenant's pages, so this is not a wall against a determined operator, who could still cover a notice with something else; it keeps one rule from turning the warnings off |
 | The contract | The custom properties and the `clavia-` classes a guide lists (`docs/guides/branding.md`) are public: a change to them is a breaking change, said in the changelog. A test keeps every name listed present in the templates or the stylesheet | The ADR: tenants' stylesheets must not break silently between versions |
 
+Built (#517), with one addition the layers needed: a style outside any layer wins over every layered one, so
+`auth.css` now puts Clavia's own rules in `@layer clavia` and declares the order
+`clavia, clavia-branding, clavia-protected, tenant` (the branding stylesheets' properties in `clavia-branding`);
+without it a tenant's stylesheet could style nothing. `clavia-protected` names its colours literally, since a
+tenant's stylesheet can set the custom properties. The parser is sabberworm/php-css-parser, strict.
+
 ### Custom domains
 
 | Topic | Decision | Why (alternatives rejected) |

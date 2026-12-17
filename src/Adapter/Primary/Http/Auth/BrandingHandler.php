@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Application\Authentication\Branding\DescribeBranding;
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Client\AccentColor;
@@ -66,6 +67,9 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         }
         if ($file === 'tenant.css') {
             return self::style($this->describe->tenant());
+        }
+        if ($file === 'tenant-custom.css') {
+            return self::custom($this->describe->tenantCss());
         }
         /** @var mixed $organization */
         $organization = $request->getAttribute('organization_id');
@@ -143,15 +147,34 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         ];
     }
 
-    /** @param list<string> $declarations */
+    /**
+     * A level's custom properties, in the cascade layer `auth.css` declares for them (`clavia-branding`): over
+     * Clavia's own, under the tenant's stylesheet.
+     *
+     * @param list<string> $declarations
+     */
     private static function stylesheet(array $declarations): ResponseInterface
     {
         if ($declarations === []) {
             return self::notFound();
         }
 
+        return self::css("@layer clavia-branding {\n  :root {\n    " . implode("\n    ", $declarations) . "\n  }\n}\n");
+    }
+
+    /**
+     * The tenant's own stylesheet, as Clavia wrote it out from its parse, in its layer, `tenant`: the last for normal
+     * declarations, so it styles over Clavia's; after `clavia-protected`, whose important declarations it cannot undo.
+     */
+    private static function custom(?CustomCss $css): ResponseInterface
+    {
+        return $css === null ? self::notFound() : self::css("@layer tenant {\n" . $css->text . "\n}\n");
+    }
+
+    private static function css(string $text): ResponseInterface
+    {
         return new TextResponse(
-            ":root {\n  " . implode("\n  ", $declarations) . "\n}\n",
+            $text,
             StatusCodeInterface::STATUS_OK,
             self::HEADERS + ['Content-Type' => 'text/css; charset=utf-8'],
         );
