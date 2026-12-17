@@ -20,9 +20,9 @@ info:
     answered from that API's store and model alone: an API can neither read nor write another's
     relationships. A client that speaks for no API with authorization on is refused (`403`).
 
-    **What an API may write.** Relationships on its own types: `user`, `client`, `role` and `group`
-    are Clavia's, and their relationships are written by Clavia alone (who holds a role is fed from
-    Clavia's roles). A person (`user`, by the `sub` of their tokens) or an application (`client`, by its
+    **What an API may write.** Relationships on its own types: `user`, `client`, `role`, `group` and
+    `organization` are Clavia's, and their relationships are written by Clavia alone (who holds a role is
+    fed from Clavia's roles, who belongs to an organization from its members). A person (`user`, by the `sub` of their tokens) or an application (`client`, by its
     client id) named as a subject must exist in Clavia. A userset (`team:sales#member`,
     `role:<role id>#member`) and a condition the model declares are the model's to accept.
 
@@ -81,7 +81,8 @@ paths:
         - Clavia adds what it knows of the subject as `context.clavia.subject`, for the model's
           conditions to read through a parameter `clavia` of type `map<any>`. For a person: `id`,
           `connection`, `app_metadata`, `roles` (the names of their roles holding a permission on this
-          API) and `mfa_enrolled`; for an application: `id`, `type` (`confidential` or `public`) and
+          API), `mfa_enrolled` and `organizations` (the ids of the organizations they belong to); for an
+          application: `id`, `type` (`confidential` or `public`) and
           `first_party`. These facts are never sent back.
 
         A condition that cannot be evaluated (it reads an `app_metadata` key the person does not have,

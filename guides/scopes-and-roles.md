@@ -91,7 +91,7 @@ roles with `PUT /api/v1/users/{user_id}/roles`.
 
 Every role read with `read:roles`, in the list and on its own, says how many people hold it
 (`user_count`): by hand or through a directory's group, deactivated accounts included. Who they are is
-`GET /api/v1/roles/{role_id}/users`. Before deleting an API, or one of its permissions, ask who would
+`GET /api/v1/roles/{role_id}/users`, which also needs `read:users`: it shows their accounts. Before deleting an API, or one of its permissions, ask who would
 lose access there: `GET /api/v1/roles?resource_server={resource_server_id}` lists the roles granting at
 least one of its permissions, each with its `user_count`. A person holding two of them is counted in
 each.

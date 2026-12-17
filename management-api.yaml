@@ -53,6 +53,7 @@ info:
     - [Registering clients](guides/registering-clients.html): letting others register their applications.
     - [Fine-grained authorization](guides/fine-grained-authorization.html): asking an API's decisions, and keeping its relationships.
     - [Tenants](guides/tenants.html): running several identity providers on one instance.
+    - [Organizations](guides/organizations.html): the companies an application serves, and who belongs to them.
 
 servers:
   - url: /
@@ -66,6 +67,12 @@ tags:
     description: |
       Named sets of permissions, across APIs, that users are given. On an API that enforces
       roles, a person's token carries only what their roles grant there.
+  - name: organizations
+    x-displayName: Organizations
+    description: |
+      The companies an application serves, inside the tenant: people of the tenant, of any
+      connection, belong to them as members, and a person may belong to several. A tenant
+      needs none. See the guide, *Organizations*.
   - name: clients
     x-displayName: Clients
     description: Applications registered to obtain tokens.
@@ -734,6 +741,37 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/users/{user_id}/organizations:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [users]
+      operationId: listUserOrganizations
+      summary: List a user's organizations
+      description: The organizations a user belongs to, by name.
+      security:
+        - managementToken: [read:organizations]
+      responses:
+        '200':
+          description: The user's organizations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Organization'
+              examples:
+                Organizations:
+                  $ref: '#/components/examples/Organizations'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/users/{user_id}/roles:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -822,8 +860,20 @@ paths:
 
         Several roles can grant the same permission; all of them are listed, because
         taking one away does not necessarily take the permission.
+
+        With `organization`, what they hold within that organization: their roles everywhere
+        in the tenant, and those given to them there. A user who is no member holds their
+        tenant-wide roles alone; an organization that does not exist is `404`.
       security:
         - managementToken: [read:users]
+      parameters:
+        - name: organization
+          in: query
+          description: Within this organization, by its id.
+          schema:
+            type: string
+            pattern: '^org_[A-Za-z0-9]{16}$'
+          example: org_K4q8Zt2Lm6Xp9Wd3
       responses:
         '200':
           description: The permissions, by API identifier, then value.
@@ -1991,9 +2041,10 @@ paths:
 
         The model is OpenFGA's JSON form (schema 1.1), as OpenFGA's own tools convert the modelling
         language to. It declares `type user`, the people Clavia knows. The types `user`, `client`,
-        `role` and `group` are Clavia's. `user` and `client` have no relation of their own. `role`
-        and `group`, when declared, are exactly `define member: [user]`. Clavia alone writes their
-        relationships. A model the engine refuses is a 422 at `/model`, with the engine's error code
+        `role`, `group` and `organization` are Clavia's. `user` and `client` have no relation of their
+        own. `role`, `group` and `organization`, when declared, are exactly `define member: [user]`.
+        Clavia alone writes their relationships: an organization's members in the store of every API
+        whose model declares the type. A model the engine refuses is a 422 at `/model`, with the engine's error code
         and nothing else.
 
         Each client speaking for the API is a first-party machine client (`client_credentials`), at
@@ -2134,8 +2185,8 @@ paths:
       description: |
         The relationships written on one of the API's own objects, a page at a time, as the decision
         engine keeps them: what the API's clients read at `GET /access/v1/relationships`, read by an
-        operator. Clavia's own types (`user`, `client`, `role`, `group`) are not read here: who holds a
-        role is the roles' to tell. An object of one of them, or of a type the model does not declare,
+        operator. Clavia's own types (`user`, `client`, `role`, `group`, `organization`) are not read
+        here: who holds a role is the roles' to tell, who belongs to an organization its members'. An object of one of them, or of a type the model does not declare,
         is a 422 at `object`.
 
         The store is read whether authorization is on or off. 404 when the API has no store, 409 while
@@ -2448,7 +2499,9 @@ paths:
       tags: [roles]
       operationId: listRoleUsers
       summary: List a role's users
-      description: The users holding a role, most recently given first.
+      description: |
+        The users holding a role, most recently given first, as the users' list shows them. Also
+        needs `read:users` (403 without it): the holders are accounts.
       security:
         - managementToken: [read:roles]
       parameters:
@@ -2525,6 +2578,362 @@ paths:
       responses:
         '204':
           description: The user does not hold the role.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/organizations:
+    get:
+      tags: [organizations]
+      operationId: listOrganizations
+      summary: List organizations
+      description: List the tenant's organizations, newest first, optionally searching the name and the display name.
+      security:
+        - managementToken: [read:organizations]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          description: One page of organizations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationPage'
+              examples:
+                OrganizationPage:
+                  $ref: '#/components/examples/OrganizationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [organizations]
+      operationId: createOrganization
+      summary: Create an organization
+      description: |
+        Make an organization in the tenant, with no members. Its `name` is unique in the tenant
+        (`409` when taken); its `display_name` is the name when none is given.
+
+        A `name` or `metadata` the rules refuse is `422`, pointing at the member.
+      security:
+        - managementToken: [create:organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreate'
+            examples:
+              OrganizationCreate:
+                $ref: '#/components/examples/OrganizationCreate'
+      responses:
+        '201':
+          description: The organization, with nobody in it yet.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+              examples:
+                Organization:
+                  $ref: '#/components/examples/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [organizations]
+      operationId: getOrganization
+      summary: Get an organization
+      description: Read one organization.
+      security:
+        - managementToken: [read:organizations]
+      responses:
+        '200':
+          description: The organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+              examples:
+                Organization:
+                  $ref: '#/components/examples/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [organizations]
+      operationId: updateOrganization
+      summary: Update an organization
+      description: |
+        Rename an organization, change its display name, or replace its `metadata` whole. Its id,
+        which tokens carry, never changes. A name another organization has is `409`.
+      security:
+        - managementToken: [update:organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationUpdate'
+            examples:
+              OrganizationUpdate:
+                $ref: '#/components/examples/OrganizationUpdate'
+      responses:
+        '200':
+          description: The organization, as updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+              examples:
+                OrganizationUpdated:
+                  $ref: '#/components/examples/OrganizationUpdated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [organizations]
+      operationId: deleteOrganization
+      summary: Delete an organization
+      description: Delete an organization, and every membership of it. Its people stay, as accounts of the tenant.
+      security:
+        - managementToken: [delete:organizations]
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/organizations/{organization_id}/members:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [organizations]
+      operationId: listOrganizationMembers
+      summary: List an organization's members
+      description: |
+        The people who belong to an organization, most recently joined first, as the users' list
+        shows them. Also needs `read:users` (403 without it): the members are accounts.
+      security:
+        - managementToken: [read:organizations]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: One page of users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+              examples:
+                UserPage:
+                  $ref: '#/components/examples/UserPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [organizations]
+      operationId: addOrganizationMembers
+      summary: Add members
+      description: |
+        Make some people of the tenant members, of whichever connection.
+
+        Idempotent: adding a member changes nothing. Refused whole (404) when one of the users
+        does not exist.
+      security:
+        - managementToken: [update:organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserIds'
+            examples:
+              UserIds:
+                $ref: '#/components/examples/UserIds'
+      responses:
+        '204':
+          description: Every user named belongs to the organization.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}/members/{user_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/UserId'
+    delete:
+      tags: [organizations]
+      operationId: removeOrganizationMember
+      summary: Remove a member
+      description: |
+        Take a person out of an organization; they stay an account of the tenant.
+
+        Idempotent: the user does not belong afterwards, whether they did or not.
+      security:
+        - managementToken: [update:organizations]
+      responses:
+        '204':
+          description: The user does not belong to the organization.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/organizations/{organization_id}/members/{user_id}/roles:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [organizations]
+      operationId: listOrganizationMemberRoles
+      summary: List a member's roles
+      description: |
+        The roles given to a member within an organization, by name: what they hold there on
+        top of their roles everywhere in the tenant (`GET /api/v1/users/{user_id}/roles`). Not a
+        member is `404`.
+      security:
+        - managementToken: [read:roles]
+      responses:
+        '200':
+          description: The roles given within the organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Role'
+              examples:
+                Roles:
+                  $ref: '#/components/examples/Roles'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [organizations]
+      operationId: assignOrganizationMemberRoles
+      summary: Assign a member's roles
+      description: |
+        Give a member some of the tenant's roles within an organization: they hold them there,
+        as well as their roles everywhere, and lose them when they leave it.
+
+        Idempotent: giving one they hold there changes nothing. Refused whole (`404`) when the
+        user is no member or a role does not exist.
+      security:
+        - managementToken: [update:roles]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RolesToGive'
+            examples:
+              RoleIds:
+                $ref: '#/components/examples/RoleIds'
+      responses:
+        '204':
+          description: The member holds every role named within the organization.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}/members/{user_id}/roles/{role_id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/RoleId'
+    delete:
+      tags: [organizations]
+      operationId: unassignOrganizationMemberRole
+      summary: Unassign a member's role
+      description: |
+        Take a role given within an organization from a member; one they hold everywhere in
+        the tenant stays. Idempotent: they do not hold it there afterwards, whether they did or
+        not.
+      security:
+        - managementToken: [update:roles]
+      responses:
+        '204':
+          description: The member does not hold the role within the organization.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -4006,6 +4415,10 @@ components:
             create:tenants: Create tenants, each with its own accounts, clients and keys (the system tenant's alone)
             update:tenants: Rename tenants (the system tenant's alone)
             delete:tenants: Delete tenants and everything of them (the system tenant's alone)
+            read:organizations: View organizations and who belongs to them
+            create:organizations: Create organizations
+            update:organizations: Modify organizations and who belongs to them
+            delete:organizations: Delete organizations
 
   headers:
     Location:
@@ -4152,6 +4565,13 @@ components:
       schema:
         type: string
         pattern: '^rol_[A-Za-z0-9]{16}$'
+    OrganizationId:
+      name: organization_id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^org_[A-Za-z0-9]{16}$'
     RoleIdsFilter:
       name: ids
       in: query
@@ -4635,6 +5055,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims:
           - name: "https://example.com/tenant"
             source: "app_metadata.tenant.id"
@@ -4676,6 +5097,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims: []
         accent_color: null
         initiate_login_uri: null
@@ -4711,6 +5133,7 @@ components:
             mfa_policy: "optional"
             require_pushed_authorization_requests: false
             dpop_bound_access_tokens: false
+            organization_usage: "deny"
             claims: []
             accent_color: null
             initiate_login_uri: null
@@ -4742,6 +5165,7 @@ components:
             mfa_policy: "optional"
             require_pushed_authorization_requests: false
             dpop_bound_access_tokens: false
+            organization_usage: "deny"
             claims: []
             accent_color: null
             initiate_login_uri: null
@@ -4789,6 +5213,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims: []
         accent_color: null
         initiate_login_uri: "https://reports.example.com/sign-in"
@@ -5275,6 +5700,68 @@ components:
       summary: Two people
       value:
         user_ids: ["3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f", "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"]
+    Organization:
+      summary: Acme Reports' customer Initech
+      value:
+        id: "org_K4q8Zt2Lm6Xp9Wd3"
+        name: "initech"
+        display_name: "Initech"
+        metadata:
+          plan: "enterprise"
+          region: "eu"
+        created_at: "2026-03-09T10:00:00Z"
+    OrganizationUpdated:
+      summary: Initech, renamed after its merger
+      value:
+        id: "org_K4q8Zt2Lm6Xp9Wd3"
+        name: "initrode"
+        display_name: "Initrode"
+        metadata:
+          plan: "enterprise"
+          region: "eu"
+        created_at: "2026-03-09T10:00:00Z"
+    Organizations:
+      summary: The organizations Ada belongs to
+      value:
+        - id: "org_K4q8Zt2Lm6Xp9Wd3"
+          name: "initech"
+          display_name: "Initech"
+          metadata:
+            plan: "enterprise"
+            region: "eu"
+          created_at: "2026-03-09T10:00:00Z"
+    OrganizationPage:
+      summary: Two customers of Acme Reports
+      value:
+        items:
+          - id: "org_P7n2Vb5Rc8Ys1Jh4"
+            name: "globex"
+            display_name: "Globex Corporation"
+            metadata: {}
+            created_at: "2026-03-11T14:30:00Z"
+          - id: "org_K4q8Zt2Lm6Xp9Wd3"
+            name: "initech"
+            display_name: "Initech"
+            metadata:
+              plan: "enterprise"
+              region: "eu"
+            created_at: "2026-03-09T10:00:00Z"
+        total: 2
+        page: 1
+        per_page: 50
+    OrganizationCreate:
+      summary: A customer of Acme Reports
+      value:
+        name: "initech"
+        display_name: "Initech"
+        metadata:
+          plan: "enterprise"
+          region: "eu"
+    OrganizationUpdate:
+      summary: A new name, after a merger
+      value:
+        name: "initrode"
+        display_name: "Initrode"
     EncryptionKeys:
       summary: The next key, the active key and the one it replaced
       value:
@@ -6473,7 +6960,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted]
+          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted, organization.created, organization.updated, organization.deleted, organization.member_added, organization.member_removed]
         occurred_at:
           type: string
           format: date-time
@@ -6546,7 +7033,7 @@ components:
 
     AuditTargetType:
       type: string
-      enum: [user, client, resource_server, role, connection, signing_key, encryption_key, saml_key, initial_access_token, provisioning_token, webhook, tenant]
+      enum: [user, client, resource_server, role, connection, signing_key, encryption_key, saml_key, initial_access_token, provisioning_token, webhook, tenant, organization]
 
     SamlKey:
       description: A SAML service provider key, by its certificate; never its private half.
@@ -7505,7 +7992,7 @@ components:
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
         request_object_encryption_alg, request_object_encryption_enc, require_signed_request_object, jwks_uri, logo_version, registration, created_at,
-        claims]
+        claims, organization_usage]
       properties:
         client_id:
           type: string
@@ -7557,6 +8044,8 @@ components:
             omit it (OAuth 2.1 §7.5.1).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -7800,7 +8289,7 @@ components:
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
         request_object_encryption_alg, request_object_encryption_enc, require_signed_request_object, jwks_uri, logo_version, registration, created_at, claims,
-        client_secret]
+        organization_usage, client_secret]
       properties:
         client_id:
           type: string
@@ -7852,6 +8341,8 @@ components:
             omit it (OAuth 2.1 §7.5.1).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8005,6 +8496,8 @@ components:
             to true.
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8086,6 +8579,8 @@ components:
             carry a `nonce` (OAuth 2.1 §7.5.1); a public client is refused (422).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8396,6 +8891,25 @@ components:
         tokens at the next one. Never on a system API (409). An application an operator registered,
         or one an initial access token let in, is not concerned.
 
+    OrganizationUsage:
+      type: string
+      enum: [deny, allow, require]
+      default: deny
+      description: |
+        Whether the application's authorization requests name an organisation (the `organization` parameter at
+        `/oauth2/authorize`, `/oauth2/par` and `/oauth2/device/code`, by its id or its name), so that its tokens
+        carry `org_id` and `org_name`.
+
+        - `deny`: they never do; a request naming one is refused (`invalid_request`).
+        - `allow`: a request may name one, of which the person must be a member (`access_denied` otherwise); one
+          naming none is for no organisation.
+        - `require`: every request is for one. A browser request naming none has the person choose among theirs
+          after signing in (`access_denied` when they belong to none); a device request must name one.
+
+        Roles are then counted with those given within the organisation, and the person's consent is asked for
+        it. It applies from the next authorization on; a refresh checks the membership again. Dynamic
+        registration never sets it.
+
     MfaPolicy:
       type: string
       enum: [optional, required, phishing_resistant]
@@ -8563,8 +9077,8 @@ components:
       required: [schema_version, type_definitions]
       description: |
         An OpenFGA authorization model in its JSON form, schema 1.1, kept as it was sent. It declares
-        `type user`. `user` and `client` have no relation of their own. `role` and `group` are exactly
-        `define member: [user]`.
+        `type user`. `user` and `client` have no relation of their own. `role`, `group` and
+        `organization` are exactly `define member: [user]`.
       properties:
         schema_version:
           type: string
@@ -9416,6 +9930,88 @@ components:
             type: string
             format: uuid
 
+    OrganizationName:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9_-]{0,49}$'
+      description: |
+        What a person or a link types, unique in the tenant: 1 to 50 of `a-z`, `0-9`, `-` and
+        `_`, starting with a letter or a digit.
+
+    OrganizationDisplayName:
+      type: string
+      minLength: 1
+      maxLength: 255
+      description: What pages show, on one line.
+
+    OrganizationMetadata:
+      type: object
+      additionalProperties: true
+      description: |
+        Facts operators keep about the organization (a plan, a region, a customer number); `{}`
+        when none. The rules of a user's `app_metadata`: at most 16 KiB encoded, five levels of
+        objects and lists, and keys of 1 to 64 letters, digits, `_` or `-` at every level, which
+        come back sorted. Replaced whole. Facts, never secrets.
+
+    Organization:
+      type: object
+      additionalProperties: false
+      required: [id, name, display_name, metadata, created_at]
+      properties:
+        id:
+          type: string
+          pattern: '^org_[A-Za-z0-9]{16}$'
+          description: Never changes; what tokens carry.
+        name:
+          $ref: '#/components/schemas/OrganizationName'
+        display_name:
+          $ref: '#/components/schemas/OrganizationDisplayName'
+        metadata:
+          $ref: '#/components/schemas/OrganizationMetadata'
+        created_at:
+          type: string
+          format: date-time
+
+    OrganizationPage:
+      description: One page of organizations, newest first.
+      type: object
+      additionalProperties: false
+      required: [items, total, page, per_page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Organization'
+        total:
+          $ref: '#/components/schemas/Total'
+        page:
+          $ref: '#/components/schemas/PageNumber'
+        per_page:
+          $ref: '#/components/schemas/PerPage'
+
+    OrganizationCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/OrganizationName'
+        display_name:
+          $ref: '#/components/schemas/OrganizationDisplayName'
+        metadata:
+          $ref: '#/components/schemas/OrganizationMetadata'
+
+    OrganizationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          $ref: '#/components/schemas/OrganizationName'
+        display_name:
+          $ref: '#/components/schemas/OrganizationDisplayName'
+        metadata:
+          $ref: '#/components/schemas/OrganizationMetadata'
+
     RoleIds:
       type: object
       additionalProperties: false
@@ -9425,6 +10021,20 @@ components:
           type: array
           maxItems: 100
           description: Every role the user is to hold; empty takes them all away.
+          items:
+            type: string
+            pattern: '^rol_[A-Za-z0-9]{16}$'
+
+    RolesToGive:
+      type: object
+      additionalProperties: false
+      required: [role_ids]
+      properties:
+        role_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: The roles to give, on top of those held already.
           items:
             type: string
             pattern: '^rol_[A-Za-z0-9]{16}$'

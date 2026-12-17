@@ -480,15 +480,20 @@ paths:
            value or pushed.
         3. **Everything else is validated**: a repeated parameter, a `request_uri` this server did not hand
            out (`request_uri_not_supported`), the response type, PKCE (S256 only), scope, `audience`,
-           `prompt`, `max_age`. These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
+           `prompt`, `max_age`, `organization` (`invalid_request` for a client whose `organization_usage` is `deny`, or
+           an organisation nobody has). These refusals go **to the redirect URI**, with `state` and `iss` (RFC 9207).
         4. **The person**: with no session, or one that does not meet `prompt`, `max_age` or the levels
            asked for (`acr_values`, the client's and the API's MFA policy), the browser goes to the
            sign-in page (`303`), and comes back here when done. `prompt=none` answers `login_required`
            or `interaction_required` instead.
-        5. **Roles and consent**: somebody with no role on an API that enforces them gets
-           `access_denied`; a request that needs consent goes to the consent screen (`303`).
-        6. **The code** goes to the redirect URI (`302`) with `state` and `iss`. It is good once, briefly,
-           for this client, this redirect URI and this PKCE challenge.
+        5. **The organisation**: somebody not a member of the one named gets `access_denied`. A client that requires
+           one and a request naming none send the browser to choose among the person's organisations (`303`);
+           `access_denied` for a person who belongs to none, `interaction_required` with `prompt=none`.
+        6. **Roles and consent**, counted within the organisation when there is one: somebody with no role on an API
+           that enforces them gets `access_denied`; a request that needs consent goes to the consent screen (`303`).
+        7. **The code** goes to the redirect URI (`302`) with `state` and `iss`. It is good once, briefly,
+           for this client, this redirect URI and this PKCE challenge, and for the organisation, if any, which its
+           tokens name (`org_id`, `org_name`).
       parameters:
         - {$ref: '#/components/parameters/ResponseType'}
         - {$ref: '#/components/parameters/ClientId'}
@@ -505,6 +510,7 @@ paths:
         - {$ref: '#/components/parameters/DpopJkt'}
         - {$ref: '#/components/parameters/UiLocales'}
         - {$ref: '#/components/parameters/LoginHint'}
+        - {$ref: '#/components/parameters/Organization'}
         - {$ref: '#/components/parameters/RequestUri'}
         - {$ref: '#/components/parameters/RequestObject'}
       responses:
@@ -981,6 +987,16 @@ components:
         sign-in form is shown, filled with the hint, as for `prompt=login` — and with `prompt=none`,
         the answer is `login_required`. A hint naming the person signed in (in any case) changes nothing.
       schema: {type: string, format: email, example: 'ada@example.test'}
+    Organization:
+      name: organization
+      in: query
+      description: |
+        The organisation the request is for, by its id (`org_…`) or its name: only for a client whose
+        `organization_usage` is `allow` or `require`, and answered only for one of its members. Its tokens then
+        name it (`org_id`, `org_name`), and roles are counted with those given within it. Never for a system API
+        (the Management API, the Authorization API), which answers for the whole tenant: `invalid_request`, even for a
+        client that requires one.
+      schema: {type: string, maxLength: 50, example: 'initech'}
     DpopJkt:
       name: dpop_jkt
       in: query
@@ -1514,6 +1530,9 @@ components:
             login_hint:
               type: string
               description: The address the sign-in form starts filled with, as at `/oauth2/authorize`.
+            organization:
+              type: string
+              description: The organisation the request is for, by its id or its name, as at `/oauth2/authorize`.
             dpop_jkt:
               type: string
               description: The thumbprint of the key the code is to be bound to (RFC 9449 §10).
@@ -1603,6 +1622,14 @@ components:
         acr:
           type: string
           description: The level of that sign-in, when it had more than one factor.
+        org_id:
+          type: string
+          description: |
+            The organisation the token was issued for, when it was for one. Asked again at every call: a person who
+            left it, or an organisation deleted, makes the token inactive here.
+        org_name:
+          type: string
+          description: That organisation's name, as it is now.
         cnf:
           type: object
           additionalProperties: false
@@ -1623,6 +1650,12 @@ components:
             audience:
               type: string
               description: The identifier of the API whose permissions the scope may hold.
+            organization:
+              type: string
+              description: |
+                The organisation the request is for, by its id or its name, as at `/oauth2/authorize`. Required
+                (`invalid_request` without it) for a client whose `organization_usage` is `require`: the device page
+                lets the person allow or refuse, never choose.
 
     DeviceAuthorization:
       type: object
@@ -1745,6 +1778,7 @@ components:
         dpop_jkt: {type: string}
         ui_locales: {type: string}
         login_hint: {type: string}
+        organization: {type: string}
         request_uri: {type: string}
         request: {type: string, maxLength: 32768}
 
@@ -1781,6 +1815,14 @@ components:
         picture: {type: string}
         locale: {type: string}
         updated_at: {type: integer}
+        org_id:
+          type: string
+          description: |
+            The organisation the token was issued for, when it was for one. A person who left it makes the token
+            `invalid_token` here.
+        org_name:
+          type: string
+          description: That organisation's name, as it is now.
 
     BearerError:
       description: An RFC 6750 §3 error, or RFC 9449's; an empty object when no credentials came.
