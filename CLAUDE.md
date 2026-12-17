@@ -426,8 +426,8 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   comment, refused at once (`422`, each at `/css` with its `line`); the text written out is parsed again and must write out the
   same and pass (`readsTheSame()`), and is kept (`CustomCss`, `tenant_branding.custom_css`, migration `0079`), never
   as sent. Served at `/auth/branding/tenant-custom.css` inside `@layer tenant`, linked last, **never on a page carrying
-  a notice or a decision** (the layout looks for `data-clavia-notice` and `data-clavia-decision`, the notice's and the
-  scopes' partials': the consent screen and a device's approval). `auth.css` declares the layers
+  a notice or a decision** (the layout looks for `data-clavia-notice`, on the notice's partial, and
+  `data-clavia-decision`, on the consent screen's and a device's approval's decision forms and the scopes' partial). `auth.css` declares the layers
   (`clavia, clavia-branding, clavia-protected, tenant`): Clavia's rules in `clavia`, the branding stylesheets'
   properties in `clavia-branding`, and `clavia-protected` keeps the notices visible with `!important` and literal
   colours, which a later layer's declarations never undo (CSS Cascade 5 §6.4). The classes and custom properties the

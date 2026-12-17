@@ -129,7 +129,11 @@ final class ConsentTest extends AcceptanceTestCase
         $state = $this->consentState($this->asThirdParty('openid profile email'));
         $body = html_entity_decode((string) $this->get('/auth/consent', ['state' => $state])->getBody());
 
-        self::assertStringContainsString('data-clavia-decision', $body);
+        // On the form itself: present wherever a person can decide, whatever the request asks for.
+        self::assertStringContainsString(
+            '<form method="post" action="/auth/consent" class="decision" data-clavia-decision>',
+            $body,
+        );
         self::assertStringNotContainsString('tenant-custom.css', $body);
     }
 

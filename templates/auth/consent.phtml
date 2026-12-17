@@ -36,7 +36,7 @@
 ]) ?>
 <?php endif ?>
 <?= $this->partial('partial::scopes', [...$scopes, 'label' => $this->t('consent.able_to')]) ?>
-    <form method="post" action="/auth/consent" class="decision">
+    <form method="post" action="/auth/consent" class="decision" data-clavia-decision>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $consentState]) ?>
       <button type="submit" name="decision" value="deny" class="secondary"><?= $this->escapeHtml($this->t('consent.deny')) ?></button>
       <button type="submit" name="decision" value="allow"<?php if ($vetted): ?> autofocus<?php else: ?> class="secondary"<?php endif ?>><?= $this->escapeHtml($this->t('consent.allow')) ?></button>
