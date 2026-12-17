@@ -64,7 +64,8 @@ final class BrandingTest extends AcceptanceTestCase
         self::assertSame('nosniff', $style->getHeaderLine('X-Content-Type-Options'));
         self::assertSame(
             ":root {\n  --accent: #0f766e;\n  --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
-            . "  --accent-text: #ffffff;\n  --accent-link: light-dark(#0f766e, #8fd9b3);\n}\n",
+            . "  --accent-text: #ffffff;\n  --accent-link: light-dark(#0f766e, #8fd9b3);\n"
+            . "  --link: var(--accent-link);\n}\n",
             (string) $style->getBody(),
         );
     }
@@ -93,15 +94,18 @@ final class BrandingTest extends AcceptanceTestCase
         self::assertStringContainsString('--accent-link: light-dark(#1e5a3f, #ffd166);', $pale);
     }
 
-    /** The pages read the links' colour from the branding stylesheet, never the accent as it is. */
+    /**
+     * The pages read the links' colour from the branding stylesheet, never the accent as it is: the stylesheet
+     * points the links at the worked-out colour, and the "on" status reads it.
+     */
     public function testThePagesDrawLinksInTheWorkedOutColour(): void
     {
+        $this->patch(['accent_color' => '#0f766e']);
         $css = (string) file_get_contents(dirname(__DIR__, 2) . '/public/auth/static/auth.css');
+        $style = (string) $this->get('/auth/branding/' . self::TEST_CLIENT_ID . '/style.css')->getBody();
 
-        self::assertStringContainsString(
-            ':root:has(link[href^="/auth/branding/"]) { --link: var(--accent-link); }',
-            $css,
-        );
+        self::assertStringContainsString('--link: var(--accent-link);', $style);
+        self::assertStringNotContainsString('--link: var(--accent)', $style);
         self::assertStringContainsString('.status-on { color: var(--accent-link); }', $css);
     }
 

@@ -11,6 +11,10 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support\Contract;
 
+use Clavia\Domain\Branding\BrandName;
+use Clavia\Domain\Branding\Logo;
+use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
@@ -44,6 +48,7 @@ use Clavia\Domain\Shared\Scope;
 use Clavia\Domain\Shared\Url;
 use Clavia\Domain\Tenancy\TenantIdentity;
 use DateTimeImmutable;
+use ClaviaTest\Support\TestImages;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -71,6 +76,32 @@ trait TenantIsolationContract
     abstract protected function resourceServers(): ResourceServerRepository;
 
     abstract protected function organizations(): OrganizationRepository;
+
+    abstract protected function tenantBranding(): TenantBrandingRepository;
+
+    #[Test]
+    public function aTenantsLookIsItsOwn(): void
+    {
+        $acme = $this->aTenant('acme');
+        $globex = $this->aTenant('globex');
+        $this->in($acme, function (): void {
+            $this->tenantBranding()->save(TenantBranding::none()->withName(BrandName::fromString('Acme')));
+            $this->tenantBranding()->saveLogo(Logo::fromBytes(TestImages::png()));
+        });
+
+        $this->in($globex, function (): void {
+            self::assertNull($this->tenantBranding()->find()->name);
+            self::assertNull($this->tenantBranding()->find()->logoVersion);
+            self::assertNull($this->tenantBranding()->logo());
+            self::assertFalse($this->tenantBranding()->deleteLogo());
+            $this->tenantBranding()->save(TenantBranding::none()->withName(BrandName::fromString('Globex')));
+        });
+
+        $this->in($acme, function (): void {
+            self::assertSame('Acme', $this->tenantBranding()->find()->name?->value);
+            self::assertNotNull($this->tenantBranding()->logo());
+        });
+    }
 
     #[Test]
     public function anOrganizationAndItsMembersAreTheirTenantsAlone(): void

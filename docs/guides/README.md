@@ -14,6 +14,7 @@ own `CLAVIA_ROOT_DOMAIN` in its place.
 7. [Fine-grained authorization](fine-grained-authorization.md): asking an API's decisions, and keeping its relationships.
 8. [Tenants](tenants.md): running several identity providers on one instance.
 9. [Organizations](organizations.md): the companies an application serves, and who belongs to them.
+10. [Branding](branding.md): the look of the tenant's sign-in pages.
 
 Two hosts are involved in each guide:
 

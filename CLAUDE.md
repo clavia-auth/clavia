@@ -112,7 +112,7 @@ src/
   Domain/                   pure PHP: aggregates, value objects, policies, repository interfaces
     Shared/  Identity/  Client/  Connection/  ResourceServer/  Rbac/  Consent/
     OAuth2/  Oidc/  Authentication/  Audit/  Claims/  Webhook/  Provisioning/  Authorization/
-    Tenancy/  Organization/
+    Tenancy/  Organization/  Branding/
   Application/              use cases, by context, and the technical ports
     OAuth2/  Oidc/  Authentication/  Management/  Connection/  Clients/  Audit/
     Event/  Secrets/  Development/  Tenancy/  Port/
@@ -400,6 +400,17 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   model declaring a type of that name), and the facts gain `organizations`, the person's ids. The whole-store pass is
   Clavia's word on the type: it reads every `organization` relationship (`DecisionEngine::readByType()`, the whole
   store read) and deletes what Clavia does not vouch for.
+- **A tenant's branding** (#515, §2 *Branding*, §5.2): a display name (`BrandName`), an accent colour (`AccentColor`'s
+  rules), a page background per colour scheme (`PageBackground`, refused unless the pages' ink keeps 4.5:1 on it,
+  `Contrast`) and a logo (`Logo`, `ClientLogo`'s rules, which it now holds), each optional (`TenantBranding`), in
+  `tenant_branding` (migration `0077`, one row per tenant: its own table, since `tenants` is written from the system
+  tenant's scope alone), through the Management API (`/api/v1/branding`, `…/logo`; `read|update:branding`, on every
+  tenant's Management API; `branding.updated` naming the fields). Every page of the tenant wears it, error pages
+  included (`DescribeBranding::page()`, Clavia's own outside a scope): `EffectiveBranding::of()` takes the levels in
+  `BrandingLevel`'s order (the tenant, then the application), the name and logo of the last level that has one, and
+  every level's stylesheet linked in order, so the application's colours win one by one and the tenant's background
+  stays; the tenant's name is never put in a heading. Its files are `/auth/branding/tenant.css` (`--ground` per
+  scheme beside the accent's properties) and `/auth/branding/tenant-logo`, one segment so no client id can be one.
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -497,6 +508,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
+| `Branding` | `TenantBranding`, `TenantBrandingRepository`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application), the later winning value by value |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
@@ -2053,7 +2065,10 @@ someone else's or names something deleted gives the same "expired" page.
   has a name, so an unvetted application is never named from its look; its name is then not repeated
   above. The pages' policy is unchanged: no inline style, no image
   from anywhere else. Operators set them (`accent_color`, `PUT|DELETE /api/v1/clients/{id}/logo`,
-  `update:clients`); dynamic registration never does.
+  `update:clients`); dynamic registration never does. Under it, the tenant's look (#515, see
+  [Tenants](#tenants)): its stylesheet linked first, so an application's colours win, its logo and name where the
+  application sets none. A branding stylesheet points the links at the worked-out colour itself
+  (`--link: var(--accent-link)`).
 - **Words come from the catalogue** (`translations/*.arb`, docs/design/translated-sign-in-pages.md):
   `$this->t('login.submit')` in a template, `$this->emphasised('key', $values, 'email')` for a sentence
   with a value in bold (or several: `…, 'code', 'email')`), `Message::of('key', $values)` in a page class (an `HtmlPage`'s title, heading,

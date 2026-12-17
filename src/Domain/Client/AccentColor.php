@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Client;
 
+use Clavia\Domain\Branding\Contrast;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
@@ -29,7 +30,7 @@ final readonly class AccentColor
     public const string LIGHT_TEXT = '#ffffff';
 
     /** WCAG 2.2 AA's contrast for text of a normal size (success criterion 1.4.3). */
-    public const float TEXT_CONTRAST = 4.5;
+    public const float TEXT_CONTRAST = Contrast::TEXT;
 
     /** @param non-empty-string $hex */
     private function __construct(public string $hex)
@@ -52,7 +53,7 @@ final readonly class AccentColor
     /** White or the dark ink, whichever reads better on this colour. */
     public function textColor(): string
     {
-        return self::contrast($this->hex, self::LIGHT_TEXT) >= self::contrast($this->hex, self::DARK_TEXT)
+        return Contrast::ratio($this->hex, self::LIGHT_TEXT) >= Contrast::ratio($this->hex, self::DARK_TEXT)
             ? self::LIGHT_TEXT
             : self::DARK_TEXT;
     }
@@ -66,34 +67,11 @@ final readonly class AccentColor
      */
     public function linkColor(ColorScheme $scheme): string
     {
-        return self::contrast($this->hex, $scheme->card()) >= self::TEXT_CONTRAST ? $this->hex : $scheme->link();
+        return Contrast::ratio($this->hex, $scheme->card()) >= self::TEXT_CONTRAST ? $this->hex : $scheme->link();
     }
 
     public function equals(self $other): bool
     {
         return $this->hex === $other->hex;
-    }
-
-    /** WCAG 2.2's contrast ratio of two sRGB colours, from 1 to 21, whichever is lighter. */
-    private static function contrast(string $one, string $other): float
-    {
-        $lighter = max(self::luminance($one), self::luminance($other));
-        $darker = min(self::luminance($one), self::luminance($other));
-
-        return ($lighter + 0.05) / ($darker + 0.05);
-    }
-
-    /** WCAG 2.2's relative luminance of an sRGB colour. */
-    private static function luminance(string $hex): float
-    {
-        $channel = static function (string $pair): float {
-            $value = (float) hexdec($pair) / 255.0;
-
-            return $value <= 0.04045 ? $value / 12.92 : ((($value + 0.055) / 1.055) ** 2.4);
-        };
-
-        return 0.2126 * $channel(substr($hex, 1, 2))
-            + 0.7152 * $channel(substr($hex, 3, 2))
-            + 0.0722 * $channel(substr($hex, 5, 2));
     }
 }

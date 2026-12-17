@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Domain\Client;
 
 /**
- * The two colour schemes of the sign-in pages, with the colours an application's accent is read against
- * there: the card's ground and the pages' own link colour (`--surface` and `--link` in `auth.css`, which
- * must keep the same values).
+ * The two colour schemes of the sign-in pages, with the colours an operator's choices are read against there:
+ * the card's ground and the pages' own link colour for an accent, the pages' ink for a page background
+ * (`--surface`, `--link`, `--ink` and `--ground` in `auth.css`, which must keep the same values).
  */
 enum ColorScheme
 {
@@ -27,6 +27,24 @@ enum ColorScheme
         return match ($this) {
             self::Light => '#ffffff',
             self::Dark => '#141d19',
+        };
+    }
+
+    /** The pages' text, which a page background must keep readable. */
+    public function ink(): string
+    {
+        return match ($this) {
+            self::Light => '#0f1a15',
+            self::Dark => '#e8efeb',
+        };
+    }
+
+    /** The pages' own background, behind the card, where an operator sets none. */
+    public function ground(): string
+    {
+        return match ($this) {
+            self::Light => '#f4f6f4',
+            self::Dark => '#0d1411',
         };
     }
 

@@ -13,26 +13,35 @@ namespace Clavia\Adapter\Primary\Http\Shared;
 
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
-use Clavia\Application\Authentication\Branding\Branding;
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Application\Authentication\ResolveEndUser;
+use Clavia\Domain\Branding\BrandingLevel;
+use Clavia\Domain\Branding\EffectiveBranding;
+use Clavia\Domain\Branding\Look;
+use Clavia\Domain\Client\ClientId;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * The look of a page (#25): the branding of the application whose authorization request the page serves,
- * found as its language is ({@see HeldRequests}: the page's `state`, or the second-factor cookie). None
- * for a page that serves no request, or an application that is gone: this server's own look.
+ * The look of a page: the tenant's (docs/design/multi-tenancy-organisations.md §2, *Branding*), and the
+ * application's whose authorization request the page serves (#25), found as its language is
+ * ({@see HeldRequests}: the page's `state`, or the second-factor cookie). A page that serves no request, or an
+ * application that is gone or that nobody vetted, wears the tenant's look alone; a tenant that set nothing, this
+ * server's own.
  *
  * A pending consent is bound to the person it was put to: its application shows to them alone, so a handle
- * that is someone else's gives the same plain "expired" page as one that does not exist.
+ * that is someone else's gives the same page as one that does not exist.
  *
- * A page names the application's files on this origin only, versioned by their content, so the pages'
- * policy holds as it is: no inline style, no image from anywhere else.
+ * A page names the files on this origin only, versioned by their content, so the pages' policy holds as it is:
+ * no inline style, no image from anywhere else.
  */
 final readonly class BrandingChoice
 {
     public const string PATH = '/auth/branding/';
+
+    /** The tenant's files: one segment, so no client id, which takes two (`{client_id}/logo`), can be one of them. */
+    public const string TENANT_STYLE = self::PATH . 'tenant.css';
+    public const string TENANT_LOGO = self::PATH . 'tenant-logo';
 
     public function __construct(
         private HeldRequests $held,
@@ -42,7 +51,36 @@ final readonly class BrandingChoice
     ) {
     }
 
-    public function __invoke(ServerRequestInterface $request): ?Branding
+    public function __invoke(ServerRequestInterface $request): EffectiveBranding
+    {
+        return $this->describe->page($this->application($request));
+    }
+
+    /**
+     * What the layout prints, or null for this server's own look: the name above the heading, the application's
+     * name a heading may say, the logo's address, and the stylesheets' addresses, the one that wins last.
+     *
+     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null
+     */
+    public static function view(EffectiveBranding $branding): ?array
+    {
+        if ($branding->isClavias()) {
+            return null;
+        }
+
+        return [
+            'name' => $branding->name,
+            'application' => $branding->applicationName,
+            'logo' => $branding->logo === null ? null : self::address($branding->logo, 'logo'),
+            'styles' => array_map(
+                static fn (Look $look): string => self::address($look, 'style'),
+                $branding->stylesheets,
+            ),
+        ];
+    }
+
+    /** The application whose request the page serves, if the person looking may see it. */
+    private function application(ServerRequestInterface $request): ?ClientId
     {
         $held = ($this->held)(
             RequestParameterReader::queryAndForm($request)->get('state'),
@@ -59,25 +97,19 @@ final readonly class BrandingChoice
             }
         }
 
-        return ($this->describe)($held->clientId);
+        return $held->clientId;
     }
 
-    /**
-     * What the layout prints: the application's name, and its logo's and stylesheet's addresses, each
-     * null when it has none.
-     *
-     * @return array{name: string, logo: string|null, style: string|null}
-     */
-    public static function view(Branding $branding): array
+    /** @param 'logo'|'style' $file */
+    private static function address(Look $look, string $file): string
     {
-        $base = self::PATH . rawurlencode($branding->clientId->value);
+        if ($look->level === BrandingLevel::Tenant) {
+            return ($file === 'logo' ? self::TENANT_LOGO : self::TENANT_STYLE)
+                . '?v=' . (string) ($file === 'logo' ? $look->logoVersion : $look->styleVersion);
+        }
 
-        return [
-            'name' => $branding->name,
-            'logo' => $branding->logoVersion === null ? null : $base . '/logo?v=' . $branding->logoVersion,
-            'style' => $branding->accentColor === null
-                ? null
-                : $base . '/style.css?v=' . substr($branding->accentColor->hex, 1),
-        ];
+        return self::PATH . rawurlencode($look->owner) . ($file === 'logo'
+            ? '/logo?v=' . (string) $look->logoVersion
+            : '/style.css?v=' . (string) $look->styleVersion);
     }
 }

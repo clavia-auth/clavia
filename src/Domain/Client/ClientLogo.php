@@ -11,28 +11,17 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Client;
 
+use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Shared\InvalidValue;
 
 /**
- * An application's logo on the sign-in pages, kept by this server and served from its own origin: the
- * pages' policy loads no image from anywhere else.
- *
- * A raster image only, PNG, JPEG or WebP, recognised by its content, never by what the caller says it is.
- * Never SVG: an SVG document can carry script, and opened on its own it would run on the sign-in origin.
- * At most {@see self::MAX_BYTES} and {@see self::MAX_SIDE} pixels a side, at least {@see self::MIN_SIDE}.
+ * An application's logo on the sign-in pages: a {@see Logo}, held to its rules, and the application it is for.
  */
 final readonly class ClientLogo
 {
-    public const int MAX_BYTES = 256 * 1024;
-    public const int MIN_SIDE = 16;
-    public const int MAX_SIDE = 1024;
-
-    /** The media types taken, by what PHP recognises the content as. */
-    private const array TYPES = [
-        IMAGETYPE_PNG => 'image/png',
-        IMAGETYPE_JPEG => 'image/jpeg',
-        IMAGETYPE_WEBP => 'image/webp',
-    ];
+    public const int MAX_BYTES = Logo::MAX_BYTES;
+    public const int MIN_SIDE = Logo::MIN_SIDE;
+    public const int MAX_SIDE = Logo::MAX_SIDE;
 
     /**
      * @param non-empty-string $mediaType
@@ -51,21 +40,9 @@ final readonly class ClientLogo
     /** @throws InvalidValue For anything but a PNG, JPEG or WebP image within the bounds. */
     public static function fromBytes(ClientId $clientId, string $content): self
     {
-        if ($content === '' || strlen($content) > self::MAX_BYTES) {
-            throw new InvalidValue('A logo is an image of at most 256 KiB.');
-        }
-        $size = @getimagesizefromstring($content);
-        $type = $size === false ? null : (self::TYPES[$size[2]] ?? null);
-        if ($size === false || $type === null) {
-            throw new InvalidValue('A logo is a PNG, JPEG or WebP image.');
-        }
-        foreach ([$size[0], $size[1]] as $side) {
-            if ($side < self::MIN_SIDE || $side > self::MAX_SIDE) {
-                throw new InvalidValue('A logo is 16 to 1024 pixels a side.');
-            }
-        }
+        $logo = Logo::fromBytes($content);
 
-        return new self($clientId, $type, $content, substr(hash('sha256', $content), 0, 16));
+        return new self($clientId, $logo->mediaType, $logo->content, $logo->version);
     }
 
     /**

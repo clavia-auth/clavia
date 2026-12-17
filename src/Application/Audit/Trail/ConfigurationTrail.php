@@ -49,6 +49,7 @@ use Clavia\Domain\ResourceServer\Event\ResourceServerRegistered;
 use Clavia\Domain\Tenancy\Event\TenantCreated;
 use Clavia\Domain\Tenancy\Event\TenantDeleted;
 use Clavia\Domain\Tenancy\Event\TenantRenamed;
+use Clavia\Domain\Branding\Event\BrandingChanged;
 use Clavia\Domain\Webhook\Event\WebhookChanged;
 use Clavia\Domain\Webhook\Event\WebhookCreated;
 use Clavia\Domain\Webhook\Event\WebhookDeleted;
@@ -117,6 +118,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
             TenantCreated::class => $this->tenantCreated(...),
             TenantRenamed::class => $this->tenantRenamed(...),
             TenantDeleted::class => $this->tenantDeleted(...),
+            BrandingChanged::class => $this->brandingChanged(...),
         ];
     }
 
@@ -438,6 +440,14 @@ final readonly class ConfigurationTrail implements EventSubscriber
     {
         $this->audit->record(AuditEventType::TenantUpdated, AuditTarget::tenant($event->tenant->id), [
             'fields' => ['name'],
+        ]);
+    }
+
+    /** The tenant's look on its sign-in pages: the values that moved, never what they became. */
+    private function brandingChanged(BrandingChanged $event): void
+    {
+        $this->audit->record(AuditEventType::BrandingUpdated, AuditTarget::tenant($event->tenant), [
+            'fields' => $event->fields,
         ]);
     }
 

@@ -6,6 +6,22 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+### Added
+
+- **A tenant's branding** (#515): a tenant's sign-in pages can wear its look instead of Clavia's: a display name above
+  the heading, an accent colour, a page background for each colour scheme (refused unless the pages' text keeps a
+  contrast of 4.5:1 on it) and a logo. Its operators set them through its Management API (`GET|PATCH /api/v1/branding`,
+  `GET|PUT|DELETE /api/v1/branding/logo`, with two scopes, `read:branding` and `update:branding`), and every page of
+  the tenant wears them, error pages included. An application's own look still wins where it sets one: its colour,
+  its logo and its name. Each change is in the audit trail (`branding.updated`). The guide, *Branding*, says how.
+  **Migration `0077`**. After upgrading, run `bin/clavia management-api:register` in each tenant (`--tenant`) to define
+  the two scopes, then grant them.
+
+### Changed
+
+- The branding stylesheets set the links' colour themselves (`--link: var(--accent-link)`) instead of `auth.css`
+  selecting it with `:has()`.
+
 ## [0.19.0] - 2026-12-17
 
 **Organisations.** A tenant's applications can now serve companies: organizations with their members, roles given
