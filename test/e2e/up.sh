@@ -47,14 +47,28 @@ if [[ ! -f "${work}/certs/${domain}.pem" ]]; then
 fi
 
 # The CA the certificate comes from, for the callers that trust it (verify.sh, the Behat suite).
-# The tenants' CA: the stack's alone, made once, name-constrained to the stack's domain (no IP address),
-# its key in a directory only this stack's Caddy mounts.
+# The tenants' CA: the stack's alone, made once, name-constrained to the stack's domain and the custom domains'
+# zone (no IP address), its key in a directory only this stack's Caddy mounts. One made before the zone was
+# permitted is made again.
+customers="e2e-customer.test"
 mkdir -p "${work}/tenants-ca"
+if [[ -f "${work}/tenants-ca/tenants-ca.pem" ]] \
+  && ! openssl x509 -in "${work}/tenants-ca/tenants-ca.pem" -noout -text | grep -q "DNS:${customers}"; then
+  rm -f "${work}/tenants-ca/tenants-ca.pem" "${work}/tenants-ca/tenants-ca-key.pem"
+fi
 if [[ ! -f "${work}/tenants-ca/tenants-ca.pem" ]]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Clavia end-to-end tenants CA" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
-    -addext "nameConstraints=critical,permitted;DNS:${domain},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0" \
+    -addext "nameConstraints=critical,permitted;DNS:${domain},permitted;DNS:${customers},excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0" \
     -keyout "${work}/tenants-ca/tenants-ca-key.pem" -out "${work}/tenants-ca/tenants-ca.pem" >/dev/null 2>&1
+fi
+
+# The custom domains' zone, which the stack's DNS serves and the scenarios write (test/e2e/Context/Zone.php):
+# its start of authority and name server alone at first.
+mkdir -p "${work}/dns"
+if [[ ! -f "${work}/dns/db.${customers}" ]]; then
+  printf '$ORIGIN %s.\n$TTL 1\n@ IN SOA ns.%s. hostmaster.%s. 1 1 1 1 1\n@ IN NS ns.%s.\nns IN A 198.18.53.2\n' \
+    "${customers}" "${customers}" "${customers}" "${customers}" >"${work}/dns/db.${customers}"
 fi
 
 cat "$(mkcert -CAROOT)/rootCA.pem" "${work}/tenants-ca/tenants-ca.pem" >"${work}/rootCA.pem"

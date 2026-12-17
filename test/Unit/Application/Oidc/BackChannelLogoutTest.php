@@ -23,6 +23,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Oidc\LogoutTokenClaims;
 use Clavia\Domain\Shared\Base64Url;
 use Clavia\Domain\Shared\Url;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use ClaviaTest\Support\BackChannelLogouts;
 use ClaviaTest\Support\Clients;
 use ClaviaTest\Support\Fake\FrozenClock;
@@ -91,6 +92,34 @@ final class BackChannelLogoutTest extends TestCase
         self::assertSame($this->clock->now()->getTimestamp() + 120, $claims['exp'] ?? null);
         self::assertSame([LogoutTokenClaims::EVENT => []], $claims['events'] ?? null);
         self::assertArrayNotHasKey('nonce', $claims);
+    }
+
+    /**
+     * docs/design/multi-tenancy-organisations.md §10, question 1: a session made on a custom domain is told to its
+     * applications by that domain's issuer, which they know, wherever it ended (here the system tenant's own host).
+     */
+    public function testASessionMadeOnACustomDomainIsToldByItsIssuer(): void
+    {
+        [$backChannel, $tasks, $delivery] = BackChannelLogouts::for($this->clients, $this->clock);
+        $session = Session::reconstitute(
+            UserId::generate(new SeededRandomSource(4)),
+            $this->clock->now()->modify('-1 hour'),
+            $this->clock->now()->modify('+1 hour'),
+            [AuthenticationMethod::Password],
+            'sid-1',
+            ConnectionName::defaultPool(),
+            [ClientId::fromString('spa')],
+            CustomDomainName::fromString('login.acme.example'),
+        );
+
+        self::end($backChannel, $session);
+        $tasks->run();
+
+        $claims = explode('.', $delivery->delivered[0]['token'] ?? '')[1] ?? '';
+        /** @var mixed $decoded */
+        $decoded = json_decode(Base64Url::decode($claims), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        self::assertSame('https://login.acme.example', $decoded['iss'] ?? null);
     }
 
     public function testItActsOnSessionsEndedAndNothingElse(): void

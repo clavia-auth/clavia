@@ -55,6 +55,7 @@ info:
     - [Tenants](guides/tenants.html): running several identity providers on one instance.
     - [Organizations](guides/organizations.html): the companies an application serves, and who belongs to them.
     - [Branding](guides/branding.html): the look of the tenant's sign-in pages.
+    - [Custom domains](guides/custom-domains.html): the tenant's sign-in pages on a domain of its own.
 
 servers:
   - url: /
@@ -81,6 +82,14 @@ tags:
       colour scheme and a logo. Each falls back on its own to this server's look, and an application's
       own look (its `accent_color` and logo) wins over the tenant's on the pages of its requests. See
       the guide, *Branding*.
+  - name: custom-domains
+    x-displayName: Custom domains
+    description: |
+      Hosts of the tenant's own, where its sign-in pages and endpoints are served
+      (`login.acme.example`) beside `auth.{slug}.{domain}`, which keeps serving. A domain serves once a DNS `TXT` record
+      proves the tenant controls it, and stops when the record stays missing for seven days. Each
+      host is an issuer of its own: what is issued on a domain names it as its issuer. See the guide,
+      *Custom domains*.
   - name: clients
     x-displayName: Clients
     description: Applications registered to obtain tokens.
@@ -2866,6 +2875,171 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/custom-domains:
+    get:
+      tags: [custom-domains]
+      operationId: listCustomDomains
+      summary: List the custom domains
+      description: The tenant's custom domains, whatever their status, by name.
+      security:
+        - managementToken: [read:custom_domains]
+      responses:
+        '200':
+          description: The tenant's custom domains.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomDomain'
+              examples:
+                CustomDomains:
+                  $ref: '#/components/examples/CustomDomains'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [custom-domains]
+      operationId: createCustomDomain
+      summary: Add a custom domain
+      description: |
+        Add a domain the tenant's sign-in pages are to be served on. It is `pending`, and serves
+        nothing, until its `TXT` record is found (`verifyCustomDomain`): the answer names the record
+        to publish (`verification`) and the host the domain's `CNAME` is to point at (`cname_target`).
+
+        `409` when custom domains are off on this server, when the tenant has a domain of that name,
+        when another tenant's domain of that name serves, or when the tenant holds twenty already.
+        A name that is no host name, or this server's own domain or a host under it, is `422` at
+        `/domain`. Adding a name holds nothing: another tenant may add it too, and the first to prove
+        it is served. Recorded in the audit trail as `custom_domain.created`.
+      security:
+        - managementToken: [create:custom_domains]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomDomainCreate'
+            examples:
+              CustomDomainCreate:
+                $ref: '#/components/examples/CustomDomainCreate'
+      responses:
+        '201':
+          description: The domain, pending.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDomain'
+              examples:
+                CustomDomainPending:
+                  $ref: '#/components/examples/CustomDomainPending'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/custom-domains/{custom_domain_id}:
+    parameters:
+      - $ref: '#/components/parameters/CustomDomainId'
+    get:
+      tags: [custom-domains]
+      operationId: getCustomDomain
+      summary: Get a custom domain
+      description: A custom domain of the tenant, its status and the record that proves it.
+      security:
+        - managementToken: [read:custom_domains]
+      responses:
+        '200':
+          description: The domain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDomain'
+              examples:
+                CustomDomain:
+                  $ref: '#/components/examples/CustomDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [custom-domains]
+      operationId: deleteCustomDomain
+      summary: Delete a custom domain
+      description: |
+        The domain stops serving at once. Tokens issued on it stay the tenant's, but nothing answers
+        at its issuer any more. Recorded in the audit trail as `custom_domain.deleted`.
+      security:
+        - managementToken: [delete:custom_domains]
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/custom-domains/{custom_domain_id}/verify:
+    parameters:
+      - $ref: '#/components/parameters/CustomDomainId'
+    post:
+      tags: [custom-domains]
+      operationId: verifyCustomDomain
+      summary: Verify a custom domain
+      description: |
+        Look for the domain's `TXT` record now. Found holding its challenge, the domain is `verified`
+        and serves the tenant from then on, whatever it was (`pending`, failing or `lapsed`); then its
+        record is looked for again every day, and a domain whose record stays missing for seven days
+        is `lapsed`, serving nothing until it is verified again.
+
+        `409` when the record is not found (nothing changes: publish it, then ask again), when custom
+        domains are off on this server, or when another tenant's domain of that name serves. Recorded
+        in the audit trail as `custom_domain.verified` when the domain was not serving.
+      security:
+        - managementToken: [create:custom_domains]
+      responses:
+        '200':
+          description: The domain, verified.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDomain'
+              examples:
+                CustomDomain:
+                  $ref: '#/components/examples/CustomDomain'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/organizations:
     get:
       tags: [organizations]
@@ -4882,6 +5056,9 @@ components:
             delete:organizations: Delete organizations
             read:branding: View the look of this tenant's sign-in pages
             update:branding: Modify the look of this tenant's sign-in pages
+            read:custom_domains: View the domains this tenant's sign-in pages are served on
+            create:custom_domains: Create and verify the domains this tenant's sign-in pages are served on
+            delete:custom_domains: Delete the domains this tenant's sign-in pages are served on
 
   headers:
     Location:
@@ -5028,6 +5205,13 @@ components:
       schema:
         type: string
         pattern: '^rol_[A-Za-z0-9]{16}$'
+    CustomDomainId:
+      name: custom_domain_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     OrganizationId:
       name: organization_id
       in: path
@@ -6163,6 +6347,58 @@ components:
       summary: Two people
       value:
         user_ids: ["3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f", "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"]
+    CustomDomainCreate:
+      summary: Acme Reports' sign-in host
+      value:
+        domain: "login.acme-reports.example"
+    CustomDomainPending:
+      summary: Acme Reports' sign-in host, added
+      value:
+        id: "6b1f9d2e-4c3a-4e8b-9a7d-2f5e8c1b0a93"
+        domain: "login.acme-reports.example"
+        status: "pending"
+        issuer: "https://login.acme-reports.example"
+        verification:
+          type: "TXT"
+          name: "_clavia-challenge.login.acme-reports.example"
+          value: "clavia-domain-verification=Hq7Lr2Vx9Kc4Np8Zt3Wd6Fm1Bs5Gy0Ja"
+        cname_target: "edge.example.com"
+        created_at: "2026-03-09T10:00:00Z"
+        verified_at: null
+        failing_since: null
+        lapsed_at: null
+    CustomDomain:
+      summary: Acme Reports' sign-in host, proven
+      value:
+        id: "6b1f9d2e-4c3a-4e8b-9a7d-2f5e8c1b0a93"
+        domain: "login.acme-reports.example"
+        status: "verified"
+        issuer: "https://login.acme-reports.example"
+        verification:
+          type: "TXT"
+          name: "_clavia-challenge.login.acme-reports.example"
+          value: "clavia-domain-verification=Hq7Lr2Vx9Kc4Np8Zt3Wd6Fm1Bs5Gy0Ja"
+        cname_target: "edge.example.com"
+        created_at: "2026-03-09T10:00:00Z"
+        verified_at: "2026-03-09T10:12:00Z"
+        failing_since: null
+        lapsed_at: null
+    CustomDomains:
+      summary: Acme Reports' sign-in host, proven
+      value:
+        - id: "6b1f9d2e-4c3a-4e8b-9a7d-2f5e8c1b0a93"
+          domain: "login.acme-reports.example"
+          status: "verified"
+          issuer: "https://login.acme-reports.example"
+          verification:
+            type: "TXT"
+            name: "_clavia-challenge.login.acme-reports.example"
+            value: "clavia-domain-verification=Hq7Lr2Vx9Kc4Np8Zt3Wd6Fm1Bs5Gy0Ja"
+          cname_target: "edge.example.com"
+          created_at: "2026-03-09T10:00:00Z"
+          verified_at: "2026-03-09T10:12:00Z"
+          failing_since: null
+          lapsed_at: null
     Branding:
       summary: Acme's look
       value:
@@ -7466,7 +7702,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted, organization.created, organization.updated, organization.deleted, organization.member_added, organization.member_removed, branding.updated]
+          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted, organization.created, organization.updated, organization.deleted, organization.member_added, organization.member_removed, branding.updated, custom_domain.created, custom_domain.verified, custom_domain.lapsed, custom_domain.deleted]
         occurred_at:
           type: string
           format: date-time
@@ -7539,7 +7775,7 @@ components:
 
     AuditTargetType:
       type: string
-      enum: [user, client, resource_server, role, connection, signing_key, encryption_key, saml_key, initial_access_token, provisioning_token, webhook, tenant, organization]
+      enum: [user, client, resource_server, role, connection, signing_key, encryption_key, saml_key, initial_access_token, provisioning_token, webhook, tenant, organization, custom_domain]
 
     SamlKey:
       description: A SAML service provider key, by its certificate; never its private half.
@@ -10457,6 +10693,85 @@ components:
         when none. The rules of a user's `app_metadata`: at most 16 KiB encoded, five levels of
         objects and lists, and keys of 1 to 64 letters, digits, `_` or `-` at every level, which
         come back sorted. Replaced whole. Facts, never secrets.
+
+    CustomDomain:
+      type: object
+      additionalProperties: false
+      required: [id, domain, status, issuer, verification, cname_target, created_at, verified_at, failing_since,
+        lapsed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        domain:
+          $ref: '#/components/schemas/CustomDomainName'
+        status:
+          type: string
+          enum: [pending, verified, lapsed]
+          description: |
+            `pending` until its record is found, serving nothing; `verified`, serving the tenant;
+            `lapsed` once its record stayed missing for seven days, serving nothing until verified again.
+        issuer:
+          type: string
+          description: |
+            The issuer of what is issued on the domain, as its discovery document states it: each host
+            is an issuer of its own.
+        verification:
+          type: object
+          additionalProperties: false
+          required: [type, name, value]
+          description: The record that proves the tenant controls the domain, to publish in its zone.
+          properties:
+            type:
+              type: string
+              enum: [TXT]
+            name:
+              type: string
+              description: The record's name, `_clavia-challenge.` before the domain.
+            value:
+              type: string
+              pattern: '^clavia-domain-verification=[A-Za-z0-9]{32}$'
+        cname_target:
+          type: string
+          nullable: true
+          description: |
+            The host the domain's `CNAME` points at, this server's edge; null when custom domains are off
+            on this server.
+        created_at:
+          type: string
+          format: date-time
+        verified_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When its record was last found when asked; null when it never was.
+        failing_since:
+          type: string
+          format: date-time
+          nullable: true
+          description: Since when a verified domain's record has been missing; null while it is found.
+        lapsed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was switched off, its record missing for seven days; null otherwise.
+
+    CustomDomainName:
+      type: string
+      minLength: 4
+      maxLength: 253
+      pattern: '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'
+      description: |
+        A host name of two labels or more, without a trailing dot, kept in lower case; an
+        internationalised name in its ASCII form (`xn--…`).
+
+    CustomDomainCreate:
+      type: object
+      additionalProperties: false
+      required: [domain]
+      properties:
+        domain:
+          $ref: '#/components/schemas/CustomDomainName'
 
     Branding:
       type: object

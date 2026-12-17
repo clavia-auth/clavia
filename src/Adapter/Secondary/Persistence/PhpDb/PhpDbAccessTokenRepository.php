@@ -26,6 +26,7 @@ use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 
 /**
@@ -61,11 +62,11 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 INSERT INTO oauth2_access_tokens (
                     id, token_hash, client_id, user_id, authorization_code_id, audience, token_type, scope,
                     issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt, signing_kid,
-                    organization_id
+                    organization_id, custom_domain
                 ) VALUES (
                     :id, :token_hash, :client_id, :user_id, :authorization_code_id, :audience, :token_type, :scope,
                     :issued_at, :expires_at, :revoked_at, :refresh_family_id, :auth_time, CAST(:amr AS jsonb),
-                    :dpop_jkt, :signing_kid, :organization_id
+                    :dpop_jkt, :signing_kid, :organization_id, :custom_domain
                 )
                 SQL,
             [
@@ -86,6 +87,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
                 'dpop_jkt' => $token->dpopJkt?->value,
                 'signing_kid' => $token->signingKid,
                 'organization_id' => $token->organizationId?->value,
+                'custom_domain' => $token->customDomain?->value,
             ],
         );
     }
@@ -98,13 +100,13 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
          *            authorization_code_id: string|null, audience: string|null, scope: string, issued_at: string,
          *            expires_at: string, revoked_at: string|null, refresh_family_id: string|null,
          *            auth_time: string|null, amr: string, dpop_jkt: string|null, signing_kid: string|null,
-         *            organization_id: string|null}|null $row
+         *            organization_id: string|null, custom_domain: string|null}|null $row
          */
         $row = $this->database->fetchOne(
             <<<'SQL'
                 SELECT id, token_hash, client_id, user_id, authorization_code_id, audience, scope,
                        issued_at, expires_at, revoked_at, refresh_family_id, auth_time, amr, dpop_jkt, signing_kid,
-                       organization_id
+                       organization_id, custom_domain
                 FROM oauth2_access_tokens
                 WHERE tenant_id = :tenant AND token_hash = :token_hash
                 SQL,
@@ -136,6 +138,7 @@ final readonly class PhpDbAccessTokenRepository implements AccessTokenRepository
             $row['dpop_jkt'] === null ? null : JwkThumbprint::fromString($row['dpop_jkt']),
             $row['signing_kid'],
             $row['organization_id'] === null ? null : OrganizationId::fromString($row['organization_id']),
+            $row['custom_domain'] === null ? null : CustomDomainName::fromString($row['custom_domain']),
         );
     }
 

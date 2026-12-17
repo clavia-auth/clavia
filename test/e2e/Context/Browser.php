@@ -27,6 +27,8 @@ final class Browser
 {
     private readonly Client $client;
     private readonly CookieJar $cookies;
+    /** @var list<string> Where each of the stack's hosts is connected to (`CURLOPT_CONNECT_TO`). */
+    private readonly array $connectTo;
     private ?ResponseInterface $last = null;
     private string $lastUrl = '';
 
@@ -37,6 +39,7 @@ final class Browser
         foreach (Stack::hosts() as $host) {
             $connectTo[] = sprintf('%s:443:%s:%d', $host, $stack->address, $stack->httpsPort);
         }
+        $this->connectTo = $connectTo;
         $this->client = new Client([
             'allow_redirects' => false,
             'http_errors' => false,
@@ -51,6 +54,14 @@ final class Browser
     public function request(string $method, string $url, array $options = []): ResponseInterface
     {
         $this->lastUrl = $this->ofTheStack($url);
+        // A custom domain is connected to where the stack is, as its own hosts are: no DNS outside it names one.
+        $host = (string) parse_url($this->lastUrl, PHP_URL_HOST);
+        if (Stack::isCustomDomain($host)) {
+            $options['curl'] = [CURLOPT_CONNECT_TO => [
+                ...$this->connectTo,
+                sprintf('%s:443:%s:%d', $host, $this->stack->address, $this->stack->httpsPort),
+            ]];
+        }
 
         return $this->last = $this->client->request($method, $this->lastUrl, $options);
     }
@@ -103,15 +114,16 @@ final class Browser
     }
 
     /**
-     * The suite follows redirects, so it checks where they lead: the stack's own hosts, over https, and
-     * nowhere else.
+     * The suite follows redirects, so it checks where they lead: the stack's own hosts and the custom domains of
+     * its zone, over https, and nowhere else.
      *
      * @psalm-taint-escape ssrf
      */
     private function ofTheStack(string $url): string
     {
         $host = (string) parse_url($url, PHP_URL_HOST);
-        if (! str_starts_with($url, 'https://') || ! in_array($host, Stack::hosts(), true)) {
+        $known = in_array($host, Stack::hosts(), true) || Stack::isCustomDomain($host);
+        if (! str_starts_with($url, 'https://') || ! $known) {
             throw new \RuntimeException(sprintf('%s is not on the stack.', $url));
         }
 

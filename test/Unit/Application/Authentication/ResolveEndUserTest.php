@@ -19,6 +19,7 @@ use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemorySessionStore;
@@ -46,6 +47,7 @@ final class ResolveEndUserTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $now = $this->clock->now();
         $this->user = User::register(UserId::generate(new SeededRandomSource(2)), 'jane@example.com', null, $now);

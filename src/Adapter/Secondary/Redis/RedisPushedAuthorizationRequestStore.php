@@ -15,6 +15,7 @@ use Clavia\Application\Port\PushedAuthorizationRequestStore;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\OAuth2\PushedAuthorizationRequest;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use JsonException;
 
 /**
@@ -43,6 +44,7 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
                     'client_id' => $request->clientId->value,
                     'parameters' => $request->parameters,
                     'signed' => $request->signed,
+                    'custom_domain' => $request->customDomain?->value,
                 ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
             ),
@@ -87,7 +89,15 @@ final readonly class RedisPushedAuthorizationRequestStore implements PushedAutho
             // An entry written before requests could be signed was not signed.
             $signed = is_array($data) && ($data['signed'] ?? false) === true;
 
-            return new PushedAuthorizationRequest(ClientId::fromString($clientId), $pairs, $signed);
+            /** @var mixed $domain */
+            $domain = is_array($data) ? ($data['custom_domain'] ?? null) : null;
+
+            return new PushedAuthorizationRequest(
+                ClientId::fromString($clientId),
+                $pairs,
+                $signed,
+                is_string($domain) ? CustomDomainName::fromString($domain) : null,
+            );
         } catch (JsonException | InvalidValue) {
             // An entry this code cannot read is an entry that is not there.
             return null;

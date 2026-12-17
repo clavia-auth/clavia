@@ -25,6 +25,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FakeBreachedPasswords;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccountLinkStore;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
@@ -152,6 +153,7 @@ final class AccountLinkChangesTest extends TestCase
                 28800,
                 604800,
                 new InMemoryDomainEvents(),
+                FixedHosts::system(),
             ),
             new InMemoryLoginStateStore($this->clock),
             $this->transactions,

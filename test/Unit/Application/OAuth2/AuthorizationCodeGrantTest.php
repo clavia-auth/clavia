@@ -11,11 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Unit\Application\OAuth2;
 
-use ClaviaTest\Support\Fake\FixedHosts;
-use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
 use Clavia\Application\Clients\VettedClients;
-use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
-use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\OAuth2\Token\AccessTokenMinter;
@@ -45,9 +41,13 @@ use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Clients;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
+use ClaviaTest\Support\Fake\InMemoryClientGrantRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRefreshTokenRepository;
@@ -130,6 +130,7 @@ final class AuthorizationCodeGrantTest extends TestCase
             86_400,
             172_800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
 
         $this->client = Clients::public('spa');

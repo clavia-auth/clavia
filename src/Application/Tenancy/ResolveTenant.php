@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Application\Tenancy;
 
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\CustomDomainName;
+use Clavia\Domain\Tenancy\CustomDomainRepository;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantRepository;
@@ -28,12 +30,19 @@ use Clavia\Domain\Tenancy\TenantSlug;
  * addresses come from its own record.
  *
  * The system tenant is known without reading the database: only another tenant's host is looked up.
+ *
+ * With custom domains on (`CLAVIA_CUSTOM_DOMAINS`, docs/design/multi-tenancy-organisations.md §5.4), a host
+ * outside the root domain names the tenant one of whose domains it is, verified and not lapsed, and the
+ * tenant is answered as reached there ({@see TenantIdentity::reachedAt()}), so that the work's addresses are
+ * that host's. Off, such a host names nothing, whatever the table holds.
  */
 final readonly class ResolveTenant
 {
     public function __construct(
         private TenantRepository $tenants,
         private InstanceAddresses $instance,
+        private CustomDomainRepository $customDomains,
+        private bool $customDomainsOn,
     ) {
     }
 
@@ -51,7 +60,7 @@ final readonly class ResolveTenant
             return TenantIdentity::system();
         }
         if (! str_ends_with($host, $root)) {
-            return null;
+            return $this->byCustomDomain($host);
         }
         $labels = explode('.', substr($host, 0, -strlen($root)));
         if (count($labels) !== 2 || ($labels[0] !== 'auth' && $labels[0] !== 'management')) {
@@ -59,6 +68,22 @@ final readonly class ResolveTenant
         }
 
         return $this->bySlug($labels[1]);
+    }
+
+    /** The tenant a custom domain serves, as reached there, or null when none does or custom domains are off. */
+    private function byCustomDomain(string $host): ?TenantIdentity
+    {
+        if (! $this->customDomainsOn) {
+            return null;
+        }
+        try {
+            $domain = CustomDomainName::fromString($host);
+        } catch (InvalidValue) {
+            return null;
+        }
+        $tenant = $this->customDomains->tenantServedAt($domain);
+
+        return $tenant === null ? null : $this->tenants->find($tenant)?->identity()->reachedAt($domain);
     }
 
     /** The tenant a slug names, or null when it names none or is no slug at all. */

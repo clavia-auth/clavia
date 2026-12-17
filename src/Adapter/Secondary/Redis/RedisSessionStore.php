@@ -19,6 +19,7 @@ use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Exception;
@@ -106,6 +107,7 @@ final readonly class RedisSessionStore implements SessionStore
                 ),
                 'sid' => $session->sid,
                 'connection' => $session->connection->value,
+                'custom_domain' => $session->customDomain?->value,
             ], JSON_THROW_ON_ERROR),
         );
         // A new session has signed nobody in yet, whatever an identifier reused held before.
@@ -297,10 +299,13 @@ final readonly class RedisSessionStore implements SessionStore
             $sid = $data['sid'] ?? null;
             /** @var mixed $connection */
             $connection = $data['connection'] ?? null;
+            /** @var mixed $domain */
+            $domain = $data['custom_domain'] ?? null;
 
             if (
                 ! is_string($userId) || ! is_string($authenticatedAt) || ! is_string($expiresAt)
                 || ! is_array($amr) || ! array_is_list($amr) || ! is_string($sid) || ! is_string($connection)
+                || ($domain !== null && ! is_string($domain))
             ) {
                 return null;
             }
@@ -317,6 +322,7 @@ final readonly class RedisSessionStore implements SessionStore
                 $sid,
                 ConnectionName::fromString($connection),
                 array_map(ClientId::fromString(...), $clients),
+                $domain === null ? null : CustomDomainName::fromString($domain),
             );
         } catch (JsonException | InvalidValue | ValueError | Exception) {
             return null;

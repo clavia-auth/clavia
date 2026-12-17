@@ -13,6 +13,7 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\OAuth2\Device\PendingDeviceRequests;
 use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
@@ -28,6 +29,9 @@ final class PendingDeviceRequestsFactory
         /** @var Clock $clock */
         $clock = $container->get(Clock::class);
 
-        return new PendingDeviceRequests($store, $clients, $clock);
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+
+        return new PendingDeviceRequests($store, $clients, $clock, $tenant);
     }
 }

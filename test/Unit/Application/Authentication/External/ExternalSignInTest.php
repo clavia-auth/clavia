@@ -52,8 +52,8 @@ use ClaviaTest\Support\Fake\InMemoryLoginStateStore;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
-use ClaviaTest\Support\Fake\InMemorySessionStore;
 use ClaviaTest\Support\Fake\InMemoryProvisionedAccountRepository;
+use ClaviaTest\Support\Fake\InMemorySessionStore;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use ClaviaTest\Support\Fake\RecordingMailer;
@@ -99,6 +99,7 @@ final class ExternalSignInTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->clients = new InMemoryClientRepository();
         $this->connections = new InMemoryConnectionRepository($this->clients);

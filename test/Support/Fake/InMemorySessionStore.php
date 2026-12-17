@@ -84,6 +84,7 @@ final class InMemorySessionStore implements SessionStore
                 $session->sid,
                 $session->connection,
                 [...$session->clients, $client],
+                $session->customDomain,
             );
         }
     }

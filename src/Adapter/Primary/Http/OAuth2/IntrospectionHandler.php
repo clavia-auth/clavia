@@ -77,7 +77,8 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
             'active' => true,
             'client_id' => $introspection->clientId->value,
             'scope' => $introspection->scope->toString(),
-            'iss' => $this->tenant->hosts()->issuer,
+            // The issuer of the host it was issued on, whichever host asks: each is an issuer of its own.
+            'iss' => $this->tenant->hostsFor($introspection->customDomain)->issuer,
             'iat' => $introspection->issuedAt->getTimestamp(),
             'exp' => $introspection->expiresAt->getTimestamp(),
         ];

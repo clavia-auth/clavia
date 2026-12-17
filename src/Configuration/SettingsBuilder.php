@@ -218,6 +218,34 @@ final class SettingsBuilder
         ]);
     }
 
+    /**
+     * Custom domains need the name their `CNAME` points at, a host name outside the root domain's tenants'
+     * hosts (docs/design/multi-tenancy-organisations.md §3).
+     *
+     * @throws InvalidSettings
+     */
+    private function refuseUnusableCustomDomains(Settings $settings): void
+    {
+        $target = $settings->customDomainTarget;
+        if ($target === null) {
+            if ($settings->customDomains) {
+                throw new InvalidSettings(
+                    'CLAVIA_CUSTOM_DOMAINS=true requires CLAVIA_CUSTOM_DOMAIN_TARGET, the host a custom domain\'s '
+                    . 'CNAME points at.',
+                );
+            }
+
+            return;
+        }
+        $host = '/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D';
+        if (preg_match($host, $target) !== 1) {
+            throw new InvalidSettings(sprintf(
+                'CLAVIA_CUSTOM_DOMAIN_TARGET must be a lower-case host name, got %s.',
+                $this->quote($target),
+            ));
+        }
+    }
+
     private function databaseUrl(Settings $settings, string $user, string $password): string
     {
         return sprintf(
@@ -423,6 +451,7 @@ final class SettingsBuilder
         $this->refuseUnusableSamlKeys($settings);
         $this->refuseUnknownLanguages($settings);
         $this->refuseUnusableDecisionEngine($settings);
+        $this->refuseUnusableCustomDomains($settings);
 
         if ($settings->signingBackend !== 'postgres' && $settings->signingKeyRef === null) {
             throw new InvalidSettings(sprintf(

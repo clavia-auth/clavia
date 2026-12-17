@@ -17,6 +17,7 @@ use Clavia\Application\OAuth2\Token\UserScope;
 use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
@@ -66,6 +67,9 @@ final class AuthorizationCodeGrantFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+
         return new AuthorizationCodeGrant(
             $codes,
             $tokens,
@@ -82,6 +86,7 @@ final class AuthorizationCodeGrantFactory
             $refreshLifetime,
             $refreshAbsoluteLifetime,
             $events,
+            $tenant,
         );
     }
 }

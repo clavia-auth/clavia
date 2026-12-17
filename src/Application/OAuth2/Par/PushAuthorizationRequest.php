@@ -135,7 +135,12 @@ final readonly class PushAuthorizationRequest
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,
-            new PushedAuthorizationRequest($client->id, $parameters->pairs(), $signed),
+            new PushedAuthorizationRequest(
+                $client->id,
+                $parameters->pairs(),
+                $signed,
+                $this->tenant->hosts()->customDomain,
+            ),
             $this->lifetimeSeconds,
         );
 

@@ -21,6 +21,9 @@ use Clavia\Domain\Shared\Audience;
  * The system tenant's are what the settings named before tenants existed, byte for byte. Another
  * tenant's are derived from its slug: `auth.{slug}.{root}` is its issuer's host, the origin its
  * passkeys belong to and their relying party id, so no tenant shares an origin with another.
+ *
+ * Reached at one of its custom domains, a tenant's sign-in host, issuer, origin and relying party id are
+ * the domain's ({@see $customDomain}); its management host and APIs stay its own.
  */
 final readonly class TenantHosts
 {
@@ -34,7 +37,9 @@ final readonly class TenantHosts
      * @param non-empty-string $managementApiAudience
      * @param non-empty-string $authorizationApiAudience
      * @param non-empty-string $scimBaseUrl
-     * @param bool             $system      Whether these are the system tenant's, which manages the others.
+     * @param bool             $system       Whether these are the system tenant's, which manages the others.
+     * @param CustomDomainName|null $customDomain The custom domain these are reached at, null for the tenant's
+     *                                            own hosts.
      */
     private function __construct(
         public string $authHost,
@@ -47,12 +52,36 @@ final readonly class TenantHosts
         public string $authorizationApiAudience,
         public string $scimBaseUrl,
         public bool $system = false,
+        public ?CustomDomainName $customDomain = null,
     ) {
     }
 
     public static function of(TenantIdentity $tenant, InstanceAddresses $instance): self
     {
         $port = $instance->issuerPort === null ? '' : ':' . $instance->issuerPort;
+        $derived = self::derived($tenant, $instance, $port);
+        $domain = $tenant->customDomain;
+        if ($domain === null) {
+            return $derived;
+        }
+
+        // An issuer of its own (docs/design/multi-tenancy-organisations.md §10, question 1): the sign-in
+        // host, its origin and its passkeys' relying party are the domain; the management host, and so
+        // every API's audience, stays the derived one, which a custom domain never replaces (§1).
+        $origin = $instance->issuerScheme . '://' . $domain->value . $port;
+
+        return clone($derived, [
+            'authHost' => $domain->value,
+            'issuer' => $origin,
+            'issuerHost' => $domain->value,
+            'webauthnOrigin' => $origin,
+            'relyingPartyId' => $domain->value,
+            'customDomain' => $domain,
+        ]);
+    }
+
+    private static function derived(TenantIdentity $tenant, InstanceAddresses $instance, string $port): self
+    {
 
         if ($tenant->slug === null) {
             $managementHost = 'management.' . $instance->rootDomain;

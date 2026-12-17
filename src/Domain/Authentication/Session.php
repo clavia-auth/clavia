@@ -15,6 +15,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\InvalidValue;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use DateTimeImmutable;
 
 /**
@@ -44,6 +45,10 @@ final readonly class Session
      *                                            1.0 §2.1): names the session to relying parties
      *                                            without giving them anything that opens it.
      * @param list<ClientId>             $clients The applications that signed in through it, by id.
+     * @param CustomDomainName|null      $customDomain The host it was made on, whose issuer every application that
+     *                                            signed in through it knows: one of the tenant's custom domains, or
+     *                                            its own sign-in host for null. Its cookie is that host's alone,
+     *                                            and its logout tokens name that issuer.
      */
     private function __construct(
         public UserId $userId,
@@ -53,6 +58,7 @@ final readonly class Session
         public string $sid,
         public ConnectionName $connection,
         public array $clients,
+        public ?CustomDomainName $customDomain = null,
     ) {
     }
 
@@ -70,6 +76,7 @@ final readonly class Session
         string $sid,
         DateTimeImmutable $now,
         int $absoluteLifetime,
+        ?CustomDomainName $customDomain = null,
     ): self {
         return self::reconstitute(
             $userId,
@@ -78,6 +85,8 @@ final readonly class Session
             $methods,
             $sid,
             $connection,
+            [],
+            $customDomain,
         );
     }
 
@@ -95,6 +104,7 @@ final readonly class Session
         string $sid,
         ConnectionName $connection,
         array $clients = [],
+        ?CustomDomainName $customDomain = null,
     ): self {
         if ($expiresAt <= $authenticatedAt) {
             throw new InvalidValue('A session must end after it begins.');
@@ -115,7 +125,16 @@ final readonly class Session
         }
         ksort($byId, SORT_STRING);
 
-        return new self($userId, $authenticatedAt, $expiresAt, $methods, $sid, $connection, array_values($byId));
+        return new self(
+            $userId,
+            $authenticatedAt,
+            $expiresAt,
+            $methods,
+            $sid,
+            $connection,
+            array_values($byId),
+            $customDomain,
+        );
     }
 
     /**
@@ -136,7 +155,14 @@ final readonly class Session
             $this->sid,
             $this->connection,
             $this->clients,
+            $this->customDomain,
         );
+    }
+
+    /** Whether it was made on this host: a session is the host's whose cookie holds it, and no other's. */
+    public function wasMadeOn(?CustomDomainName $host): bool
+    {
+        return CustomDomainName::same($this->customDomain, $host);
     }
 
     public function isExpiredAt(DateTimeImmutable $now): bool

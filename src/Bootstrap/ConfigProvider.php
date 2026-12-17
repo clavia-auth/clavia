@@ -11,25 +11,9 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap;
 
-use Clavia\Adapter\Primary\Http\Management\TenantBrandingHandler;
-use Clavia\Adapter\Primary\Http\Management\TenantBrandingLogoHandler;
-use Clavia\Application\Management\Branding\ReadBranding;
-use Clavia\Application\Management\Branding\RemoveBrandingLogo;
-use Clavia\Application\Management\Branding\SetBrandingLogo;
-use Clavia\Application\Management\Branding\UpdateBranding;
-use Clavia\Domain\Branding\TenantBrandingRepository;
-use Clavia\Application\Management\Branding\SetCustomCss;
-use Clavia\Application\Management\Branding\RemoveCustomCss;
-use Clavia\Application\Port\StylesheetParser;
-use Clavia\Adapter\Primary\Http\Management\TenantBrandingCssHandler;
-use Clavia\Domain\Branding\OrganizationBrandingRepository;
-use Clavia\Application\Management\Branding\UpdateOrganizationBranding;
-use Clavia\Application\Management\Branding\SetOrganizationBrandingLogo;
-use Clavia\Application\Management\Branding\RemoveOrganizationBrandingLogo;
-use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
-use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
 use Clavia\Adapter\Primary\Cli\AssignRoleCommand;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
+use Clavia\Adapter\Primary\Cli\CheckCustomDomainsCommand;
 use Clavia\Adapter\Primary\Cli\ChooseUserAccessCommand;
 use Clavia\Adapter\Primary\Cli\CreateMachineClientCommand;
 use Clavia\Adapter\Primary\Cli\CreateRoleCommand;
@@ -38,17 +22,17 @@ use Clavia\Adapter\Primary\Cli\DatabaseStatusCommand;
 use Clavia\Adapter\Primary\Cli\DeleteTenantCommand;
 use Clavia\Adapter\Primary\Cli\DeliverWebhooksCommand;
 use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeyCommand;
+use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\GenerateServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\GenerateSigningKeyCommand;
-use Clavia\Adapter\Primary\Cli\GenerateEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\GrantClientAccessCommand;
 use Clavia\Adapter\Primary\Cli\ImportUsersFromSqsCommand;
 use Clavia\Adapter\Primary\Cli\IssueRegistrationTokenCommand;
+use Clavia\Adapter\Primary\Cli\ListEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListManagementScopesCommand;
 use Clavia\Adapter\Primary\Cli\ListRolesCommand;
 use Clavia\Adapter\Primary\Cli\ListServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListSigningKeysCommand;
-use Clavia\Adapter\Primary\Cli\ListEncryptionKeysCommand;
 use Clavia\Adapter\Primary\Cli\ListTenantsCommand;
 use Clavia\Adapter\Primary\Cli\MailOutboxCommand;
 use Clavia\Adapter\Primary\Cli\MigrateDatabaseCommand;
@@ -58,9 +42,9 @@ use Clavia\Adapter\Primary\Cli\RegisterDashboardClientsCommand;
 use Clavia\Adapter\Primary\Cli\RegisterManagementApiCommand;
 use Clavia\Adapter\Primary\Cli\ResyncStoreCommand;
 use Clavia\Adapter\Primary\Cli\RevokeSigningKeyCommand;
+use Clavia\Adapter\Primary\Cli\RotateEncryptionKeyCommand;
 use Clavia\Adapter\Primary\Cli\RotateServiceProviderKeysCommand;
 use Clavia\Adapter\Primary\Cli\RotateSigningKeyCommand;
-use Clavia\Adapter\Primary\Cli\RotateEncryptionKeyCommand;
 use Clavia\Adapter\Primary\Cli\RunJobsCommand;
 use Clavia\Adapter\Primary\Cli\SeedDevelopmentDataCommand;
 use Clavia\Adapter\Primary\Cli\ShowConfigCommand;
@@ -88,22 +72,25 @@ use Clavia\Adapter\Primary\Http\Auth\LogoutHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaChallengeHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaSettingsHandler;
 use Clavia\Adapter\Primary\Http\Auth\OrganizationPickerHandler;
-use Clavia\Adapter\Primary\Http\Auth\PasskeysHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasskeySignInHandler;
+use Clavia\Adapter\Primary\Http\Auth\PasskeysHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordForgotHandler;
+use Clavia\Adapter\Primary\Http\Auth\PasswordResetHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessCodeHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessLinkHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessStartHandler;
-use Clavia\Adapter\Primary\Http\Auth\PasswordResetHandler;
+use Clavia\Adapter\Primary\Http\Auth\SameOriginForm;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlAcsHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlCompleteHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlMetadataHandler;
 use Clavia\Adapter\Primary\Http\Auth\Saml\SamlSignInHandler;
-use Clavia\Adapter\Primary\Http\Auth\SameOriginForm;
 use Clavia\Adapter\Primary\Http\Auth\SignUpHandler;
 use Clavia\Adapter\Primary\Http\Auth\ThemeHandler;
 use Clavia\Adapter\Primary\Http\Auth\VerifyEmailHandler;
 use Clavia\Adapter\Primary\Http\Management\AuditEventsHandler;
+use Clavia\Adapter\Primary\Http\Management\AuthorizationEvaluationHandler;
+use Clavia\Adapter\Primary\Http\Management\AuthorizationModelsHandler;
+use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientGrantHandler;
 use Clavia\Adapter\Primary\Http\Management\ClientGrantsHandler;
@@ -113,36 +100,41 @@ use Clavia\Adapter\Primary\Http\Management\ClientsHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionMetadataRefreshHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
+use Clavia\Adapter\Primary\Http\Management\CustomDomainHandler;
+use Clavia\Adapter\Primary\Http\Management\CustomDomainView;
+use Clavia\Adapter\Primary\Http\Management\CustomDomainsHandler;
+use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
+use Clavia\Adapter\Primary\Http\Management\ManagementApiMiddleware;
+use Clavia\Adapter\Primary\Http\Management\ManagementContract;
+use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMemberRolesHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
-use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
+use Clavia\Adapter\Primary\Http\Management\PasswordScreeningHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
-use Clavia\Adapter\Primary\Http\Management\EncryptionKeysHandler;
+use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokensHandler;
-use Clavia\Adapter\Primary\Http\Management\ManagementApiMiddleware;
-use Clavia\Adapter\Primary\Http\Management\ManagementContract;
-use Clavia\Adapter\Primary\Http\Management\ManagementResponder;
-use Clavia\Adapter\Primary\Http\Management\AuthorizationEvaluationHandler;
-use Clavia\Adapter\Primary\Http\Management\AuthorizationModelsHandler;
-use Clavia\Adapter\Primary\Http\Management\AuthorizationRelationshipsHandler;
+use Clavia\Adapter\Primary\Http\Management\RegistrationPolicyHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerAuthorizationHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServerHandler;
 use Clavia\Adapter\Primary\Http\Management\ResourceServersHandler;
-use Clavia\Adapter\Primary\Http\Management\PasswordScreeningHandler;
-use Clavia\Adapter\Primary\Http\Management\RegistrationPolicyHandler;
 use Clavia\Adapter\Primary\Http\Management\RevokeSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleHandler;
-use Clavia\Adapter\Primary\Http\Management\RolesHandler;
 use Clavia\Adapter\Primary\Http\Management\RoleUsersHandler;
+use Clavia\Adapter\Primary\Http\Management\RolesHandler;
 use Clavia\Adapter\Primary\Http\Management\RotateClientSecretHandler;
 use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
-use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
+use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingCssHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
@@ -189,22 +181,23 @@ use Clavia\Adapter\Primary\Http\Scim\ScimUserHandler;
 use Clavia\Adapter\Primary\Http\Scim\ScimUsersHandler;
 use Clavia\Adapter\Primary\Http\Scim\ServiceProviderConfigHandler;
 use Clavia\Adapter\Primary\Http\Shared\AuditContextMiddleware;
-use Clavia\Adapter\Primary\Http\Shared\TenantMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\BearerChallenger;
 use Clavia\Adapter\Primary\Http\Shared\BrandingChoice;
-use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
 use Clavia\Adapter\Primary\Http\Shared\Emphasise;
+use Clavia\Adapter\Primary\Http\Shared\ErrorResponder;
 use Clavia\Adapter\Primary\Http\Shared\HealthHandler;
 use Clavia\Adapter\Primary\Http\Shared\LanguageChoice;
-use Clavia\Adapter\Primary\Http\Shared\PageLanguage;
-use Clavia\Adapter\Primary\Http\Shared\Translate;
-use Clavia\Adapter\Primary\Http\Shared\MetricsHandler;
-use Clavia\Adapter\Primary\Http\Shared\TlsAskHandler;
-use Clavia\Adapter\Primary\Http\Shared\MetricsMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\MethodNotAllowedMiddleware;
+use Clavia\Adapter\Primary\Http\Shared\MetricsHandler;
+use Clavia\Adapter\Primary\Http\Shared\MetricsMiddleware;
 use Clavia\Adapter\Primary\Http\Shared\NotFoundHandler;
+use Clavia\Adapter\Primary\Http\Shared\PageLanguage;
 use Clavia\Adapter\Primary\Http\Shared\PageRenderer;
+use Clavia\Adapter\Primary\Http\Shared\TenantMiddleware;
+use Clavia\Adapter\Primary\Http\Shared\TlsAskHandler;
+use Clavia\Adapter\Primary\Http\Shared\Translate;
 use Clavia\Adapter\Secondary\Crypto\Pbkdf2PasswordHasher;
+use Clavia\Adapter\Secondary\Dns\SystemDnsTxtRecords;
 use Clavia\Adapter\Secondary\Http\OutboundUrlPolicy;
 use Clavia\Adapter\Secondary\IdentityProvider\IdTokenVerifier;
 use Clavia\Adapter\Secondary\IdentityProvider\JwksCache;
@@ -233,13 +226,13 @@ use Clavia\Application\Authentication\Account\ConfirmEmail;
 use Clavia\Application\Authentication\Account\DescribeAccountLink;
 use Clavia\Application\Authentication\Account\DescribeSignUpPage;
 use Clavia\Application\Authentication\Account\PasswordRemovalRule;
-use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\Account\PasswordScreen;
 use Clavia\Application\Authentication\Account\RemovePassword;
 use Clavia\Application\Authentication\Account\RequestPasswordReset;
 use Clavia\Application\Authentication\Account\ResetPassword;
 use Clavia\Application\Authentication\Account\SendAccountLink;
 use Clavia\Application\Authentication\Account\SignUp;
+use Clavia\Application\Authentication\Account\WaysIn;
 use Clavia\Application\Authentication\Branding\DescribeBranding;
 use Clavia\Application\Authentication\DevelopmentAutoLogin;
 use Clavia\Application\Authentication\External\BeginExternalSignIn;
@@ -274,6 +267,7 @@ use Clavia\Application\Authentication\Passkey\CompletePasskeyRegistration;
 use Clavia\Application\Authentication\Passkey\DescribePasskeys;
 use Clavia\Application\Authentication\Passkey\OfferPasskey;
 use Clavia\Application\Authentication\Passkey\RecentSignIn;
+use Clavia\Application\Authentication\Passkey\RelyingParties;
 use Clavia\Application\Authentication\Passkey\RemovePasskey;
 use Clavia\Application\Authentication\Passkey\RenamePasskey;
 use Clavia\Application\Authentication\Passkey\UsePasskey;
@@ -325,14 +319,24 @@ use Clavia\Application\Development\SeedDevelopmentData;
 use Clavia\Application\Development\SeedDevelopmentTenant;
 use Clavia\Application\Development\SeedManagementAccess;
 use Clavia\Application\Event\EventSubscriber;
+use Clavia\Application\Management\Branding\ReadBranding;
+use Clavia\Application\Management\Branding\RemoveBrandingLogo;
+use Clavia\Application\Management\Branding\RemoveCustomCss;
+use Clavia\Application\Management\Branding\RemoveOrganizationBrandingLogo;
+use Clavia\Application\Management\Branding\SetBrandingLogo;
+use Clavia\Application\Management\Branding\SetCustomCss;
+use Clavia\Application\Management\Branding\SetOrganizationBrandingLogo;
+use Clavia\Application\Management\Branding\UpdateBranding;
+use Clavia\Application\Management\Branding\UpdateOrganizationBranding;
 use Clavia\Application\Management\Caller\AuthenticateManagementCaller;
 use Clavia\Application\Management\ClientGrants\ReadClientGrants;
 use Clavia\Application\Management\ClientGrants\RemoveClientGrant;
 use Clavia\Application\Management\ClientGrants\SetClientGrant;
+use Clavia\Application\Management\ClientRegistration\ReadRegistrationPolicy;
 use Clavia\Application\Management\Clients\BackChannelLogoutRegistration;
-use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ClientConnections;
 use Clavia\Application\Management\Clients\DeleteClient;
+use Clavia\Application\Management\Clients\KeySetUrlRegistration;
 use Clavia\Application\Management\Clients\ReadClientLogo;
 use Clavia\Application\Management\Clients\ReadClients;
 use Clavia\Application\Management\Clients\RegisterClient;
@@ -340,7 +344,6 @@ use Clavia\Application\Management\Clients\RemoveClientLogo;
 use Clavia\Application\Management\Clients\RotateClientSecret;
 use Clavia\Application\Management\Clients\SetClientLogo;
 use Clavia\Application\Management\Clients\UpdateClient;
-use Clavia\Application\Management\ClientRegistration\ReadRegistrationPolicy;
 use Clavia\Application\Management\Connections\CreateConnection;
 use Clavia\Application\Management\Connections\DeleteConnection;
 use Clavia\Application\Management\Connections\OidcConfiguration;
@@ -359,9 +362,6 @@ use Clavia\Application\Management\Organizations\OrganizationMembers;
 use Clavia\Application\Management\Organizations\OrganizationRoles;
 use Clavia\Application\Management\Organizations\ReadOrganizations;
 use Clavia\Application\Management\Organizations\UpdateOrganization;
-use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
-use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
-use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
 use Clavia\Application\Management\Provisioning\AssignRole;
 use Clavia\Application\Management\Provisioning\ChooseUserAccess;
 use Clavia\Application\Management\Provisioning\EnsureRole;
@@ -369,15 +369,18 @@ use Clavia\Application\Management\Provisioning\GrantClientAccess;
 use Clavia\Application\Management\Provisioning\RegisterAuthorizationApi;
 use Clavia\Application\Management\Provisioning\RegisterManagementApi;
 use Clavia\Application\Management\Provisioning\SystemApiRegistration;
+use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
+use Clavia\Application\Management\ProvisioningTokens\ReadProvisioningTokens;
+use Clavia\Application\Management\ProvisioningTokens\RevokeProvisioningToken;
 use Clavia\Application\Management\ResourceServers\AuthorizedApi;
 use Clavia\Application\Management\ResourceServers\ConfigureAuthorization;
-use Clavia\Application\Management\ResourceServers\ReadApiRelationships;
-use Clavia\Application\Management\ResourceServers\ReadModelVersions;
-use Clavia\Application\Management\ResourceServers\TryDecision;
 use Clavia\Application\Management\ResourceServers\DeleteResourceServer;
 use Clavia\Application\Management\ResourceServers\DisableAuthorization;
+use Clavia\Application\Management\ResourceServers\ReadApiRelationships;
+use Clavia\Application\Management\ResourceServers\ReadModelVersions;
 use Clavia\Application\Management\ResourceServers\ReadResourceServers;
 use Clavia\Application\Management\ResourceServers\RegisterResourceServer;
+use Clavia\Application\Management\ResourceServers\TryDecision;
 use Clavia\Application\Management\ResourceServers\UpdateResourceServer;
 use Clavia\Application\Management\ResourceServers\WithdrawUngrantedTokens;
 use Clavia\Application\Management\Roles\CreateRole;
@@ -416,6 +419,8 @@ use Clavia\Application\Management\Webhooks\RotateWebhookSecret;
 use Clavia\Application\Management\Webhooks\TestWebhook;
 use Clavia\Application\Management\Webhooks\UpdateWebhook;
 use Clavia\Application\Management\Webhooks\WebhookSecrets;
+use Clavia\Application\Metrics\MetricsSubscriber;
+use Clavia\Application\Metrics\ReadMetrics;
 use Clavia\Application\OAuth2\Authorize\AuthorizationRequestRules;
 use Clavia\Application\OAuth2\Authorize\Authorize;
 use Clavia\Application\OAuth2\ClientAuthentication\ClientAuthenticator;
@@ -424,6 +429,7 @@ use Clavia\Application\OAuth2\ClientAuthentication\ReadClientAssertion;
 use Clavia\Application\OAuth2\Consent\DecideConsent;
 use Clavia\Application\OAuth2\Consent\DescribeConsent;
 use Clavia\Application\OAuth2\Consent\HeldConsents;
+use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\Device\DecideDeviceRequest;
 use Clavia\Application\OAuth2\Device\DescribeDeviceRequest;
 use Clavia\Application\OAuth2\Device\PendingDeviceRequests;
@@ -432,10 +438,9 @@ use Clavia\Application\OAuth2\Device\UserCodeThrottle;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\Organization\OrganizationChoices;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
-use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
-use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
+use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\ApiClaims;
 use Clavia\Application\OAuth2\Token\AuthorizationCodeGrant;
@@ -451,41 +456,42 @@ use Clavia\Application\Oidc\ApplicationClaims;
 use Clavia\Application\Oidc\CompactJws;
 use Clavia\Application\Oidc\Discovery\ProviderMetadata;
 use Clavia\Application\Oidc\IdTokenIssuer;
-use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\GenerateEncryptionKeys;
+use Clavia\Application\Oidc\Keys\GenerateSigningKey;
 use Clavia\Application\Oidc\Keys\ListEncryptionKeys;
-use Clavia\Application\Oidc\Keys\PrepareNextEncryptionKey;
-use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
-use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
 use Clavia\Application\Oidc\Keys\ListSigningKeys;
-use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
+use Clavia\Application\Oidc\Keys\PrepareNextEncryptionKey;
 use Clavia\Application\Oidc\Keys\PrepareNextSigningKey;
+use Clavia\Application\Oidc\Keys\PreviewSigningKeyRevocation;
+use Clavia\Application\Oidc\Keys\PublishEncryptionKeys;
 use Clavia\Application\Oidc\Keys\PublishSigningKeys;
 use Clavia\Application\Oidc\Keys\RevokeSigningKey;
 use Clavia\Application\Oidc\Keys\RotateAndRevokeSigningKey;
+use Clavia\Application\Oidc\Keys\RotateEncryptionKey;
 use Clavia\Application\Oidc\Keys\RotateSigningKey;
 use Clavia\Application\Oidc\Logout\BackChannelLogout;
 use Clavia\Application\Oidc\Logout\EndSession;
 use Clavia\Application\Oidc\UserInfo\ReadUserInfo;
-use Clavia\Application\Metrics\MetricsSubscriber;
-use Clavia\Application\Metrics\ReadMetrics;
-use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\AccountLinkStore;
 use Clavia\Application\Port\AttemptCounter;
 use Clavia\Application\Port\BackChannelLogoutDelivery;
 use Clavia\Application\Port\BreachedPasswords;
+use Clavia\Application\Port\ClientKeySets;
 use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DeferredTasks;
 use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Port\DnsTxtRecords;
 use Clavia\Application\Port\DomainEvents;
+use Clavia\Application\Port\EncryptionKeyStore;
+use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\ExternalSignInStore;
 use Clavia\Application\Port\IdentityProviders;
 use Clavia\Application\Port\LoginStateStore;
+use Clavia\Application\Port\MailOutbox;
 use Clavia\Application\Port\Mailer;
 use Clavia\Application\Port\Messages;
 use Clavia\Application\Port\Metrics;
-use Clavia\Application\Port\MailOutbox;
 use Clavia\Application\Port\MfaChallengeStore;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Application\Port\OidcDiscovery;
@@ -507,8 +513,7 @@ use Clavia\Application\Port\SignatureVerifier;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
 use Clavia\Application\Port\StoreHold;
-use Clavia\Application\Port\EncryptionKeyStore;
-use Clavia\Application\Port\EncryptionKeys;
+use Clavia\Application\Port\StylesheetParser;
 use Clavia\Application\Port\TenantRotation;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Port\TransactionManager;
@@ -530,6 +535,12 @@ use Clavia\Application\Provisioning\Users\ReplaceScimUser;
 use Clavia\Application\Secrets\GenerateEncryptionKey;
 use Clavia\Application\Tenancy\CreateTenant;
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Application\Tenancy\CustomDomains\AddCustomDomain;
+use Clavia\Application\Tenancy\CustomDomains\CheckCustomDomains;
+use Clavia\Application\Tenancy\CustomDomains\CustomDomainSettings;
+use Clavia\Application\Tenancy\CustomDomains\DeleteCustomDomain;
+use Clavia\Application\Tenancy\CustomDomains\ReadCustomDomains;
+use Clavia\Application\Tenancy\CustomDomains\VerifyCustomDomain;
 use Clavia\Application\Tenancy\DeleteTenant;
 use Clavia\Application\Tenancy\EveryTenant;
 use Clavia\Application\Tenancy\KeyCustody;
@@ -544,20 +555,15 @@ use Clavia\Application\Webhooks\DeliverWebhooks;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Audit\AuditLog;
 use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
-use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authentication\Mfa\RecoveryCodeRepository;
-use Clavia\Application\Authentication\Passkey\RelyingParties;
+use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\ClientLogoRepository;
-use Clavia\Domain\Organization\OrganizationRepository;
-use Clavia\Domain\Tenancy\InstanceAddresses;
-use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Client\Registration\ClientRegistrationRepository;
 use Clavia\Domain\Client\Registration\InitialAccessTokenRepository;
-use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
-use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
-use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Identity\ExternalIdentityRepository;
@@ -567,6 +573,10 @@ use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\OAuth2\RefreshTokenRepository;
 use Clavia\Domain\Oidc\SigningAlgorithm;
+use Clavia\Domain\Organization\OrganizationRepository;
+use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
+use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
+use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -574,6 +584,9 @@ use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Languages;
 use Clavia\Domain\Shared\RandomSource;
 use Clavia\Domain\Shared\SecretGenerator;
+use Clavia\Domain\Tenancy\CustomDomainRepository;
+use Clavia\Domain\Tenancy\InstanceAddresses;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Webhook\WebhookDeliveryRepository;
 use Clavia\Domain\Webhook\WebhookEndpointRepository;
 use Laminas\Diactoros\RequestFactory;
@@ -635,6 +648,7 @@ final class ConfigProvider
         'roles:list' => ListRolesCommand::class,
         'mail:outbox' => MailOutboxCommand::class,
         'audit:purge' => PurgeAuditEventsCommand::class,
+        'domains:check' => CheckCustomDomainsCommand::class,
         'clients:purge-unused' => PurgeUnusedClientsCommand::class,
         'jobs:run' => RunJobsCommand::class,
         'webhooks:deliver' => DeliverWebhooksCommand::class,
@@ -686,6 +700,7 @@ final class ConfigProvider
                     Clock::class => SystemClock::class,
                     RandomSource::class => SystemRandomSource::class,
                     PasswordHasher::class => Pbkdf2PasswordHasher::class,
+                    DnsTxtRecords::class => SystemDnsTxtRecords::class,
 
                     // Console commands with no collaborator
                     ListManagementScopesCommand::class => ListManagementScopesCommand::class,
@@ -1005,6 +1020,12 @@ final class ConfigProvider
                     SetBrandingLogo::class => Container\SetBrandingLogoFactory::class,
                     RemoveBrandingLogo::class => Container\RemoveBrandingLogoFactory::class,
                     SetCustomCss::class => Container\SetCustomCssFactory::class,
+                    CustomDomainSettings::class => Container\CustomDomainSettingsFactory::class,
+                    AddCustomDomain::class => Container\AddCustomDomainFactory::class,
+                    ReadCustomDomains::class => Container\ReadCustomDomainsFactory::class,
+                    VerifyCustomDomain::class => Container\VerifyCustomDomainFactory::class,
+                    DeleteCustomDomain::class => Container\DeleteCustomDomainFactory::class,
+                    CheckCustomDomains::class => Container\CheckCustomDomainsFactory::class,
                     RemoveCustomCss::class => Container\RemoveCustomCssFactory::class,
                     StylesheetParser::class => Container\StylesheetParserFactory::class,
                     UpdateOrganizationBranding::class => Container\UpdateOrganizationBrandingFactory::class,
@@ -1092,6 +1113,7 @@ final class ConfigProvider
                     OrganizationRepository::class => Container\OrganizationRepositoryFactory::class,
                     TenantBrandingRepository::class => Container\TenantBrandingRepositoryFactory::class,
                     OrganizationBrandingRepository::class => Container\OrganizationBrandingRepositoryFactory::class,
+                    CustomDomainRepository::class => Container\CustomDomainRepositoryFactory::class,
                     InitialAccessTokenRepository::class => Container\InitialAccessTokenRepositoryFactory::class,
                     ProvisioningTokenRepository::class => Container\ProvisioningTokenRepositoryFactory::class,
                     ProvisionedAccountRepository::class => Container\ProvisionedAccountRepositoryFactory::class,
@@ -1128,6 +1150,7 @@ final class ConfigProvider
                     TenantMiddleware::class => Container\TenantMiddlewareFactory::class,
                     AuditEventsHandler::class => Container\AuditEventsHandlerFactory::class,
                     PurgeAuditEventsCommand::class => Container\PurgeAuditEventsCommandFactory::class,
+                    CheckCustomDomainsCommand::class => Container\CheckCustomDomainsCommandFactory::class,
                     PublicKeyCache::class => Container\PublicKeyCacheFactory::class,
                     Container\SigningHttpClientFactory::SERVICE => Container\SigningHttpClientFactory::class,
                     SigningKeyStore::class => Container\SigningKeyStoreFactory::class,
@@ -1214,6 +1237,9 @@ final class ConfigProvider
                     TenantBrandingHandler::class => Container\TenantBrandingHandlerFactory::class,
                     TenantBrandingLogoHandler::class => Container\TenantBrandingLogoHandlerFactory::class,
                     TenantBrandingCssHandler::class => Container\TenantBrandingCssHandlerFactory::class,
+                    CustomDomainView::class => Container\CustomDomainViewFactory::class,
+                    CustomDomainsHandler::class => Container\CustomDomainsHandlerFactory::class,
+                    CustomDomainHandler::class => Container\CustomDomainHandlerFactory::class,
                     OrganizationBrandingHandler::class => Container\OrganizationBrandingHandlerFactory::class,
                     OrganizationBrandingLogoHandler::class => Container\OrganizationBrandingLogoHandlerFactory::class,
                     OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,

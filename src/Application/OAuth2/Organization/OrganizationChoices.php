@@ -117,6 +117,7 @@ final readonly class OrganizationChoices
                 $pushed->clientId,
                 RequestParameters::fromPairs($pushed->parameters)->with('organization', $chosen->value)->pairs(),
                 $pushed->signed,
+                $pushed->customDomain,
             ),
             LoginState::LIFETIME_SECONDS,
         );

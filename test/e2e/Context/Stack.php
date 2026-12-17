@@ -30,6 +30,12 @@ final readonly class Stack
     /** The tenant `seed-dev` makes beside the system tenant (docs/design/multi-tenancy.md §8). */
     public const string TENANT = 'acme';
 
+    /**
+     * The zone the stack's DNS serves for the custom domains (compose.yaml, `dns`), and its CA certifies: a custom
+     * domain of a scenario is one label under it.
+     */
+    public const string CUSTOMER_ZONE = 'e2e-customer.test';
+
     public function __construct(
         public string $address,
         public int $httpsPort,
@@ -99,6 +105,37 @@ final readonly class Stack
         }
 
         return self::credentials($last[1] . ':' . $last[2]);
+    }
+
+    /** Whether `$host` is a custom domain of the stack's zone, which Caddy serves once a tenant proved it. */
+    public static function isCustomDomain(string $host): bool
+    {
+        $pattern = '/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.' . preg_quote(self::CUSTOMER_ZONE, '/') . '$/D';
+
+        return preg_match($pattern, $host) === 1;
+    }
+
+    /**
+     * The zone file the stack's DNS serves, which `up.sh` made.
+     *
+     * @psalm-taint-escape file
+     */
+    public function zoneFile(): string
+    {
+        return self::existing(dirname(__DIR__) . '/.work/dns/db.' . self::CUSTOMER_ZONE);
+    }
+
+    /**
+     * The command that runs `$command` in one of the stack's services, through Docker Compose: for the one step no
+     * request can take, a week passing (`CustomDomainsContext`).
+     *
+     * @param list<string> $command
+     *
+     * @return list<string>
+     */
+    public static function exec(string $service, array $command): array
+    {
+        return ['docker', 'compose', '-f', dirname(__DIR__) . '/compose.yaml', 'exec', '-T', $service, ...$command];
     }
 
     private static function host(string $kind, ?string $tenant): string

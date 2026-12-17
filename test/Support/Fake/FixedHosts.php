@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Application\Tenancy\CurrentHosts;
+use Clavia\Domain\Tenancy\CustomDomainName;
 use Clavia\Domain\Tenancy\InstanceAddresses;
 use Clavia\Domain\Tenancy\TenantHosts;
 use Clavia\Domain\Tenancy\TenantIdentity;
@@ -23,7 +24,7 @@ use ClaviaTest\Support\TestTenancy;
  */
 final readonly class FixedHosts implements CurrentHosts
 {
-    private function __construct(private TenantHosts $hosts)
+    private function __construct(private TenantIdentity $tenant, private InstanceAddresses $instance)
     {
     }
 
@@ -35,21 +36,27 @@ final readonly class FixedHosts implements CurrentHosts
 
     public static function of(TenantIdentity $tenant): self
     {
-        return new self(TenantHosts::of($tenant, TestTenancy::instance()));
+        return new self($tenant, TestTenancy::instance());
     }
 
     /** The system tenant's of an instance under another root domain, its issuer as given or derived. */
     public static function under(string $rootDomain, ?string $issuer = null): self
     {
-        return new self(TenantHosts::of(
+        return new self(
             TenantIdentity::system(),
             InstanceAddresses::of($rootDomain, $issuer ?? 'https://auth.' . $rootDomain, 'auth.' . $rootDomain, null),
-        ));
+        );
     }
 
     #[\Override]
     public function hosts(): TenantHosts
     {
-        return $this->hosts;
+        return TenantHosts::of($this->tenant, $this->instance);
+    }
+
+    #[\Override]
+    public function hostsFor(?CustomDomainName $domain): TenantHosts
+    {
+        return TenantHosts::of($this->tenant->reachedAt($domain), $this->instance);
     }
 }

@@ -23,6 +23,7 @@ use Clavia\Application\Port\ConsentStateStore;
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Application\Port\NonceRegistry;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Authentication\AuthenticationRequirement;
 use Clavia\Domain\Authentication\LoginState;
 use Clavia\Domain\Authentication\OrganizationChoice;
@@ -34,11 +35,11 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeId;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
+use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\MaxAge;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\OAuth2\Prompt;
 use Clavia\Domain\OAuth2\PushedAuthorizationRequest;
-use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Organization\OrganizationRepository;
@@ -126,6 +127,7 @@ final readonly class Authorize
         private ReadRequestObject $requestObjects,
         private int $parLifetimeSeconds,
         private OrganizationRepository $organizations,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -320,6 +322,8 @@ final readonly class Authorize
             $this->codeLifetimeSeconds,
             $dpopKey,
             $organization?->id,
+            // Each host is an issuer of its own: the code is redeemed at this one's token endpoint alone.
+            $this->tenant->hosts()->customDomain,
         ));
         // With a code in hand the application is about to hold a session of its own on the
         // strength of this one; when this one ends, it is told (Back-Channel Logout 1.0).
@@ -357,7 +361,11 @@ final readonly class Authorize
 
         $client = $this->rules->client($query);
         $pushed = $this->pushedRequests->find($handle);
-        if ($pushed === null || ! $pushed->clientId->equals($client->id)) {
+        if (
+            $pushed === null
+            || ! $pushed->clientId->equals($client->id)
+            || ! $pushed->wasPushedOn($this->tenant->hosts()->customDomain)
+        ) {
             throw OAuth2Error::invalidRequest("The 'request_uri' is unknown, has expired, or is another client's.");
         }
 
@@ -384,7 +392,12 @@ final readonly class Authorize
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,
-            new PushedAuthorizationRequest($client->id, $parameters->pairs(), true),
+            new PushedAuthorizationRequest(
+                $client->id,
+                $parameters->pairs(),
+                true,
+                $this->tenant->hosts()->customDomain,
+            ),
             $this->parLifetimeSeconds,
         );
 
@@ -430,7 +443,12 @@ final readonly class Authorize
         $handle = $this->secrets->token();
         $this->pushedRequests->push(
             $handle,
-            new PushedAuthorizationRequest($client->id, $parameters->pairs(), $signed),
+            new PushedAuthorizationRequest(
+                $client->id,
+                $parameters->pairs(),
+                $signed,
+                $this->tenant->hosts()->customDomain,
+            ),
             LoginState::LIFETIME_SECONDS,
         );
 
@@ -586,7 +604,12 @@ final readonly class Authorize
             $held = $this->secrets->token();
             $this->pushedRequests->push(
                 $held,
-                new PushedAuthorizationRequest($client->id, $request->parameters->pairs(), false),
+                new PushedAuthorizationRequest(
+                    $client->id,
+                    $request->parameters->pairs(),
+                    false,
+                    $this->tenant->hosts()->customDomain,
+                ),
                 LoginState::LIFETIME_SECONDS,
             );
             $returnTo = $request->byReference($client->id, PushedAuthorizationRequest::uriFor($held));

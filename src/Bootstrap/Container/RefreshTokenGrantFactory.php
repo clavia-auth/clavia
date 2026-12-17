@@ -16,6 +16,7 @@ use Clavia\Application\OAuth2\Token\RefreshTokenGrant;
 use Clavia\Application\OAuth2\Token\UserScope;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
@@ -58,6 +59,9 @@ final class RefreshTokenGrantFactory
         /** @var DomainEvents $events */
         $events = $container->get(DomainEvents::class);
 
+        /** @var CurrentHosts $tenant */
+        $tenant = $container->get(CurrentHosts::class);
+
         return new RefreshTokenGrant(
             $refreshTokens,
             $tokens,
@@ -71,6 +75,7 @@ final class RefreshTokenGrantFactory
             $lifetime,
             $refreshLifetime,
             $events,
+            $tenant,
         );
     }
 }

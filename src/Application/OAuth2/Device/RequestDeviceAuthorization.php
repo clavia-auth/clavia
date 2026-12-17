@@ -110,6 +110,7 @@ final readonly class RequestDeviceAuthorization
                 $this->lifetimeSeconds,
                 $this->interval,
                 $access->organization?->id,
+                $this->tenant->hosts()->customDomain,
             ));
             if ($opened) {
                 $verificationUri = $this->tenant->hosts()->issuer . $this->verificationPath;

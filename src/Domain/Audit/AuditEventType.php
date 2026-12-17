@@ -121,4 +121,12 @@ enum AuditEventType: string
     case OrganizationMemberRemoved = 'organization.member_removed';
     /** The tenant's look on its sign-in pages changed (#515): the values, never what they became. */
     case BrandingUpdated = 'branding.updated';
+    /** A custom domain was added, pending until its record is found (#518): its name, never its challenge. */
+    case CustomDomainCreated = 'custom_domain.created';
+    /** Its record was found: it serves the tenant from then on. */
+    case CustomDomainVerified = 'custom_domain.verified';
+    /** Its record stayed missing for seven days: switched off, by the system. */
+    case CustomDomainLapsed = 'custom_domain.lapsed';
+    /** It was deleted, and serves nothing. */
+    case CustomDomainDeleted = 'custom_domain.deleted';
 }

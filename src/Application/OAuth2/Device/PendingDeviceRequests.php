@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Application\OAuth2\Device;
 
 use Clavia\Application\Port\DeviceAuthorizationStore;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\OAuth2\DeviceAuthorization;
@@ -22,7 +23,7 @@ use Clavia\Domain\Shared\InvalidValue;
 /**
  * The device request behind what a person typed — when there is one still to decide,
  * for an application that still exists. A code mistyped, unknown, decided, expired or
- * whose application is gone is the same nothing.
+ * whose application is gone is the same nothing, and so is one asked on another of the tenant's hosts.
  */
 final readonly class PendingDeviceRequests
 {
@@ -30,6 +31,7 @@ final readonly class PendingDeviceRequests
         private DeviceAuthorizationStore $store,
         private ClientRepository $clients,
         private Clock $clock,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -45,7 +47,12 @@ final readonly class PendingDeviceRequests
         }
 
         $request = $this->store->findByUserCode($userCode);
-        if ($request === null || ! $request->awaitsDecisionAt($this->clock->now())) {
+        if (
+            $request === null
+            || ! $request->awaitsDecisionAt($this->clock->now())
+            // Approved at its issuer's host alone, as it is polled there.
+            || ! $request->wasRequestedOn($this->tenant->hosts()->customDomain)
+        ) {
             return null;
         }
 

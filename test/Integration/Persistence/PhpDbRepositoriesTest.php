@@ -19,13 +19,13 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbClientRegistrationRepository
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbClientRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbConnectionRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbConsentRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbCustomDomainRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbExternalIdentityRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbIdentityFeedOutbox;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbInitialAccessTokenRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbMfaFactorRepository;
-use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbOrganizationRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbOrganizationBrandingRepository;
-use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantBrandingRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbOrganizationRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbPasskeyRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisionedAccountRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisioningTokenRepository;
@@ -33,6 +33,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRecoveryCodeRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbResourceServerRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRoleRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbScimGroupRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantBrandingRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTransactionManager;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserJobRepository;
@@ -50,6 +51,8 @@ use Clavia\Domain\Authentication\Passkey\PasskeyId;
 use Clavia\Domain\Authentication\Passkey\PasskeyName;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\ClientId;
@@ -70,16 +73,10 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\Organization\OrganizationRepository;
-use Clavia\Domain\Branding\OrganizationBrandingRepository;
-use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
 use Clavia\Domain\Rbac\RoleRepository;
-use Clavia\Domain\Tenancy\Tenant;
-use Clavia\Domain\Tenancy\TenantIdentity;
-use Clavia\Domain\Tenancy\TenantName;
-use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
@@ -87,6 +84,11 @@ use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\Url;
+use Clavia\Domain\Tenancy\CustomDomainRepository;
+use Clavia\Domain\Tenancy\Tenant;
+use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantName;
+use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
 use Clavia\Domain\Webhook\EventFilter;
 use Clavia\Domain\Webhook\WebhookEndpoint;
@@ -98,19 +100,20 @@ use ClaviaTest\Support\Contract\ClientRegistrationRepositoryContract;
 use ClaviaTest\Support\Contract\ClientRepositoryContract;
 use ClaviaTest\Support\Contract\ConnectionRepositoryContract;
 use ClaviaTest\Support\Contract\ConsentRepositoryContract;
+use ClaviaTest\Support\Contract\CustomDomainRepositoryContract;
 use ClaviaTest\Support\Contract\ExternalIdentityRepositoryContract;
 use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
-use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\OrganizationBrandingRepositoryContract;
-use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
+use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
 use ClaviaTest\Support\Contract\ResourceServerRepositoryContract;
 use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
+use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\TenantIsolationContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
@@ -145,6 +148,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use OrganizationRepositoryContract;
     use TenantBrandingRepositoryContract;
     use OrganizationBrandingRepositoryContract;
+    use CustomDomainRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -223,6 +227,12 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     protected function organizationBranding(): OrganizationBrandingRepository
     {
         return new PhpDbOrganizationBrandingRepository(TestStorage::database());
+    }
+
+    #[\Override]
+    protected function customDomains(): CustomDomainRepository
+    {
+        return new PhpDbCustomDomainRepository(TestStorage::database());
     }
 
     #[\Override]

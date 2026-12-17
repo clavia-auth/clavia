@@ -13,10 +13,13 @@ namespace ClaviaTest\Unit\Application\Authentication;
 
 use Clavia\Application\Authentication\Sessions;
 use Clavia\Domain\Authentication\AuthenticationMethod;
-use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Shared\SecretGenerator;
+use Clavia\Domain\Tenancy\CustomDomainName;
+use Clavia\Domain\Tenancy\TenantIdentity;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemorySessionStore;
@@ -45,6 +48,7 @@ final class SessionsTest extends TestCase
             self::IDLE,
             self::ABSOLUTE,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         $this->userId = UserId::generate(new SeededRandomSource(2));
     }
@@ -67,6 +71,33 @@ final class SessionsTest extends TestCase
         self::assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/D', $session->sid);
         self::assertNotSame($sessionId, $session->sid);
         self::assertSame(self::IDLE, $this->store->ttl($sessionId));
+    }
+
+    /**
+     * docs/design/multi-tenancy-organisations.md §10, question 1: a session is the host's whose cookie holds it. Its
+     * identifier, carried to another of the tenant's hosts, opens nothing there, and the session stays.
+     */
+    public function testASessionOpensNothingOnAnotherOfTheTenantsHosts(): void
+    {
+        $atTheDomain = new Sessions(
+            $this->store,
+            new SecretGenerator(new SeededRandomSource(3)),
+            $this->clock,
+            self::IDLE,
+            self::ABSOLUTE,
+            new InMemoryDomainEvents(),
+            FixedHosts::of(TenantIdentity::system()->reachedAt(CustomDomainName::fromString('login.acme.example'))),
+        );
+        $sessionId = $atTheDomain->establish(
+            $this->userId,
+            [AuthenticationMethod::Password],
+            ConnectionName::defaultPool(),
+            null,
+        );
+
+        self::assertSame('login.acme.example', $atTheDomain->resolve($sessionId)?->customDomain?->value);
+        self::assertNull($this->sessions->resolve($sessionId), 'Not on the tenant\'s own host.');
+        self::assertNotNull($atTheDomain->resolve($sessionId), 'Left alone.');
     }
 
     public function testEstablishingEndsTheSessionTheBrowserHeld(): void

@@ -30,12 +30,16 @@ services:
       target: production
     # Clavia calls out to the applications it signs people in to (a back-channel logout, a webhook): on the
     # `edge` network the names of the stack are Caddy, as they are for the dashboard, and the CA of the stack's
-    # certificate is the one it trusts for those calls (the only ones it makes here).
-    networks: [clavia, edge]
+    # certificate is the one it trusts for those calls (the only ones it makes here). It resolves the names it
+    # does not know through the stack's DNS, where a custom domain's TXT record is published.
+    networks: [clavia, edge, dns]
+    dns: [198.18.53.2]
     volumes:
       - ./.work/rootCA.pem:/ca/rootCA.pem:ro
       - ./php.ini:/usr/local/etc/php/conf.d/zz-e2e.ini:ro
     depends_on:
+      dns:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
       redis:
@@ -64,6 +68,9 @@ services:
   scheduler:
     <<: *clavia
     command: ["sh", "/opt/clavia/scheduler.sh"]
+    # It looks for the custom domains' records (domains:check) through the stack's DNS, as php does.
+    networks: [clavia, dns]
+    dns: [198.18.53.2]
     volumes:
       - ./scheduler.sh:/opt/clavia/scheduler.sh:ro
       - ./.work/rootCA.pem:/ca/rootCA.pem:ro
@@ -81,6 +88,8 @@ services:
       - "127.0.0.1:${CLAVIA_E2E_HTTPS_PORT:-443}:443"
     environment:
       CLAVIA_ROOT_DOMAIN: clavia.test
+      # As e2e.env: the tenants' custom domains are served, once Clavia knows them.
+      CLAVIA_CUSTOM_DOMAINS: "true"
       CLAVIA_PHP_FASTCGI: php:9000
       CLAVIA_DASHBOARD_UPSTREAM: dashboard:3000
     volumes:
@@ -110,6 +119,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # The DNS the custom domains are proven by (Corefile): their zone, e2e-customer.test, is the file the scenarios
+  # write in .work/dns. At a fixed address, since a container's resolver is named by address; on a network of its
+  # own, in a range kept for benchmarks (RFC 2544), which neither Docker nor a LAN hands out.
+  dns:
+    image: mirror.gcr.io/coredns/coredns:1.12.1
+    command: ["-conf", "/etc/coredns/Corefile"]
+    volumes:
+      - ./Corefile:/etc/coredns/Corefile:ro
+      - ./.work/dns:/zones:ro
+    networks:
+      dns:
+        ipv4_address: 198.18.53.2
 
   # The mail server: Clavia sends through SMTP as in production, and the suites read what arrived through
   # Mailpit's HTTP API. Nothing is relayed anywhere.
@@ -253,6 +275,10 @@ services:
 networks:
   clavia:
   edge:
+  dns:
+    ipam:
+      config:
+        - subnet: 198.18.53.0/29
 
 volumes:
   public:

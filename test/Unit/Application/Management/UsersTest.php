@@ -56,6 +56,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\BackChannelLogouts;
 use ClaviaTest\Support\Fake\FakeBreachedPasswords;
 use ClaviaTest\Support\Fake\FakePasswordHasher;
+use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConnectionRepository;
@@ -108,6 +109,7 @@ final class UsersTest extends TestCase
             28800,
             604800,
             new InMemoryDomainEvents(),
+            FixedHosts::system(),
         );
         [$backChannel] = BackChannelLogouts::for(new InMemoryClientRepository(), $this->clock);
         $this->signOut = new SignOutEverywhere($this->sessions, new InMemoryDomainEvents($backChannel));

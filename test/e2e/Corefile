@@ -1,0 +1,15 @@
+# The stack's DNS (compose.yaml, `dns`): authoritative for the custom domains' zone, which the scenarios write
+# (test/e2e/.work/dns, re-read a second after it changes), so a `TXT` record can be published and withdrawn
+# while the stack runs (docs/design/multi-tenancy-organisations.md §5.4). Clavia's containers resolve through it;
+# any other name is answered by Docker's resolver as before.
+e2e-customer.test {
+	file /zones/db.e2e-customer.test {
+		reload 1s
+	}
+	errors
+}
+
+. {
+	forward . 127.0.0.11
+	errors
+}

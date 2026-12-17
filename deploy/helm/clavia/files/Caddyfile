@@ -22,6 +22,8 @@
 #                                Caddy directly (the chart's NetworkPolicy closes that).
 #   CLAVIA_PHP_FASTCGI           PHP-FPM (php:9000 in Compose, 127.0.0.1:9000 beside it in a pod).
 #   CLAVIA_DASHBOARD_UPSTREAM    the dashboard's server (dashboard:3000).
+#   CLAVIA_CUSTOM_DOMAINS        true to serve tenants' custom domains, PHP's own setting; false, the
+#                                default, refuses every host outside the root domain's.
 #
 # Keep the rules in step with the development Caddyfile at the repository root:
 # test/Unit/Deployment/DeploymentKitTest.php fails when a security rule of one is missing from
@@ -250,6 +252,22 @@
 	}
 }
 
+# A host outside the root domain's: a tenant's custom domain (docs/design/multi-tenancy-organisations.md §2,
+# *Custom domains*), served with the sign-in host's rules when CLAVIA_CUSTOM_DOMAINS is true, refused when it is
+# false, its default. Caddy reads the same variable as PHP, which serves a host only once its DNS record proved it
+# a tenant's: here the setting opens the door, there the domain's row does, and /tls/ask asks PHP before any
+# certificate.
+(other_hosts_true) {
+	handle {
+		import auth_host
+	}
+}
+(other_hosts_false) {
+	handle {
+		respond 404
+	}
+}
+
 # ── The system tenant: its two hosts, their certificates got at start ──
 {$CLAVIA_CADDY_SCHEME:https}://auth.{$CLAVIA_ROOT_DOMAIN} {
 	import auth_host
@@ -261,8 +279,9 @@
 
 # ── Every other tenant: auth.{slug}.{domain}, management.{slug}.{domain} ──
 # A site address takes a wildcard in its first label only, so the tenants' hosts share one site and
-# are told apart by host. Any other host is refused: at the edge, at the handshake (no tenant has
-# it, so no certificate exists for it), and here, for a request that got this far without one.
+# are told apart by host, a custom domain among them. Any other host is refused: at the edge, at the
+# handshake (no tenant has it, so no certificate exists for it), and here, for a request that got this
+# far without one.
 {$CLAVIA_CADDY_SCHEME:https}:// {
 	import tenant_tls_{$CLAVIA_CADDY_SCHEME:https}
 
@@ -278,7 +297,5 @@
 		import management_host
 	}
 
-	handle {
-		respond 404
-	}
+	import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}
 }

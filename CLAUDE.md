@@ -95,6 +95,7 @@ The console is `bin/clavia`:
 | `clients:purge-unused` | Delete self-registered clients never issued a token after `CLAVIA_CLIENT_REGISTRATION_UNUSED_LIFETIME` days; run daily |
 | `roles:create`, `roles:assign`, `roles:list` | Roles, including the first administrator |
 | `audit:purge` | Delete audit events older than `CLAVIA_AUDIT_RETENTION_DAYS`; run daily |
+| `domains:check` | Look for every verified custom domain's `TXT` record, and switch off those missing it seven days; run daily |
 | `mail:outbox` | The last messages of the `console` mail backend (development) |
 | `seed-dev`, `authorize-url` | Development only |
 
@@ -301,7 +302,8 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
 
 - **Resolution** (`ResolveTenant`): the request URI's host, lower-cased, compared exactly with the
   system tenant's hosts (and its issuer's), or `auth.`/`management.` + a slug of an existing tenant +
-  the root; a trailing dot, an extra label or a label no slug can be names nothing. The system tenant
+  the root, or, with custom domains on, a domain verified for a tenant (*Custom domains* below); a trailing dot, an extra
+  label or a label no slug can be names nothing. The system tenant
   is known without reading the database. The internal listener (`CLAVIA_LISTENER=internal`) serves
   the instance, not a tenant: `/healthz` and `/metrics` run in no scope.
 - **The scope** (`Application\Tenancy\TenantScope`): the edge (`TenantMiddleware`, `TenantConsole`)
@@ -432,7 +434,30 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   properties in `clavia-branding`, and `clavia-protected` keeps the notices visible with `!important` and literal
   colours, which a later layer's declarations never undo (CSS Cascade 5 §6.4). The classes and custom properties the
   guide *Branding* lists are a public contract (`StylesheetContractTest`).
-- **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
+- **Custom domains** (#518, `docs/design/multi-tenancy-organisations.md` §2 *Custom domains*, §5.4, docs/guides/custom-domains.md):
+  a tenant's sign-in pages and endpoints on a host of its own, with `CLAVIA_CUSTOM_DOMAINS` on (and
+  `CLAVIA_CUSTOM_DOMAIN_TARGET`, the `CNAME` target operators are told). `Domain\Tenancy\CustomDomain` (a
+  `CustomDomainName`, a challenge, verified, failing since, lapsed), in `tenant_domains` (migration `0080`, the tenant's
+  rows): added pending (`POST /api/v1/custom-domains`, `read|create|delete:custom_domains`; a name under the root `422`,
+  one another tenant's domain serves `409`, twenty a tenant at most, counted under `holdTheSet()`), verified when its
+  `TXT` record `_clavia-challenge.<domain>` holds the challenge (`…/verify`, through the port `DnsTxtRecords`,
+  `SystemDnsTxtRecords` on PHP's resolver; not found `409`), looked for again daily by `domains:check`
+  (`CheckCustomDomains`, a worker) and lapsed after seven days missing (`custom_domain.lapsed`, by the system). A
+  domain serves one tenant at a time: a unique index across tenants on the domains serving (`uq_tenant_domains_serving`,
+  `TenantIsolationSchemaTest`'s one exception), and `clavia_tenant_served_at()`, a function of the owner's answering a
+  serving domain's tenant alone, which `ResolveTenant` asks before any scope (custom domains on only), the tenant then
+  entered as reached there (`TenantIdentity::reachedAt()`). **Each host is an issuer of its own** (§10, question 1):
+  `TenantHosts::of()` gives a tenant reached at a domain that domain as its sign-in host, issuer, origin and relying
+  party (its management host and APIs stay its own), and `CurrentHosts::hostsFor()` another host's. What crosses
+  requests records the host it was made on (`customDomain`, null for the tenant's own: authorization codes, refresh
+  families and access tokens, columns `custom_domain`; pushed requests, device requests and sessions, in Redis) and is
+  used there alone: a code is `invalid_grant` elsewhere (spent), a family elsewhere spends nothing, a `request_uri` or a
+  device code is unknown elsewhere, a session resolves on its host alone (`wasIssuedOn()`, `wasPushedOn()`,
+  `wasRequestedOn()`, `wasMadeOn()`); introspection's `iss` and a logout token's are the recorded host's. At the edge,
+  the tenants' site serves any other host with the sign-in host's rules only when Caddy's `CLAVIA_CUSTOM_DOMAINS` is
+  `true` (`import other_hosts_{$CLAVIA_CUSTOM_DOMAINS:false}`), and `/tls/ask` answers a verified domain.
+- **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused`, `audit:purge` and
+  `domains:check`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
   daily purges) whose deadline each use case is handed (`$until`), starting where the last run said
@@ -530,7 +555,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
 | `Branding` | `Branding`, `TenantBrandingRepository`, `OrganizationBrandingRepository`, `CustomCss`, `CustomCssPolicy`, `ParsedStylesheet`, `StylesheetFeature`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application, the organisation), the later winning value by value; an organisation's name is its display name; a tenant's stylesheet holds only the allowlist's at-rules and functions, no escape, no `!important`, and is kept as its parse writes it out |
-| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
+| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, `CustomDomain`, `CustomDomainId`, `CustomDomainName`, `CustomDomainStatus`, `CustomDomainRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted`, `CustomDomainCreated`, `CustomDomainVerified`, `CustomDomainLapsed`, `CustomDomainDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id); a custom domain is a host name outside the root, pending until its `TXT` record holds its challenge, serving while verified, lapsed after seven days without the record, verified for one tenant at a time; a tenant reached at one has the domain as its sign-in host and issuer |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
 `Management`, `Connection`, `Audit`…). `Application\Port` holds the technical ports: signing
@@ -543,7 +568,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`, `StoreHold`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`, `StoreHold`) and DNS (`DnsTxtRecords`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
 `EncryptionKeyStore`).
 
 ### Fine-grained authorization
@@ -1946,6 +1971,9 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
 - **Work after the response and in workers is scoped**: a deferred task runs in its tenant, a worker enters
   each tenant's scope before touching its rows.
 - **A certificate only for a tenant's host**: Caddy asks `/tls/ask` before one on demand.
+- **A custom domain serves only once proven, and one tenant**: its `TXT` record found, and its name verified for no
+  other tenant; it stops when the record stays missing a week, and with `CLAVIA_CUSTOM_DOMAINS` off no host outside the
+  root names a tenant. What one host issues is used at that host alone.
 - **Secrets stay once**: a bootstrap client's secret is returned once and stored as its hash.
 
 ## Conventions

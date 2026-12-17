@@ -35,11 +35,11 @@ final class ManagementGuidesTest extends TestCase
     private const string PAGE = __DIR__ . '/../../../docs/site/guide.html';
 
     /**
-     * Hosts a guide may name: the reader's own (example.com, a tenant's under it), a partner's, the specifications
-     * and OpenFGA's.
+     * Hosts a guide may name: the reader's own (example.com, a tenant's under it, a tenant's custom domain), a
+     * partner's, the specifications and OpenFGA's.
      */
     private const string ALLOWED_HOSTS = '/^(?:(?:auth|management)\.(?:[a-z0-9-]+\.)?example\.com'
-        . '|reports\.acme\.example|'
+        . '|reports\.acme\.example|login\.acme\.example|'
         . 'www\.rfc-editor\.org|github\.com|(?:schemas\.)?openid\.net|openfga\.dev)$/D';
 
     public function testTheIndexListsEveryGuideInItsOrder(): void

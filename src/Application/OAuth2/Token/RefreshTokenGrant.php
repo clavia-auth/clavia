@@ -14,6 +14,7 @@ namespace Clavia\Application\OAuth2\Token;
 use Clavia\Application\OAuth2\RequestParameters;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
+use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Client\ClientAuthMethod;
 use Clavia\Domain\Client\GrantType;
@@ -77,6 +78,7 @@ final readonly class RefreshTokenGrant implements Grant
         private int $accessTokenLifetimeSeconds,
         private int $refreshTokenLifetimeSeconds,
         private DomainEvents $events,
+        private CurrentHosts $tenant,
     ) {
     }
 
@@ -142,6 +144,11 @@ final readonly class RefreshTokenGrant implements Grant
         }
         if ($refresh !== Refresh::Usable) {
             // Unknown, foreign, revoked, replayed and expired tokens are one answer.
+            return self::invalid();
+        }
+        // A family is refreshed at the issuer it was issued by (docs/design/multi-tenancy-organisations.md §10,
+        // question 1): elsewhere it is unknown, and spends nothing. A replay was revoked above, wherever it came.
+        if (! $spent->wasIssuedOn($this->tenant->hosts()->customDomain)) {
             return self::invalid();
         }
         // RFC 9449 §5: a family bound to a key refreshes only with a proof from it. Checked before
