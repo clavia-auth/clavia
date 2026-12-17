@@ -54,6 +54,7 @@ final class TenantBrandingTest extends AcceptanceTestCase
             'accent_color' => null,
             'page_background' => ['light' => null, 'dark' => null],
             'logo_version' => null,
+            'css_version' => null,
         ], self::document($this->branding()));
         $page = (string) $this->page('/auth/login')->getBody();
 
@@ -78,6 +79,7 @@ final class TenantBrandingTest extends AcceptanceTestCase
             'accent_color' => '#0f766e',
             'page_background' => ['light' => '#f7f4ee', 'dark' => '#101a14'],
             'logo_version' => null,
+            'css_version' => null,
         ], self::document($set));
 
         // A member left out is kept; a null one is cleared.
@@ -177,9 +179,10 @@ final class TenantBrandingTest extends AcceptanceTestCase
         $style = $this->get('/auth/branding/tenant.css');
         self::assertSame('text/css; charset=utf-8', $style->getHeaderLine('Content-Type'));
         self::assertSame(
-            ":root {\n  --accent: #0f766e;\n  --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
-            . "  --accent-text: #ffffff;\n  --accent-link: light-dark(#0f766e, #8fd9b3);\n"
-            . "  --link: var(--accent-link);\n  --ground: light-dark(#f7f4ee, #0d1411);\n}\n",
+            "@layer clavia-branding {\n  :root {\n    --accent: #0f766e;\n"
+            . "    --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
+            . "    --accent-text: #ffffff;\n    --accent-link: light-dark(#0f766e, #8fd9b3);\n"
+            . "    --link: var(--accent-link);\n    --ground: light-dark(#f7f4ee, #0d1411);\n  }\n}\n",
             (string) $style->getBody(),
         );
     }

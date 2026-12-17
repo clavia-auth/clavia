@@ -22,7 +22,8 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class PageFooterTest extends AcceptanceTestCase
 {
-    private const string FOOTER = '<footer class="footer">Secured by <span class="wordmark">Clavia</span> '
+    private const string FOOTER = '<footer class="footer clavia-footer">Secured by '
+        . '<span class="wordmark">Clavia</span> '
         . '<span class="footer-host"><span aria-hidden="true">·</span> ' . self::AUTH_HOST . '</span></footer>';
 
     public function testTheLoginPageNamesTheSignInHost(): void

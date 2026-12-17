@@ -60,6 +60,7 @@ use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingCssHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantBrandingHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantBrandingLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
@@ -204,7 +205,11 @@ return static function (Application $app, ContainerInterface $container): void {
     $app->post('/auth/theme', [SameOriginForm::class, ThemeHandler::class], 'auth.theme');
     $app->post('/auth/language', [SameOriginForm::class, LanguageHandler::class], 'auth.language');
     // The look of the sign-in pages, from this origin: the tenant's, and an application's (#25).
-    $app->get('/auth/branding/{file:tenant\.css|tenant-logo}', BrandingHandler::class, 'auth.branding.tenant');
+    $app->get(
+        '/auth/branding/{file:tenant\.css|tenant-logo|tenant-custom\.css}',
+        BrandingHandler::class,
+        'auth.branding.tenant',
+    );
     $app->get('/auth/branding/{client_id}/{file:logo|style\.css}', BrandingHandler::class, 'auth.branding');
     $app->get(
         '/auth/branding/organizations/{organization_id}/{file:logo|style\.css}',
@@ -463,6 +468,12 @@ return static function (Application $app, ContainerInterface $container): void {
         $management(TenantBrandingLogoHandler::class),
         [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
         'api.branding.logo',
+    );
+    $app->route(
+        '/api/v1/branding/css',
+        $management(TenantBrandingCssHandler::class),
+        [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
+        'api.branding.css',
     );
     $app->route(
         '/api/v1/organizations/{organization_id}/branding',

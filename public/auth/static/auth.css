@@ -13,6 +13,16 @@
  * nothing wider than `font-src 'self'` (#408). The subsets are the dashboard's: Inter in Latin and Latin
  * Extended, JetBrains Mono in Latin (codes and keys); anything outside them falls back to the system font.
  */
+
+/*
+ * The cascade layers, in the order they win for a normal declaration: Clavia's rules, the branding stylesheets'
+ * custom properties (`/auth/branding/…`), the warnings kept visible, and a tenant's own stylesheet
+ * (`/auth/branding/tenant-custom.css`, `@layer tenant`), which styles over every rule here. For an important
+ * declaration the order turns round (CSS Cascade 5 §6.4): `clavia-protected`'s win over anything later, and a tenant's
+ * stylesheet has no `!important` at all (docs/design/multi-tenancy-organisations.md §2, *Custom CSS*).
+ */
+@layer clavia, clavia-branding, clavia-protected, tenant;
+
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -43,6 +53,7 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+@layer clavia {
 :root {
   color-scheme: light dark;
 
@@ -1025,4 +1036,53 @@ button:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .toggle button { transition: none; }
+}
+}
+
+
+/*
+ * What a tenant's stylesheet cannot turn off: the notices, which carry what a person decides on (an unvetted
+ * application, where a consent sends them, a device's warning, a refused request's next step). Their colours are
+ * written out, not read from the custom properties a tenant's stylesheet can set. Not a wall against a tenant's
+ * operators, who own their pages and could cover a notice another way; it keeps one rule from hiding them.
+ */
+@layer clavia-protected {
+  .notice {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    font-size: 13.5px !important;
+    line-height: 20px !important;
+    color: light-dark(#6b4e0a, #e9c46a) !important;
+    background: light-dark(#fbf3df, #3a3018) !important;
+  }
+
+  .notice-info {
+    color: light-dark(#3d4a43, #b7c4bd) !important;
+    background: light-dark(#fafbfa, #111915) !important;
+  }
+
+  .notice-text { display: grid !important; }
+
+  .notice p,
+  .notice strong {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+
+  .notice strong { display: inline !important; }
+
+  .notice-info .notice-title { color: light-dark(#0f1a15, #e8efeb) !important; }
 }

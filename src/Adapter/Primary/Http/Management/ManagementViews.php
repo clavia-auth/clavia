@@ -298,6 +298,7 @@ final class ManagementViews
                 'dark' => $branding->darkBackground?->hex,
             ],
             'logo_version' => $branding->logoVersion,
+            'css_version' => $branding->cssVersion,
         ];
     }
 

@@ -21,7 +21,7 @@ namespace Clavia\Adapter\Primary\Http\Management;
 final readonly class Problem
 {
     /**
-     * @param list<array{pointer?: string, parameter?: string, detail: string}> $errors
+     * @param list<array{pointer?: string, parameter?: string, line?: positive-int, detail: string}> $errors
      */
     public function __construct(
         public int $status,

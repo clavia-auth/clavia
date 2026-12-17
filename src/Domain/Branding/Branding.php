@@ -25,13 +25,18 @@ use Clavia\Domain\Client\ColorScheme;
  */
 final readonly class Branding
 {
-    /** @param non-empty-string|null $logoVersion */
+    /**
+     * @param non-empty-string|null $logoVersion
+     * @param non-empty-string|null $cssVersion  The tenant's own stylesheet's ({@see CustomCss}), kept apart too; an
+     *                                           organisation never has one.
+     */
     private function __construct(
         public ?BrandName $name,
         public ?AccentColor $accentColor,
         public ?PageBackground $lightBackground,
         public ?PageBackground $darkBackground,
         public ?string $logoVersion,
+        public ?string $cssVersion = null,
     ) {
     }
 
@@ -45,6 +50,7 @@ final readonly class Branding
      * As kept, read back.
      *
      * @param non-empty-string|null $logoVersion
+     * @param non-empty-string|null $cssVersion
      */
     public static function restore(
         ?BrandName $name,
@@ -52,18 +58,19 @@ final readonly class Branding
         ?PageBackground $lightBackground,
         ?PageBackground $darkBackground,
         ?string $logoVersion,
+        ?string $cssVersion = null,
     ): self {
-        return new self($name, $accentColor, $lightBackground, $darkBackground, $logoVersion);
+        return new self($name, $accentColor, $lightBackground, $darkBackground, $logoVersion, $cssVersion);
     }
 
     public function withName(?BrandName $name): self
     {
-        return new self($name, $this->accentColor, $this->lightBackground, $this->darkBackground, $this->logoVersion);
+        return clone($this, ['name' => $name]);
     }
 
     public function withAccentColor(?AccentColor $accentColor): self
     {
-        return new self($this->name, $accentColor, $this->lightBackground, $this->darkBackground, $this->logoVersion);
+        return clone($this, ['accentColor' => $accentColor]);
     }
 
     /** The background of one colour scheme, or none for Clavia's own there. */
@@ -74,8 +81,8 @@ final readonly class Branding
         }
 
         return $scheme === ColorScheme::Light
-            ? new self($this->name, $this->accentColor, $background, $this->darkBackground, $this->logoVersion)
-            : new self($this->name, $this->accentColor, $this->lightBackground, $background, $this->logoVersion);
+            ? clone($this, ['lightBackground' => $background])
+            : clone($this, ['darkBackground' => $background]);
     }
 
     public function background(ColorScheme $scheme): ?PageBackground

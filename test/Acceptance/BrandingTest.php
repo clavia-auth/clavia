@@ -63,9 +63,10 @@ final class BrandingTest extends AcceptanceTestCase
         self::assertSame('text/css; charset=utf-8', $style->getHeaderLine('Content-Type'));
         self::assertSame('nosniff', $style->getHeaderLine('X-Content-Type-Options'));
         self::assertSame(
-            ":root {\n  --accent: #0f766e;\n  --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
-            . "  --accent-text: #ffffff;\n  --accent-link: light-dark(#0f766e, #8fd9b3);\n"
-            . "  --link: var(--accent-link);\n}\n",
+            "@layer clavia-branding {\n  :root {\n    --accent: #0f766e;\n"
+            . "    --accent-hover: color-mix(in srgb, #0f766e 85%, #000);\n"
+            . "    --accent-text: #ffffff;\n    --accent-link: light-dark(#0f766e, #8fd9b3);\n"
+            . "    --link: var(--accent-link);\n  }\n}\n",
             (string) $style->getBody(),
         );
     }

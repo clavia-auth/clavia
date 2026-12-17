@@ -20,11 +20,19 @@ All notable changes to Clavia are written here, for the people who run it. The f
   (`/api/v1/organizations/{organization_id}/branding` and `…/logo`, the same two scopes), worn by the pages of a request
   that names it, over the application's and the tenant's, value by value; its name is its display name, shown above
   the heading. **Migration `0078`**.
+- **A tenant's own stylesheet** (#517): `PUT|GET|DELETE /api/v1/branding/css` (the branding scopes). It is parsed and
+  held to an allowlist (no at-rule but `@media`, `@supports`, `@keyframes`; no function but `var()`, `calc()`,
+  `min()`, `max()`, `clamp()`, the colour functions and the two gradients; no escape, no `!important`, 32 KiB), each
+  refusal pointed at its line, and served as Clavia writes it out from the parse, never as sent, in a cascade layer of
+  its own that styles over Clavia's rules; a page where a person decides (a consent, a device's approval) or that
+  carries a notice (an application nobody checked, a device's warning) is served without it. The classes and custom properties a
+  stylesheet may rely on are listed in the guide, *Branding*: they are public from this release, and a change to one
+  is said here as a breaking change. **Migration `0079`**. A new dependency, `sabberworm/php-css-parser`.
 
 ### Changed
 
 - The branding stylesheets set the links' colour themselves (`--link: var(--accent-link)`) instead of `auth.css`
-  selecting it with `:has()`.
+  selecting it with `:has()`, inside a cascade layer, `clavia-branding`; Clavia's own rules are in `clavia`.
 
 ## [0.19.0] - 2026-12-17
 

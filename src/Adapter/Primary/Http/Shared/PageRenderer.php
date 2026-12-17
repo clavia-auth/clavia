@@ -172,7 +172,8 @@ final readonly class PageRenderer
      * The look the page wears, the tenant's and the application's it serves, for the layout; null for this
      * server's own.
      *
-     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null
+     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>,
+     *     custom: string|null}|null
      */
     private static function brand(?BrandingChoice $choice, ServerRequestInterface $request): ?array
     {

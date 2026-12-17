@@ -25,6 +25,7 @@ final readonly class Look
      *                                            host names.
      * @param non-empty-string|null $logoVersion
      * @param non-empty-string|null $styleVersion
+     * @param non-empty-string|null $customCssVersion The tenant's own stylesheet's; no other level has one.
      */
     public function __construct(
         public BrandingLevel $level,
@@ -32,6 +33,7 @@ final readonly class Look
         public ?string $name,
         public ?string $logoVersion,
         public ?string $styleVersion,
+        public ?string $customCssVersion = null,
     ) {
     }
 
@@ -55,6 +57,7 @@ final readonly class Look
             $branding->name?->value,
             $branding->logoVersion,
             $branding->styleVersion(),
+            $branding->cssVersion,
         );
     }
 }

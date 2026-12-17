@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace ClaviaTest\Support\Fake;
 
+use Clavia\Domain\Branding\CustomCss;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
@@ -22,13 +23,16 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
     use LocksInsideATransaction;
 
     /** The arrays kept apart per tenant. */
-    private const array PARTITIONED = ['branding', 'logo'];
+    private const array PARTITIONED = ['branding', 'logo', 'css'];
 
     /** @var array{0?: Branding} The tenant's values, once saved. */
     private array $branding = [];
 
     /** @var array{0?: Logo} */
     private array $logo = [];
+
+    /** @var array{0?: CustomCss} */
+    private array $css = [];
 
     #[\Override]
     public function find(): Branding
@@ -43,6 +47,7 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
             $values->lightBackground,
             $values->darkBackground,
             $logo?->version,
+            ($this->css[0] ?? null)?->version,
         );
     }
 
@@ -85,5 +90,20 @@ final class InMemoryTenantBrandingRepository implements TenantBrandingRepository
         $this->logo = [];
 
         return $had;
+    }
+
+    #[\Override]
+    public function css(): ?CustomCss
+    {
+        $this->partition();
+
+        return $this->css[0] ?? null;
+    }
+
+    #[\Override]
+    public function saveCss(?CustomCss $css): void
+    {
+        $this->partition();
+        $this->css = $css === null ? [] : [$css];
     }
 }

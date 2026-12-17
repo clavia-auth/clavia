@@ -18,6 +18,10 @@ use Clavia\Application\Management\Branding\RemoveBrandingLogo;
 use Clavia\Application\Management\Branding\SetBrandingLogo;
 use Clavia\Application\Management\Branding\UpdateBranding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
+use Clavia\Application\Management\Branding\SetCustomCss;
+use Clavia\Application\Management\Branding\RemoveCustomCss;
+use Clavia\Application\Port\StylesheetParser;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingCssHandler;
 use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Application\Management\Branding\UpdateOrganizationBranding;
 use Clavia\Application\Management\Branding\SetOrganizationBrandingLogo;
@@ -1000,6 +1004,9 @@ final class ConfigProvider
                     UpdateBranding::class => Container\UpdateBrandingFactory::class,
                     SetBrandingLogo::class => Container\SetBrandingLogoFactory::class,
                     RemoveBrandingLogo::class => Container\RemoveBrandingLogoFactory::class,
+                    SetCustomCss::class => Container\SetCustomCssFactory::class,
+                    RemoveCustomCss::class => Container\RemoveCustomCssFactory::class,
+                    StylesheetParser::class => Container\StylesheetParserFactory::class,
                     UpdateOrganizationBranding::class => Container\UpdateOrganizationBrandingFactory::class,
                     SetOrganizationBrandingLogo::class => Container\SetOrganizationBrandingLogoFactory::class,
                     RemoveOrganizationBrandingLogo::class => Container\RemoveOrganizationBrandingLogoFactory::class,
@@ -1206,6 +1213,7 @@ final class ConfigProvider
                     OrganizationHandler::class => Container\OrganizationHandlerFactory::class,
                     TenantBrandingHandler::class => Container\TenantBrandingHandlerFactory::class,
                     TenantBrandingLogoHandler::class => Container\TenantBrandingLogoHandlerFactory::class,
+                    TenantBrandingCssHandler::class => Container\TenantBrandingCssHandlerFactory::class,
                     OrganizationBrandingHandler::class => Container\OrganizationBrandingHandlerFactory::class,
                     OrganizationBrandingLogoHandler::class => Container\OrganizationBrandingLogoHandlerFactory::class,
                     OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,

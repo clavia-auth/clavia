@@ -47,7 +47,7 @@
     'body' => $this->escapeHtml($this->t('device.review.warning')),
 ]) ?>
 <?= $this->partial('partial::scopes', [...$scopes, 'label' => $this->t('device.review.able_to')]) ?>
-    <form method="post" action="/auth/device" class="decision">
+    <form method="post" action="/auth/device" class="decision" data-clavia-decision>
 <?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => '']) ?>
       <input type="hidden" name="user_code" value="<?= $this->escapeHtmlAttr($userCode) ?>">
       <button type="submit" name="decision" value="deny" class="secondary"><?= $this->escapeHtml($this->t('consent.deny')) ?></button>
