@@ -13,13 +13,15 @@ namespace Clavia\Adapter\Primary\Http\Management;
 
 use Clavia\Application\Management\Roles\ReadEffectivePermissions;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * `GET /api/v1/users/{user_id}/permissions` (`listUserPermissions`): everything an account
- * holds through its roles, and which roles grant each.
+ * holds through its roles, and which roles grant each; within the organisation `organization` names,
+ * the roles given there as well.
  */
 final readonly class UserPermissionsHandler implements RequestHandlerInterface
 {
@@ -32,8 +34,14 @@ final readonly class UserPermissionsHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $user = UserId::fromString(ManagementRequest::of($request)->path('user_id'));
+        $management = ManagementRequest::of($request);
+        $user = UserId::fromString($management->path('user_id'));
+        /** @var mixed $organization The contract has held it to an organisation id's form. */
+        $organization = $management->query('organization');
 
-        return $this->responder->jsonList(array_map(ManagementViews::effectivePermission(...), ($this->read)($user)));
+        return $this->responder->jsonList(array_map(
+            ManagementViews::effectivePermission(...),
+            ($this->read)($user, is_string($organization) ? OrganizationId::fromString($organization) : null),
+        ));
     }
 }

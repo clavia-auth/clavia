@@ -174,6 +174,14 @@ final class InMemoryOrganizationRepository implements OrganizationRepository
         return $organizations;
     }
 
+    /** When the person's current membership began, or null when they are none: what the double's foreign keys read. */
+    public function joinedAt(OrganizationId $organization, UserId $user): ?DateTimeImmutable
+    {
+        $this->partition();
+
+        return $this->isMember($organization, $user) ? $this->members[$organization->value][$user->value] : null;
+    }
+
     private function exists(UserId $user): bool
     {
         return $this->users === null || $this->users->find($user) !== null;

@@ -32,6 +32,7 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Identity\Event\UserDeleted;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Rbac\Event\RoleChanged;
 use Clavia\Domain\Rbac\Event\RoleDeleted;
 use Clavia\Domain\Rbac\Event\RoleGiven;
@@ -145,6 +146,17 @@ final class IdentityFeedTest extends TestCase
         self::assertSame([self::ADA_EDITS], $this->relationshipsIn($this->documents));
         self::assertSame([], $this->relationshipsIn($this->invoices));
         self::assertSame(0, $this->outbox->pending());
+    }
+
+    /** A role given within an organisation is no tenant-wide membership: the feed writes those alone (§10, q. 2). */
+    public function testARoleGivenOrTakenWithinAnOrganizationQueuesNothing(): void
+    {
+        $initech = OrganizationId::fromString('org_K4q8Zt2Lm6Xp9Wd3');
+
+        $this->events->dispatch(new RoleGiven($this->editors->id, UserId::fromString(self::ADA), $initech));
+        $this->events->dispatch(new RoleTaken($this->editors->id, UserId::fromString(self::ADA), $initech));
+
+        self::assertSame([], $this->outbox->waiting());
     }
 
     public function testARoleTakenLeavesTheStore(): void

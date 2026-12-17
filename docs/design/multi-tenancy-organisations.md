@@ -58,7 +58,7 @@ Five features, each usable without the others:
 |---|---|---|
 | What an organisation is | An aggregate of a tenant: an id `org_…` (random, like `rs_…`), a **name** (a lower-case label, unique in the tenant, usable in the `organization` parameter), a display name, and metadata (a JSON object, the rules of `app_metadata`: 16 KiB, five levels, operators only) | The id is what tokens carry and never changes; the name is what a person or a link types |
 | Members | Any person of the tenant, of any connection; a person may belong to several organisations | The ADR's rule: belonging to many is an organisation's matter, never a tenant's |
-| Roles in an organisation | The tenant's roles, **assigned within an organisation** (`user_roles` gains `organization_id`, part of its key). In a token for an organisation a person holds their tenant-wide roles and that organisation's; outside one, their tenant-wide roles only. `permissionsHeld(user, API, ?organization)` | One catalogue of roles, defined once; an assignment in an organisation is a narrower grant. Rejected: roles defined per organisation, which multiplies the catalogue by the number of customers |
+| Roles in an organisation | The tenant's roles, **assigned within an organisation** (a table of their own, `organization_member_roles`, referencing the membership: a key column cannot be null, and leaving the organisation takes them; built in #512). In a token for an organisation a person holds their tenant-wide roles and that organisation's; outside one, their tenant-wide roles only. `permissionsHeld(user, API, ?organization)` | One catalogue of roles, defined once; an assignment in an organisation is a narrower grant. Rejected: roles defined per organisation, which multiplies the catalogue by the number of customers |
 | One organisation per authorization | A request names at most one; the code, the refresh family and every token it yields carry it. The session carries none | The ADR's open question: one per sign-in, never a list. A person signed in once can authorize two applications for two organisations without signing in again |
 | Who must name one | Per client, `organization_usage`: `deny` (the default: the parameter is `invalid_request`), `allow`, `require` | An application written for organisations asks for one; an application that is not never sees `org_id` |
 | Requiring one without naming it | After sign-in, a page lists the person's organisations to choose from; none at all is `access_denied` | The ADR's open question: when the organisation is only known once the person is, the person chooses it |
@@ -142,7 +142,8 @@ The dashboard gains `DASHBOARD_CLIENT_KEY` (its private key, a JWK) and publishe
   `Membership`, `OrganizationRepository` (members included), `OrganizationUsage` (on `Client`).
   Events: `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`,
   `MemberRemoved`; `RoleGiven` and `RoleTaken` gain the organisation.
-- **`Domain\Rbac`**: an assignment's optional organisation; `permissionsHeld()` takes it.
+- **`Domain\Rbac`**: roles given within an organisation (`assignIn`, `unassignIn`, `rolesIn`);
+  `rolesOf()` and `permissionsHeld()` take an optional organisation.
 - **`Domain\OAuth2`**: `AuthorizationCode`, `RefreshToken` and `AccessToken` gain an optional
   `OrganizationId`; `AccessTokenClaims` and `IdTokenClaims` add `org_id` and `org_name`.
 - **`Domain\Claims`**: `org_id`, `org_name` reserved; a source `organization` (id, name, metadata by
@@ -163,8 +164,8 @@ The dashboard gains `DASHBOARD_CLIENT_KEY` (its private key, a JWK) and publishe
 - **`Application\Tenancy`**: `RegisterDashboardClient` (in a tenant's scope; `TenantSetUp` calls it,
   `dashboard:register` calls it in every tenant through `EveryTenant`), and `DashboardClientDeclined` when
   `CLAVIA_DASHBOARD_JWKS_URI` is unset.
-- **Migrations**: organisations, memberships and their policies; `user_roles.organization_id` with
-  the key rebuilt; the organisation on codes, refresh tokens and access tokens; `branding_logos`; the
+- **Migrations**: organisations, memberships and their policies; `organization_member_roles`, the roles
+  given within one (#512); the organisation on codes, refresh tokens and access tokens; `branding_logos`; the
   branding columns; `tenant_domains` and `tenant_key_references` (instance tables).
 
 ## 5. Flows

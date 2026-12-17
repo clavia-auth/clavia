@@ -54,6 +54,7 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationMemberRolesHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
@@ -579,6 +580,17 @@ return static function (Application $app, ContainerInterface $container): void {
         '/api/v1/organizations/{organization_id}/members/{user_id}',
         $management(OrganizationMembersHandler::class),
         'api.organization.member',
+    );
+    $app->route(
+        '/api/v1/organizations/{organization_id}/members/{user_id}/roles',
+        $management(OrganizationMemberRolesHandler::class),
+        $getAndPost,
+        'api.organization.member.roles',
+    );
+    $app->delete(
+        '/api/v1/organizations/{organization_id}/members/{user_id}/roles/{role_id}',
+        $management(OrganizationMemberRolesHandler::class),
+        'api.organization.member.role',
     );
     $app->delete(
         '/api/v1/roles/{role_id}/users/{user_id}',

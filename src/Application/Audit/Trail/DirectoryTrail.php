@@ -235,16 +235,17 @@ final readonly class DirectoryTrail implements EventSubscriber
 
     private function roleGiven(RoleGiven $event): void
     {
+        // Within an organisation, the trail says which: the role holds there alone.
         $this->audit->record(AuditEventType::UserRolesChanged, AuditTarget::user($event->userId), [
             'given' => [$event->roleId->value],
-        ]);
+        ] + ($event->organizationId === null ? [] : ['organization' => $event->organizationId->value]));
     }
 
     private function roleTaken(RoleTaken $event): void
     {
         $this->audit->record(AuditEventType::UserRolesChanged, AuditTarget::user($event->userId), [
             'taken' => [$event->roleId->value],
-        ]);
+        ] + ($event->organizationId === null ? [] : ['organization' => $event->organizationId->value]));
     }
 
     private function userRolesReplaced(UserRolesReplaced $event): void

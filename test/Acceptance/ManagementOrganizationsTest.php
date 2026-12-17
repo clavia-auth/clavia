@@ -174,6 +174,73 @@ final class ManagementOrganizationsTest extends AcceptanceTestCase
         )->getStatusCode());
     }
 
+    /** #512: a person's roles, and so what they hold, differ in and out of an organisation. */
+    public function testAPersonHoldsTheRolesGivenInAnOrganizationThereAlone(): void
+    {
+        $this->adminToken();
+        $api = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/resource-servers', [
+            'identifier' => 'https://reports.example/api',
+            'name' => 'Reports API',
+            'permissions' => [['value' => 'read:reports'], ['value' => 'write:reports']],
+        ]));
+        self::assertIsString($api['id']);
+        $reader = $this->aRole('Report reader', $api['id'], 'read:reports');
+        $editor = $this->aRole('Report editor', $api['id'], 'write:reports');
+        $ada = $this->aPerson('ada@initech.example');
+        [$initech, $globex] = [$this->anOrganization('initech'), $this->anOrganization('globex')];
+        foreach ([$initech, $globex] as $organization) {
+            $this->api(RequestMethodInterface::METHOD_POST, self::ORGANIZATIONS . '/' . $organization . '/members', [
+                'user_ids' => [$ada],
+            ]);
+        }
+        $this->api(RequestMethodInterface::METHOD_PUT, '/api/v1/users/' . $ada . '/roles', ['role_ids' => [$reader]]);
+        $roles = self::ORGANIZATIONS . '/' . $initech . '/members/' . $ada . '/roles';
+
+        self::assertSame(StatusCodeInterface::STATUS_NO_CONTENT, $this->api(
+            RequestMethodInterface::METHOD_POST,
+            $roles,
+            ['role_ids' => [$editor]],
+        )->getStatusCode());
+
+        $held = fn (?string $organization): array => array_column(self::document($this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users/' . $ada . '/permissions',
+            query: $organization === null ? [] : ['organization' => $organization],
+        )), 'value');
+        self::assertSame(['read:reports'], $held(null), 'Outside any organization: the tenant-wide role alone.');
+        self::assertSame(['read:reports', 'write:reports'], $held($initech), 'In Initech: its role too.');
+        self::assertSame(['read:reports'], $held($globex), 'Not in another.');
+        self::assertSame(
+            ['Report editor'],
+            array_column(self::document($this->api(RequestMethodInterface::METHOD_GET, $roles)), 'name'),
+        );
+        self::assertSame(['Report reader'], array_column(self::document($this->api(
+            RequestMethodInterface::METHOD_GET,
+            '/api/v1/users/' . $ada . '/roles',
+        )), 'name'), 'Not held tenant-wide.');
+        $given = TestStorage::database()->fetchOne(
+            "SELECT details->>'organization' AS organization FROM audit_events"
+            . " WHERE type = 'user.roles_changed' AND details->'given' IS NOT NULL"
+            . ' ORDER BY occurred_at DESC, id LIMIT 1',
+        );
+        self::assertSame($initech, $given['organization'] ?? null, 'The trail says where.');
+
+        // Taken there, the tenant-wide role stays; leaving the organization takes whatever was given there.
+        self::assertSame(
+            StatusCodeInterface::STATUS_NO_CONTENT,
+            $this->api(RequestMethodInterface::METHOD_DELETE, $roles . '/' . $editor)->getStatusCode(),
+        );
+        self::assertSame(['read:reports'], $held($initech));
+        $this->api(RequestMethodInterface::METHOD_POST, $roles, ['role_ids' => [$editor]]);
+        $this->api(RequestMethodInterface::METHOD_DELETE, self::ORGANIZATIONS . '/' . $initech . '/members/' . $ada);
+        self::assertSame(['read:reports'], $held($initech));
+        self::assertSame(StatusCodeInterface::STATUS_NOT_FOUND, $this->api(
+            RequestMethodInterface::METHOD_POST,
+            $roles,
+            ['role_ids' => [$editor]],
+        )->getStatusCode(), 'A role is given to a member alone.');
+    }
+
     public function testTheMembersAreAccountsAndReadingThemNeedsReadUsers(): void
     {
         $this->adminToken();
@@ -212,6 +279,17 @@ final class ManagementOrganizationsTest extends AcceptanceTestCase
         self::assertIsString($created['id']);
 
         return $created['id'];
+    }
+
+    private function aRole(string $name, string $api, string $permission): string
+    {
+        $role = self::document($this->api(RequestMethodInterface::METHOD_POST, '/api/v1/roles', [
+            'name' => $name,
+            'permissions' => [['resource_server_id' => $api, 'value' => $permission]],
+        ]));
+        self::assertIsString($role['id']);
+
+        return $role['id'];
     }
 
     private function aPerson(string $email): string
