@@ -15,6 +15,7 @@ own `CLAVIA_ROOT_DOMAIN` in its place.
 8. [Tenants](tenants.md): running several identity providers on one instance.
 9. [Organizations](organizations.md): the companies an application serves, and who belongs to them.
 10. [Branding](branding.md): the look of the tenant's sign-in pages.
+11. [Custom domains](custom-domains.md): the tenant's sign-in pages on a domain of its own.
 
 Two hosts are involved in each guide:
 
