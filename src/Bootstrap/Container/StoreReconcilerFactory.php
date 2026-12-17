@@ -13,16 +13,22 @@ namespace Clavia\Bootstrap\Container;
 
 use Clavia\Application\Authorization\Feed\StoreReconciler;
 use Clavia\Application\Port\DecisionEngine;
+use Clavia\Application\Port\StoreHold;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
+use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Psr\Container\ContainerInterface;
 
 final class StoreReconcilerFactory
 {
     public function __invoke(ContainerInterface $container): StoreReconciler
     {
+        /** @var StoreHold $hold */
+        $hold = $container->get(StoreHold::class);
+        /** @var ResourceServerRepository $resourceServers */
+        $resourceServers = $container->get(ResourceServerRepository::class);
         /** @var DecisionEngine $engine */
         $engine = $container->get(DecisionEngine::class);
         /** @var RoleRepository $roles */
@@ -31,11 +37,12 @@ final class StoreReconcilerFactory
         $users = $container->get(UserRepository::class);
         /** @var ClientRepository $clients */
         $clients = $container->get(ClientRepository::class);
-
         /** @var OrganizationRepository $organizations */
         $organizations = $container->get(OrganizationRepository::class);
 
         return new StoreReconciler(
+            $hold,
+            $resourceServers,
             $engine,
             $roles,
             $users,

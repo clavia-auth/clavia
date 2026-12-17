@@ -13,6 +13,8 @@ namespace Clavia\Application\Authorization\Feed;
 
 use Clavia\Application\Port\DecisionEngine;
 use Clavia\Application\Port\DecisionEngineFailed;
+use Clavia\Application\Port\StoreHeld;
+use Clavia\Application\Port\StoreHold;
 use Clavia\Domain\Authorization\AuthorizationSettings;
 use Clavia\Domain\Authorization\FeedSubject;
 use Clavia\Domain\Authorization\FeedSubjectKind;
@@ -32,6 +34,8 @@ use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
+use Clavia\Domain\ResourceServer\ResourceServerId;
+use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\PageRequest;
 
@@ -47,6 +51,12 @@ use Clavia\Domain\Shared\PageRequest;
  * written. A person or an application that no longer exists loses
  * every relationship naming them in the store, those the API wrote included, so a reused id could
  * never inherit them.
+ *
+ * One process at a time brings a store into step ({@see StoreHold}), and reads the API and Clavia while it holds
+ * it. Two at once could each read Clavia before the other writes: one reconciling a role while another reconciles
+ * a person just taken out of it would read the role's members before the change, the store after the other's
+ * deletion, and write the membership back. Held, each reads after every reconciliation before it wrote, so the
+ * last one to touch a relationship read Clavia after the last change to it.
  */
 final readonly class StoreReconciler
 {
@@ -56,6 +66,8 @@ final readonly class StoreReconciler
     private const int HOLDERS_PER_PAGE = PageRequest::MAX_PER_PAGE;
 
     public function __construct(
+        private StoreHold $hold,
+        private ResourceServerRepository $resourceServers,
         private DecisionEngine $engine,
         private RoleRepository $roles,
         private UserRepository $users,
@@ -65,16 +77,33 @@ final readonly class StoreReconciler
     }
 
     /**
+     * @param non-negative-int $waitSeconds How long to wait for another process holding the store.
+     *
      * @throws DecisionEngineFailed When the engine gives no answer, or refuses a write.
+     * @throws StoreHeld When another process holds the store past the wait: nothing was read or written.
      */
-    public function reconcile(ResourceServer $api, FeedSubject $subject): Reconciled
+    public function reconcile(ResourceServerId $id, FeedSubject $subject, int $waitSeconds = 0): Reconciled
     {
-        // An API whose authorization was taken away, store and all: nothing left to keep in step.
-        $settings = $api->authorization;
-        if ($settings === null) {
+        // An API gone, or whose authorization was taken away, store and all: nothing left to keep in step.
+        $store = $this->resourceServers->find($id)?->authorization?->store;
+        if ($store === null) {
             return Reconciled::nothing();
         }
 
+        return $this->hold->exclusively($store, $waitSeconds, function () use ($id, $subject, $store): Reconciled {
+            // Read again under the hold: the API as it is now, the store the hold is for.
+            $api = $this->resourceServers->find($id);
+            $settings = $api?->authorization;
+            if ($api === null || $settings === null || ! $settings->store->equals($store)) {
+                return Reconciled::nothing();
+            }
+
+            return $this->inStep($api, $settings, $subject);
+        });
+    }
+
+    private function inStep(ResourceServer $api, AuthorizationSettings $settings, FeedSubject $subject): Reconciled
+    {
         return match ($subject->kind) {
             FeedSubjectKind::User => $this->user($api, $settings, UserId::fromString($subject->id)),
             FeedSubjectKind::Role => $this->role($api, $settings, RoleId::fromString($subject->id)),

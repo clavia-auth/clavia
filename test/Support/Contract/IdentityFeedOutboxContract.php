@@ -115,6 +115,23 @@ trait IdentityFeedOutboxContract
     }
 
     #[Test]
+    public function anEntryPutBackWaitsWithoutCountingAFailure(): void
+    {
+        $api = $this->feedApi('https://documents.example/api/');
+        $now = self::start();
+        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::wholeStore()], $now);
+        $entry = self::first($this->claimAt(0, 10));
+
+        $this->identityFeedOutbox()->putBack($entry, $now->modify('+5 seconds'));
+
+        self::assertSame([], $this->claimAt(4, 10));
+        $again = self::first($this->claimAt(5, 10));
+        self::assertSame(0, $again->attempts);
+        self::assertSame($entry->generation, $again->generation);
+        self::assertTrue($this->identityFeedOutbox()->settle($again));
+    }
+
+    #[Test]
     public function anApiDeletedTakesItsEntriesAlong(): void
     {
         $api = $this->feedApi('https://documents.example/api/');

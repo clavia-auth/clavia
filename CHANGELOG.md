@@ -40,6 +40,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ### Security
 
+- **The identity feed brings one API's store into step one process at a time.** Two at once (the send after a
+  response, `fga:sync`, `fga:resync`) could each read Clavia before the other wrote, and one write back in OpenFGA a
+  role membership another change had just taken away, which then counted in the API's decisions until that person or
+  role was sent again. Each store is now held while it is reconciled (a PostgreSQL advisory lock, released with the
+  work or the connection), and Clavia is read while it is held. A worker that finds a store held puts the entry back
+  for five seconds; `fga:resync` waits up to a minute for it. To check a store after upgrading, run
+  `bin/clavia fga:resync <api>`.
 - **Who holds a role is read with `read:users` too** (`GET /api/v1/roles/{role_id}/users`): it lists the holders as
   accounts, `app_metadata`, factors and passkeys included, which `read:roles` alone let a token read. A caller with
   `read:roles` and not `read:users` now gets `403`; grant it `read:users`, or count holders with `user_count` on the

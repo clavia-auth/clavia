@@ -244,6 +244,16 @@ backoff, every ten minutes): a dropped row could leave a person a role they lost
 even while `CLAVIA_FGA_URL` is unset, for the APIs that kept a store (at most one per subject), and
 sent once it is set again, so nothing that happened meanwhile is lost. `fga:resync` reconciles every
 role Clavia knows: a role deleted is removed by its own row.
+
+Corrected after slice 3: idempotence holds for one send at a time, not for two at once over one store. Rows
+for different subjects cover the same relationships (a person and a role, a person and `*`), and a send
+reads Clavia, then the store, then writes; two interleaved, one could read Clavia before a change, the
+store after the other applied it, and write back a membership just taken away. **A store is reconciled by
+one process at a time** (`StoreHold`, a PostgreSQL advisory lock of the session keyed by the store's id,
+never inside a transaction, let go with the work or the connection), and the sender reads the API and
+Clavia while it holds it, so the last send to touch a relationship read Clavia after the last change to
+it. A worker finding the store held puts the row back for five seconds, no failure counted; `fga:resync`
+waits up to a minute, then says to run it again.
 OpenFGA's Read API reads by object, or by type and subject, but not a whole type, which is why
 `readByObject()` joined the port and the resync goes role by role.
 

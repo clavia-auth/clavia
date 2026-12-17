@@ -130,6 +130,18 @@ final class InMemoryIdentityFeedOutbox implements IdentityFeedOutbox
     }
 
     #[\Override]
+    public function putBack(FeedEntry $entry, DateTimeImmutable $next): void
+    {
+        $this->partition();
+        $key = $this->keyOf($entry);
+        if ($key === null) {
+            return;
+        }
+        $this->rows[$key]['due'] = $next;
+        $this->rows[$key]['claimedUntil'] = null;
+    }
+
+    #[\Override]
     public function pending(): int
     {
         $this->partition();

@@ -16,9 +16,13 @@ use Clavia\Application\Authorization\Feed\ResyncStore;
 use Clavia\Application\Authorization\Feed\StoreReconciler;
 use Clavia\Application\Authorization\Feed\SyncIdentityFeed;
 use Clavia\Application\Port\DeferredTasks;
+use Clavia\Application\Port\StoreHeld;
+use Clavia\Application\Port\StoreHold;
 use Clavia\Domain\Authorization\AuthorizationModel;
 use Clavia\Domain\Authorization\AuthorizationSettings;
 use Clavia\Domain\Authorization\Event\AuthorizationEnabled;
+use Clavia\Domain\Authorization\FeedSubject;
+use Clavia\Domain\Authorization\StoreId;
 use Clavia\Domain\Authorization\ObjectRef;
 use Clavia\Domain\Authorization\Relation;
 use Clavia\Domain\Authorization\SubjectRef;
@@ -58,6 +62,7 @@ use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryIdentityFeedOutbox;
 use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
+use ClaviaTest\Support\Fake\InMemoryStoreHold;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
@@ -141,6 +146,7 @@ final class IdentityFeedTest extends TestCase
     private InMemoryRoleRepository $roles;
     private InMemoryOrganizationRepository $organizations;
     private InMemoryDomainEvents $events;
+    private InMemoryStoreHold $hold;
     private StoreReconciler $reconciler;
 
     /** @var list<Closure(): void> What would run after the response. */
@@ -162,13 +168,8 @@ final class IdentityFeedTest extends TestCase
         $this->clients = new InMemoryClientRepository();
         $this->roles = new InMemoryRoleRepository($this->apis, $this->users);
         $this->organizations = new InMemoryOrganizationRepository($this->users);
-        $this->reconciler = new StoreReconciler(
-            $this->engine,
-            $this->roles,
-            $this->users,
-            $this->clients,
-            $this->organizations,
-        );
+        $this->hold = InMemoryStoreHold::create();
+        $this->reconciler = $this->reconciler($this->hold);
         $this->events = new InMemoryDomainEvents($this->feed(true));
 
         $this->documents = $this->apiWithAStore(
@@ -437,6 +438,66 @@ final class IdentityFeedTest extends TestCase
         self::assertSame([self::ADA_EDITS], $this->relationshipsIn($this->documents));
     }
 
+    /**
+     * One process at a time brings a store into step: an entry whose store another holds is not sent, waits a few
+     * seconds, and counts no failure; it is read once the other is done.
+     */
+    public function testAnEntryWhoseStoreIsHeldElsewhereWaitsItsTurnWithoutFailing(): void
+    {
+        $this->give($this->editors, self::ADA);
+
+        $this->hold->elsewhere()->exclusively($this->storeOf($this->documents), 0, function (): void {
+            $this->respond();
+            $synced = $this->sync()();
+            self::assertSame([0, 0, 1], [$synced->sent, $synced->failed, $synced->pending]);
+        });
+
+        self::assertSame([], $this->relationshipsIn($this->documents));
+        self::assertSame(0, $this->sync()()->sent, 'Not due yet.');
+        $this->clock->advance(5);
+        self::assertSame(1, $this->sync()()->sent);
+        self::assertSame([self::ADA_EDITS], $this->relationshipsIn($this->documents));
+    }
+
+    public function testAResyncDoesNothingWhileAnotherProcessHoldsTheStore(): void
+    {
+        $this->roles->assign($this->editors->id, UserId::fromString(self::ADA), $this->clock->now());
+
+        $this->hold->elsewhere()->exclusively($this->storeOf($this->documents), 0, function (): void {
+            $this->expectException(StoreHeld::class);
+            new ResyncStore($this->apis, $this->reconciler, true)($this->documents->id->value);
+        });
+    }
+
+    /**
+     * Clavia is read once the store is held, never before: a person taken out of a role while a reconciliation
+     * waited is not written back by it, whichever subject it was for.
+     */
+    public function testClaviaIsReadOnceTheStoreIsHeld(): void
+    {
+        $this->roles->assign($this->editors->id, UserId::fromString(self::ADA), $this->clock->now());
+        $this->roles->assign($this->editors->id, UserId::fromString(self::BOB), $this->clock->now());
+        $reconciler = $this->reconciler($this->holdWhile(function (): void {
+            $this->roles->unassign($this->editors->id, UserId::fromString(self::ADA));
+        }));
+
+        $reconciler->reconcile($this->documents->id, FeedSubject::role($this->editors->id));
+
+        self::assertSame([self::BOB_EDITS], $this->relationshipsIn($this->documents));
+    }
+
+    public function testTheApiIsReadAgainOnceTheStoreIsHeld(): void
+    {
+        $this->roles->assign($this->editors->id, UserId::fromString(self::ADA), $this->clock->now());
+        $reconciler = $this->reconciler($this->holdWhile(function (): void {
+            $this->apis->save($this->documents->withoutAuthorization());
+        }));
+
+        $done = $reconciler->reconcile($this->documents->id, FeedSubject::wholeStore());
+
+        self::assertSame([0, 0], [$done->written, $done->deleted], 'Its authorization was taken away meanwhile.');
+    }
+
     public function testWhatHappensWhileFineGrainedAuthorizationIsOffIsSentOnceItIsOn(): void
     {
         $events = new InMemoryDomainEvents($this->feed(false));
@@ -483,7 +544,38 @@ final class IdentityFeedTest extends TestCase
 
     private function sync(bool $available = true): SyncIdentityFeed
     {
-        return new SyncIdentityFeed($this->outbox, $this->apis, $this->reconciler, $this->clock, $available);
+        return new SyncIdentityFeed($this->outbox, $this->reconciler, $this->clock, $available);
+    }
+
+    private function reconciler(StoreHold $hold): StoreReconciler
+    {
+        return new StoreReconciler(
+            $hold,
+            $this->apis,
+            $this->engine,
+            $this->roles,
+            $this->users,
+            $this->clients,
+            $this->organizations,
+        );
+    }
+
+    /** A hold during which `$meanwhile` happens: another request's change, made while the store was waited for. */
+    private function holdWhile(Closure $meanwhile): StoreHold
+    {
+        return new readonly class ($meanwhile) implements StoreHold {
+            public function __construct(private Closure $meanwhile)
+            {
+            }
+
+            #[\Override]
+            public function exclusively(StoreId $store, int $waitSeconds, Closure $work): mixed
+            {
+                ($this->meanwhile)();
+
+                return $work();
+            }
+        };
     }
 
     /** The response is sent: what was deferred runs, once. */
