@@ -492,6 +492,22 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   key stores refuse the system tenant's (`CustodialSigningKeyStore`, `CustodialEncryptionKeyStore`,
   `CustodialServiceProviderKeyStore`, `KeysAtTheProvider`) and the key endpoints answer it `409`, while every
   other tenant lists, prepares, rotates and revokes its own, through its Management API and `--tenant`.
+  **Or at the provider** (#519, `docs/design/multi-tenancy-organisations.md` §2, §5.5): the system tenant's
+  operators name another tenant's keys at the instance's provider, by usage (`KeyUsage`: `signing`, `encryption` on
+  `CLAVIA_SIGNING_BACKEND`'s provider, `saml_signing`, `saml_encryption` on `CLAVIA_SAML_KEY_BACKEND`'s; each
+  `KeyReferences`, active, next, retired), `PUT|GET /api/v1/tenants/{tenant_id}/keys` (`update|read:tenants`,
+  `SetTenantKeys`), in `tenant_key_references` (migration `0081`: the system tenant's scope alone writes, a tenant reads
+  its own, one reference and one key one tenant's across the instance, `uq_tenant_key_references_reference` and
+  `uq_tenant_key_references_key`; an instance table of `TenantIsolationSchemaTest`). A key is known by its public half's
+  RFC 7638 thumbprint, never by its reference, which a provider spells several ways: the system tenant's keys and the
+  tenant's other usages are compared by it. Refused: the system tenant (its keys are the settings'), a `postgres` backend, a
+  reference the settings name (`409`); a SAML pair that is not one (`422`); each new reference checked at the
+  provider first (`KeyReferenceCheck`, `ProviderKeyReferenceCheck`: the form as at boot, an RSA public half of 2048 bits
+  or more, a signature made and verified; `422` at its member, never repeating it). `TenantProviderKeys` builds the
+  tenant's `RemoteTokenSigner`, `RemoteEncryptionKeys` and `RemoteServiceProviderKeys` from its rows at each call,
+  through `RemoteKeyFactory` (`Bootstrap\ProviderKeyFactory`, the instance's credentials), and the `PerTenant*`
+  adapters use them before the tenant's rows; `KeyCustody` answers per tenant and usage. A usage at the provider stays
+  there: its rows are no longer used, with no grace (pre-1.0, the maintainer's call).
 
 ### Six surfaces, six authentication mechanisms
 
@@ -555,7 +571,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
 | `Branding` | `Branding`, `TenantBrandingRepository`, `OrganizationBrandingRepository`, `CustomCss`, `CustomCssPolicy`, `ParsedStylesheet`, `StylesheetFeature`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application, the organisation), the later winning value by value; an organisation's name is its display name; a tenant's stylesheet holds only the allowlist's at-rules and functions, no escape, no `!important`, and is kept as its parse writes it out |
-| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, `CustomDomain`, `CustomDomainId`, `CustomDomainName`, `CustomDomainStatus`, `CustomDomainRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted`, `CustomDomainCreated`, `CustomDomainVerified`, `CustomDomainLapsed`, `CustomDomainDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id); a custom domain is a host name outside the root, pending until its `TXT` record holds its challenge, serving while verified, lapsed after seven days without the record, verified for one tenant at a time; a tenant reached at one has the domain as its sign-in host and issuer |
+| `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, `KeyUsage`, `KeyReferences`, `TenantKeyReferences`, `TenantKeyReferenceRepository`, `CustomDomain`, `CustomDomainId`, `CustomDomainName`, `CustomDomainStatus`, `CustomDomainRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted`, `TenantKeysChanged`, `CustomDomainCreated`, `CustomDomainVerified`, `CustomDomainLapsed`, `CustomDomainDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id); a custom domain is a host name outside the root, pending until its `TXT` record holds its challenge, serving while verified, lapsed after seven days without the record, verified for one tenant at a time; a tenant reached at one has the domain as its sign-in host and issuer |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
 `Management`, `Connection`, `Audit`…). `Application\Port` holds the technical ports: signing
@@ -568,7 +584,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`, `StoreHold`) and DNS (`DnsTxtRecords`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`, `StoreHold`) and DNS (`DnsTxtRecords`) and a provider's keys (`KeyReferenceCheck`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
 `EncryptionKeyStore`).
 
 ### Fine-grained authorization

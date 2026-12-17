@@ -202,6 +202,11 @@ decrypts what clients encrypted to the JWKS they had cached. The Management API'
 answer `409`: the keys are the provider's. A provider that cannot be read takes the encryption keys out of the
 JWKS, never the signing keys, and the server logs a warning.
 
+**Every other tenant's keys** are in the database, sealed with `CLAVIA_SECRET_ENCRYPTION_KEY`, unless you name them at
+the same provider: `PUT /api/v1/tenants/{tenant_id}/keys` from the system tenant (the guide, *Tenants*), with the
+instance's credentials, each reference checked before it is saved. Give the instance's identity the same permissions
+on those keys.
+
 **SAML connections** have keys of their own, a signing key and an encryption key, behind
 `CLAVIA_SAML_KEY_BACKEND`.
 - `postgres`: create them once with `bin/clavia saml-keys:generate`, and roll them over with

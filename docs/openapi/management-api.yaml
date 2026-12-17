@@ -4994,6 +4994,102 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/tenants/{tenant_id}/keys:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [tenants]
+      operationId: getTenantKeys
+      summary: Get a tenant's provider keys
+      description: |
+        Which of a tenant's keys are kept at this server's provider (its KMS), by usage, named by their
+        references: the signing keys and the encryption keys on the provider of
+        `CLAVIA_SIGNING_BACKEND`, the SAML service provider's pair on the provider of
+        `CLAVIA_SAML_KEY_BACKEND`. A usage that is null is kept by this server, in the tenant's own
+        rows. The system tenant's keys are named by the settings, never here.
+
+        Only on the system tenant's management host: on another tenant's, `404`.
+      security:
+        - managementToken: [read:tenants]
+      responses:
+        '200':
+          description: The tenant's keys at the provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantKeys'
+              examples:
+                TenantKeys:
+                  $ref: '#/components/examples/TenantKeys'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [tenants]
+      operationId: setTenantKeys
+      summary: Set a tenant's provider keys
+      description: |
+        Name the keys a tenant keeps at this server's provider, by usage: the active key, the next one
+        (published, signing nothing yet) and the retired ones (still published, or still decrypting).
+        A usage named replaces that usage's references; one left out is unchanged. Rotating is moving
+        the references: the next becomes the active one, the active one retired. Once a usage's keys
+        are at the provider, they stay there, and the tenant's own keys of that usage are no longer used
+        nor managed: its key operations answer `409`, as the system tenant's do with a provider.
+
+        Each reference the tenant does not hold yet is checked first: in the provider's form (a key
+        version, never an alias); its public key read, an RSA key of 2048 bits or more; and for a
+        signing key, one signature made and verified. One that fails is `422` at its member
+        (`/signing/active`, `/encryption/retired/0`…). The SAML pair goes together: both keys, and a
+        next key for both or neither.
+
+        `409` for the system tenant, whose keys are the settings'; for a usage whose backend keeps its
+        keys in the database; for a key of the system tenant's; and for a key another tenant holds. A
+        key is compared by its public half, however its reference is spelled (a key's id or its ARN);
+        one key named for two usages is `422`. Recorded as `tenant.updated`, naming the usages changed,
+        never a reference.
+
+        Only on the system tenant's management host: on another tenant's, `404`.
+      security:
+        - managementToken: [update:tenants]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantKeysUpdate'
+            examples:
+              TenantKeysUpdate:
+                $ref: '#/components/examples/TenantKeysUpdate'
+      responses:
+        '200':
+          description: The tenant's keys at the provider, as set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantKeys'
+              examples:
+                TenantKeys:
+                  $ref: '#/components/examples/TenantKeys'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
 components:
   securitySchemes:
     managementToken:
@@ -6347,6 +6443,22 @@ components:
       summary: Two people
       value:
         user_ids: ["3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f", "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"]
+    TenantKeysUpdate:
+      summary: Globex's signing keys, at AWS KMS
+      value:
+        signing:
+          active: "arn:aws:kms:eu-west-1:111122223333:key/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"
+          next: "arn:aws:kms:eu-west-1:111122223333:key/2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+    TenantKeys:
+      summary: Globex's keys
+      value:
+        signing:
+          active: "arn:aws:kms:eu-west-1:111122223333:key/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"
+          next: "arn:aws:kms:eu-west-1:111122223333:key/2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+          retired: []
+        encryption: null
+        saml_signing: null
+        saml_encryption: null
     CustomDomainCreate:
       summary: Acme Reports' sign-in host
       value:
@@ -10693,6 +10805,90 @@ components:
         when none. The rules of a user's `app_metadata`: at most 16 KiB encoded, five levels of
         objects and lists, and keys of 1 to 64 letters, digits, `_` or `-` at every level, which
         come back sorted. Replaced whole. Facts, never secrets.
+
+    KeyReferences:
+      type: object
+      nullable: true
+      additionalProperties: false
+      required: [active, next, retired]
+      description: |
+        A usage's keys at the provider, by the references the provider knows them by: an AWS KMS key
+        ARN, a Google Cloud KMS key version's name, an Azure Key Vault key's URL with its version.
+        Null when this server keeps the usage's keys.
+      properties:
+        active:
+          $ref: '#/components/schemas/KeyReference'
+        next:
+          type: string
+          nullable: true
+          pattern: '^[!-~]{1,512}$'
+          description: The key promoted next, published beside the active one; null for none.
+        retired:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/KeyReference'
+          description: |
+            Keys replaced, newest first: a signing key still published, an encryption key still
+            decrypting, while they are listed. A SAML signing key keeps none.
+
+    KeyReferencesUpdate:
+      type: object
+      additionalProperties: false
+      required: [active]
+      properties:
+        active:
+          $ref: '#/components/schemas/KeyReference'
+        next:
+          type: string
+          nullable: true
+          pattern: '^[!-~]{1,512}$'
+        retired:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/KeyReference'
+
+    KeyReference:
+      type: string
+      pattern: '^[!-~]{1,512}$'
+      description: What the provider calls one key version, never an alias. Never published.
+
+    TenantKeys:
+      type: object
+      additionalProperties: false
+      required: [signing, encryption, saml_signing, saml_encryption]
+      properties:
+        signing:
+          allOf:
+            - $ref: '#/components/schemas/KeyReferences'
+          description: The keys tokens are signed with; null when this server keeps them.
+        encryption:
+          allOf:
+            - $ref: '#/components/schemas/KeyReferences'
+          description: The keys request objects are encrypted to; null when this server keeps them.
+        saml_signing:
+          allOf:
+            - $ref: '#/components/schemas/KeyReferences'
+          description: The SAML service provider's signing key; null when this server keeps the pair.
+        saml_encryption:
+          allOf:
+            - $ref: '#/components/schemas/KeyReferences'
+          description: The SAML service provider's encryption key; null when this server keeps the pair.
+
+    TenantKeysUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        signing:
+          $ref: '#/components/schemas/KeyReferencesUpdate'
+        encryption:
+          $ref: '#/components/schemas/KeyReferencesUpdate'
+        saml_signing:
+          $ref: '#/components/schemas/KeyReferencesUpdate'
+        saml_encryption:
+          $ref: '#/components/schemas/KeyReferencesUpdate'
 
     CustomDomain:
       type: object

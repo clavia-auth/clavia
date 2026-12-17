@@ -15,6 +15,7 @@ use Clavia\Application\Tenancy\KeyCustody;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use Psr\Container\ContainerInterface;
 
 final class KeyCustodyFactory
@@ -26,8 +27,12 @@ final class KeyCustodyFactory
         /** @var TenantScope $scope */
         $scope = $container->get(TenantScope::class);
 
+        /** @var TenantKeyReferenceRepository $references */
+        $references = $container->get(TenantKeyReferenceRepository::class);
+
         return new KeyCustody(
             $scope,
+            $references,
             ! SigningBackend::managesItsKeys($settings),
             $settings->samlKeyBackend->isRemote(),
         );

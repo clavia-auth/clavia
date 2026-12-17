@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Signing\PerTenantTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Postgres\PostgresTokenSigner;
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteTokenSigner;
+use Clavia\Adapter\Secondary\Signing\Remote\TenantProviderKeys;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\TenantScope;
@@ -60,13 +61,17 @@ final class TokenSignerFactory
         /** @var TenantScope $scope */
         $scope = $container->get(TenantScope::class);
 
-        // The configured provider signs for the system tenant; every other tenant signs with its own rows.
+        /** @var TenantProviderKeys $provider */
+        $provider = $container->get(TenantProviderKeys::class);
+
+        // The configured provider signs for the system tenant; every other tenant with the keys named for it there, or
+        // with its own rows.
         return new PerTenantTokenSigner($scope, new RemoteTokenSigner(
             $keys->key($settings->signingKeyRef),
             array_map($keys->key(...), $settings->signingRetiredKeyRefs),
             $algorithm,
             $cache,
             $settings->signingNextKeyRef === null ? null : $keys->key($settings->signingNextKeyRef),
-        ), $postgres);
+        ), $postgres, $provider);
     }
 }

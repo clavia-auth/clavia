@@ -40,6 +40,7 @@ use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Tenancy\CustomDomainRepository;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -65,6 +66,7 @@ use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
 use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\TenantIsolationContract;
+use ClaviaTest\Support\Contract\TenantKeyReferenceRepositoryContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
@@ -92,6 +94,7 @@ use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryScimGroupRepository;
 use ClaviaTest\Support\Fake\InMemoryTenantBrandingRepository;
+use ClaviaTest\Support\Fake\InMemoryTenantKeyReferenceRepository;
 use ClaviaTest\Support\Fake\InMemoryTenantRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserJobRepository;
@@ -122,6 +125,7 @@ final class InMemoryRepositoriesTest extends TestCase
     use TenantBrandingRepositoryContract;
     use OrganizationBrandingRepositoryContract;
     use CustomDomainRepositoryContract;
+    use TenantKeyReferenceRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -145,6 +149,8 @@ final class InMemoryRepositoriesTest extends TestCase
     private InMemoryOrganizationBrandingRepository $organizationBranding;
 
     private InMemoryCustomDomainRepository $customDomains;
+
+    private ?InMemoryTenantKeyReferenceRepository $tenantKeyReferences = null;
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryTransactionManager $transactions;
@@ -320,6 +326,12 @@ final class InMemoryRepositoriesTest extends TestCase
     protected function organizationBranding(): OrganizationBrandingRepository
     {
         return $this->organizationBranding;
+    }
+
+    #[\Override]
+    protected function tenantKeyReferences(): TenantKeyReferenceRepository
+    {
+        return $this->tenantKeyReferences ??= new InMemoryTenantKeyReferenceRepository()->inScopeOf($this->scope);
     }
 
     #[\Override]

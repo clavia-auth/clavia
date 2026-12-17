@@ -124,6 +124,16 @@ final class RemoteTokenSigner implements TokenSigner
         return array_map($this->publicKeyOf(...), [$this->active, ...$next, ...$this->retired]);
     }
 
+    /**
+     * The active key's public half, as the provider reports it.
+     *
+     * @throws SigningFailed When the provider cannot be read, or the key does not sign with this algorithm.
+     */
+    public function publicKeyOfTheActive(): PublicJwk
+    {
+        return $this->publicKeyOf($this->active);
+    }
+
     private function publicKeyOf(RemoteSigningKey $key): PublicJwk
     {
         $reference = $key->reference();

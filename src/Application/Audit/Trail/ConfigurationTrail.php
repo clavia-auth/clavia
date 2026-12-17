@@ -53,7 +53,9 @@ use Clavia\Domain\Tenancy\Event\CustomDomainLapsed;
 use Clavia\Domain\Tenancy\Event\CustomDomainVerified;
 use Clavia\Domain\Tenancy\Event\TenantCreated;
 use Clavia\Domain\Tenancy\Event\TenantDeleted;
+use Clavia\Domain\Tenancy\Event\TenantKeysChanged;
 use Clavia\Domain\Tenancy\Event\TenantRenamed;
+use Clavia\Domain\Tenancy\KeyUsage;
 use Clavia\Domain\Branding\Event\BrandingChanged;
 use Clavia\Domain\Webhook\Event\WebhookChanged;
 use Clavia\Domain\Webhook\Event\WebhookCreated;
@@ -123,6 +125,7 @@ final readonly class ConfigurationTrail implements EventSubscriber
             TenantCreated::class => $this->tenantCreated(...),
             TenantRenamed::class => $this->tenantRenamed(...),
             TenantDeleted::class => $this->tenantDeleted(...),
+            TenantKeysChanged::class => $this->tenantKeysChanged(...),
             BrandingChanged::class => $this->brandingChanged(...),
             CustomDomainCreated::class => $this->customDomainCreated(...),
             CustomDomainVerified::class => $this->customDomainVerified(...),
@@ -486,6 +489,15 @@ final readonly class ConfigurationTrail implements EventSubscriber
     private function customDomain(AuditEventType $type, CustomDomain $domain): void
     {
         $this->audit->record($type, AuditTarget::customDomain($domain->id), ['domain' => $domain->name->value]);
+    }
+
+    /** Which keys a tenant keeps at the provider (#519): the usages changed, never a reference. */
+    private function tenantKeysChanged(TenantKeysChanged $event): void
+    {
+        $this->audit->record(AuditEventType::TenantUpdated, AuditTarget::tenant($event->tenant), [
+            'fields' => ['keys'],
+            'usages' => array_map(static fn (KeyUsage $usage): string => $usage->value, $event->usages),
+        ]);
     }
 
     private function tenantDeleted(TenantDeleted $event): void

@@ -16,6 +16,7 @@ use Clavia\Adapter\Secondary\Saml\PerTenantServiceProviderKeys;
 use Clavia\Adapter\Secondary\Saml\Postgres\PostgresServiceProviderKeys;
 use Clavia\Adapter\Secondary\Saml\Remote\CertificateCache;
 use Clavia\Adapter\Secondary\Saml\Remote\RemoteServiceProviderKeys;
+use Clavia\Adapter\Secondary\Signing\Remote\TenantProviderKeys;
 use Clavia\Application\Port\Saml\ServiceProviderKeys;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Tenancy\CurrentHosts;
@@ -63,7 +64,11 @@ final class ServiceProviderKeysFactory
         /** @var TenantScope $scope */
         $scope = $container->get(TenantScope::class);
 
-        // The configured provider is the system tenant's; every other tenant's keys are its own rows.
+        /** @var TenantProviderKeys $provider */
+        $provider = $container->get(TenantProviderKeys::class);
+
+        // The configured provider is the system tenant's; every other tenant's keys are the pair named for it there, or
+        // its own rows.
         return new PerTenantServiceProviderKeys($scope, new RemoteServiceProviderKeys(
             $keys->keyFor($backend, $signing),
             $keys->decryptionKeyFor($backend, $encryption),
@@ -81,6 +86,6 @@ final class ServiceProviderKeysFactory
             $clock,
             $random,
             $tenant,
-        ), $postgres);
+        ), $postgres, $provider);
     }
 }
