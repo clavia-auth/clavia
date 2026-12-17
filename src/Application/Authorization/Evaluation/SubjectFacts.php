@@ -17,6 +17,8 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -31,7 +33,8 @@ use stdClass;
  *
  * - A person: `id`, `connection`, `app_metadata` (always an object), `roles` (the names of their roles
  *   holding a permission on this API: an API learns nothing of another's), `mfa_enrolled` (an
- *   authenticator app confirmed, or a passkey).
+ *   authenticator app confirmed, or a passkey), `organizations` (the ids of the organisations they belong to,
+ *   docs/design/multi-tenancy-organisations.md §2).
  * - An application: `id`, `type` (`confidential` or `public`), `first_party`.
  *
  * Null means the subject is not one to ask about: a person with no account or a deactivated one, an
@@ -45,6 +48,7 @@ final readonly class SubjectFacts
         private RoleRepository $roles,
         private MfaFactorRepository $factors,
         private PasskeyRepository $passkeys,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -85,6 +89,10 @@ final readonly class SubjectFacts
             )),
             'mfa_enrolled' => ($this->factors->find($user->id)?->isConfirmed() ?? false)
                 || $this->passkeys->countOf($user->id) > 0,
+            'organizations' => array_map(
+                static fn (Organization $organization): string => $organization->id->value,
+                $this->organizations->organizationsOf($user->id),
+            ),
         ];
     }
 

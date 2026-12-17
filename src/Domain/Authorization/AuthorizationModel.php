@@ -21,7 +21,7 @@ use JsonException;
  * What is checked here is the outline, and Clavia's own rules: the schema version; a list of type
  * definitions, each naming a distinct, valid type; `user` declared; and each {@see ReservedType}
  * declared in the one shape Clavia writes it: `user` and `client` with no relation of their own,
- * `role` and `group` with exactly `member: [user]`, a direct relation with nothing computed into
+ * `role`, `group` and `organization` with exactly `member: [user]`, a direct relation with nothing computed into
  * it, so only the relationships Clavia writes make anybody a member. Whether the API's own
  * relations hold together is the decision engine's to say when the model is written.
  */
@@ -109,7 +109,7 @@ final readonly class AuthorizationModel
 
     /**
      * A reserved type in the shape Clavia writes it: no relation for a person or an application;
-     * for a role or a group, `member` alone, direct, taking people alone.
+     * for a role, a group or an organisation, `member` alone, direct, taking people alone.
      *
      * @param array<array-key, mixed> $definition
      *

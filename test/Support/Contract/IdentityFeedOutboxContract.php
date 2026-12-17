@@ -39,7 +39,7 @@ trait IdentityFeedOutboxContract
         $api = $this->feedApi('https://documents.example/api/');
         $now = self::start();
         $ada = UserId::fromString('9b2f3c1e-0d5a-4e7b-8c6f-1a2b3c4d5e6f');
-        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::user($ada), FeedSubject::everyRole()], $now);
+        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::user($ada), FeedSubject::wholeStore()], $now);
 
         $claimed = $this->claimAt(0, 10);
 
@@ -98,7 +98,7 @@ trait IdentityFeedOutboxContract
     {
         $api = $this->feedApi('https://documents.example/api/');
         $now = self::start();
-        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::everyRole()], $now);
+        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::wholeStore()], $now);
         $entry = self::first($this->claimAt(0, 10));
 
         $this->identityFeedOutbox()->postpone($entry, $now->modify('+5 seconds'));
@@ -109,7 +109,7 @@ trait IdentityFeedOutboxContract
 
         // A change while it waits makes it due now, its failures still counted.
         $this->identityFeedOutbox()->postpone($retried, $now->modify('+10 minutes'));
-        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::everyRole()], $now->modify('+6 seconds'));
+        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::wholeStore()], $now->modify('+6 seconds'));
         $due = self::first($this->claimAt(6, 10));
         self::assertSame(2, $due->attempts);
     }
@@ -119,7 +119,7 @@ trait IdentityFeedOutboxContract
     {
         $api = $this->feedApi('https://documents.example/api/');
         $now = self::start();
-        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::everyRole()], $now);
+        $this->identityFeedOutbox()->enqueue($api, [FeedSubject::wholeStore()], $now);
 
         $this->resourceServers()->delete($api);
 
@@ -136,8 +136,8 @@ trait IdentityFeedOutboxContract
         $this->resourceServers()->delete($gone);
         $now = self::start();
 
-        $this->identityFeedOutbox()->enqueue($gone, [FeedSubject::everyRole()], $now);
-        $this->identityFeedOutbox()->enqueue($kept, [FeedSubject::everyRole()], $now);
+        $this->identityFeedOutbox()->enqueue($gone, [FeedSubject::wholeStore()], $now);
+        $this->identityFeedOutbox()->enqueue($kept, [FeedSubject::wholeStore()], $now);
 
         self::assertSame(1, $this->identityFeedOutbox()->pending());
         self::assertTrue(self::first($this->claimAt(0, 10))->resourceServerId->equals($kept));

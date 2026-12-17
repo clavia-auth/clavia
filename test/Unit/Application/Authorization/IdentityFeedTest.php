@@ -32,7 +32,13 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Identity\Event\UserDeleted;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\Event\MemberAdded;
+use Clavia\Domain\Organization\Event\MemberRemoved;
+use Clavia\Domain\Organization\Event\OrganizationDeleted;
+use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
 use Clavia\Domain\Rbac\Event\RoleChanged;
 use Clavia\Domain\Rbac\Event\RoleDeleted;
 use Clavia\Domain\Rbac\Event\RoleGiven;
@@ -51,6 +57,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryIdentityFeedOutbox;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
@@ -87,11 +94,43 @@ final class IdentityFeedTest extends TestCase
         }
         JSON;
 
+    /** The same, with organisations: what the documents API's model declares (docs/design/multi-tenancy-organisations.md). */
+    private const string ORGANIZATIONS_MODEL = <<<'JSON'
+        {
+          "schema_version": "1.1",
+          "type_definitions": [
+            {"type": "user"},
+            {"type": "client"},
+            {
+              "type": "role",
+              "relations": {"member": {"this": {}}},
+              "metadata": {"relations": {"member": {"directly_related_user_types": [{"type": "user"}]}}}
+            },
+            {
+              "type": "organization",
+              "relations": {"member": {"this": {}}},
+              "metadata": {"relations": {"member": {"directly_related_user_types": [{"type": "user"}]}}}
+            },
+            {
+              "type": "document",
+              "relations": {"viewer": {"this": {}}},
+              "metadata": {"relations": {"viewer": {"directly_related_user_types": [
+                {"type": "user"}, {"type": "client"}, {"type": "role", "relation": "member"},
+                {"type": "organization", "relation": "member"}
+              ]}}}
+            }
+          ]
+        }
+        JSON;
+
     private const string ADA = '6b1f4a52-3c1e-4d7a-9a0b-2f5e8c9d1a01';
     private const string BOB = '6b1f4a52-3c1e-4d7a-9a0b-2f5e8c9d1a02';
     private const string ADA_EDITS = 'role:rol_EDITORSEDITORS01#member@user:' . self::ADA;
     private const string BOB_EDITS = 'role:rol_EDITORSEDITORS01#member@user:' . self::BOB;
     private const string ADA_BILLS = 'role:rol_BILLINGBILLING01#member@user:' . self::ADA;
+    private const string INITECH = 'org_initech000000000';
+    private const string ADA_IN_INITECH = 'organization:' . self::INITECH . '#member@user:' . self::ADA;
+    private const string BOB_IN_INITECH = 'organization:' . self::INITECH . '#member@user:' . self::BOB;
 
     private FrozenClock $clock;
     private FakeDecisionEngine $engine;
@@ -100,6 +139,7 @@ final class IdentityFeedTest extends TestCase
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryRoleRepository $roles;
+    private InMemoryOrganizationRepository $organizations;
     private InMemoryDomainEvents $events;
     private StoreReconciler $reconciler;
 
@@ -121,10 +161,21 @@ final class IdentityFeedTest extends TestCase
         $this->users = new InMemoryUserRepository();
         $this->clients = new InMemoryClientRepository();
         $this->roles = new InMemoryRoleRepository($this->apis, $this->users);
-        $this->reconciler = new StoreReconciler($this->engine, $this->roles, $this->users, $this->clients);
+        $this->organizations = new InMemoryOrganizationRepository($this->users);
+        $this->reconciler = new StoreReconciler(
+            $this->engine,
+            $this->roles,
+            $this->users,
+            $this->clients,
+            $this->organizations,
+        );
         $this->events = new InMemoryDomainEvents($this->feed(true));
 
-        $this->documents = $this->apiWithAStore('https://documents.example/api/', 'read:documents');
+        $this->documents = $this->apiWithAStore(
+            'https://documents.example/api/',
+            'read:documents',
+            self::ORGANIZATIONS_MODEL,
+        );
         $this->invoices = $this->apiWithAStore('https://invoices.example/api/', 'read:invoices');
         // An API without authorization is never written to.
         $this->apis->save($this->api('https://reports.example/api/', 'read:reports'));
@@ -294,6 +345,83 @@ final class IdentityFeedTest extends TestCase
         self::assertSame([], $this->relationshipsIn($this->invoices));
     }
 
+    /**
+     * docs/design/multi-tenancy-organisations.md §2: who belongs to an organisation, in every store whose model
+     * declares the type, and nowhere else.
+     */
+    public function testAMemberJoinsAndLeavesTheStoresDeclaringOrganizations(): void
+    {
+        $initech = $this->organization();
+
+        $this->join($initech, self::ADA);
+        $this->join($initech, self::BOB);
+        self::assertSame([
+            $this->documents->id->value . ' user:' . self::ADA,
+            $this->documents->id->value . ' user:' . self::BOB,
+        ], $this->outbox->waiting(), 'Only the store whose model declares organizations.');
+        $this->respond();
+
+        self::assertSame([self::ADA_IN_INITECH, self::BOB_IN_INITECH], $this->relationshipsIn($this->documents));
+        self::assertSame([], $this->relationshipsIn($this->invoices));
+
+        $this->organizations->removeMember($initech, UserId::fromString(self::ADA));
+        $this->events->dispatch(new MemberRemoved($initech, UserId::fromString(self::ADA)));
+        $this->respond();
+
+        self::assertSame([self::BOB_IN_INITECH], $this->relationshipsIn($this->documents));
+    }
+
+    public function testADeletedOrganizationLeavesNoMember(): void
+    {
+        $initech = $this->organization();
+        $this->join($initech, self::ADA);
+        $this->join($initech, self::BOB);
+        $this->respond();
+        $deleted = $this->organizations->find($initech);
+        self::assertNotNull($deleted);
+
+        $this->organizations->delete($initech);
+        $this->events->dispatch(new OrganizationDeleted($deleted));
+        $this->respond();
+
+        self::assertSame([], $this->relationshipsIn($this->documents));
+    }
+
+    public function testEnablingAnApiWritesItsOrganizationsMembersToo(): void
+    {
+        $initech = $this->organization();
+        $this->organizations->addMember($initech, UserId::fromString(self::BOB), $this->clock->now());
+        $this->roles->assign($this->editors->id, UserId::fromString(self::ADA), $this->clock->now());
+
+        $this->events->dispatch(new AuthorizationEnabled($this->documents->id, $this->storeOf($this->documents)));
+        $this->respond();
+
+        self::assertSame([self::BOB_IN_INITECH, self::ADA_EDITS], $this->relationshipsIn($this->documents));
+        $resync = new ResyncStore($this->apis, $this->reconciler, true)($this->documents->id->value);
+        self::assertSame([0, 0], [$resync->written, $resync->deleted], 'In step.');
+    }
+
+    /**
+     * The whole store is Clavia's word on the type: a membership of an organisation deleted while the model did not
+     * declare it, or one written before the type was Clavia's, goes too.
+     */
+    public function testAWholeStorePassLeavesNoMembershipClaviaDoesNotVouchFor(): void
+    {
+        $initech = $this->organization();
+        $this->organizations->addMember($initech, UserId::fromString(self::ADA), $this->clock->now());
+        $this->write(
+            $this->documents,
+            'organization:org_deleted0000000000#member@user:' . self::BOB,
+            'organization:acme#member@user:' . self::ADA,
+            self::BOB_IN_INITECH,
+        );
+
+        $resync = new ResyncStore($this->apis, $this->reconciler, true)($this->documents->id->value);
+
+        self::assertSame([1, 3], [$resync->written, $resync->deleted]);
+        self::assertSame([self::ADA_IN_INITECH], $this->relationshipsIn($this->documents));
+    }
+
     public function testAResyncRepairsADriftAndThenHasNothingToDo(): void
     {
         $this->roles->assign($this->editors->id, UserId::fromString(self::ADA), $this->clock->now());
@@ -417,9 +545,9 @@ final class IdentityFeedTest extends TestCase
         );
     }
 
-    private function apiWithAStore(string $identifier, string $permission): ResourceServer
+    private function apiWithAStore(string $identifier, string $permission, string $json = self::MODEL): ResourceServer
     {
-        $model = AuthorizationModel::fromJson(self::MODEL);
+        $model = AuthorizationModel::fromJson($json);
         $store = $this->engine->createStore('clavia-test');
         $api = $this->api($identifier, $permission)->withAuthorization(
             AuthorizationSettings::of(true, $store, $this->engine->writeModel($store, $model), $model, [], false),
@@ -469,5 +597,25 @@ final class IdentityFeedTest extends TestCase
         $this->clients->save($client);
 
         return $client;
+    }
+
+    private function organization(): OrganizationId
+    {
+        $id = OrganizationId::fromString(self::INITECH);
+        $this->organizations->save(Organization::define(
+            $id,
+            OrganizationName::fromString('initech'),
+            'Initech',
+            OrganizationMetadata::empty(),
+            $this->clock->now(),
+        ));
+
+        return $id;
+    }
+
+    private function join(OrganizationId $organization, string $user): void
+    {
+        $this->organizations->addMember($organization, UserId::fromString($user), $this->clock->now());
+        $this->events->dispatch(new MemberAdded($organization, UserId::fromString($user)));
     }
 }

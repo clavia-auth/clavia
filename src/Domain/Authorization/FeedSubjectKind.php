@@ -19,5 +19,6 @@ enum FeedSubjectKind: string
     case User = 'user';
     case Role = 'role';
     case Client = 'client';
-    case EveryRole = '*';
+    case Organization = 'organization';
+    case WholeStore = '*';
 }

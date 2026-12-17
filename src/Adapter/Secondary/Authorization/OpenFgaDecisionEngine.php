@@ -27,6 +27,7 @@ use Clavia\Domain\Authorization\StoreId;
 use Clavia\Domain\Authorization\SubjectRef;
 use Clavia\Domain\Authorization\Tuple;
 use Clavia\Domain\Shared\InvalidValue;
+use Closure;
 use Fig\Http\Message\RequestMethodInterface;
 use Fig\Http\Message\StatusCodeInterface;
 use InvalidArgumentException;
@@ -312,6 +313,14 @@ final readonly class OpenFgaDecisionEngine implements DecisionEngine
     }
 
     #[\Override]
+    public function readByType(StoreId $store, ObjectType $type): array
+    {
+        // OpenFGA's Read takes a type alone only with a subject: without a key it reads the whole store, kept a page at
+        // a time to the type's, so what is held is bounded by them.
+        return $this->readTuples($store, [], static fn (Tuple $tuple): bool => $tuple->object->type->equals($type));
+    }
+
+    #[\Override]
     public function readPage(StoreId $store, ObjectRef $object, int $pageSize, string $continuation = ''): TuplePage
     {
         [$tuples, $next] = $this->readOnePage($store, ['object' => $object->toString()], $pageSize, $continuation);
@@ -322,17 +331,19 @@ final readonly class OpenFgaDecisionEngine implements DecisionEngine
     /**
      * Every tuple matching the key, page after page.
      *
-     * @param array<string, string> $key OpenFGA's `tuple_key`: an object, with or without a user.
+     * @param array<string, string>        $key  OpenFGA's `tuple_key`: an object, with or without a user; none for
+     *                                            the whole store.
+     * @param (Closure(Tuple): bool)|null $keep Which tuples of each page are kept; null for all.
      *
      * @return list<Tuple>
      */
-    private function readTuples(StoreId $store, array $key): array
+    private function readTuples(StoreId $store, array $key, ?Closure $keep = null): array
     {
         $tuples = [];
         $continuation = '';
         do {
             [$page, $continuation] = $this->readOnePage($store, $key, self::READ_PAGE_SIZE, $continuation);
-            array_push($tuples, ...$page);
+            array_push($tuples, ...($keep === null ? $page : array_filter($page, $keep)));
         } while ($continuation !== '');
 
         return $tuples;
@@ -348,7 +359,10 @@ final readonly class OpenFgaDecisionEngine implements DecisionEngine
      */
     private function readOnePage(StoreId $store, array $key, int $pageSize, string $continuation): array
     {
-        $body = ['tuple_key' => $key, 'page_size' => min($pageSize, self::READ_PAGE_SIZE)];
+        // No key reads every tuple of the store; an empty one would be sent as a list, which OpenFGA refuses.
+        $body = $key === []
+            ? ['page_size' => min($pageSize, self::READ_PAGE_SIZE)]
+            : ['tuple_key' => $key, 'page_size' => min($pageSize, self::READ_PAGE_SIZE)];
         if ($continuation !== '') {
             $body['continuation_token'] = $continuation;
         }

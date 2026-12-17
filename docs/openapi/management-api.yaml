@@ -2041,9 +2041,10 @@ paths:
 
         The model is OpenFGA's JSON form (schema 1.1), as OpenFGA's own tools convert the modelling
         language to. It declares `type user`, the people Clavia knows. The types `user`, `client`,
-        `role` and `group` are Clavia's. `user` and `client` have no relation of their own. `role`
-        and `group`, when declared, are exactly `define member: [user]`. Clavia alone writes their
-        relationships. A model the engine refuses is a 422 at `/model`, with the engine's error code
+        `role`, `group` and `organization` are Clavia's. `user` and `client` have no relation of their
+        own. `role`, `group` and `organization`, when declared, are exactly `define member: [user]`.
+        Clavia alone writes their relationships: an organization's members in the store of every API
+        whose model declares the type. A model the engine refuses is a 422 at `/model`, with the engine's error code
         and nothing else.
 
         Each client speaking for the API is a first-party machine client (`client_credentials`), at
@@ -2184,8 +2185,8 @@ paths:
       description: |
         The relationships written on one of the API's own objects, a page at a time, as the decision
         engine keeps them: what the API's clients read at `GET /access/v1/relationships`, read by an
-        operator. Clavia's own types (`user`, `client`, `role`, `group`) are not read here: who holds a
-        role is the roles' to tell. An object of one of them, or of a type the model does not declare,
+        operator. Clavia's own types (`user`, `client`, `role`, `group`, `organization`) are not read
+        here: who holds a role is the roles' to tell, who belongs to an organization its members'. An object of one of them, or of a type the model does not declare,
         is a 422 at `object`.
 
         The store is read whether authorization is on or off. 404 when the API has no store, 409 while
@@ -9076,8 +9077,8 @@ components:
       required: [schema_version, type_definitions]
       description: |
         An OpenFGA authorization model in its JSON form, schema 1.1, kept as it was sent. It declares
-        `type user`. `user` and `client` have no relation of their own. `role` and `group` are exactly
-        `define member: [user]`.
+        `type user`. `user` and `client` have no relation of their own. `role`, `group` and
+        `organization` are exactly `define member: [user]`.
       properties:
         schema_version:
           type: string

@@ -110,6 +110,12 @@ final readonly class NoDecisionEngine implements DecisionEngine
     }
 
     #[\Override]
+    public function readByType(StoreId $store, ObjectType $type): array
+    {
+        throw DecisionEngineFailed::unavailable();
+    }
+
+    #[\Override]
     public function readPage(StoreId $store, ObjectRef $object, int $pageSize, string $continuation = ''): TuplePage
     {
         throw DecisionEngineFailed::unavailable();

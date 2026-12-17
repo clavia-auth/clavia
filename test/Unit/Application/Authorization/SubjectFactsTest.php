@@ -20,6 +20,10 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\Identity\AppMetadata;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
@@ -31,6 +35,7 @@ use Clavia\Domain\Shared\Scope;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -51,6 +56,7 @@ final class SubjectFactsTest extends TestCase
     private InMemoryUserRepository $users;
     private InMemoryClientRepository $clients;
     private InMemoryRoleRepository $roles;
+    private InMemoryOrganizationRepository $organizations;
     private SubjectFacts $facts;
     private ResourceServer $documents;
     private ResourceServer $invoices;
@@ -63,12 +69,14 @@ final class SubjectFactsTest extends TestCase
         $this->users = new InMemoryUserRepository();
         $this->clients = new InMemoryClientRepository();
         $this->roles = new InMemoryRoleRepository($apis, $this->users);
+        $this->organizations = new InMemoryOrganizationRepository($this->users);
         $this->facts = new SubjectFacts(
             $this->users,
             $this->clients,
             $this->roles,
             new InMemoryMfaFactorRepository(new InMemoryTransactionManager()),
             new InMemoryPasskeyRepository(),
+            $this->organizations,
         );
         $this->documents = $this->api('https://documents.example/api/');
         $this->invoices = $this->api('https://invoices.example/api/');
@@ -92,6 +100,32 @@ final class SubjectFactsTest extends TestCase
         self::assertSame(['Editors'], $facts['roles']);
         self::assertFalse($facts['mfa_enrolled']);
         self::assertEquals((object) ['department' => 'finance'], $facts['app_metadata']);
+        self::assertSame([], $facts['organizations']);
+    }
+
+    /** docs/design/multi-tenancy-organisations.md §2: the person's organisations, by id, whatever the API. */
+    public function testAPersonsFactsNameTheirOrganizations(): void
+    {
+        $this->users->save(User::register(UserId::fromString(self::ADA), 'ada@example.com', null, $this->clock->now()));
+        foreach (['org_initech000000000' => 'initech', 'org_globex0000000000' => 'globex'] as $id => $name) {
+            $this->organizations->save(Organization::define(
+                OrganizationId::fromString($id),
+                OrganizationName::fromString($name),
+                ucfirst($name),
+                OrganizationMetadata::empty(),
+                $this->clock->now(),
+            ));
+        }
+        $this->organizations->addMember(
+            OrganizationId::fromString('org_initech000000000'),
+            UserId::fromString(self::ADA),
+            $this->clock->now(),
+        );
+
+        self::assertSame(
+            ['org_initech000000000'],
+            $this->facts->of($this->invoices, 'user', self::ADA)['organizations'] ?? null,
+        );
     }
 
     public function testEmptyApplicationMetadataIsStillAnObject(): void

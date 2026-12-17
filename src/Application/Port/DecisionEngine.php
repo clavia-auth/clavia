@@ -174,6 +174,18 @@ interface DecisionEngine
     public function readByObject(StoreId $store, ObjectRef $object): array;
 
     /**
+     * Every relationship written on an object of the type, whatever the object, relation and subject, as written:
+     * what the identity feed's whole-store pass compares with Clavia, so that nothing of one of Clavia's types stays
+     * that Clavia does not vouch for (docs/design/multi-tenancy-organisations.md §2). OpenFGA reads a type only for a
+     * given subject, so this reads the whole store: for rare, whole-store work alone.
+     *
+     * @return list<Tuple>
+     *
+     * @throws DecisionEngineFailed
+     */
+    public function readByType(StoreId $store, ObjectType $type): array;
+
+    /**
      * One page of the relationships written on exactly this object, as written, with their
      * conditions: what an API reads back of its own resources (docs/design/fine-grained-authorization.md
      * §5.3). `continuation` is the token a previous page gave, '' for the first.

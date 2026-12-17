@@ -283,6 +283,18 @@ final class FakeDecisionEngine implements DecisionEngine
         ));
     }
 
+    #[\Override]
+    public function readByType(StoreId $store, ObjectType $type): array
+    {
+        $this->reachable();
+        $this->storeOf($store);
+
+        return array_values(array_filter(
+            $this->tuples[$store->value],
+            static fn (Tuple $tuple): bool => $tuple->object->type->equals($type),
+        ));
+    }
+
     /**
      * Every relationship in the store, as written: what a test expects the engine to hold.
      *

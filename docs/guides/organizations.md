@@ -155,6 +155,15 @@ refuses (`invalid_grant`, nothing spent) when they are not; introspection then s
 active, and userinfo refuses it. An API that checks a JWT on its own accepts it until it expires, as
 after any revocation. No custom claim may be called `org_id` or `org_name`.
 
+## In fine-grained authorization
+
+An API whose authorization model declares `organization` (exactly `define member: [user]`) is told who
+belongs to each organization: Clavia writes `organization:<organization id>#member@user:<user id>` in its
+store as people join and leave, and takes them out when an organization is deleted. The model decides
+what belonging means, for example `define viewer: [organization#member]` on a document. A condition may
+read a person's organizations too, `clavia.subject.organizations`. See
+[Fine-grained authorization](fine-grained-authorization.md).
+
 ## Deleting
 
 With `delete:organizations`, `DELETE /api/v1/organizations/{organization_id}` deletes the organization

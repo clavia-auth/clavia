@@ -16,6 +16,7 @@ use Clavia\Domain\Authentication\Mfa\MfaFactorRepository;
 use Clavia\Domain\Authentication\Passkey\PasskeyRepository;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Psr\Container\ContainerInterface;
 
@@ -34,12 +35,16 @@ final class SubjectFactsFactory
         /** @var PasskeyRepository $passkeys */
         $passkeys = $container->get(PasskeyRepository::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new SubjectFacts(
             $users,
             $clients,
             $roles,
             $factors,
             $passkeys,
+            $organizations,
         );
     }
 }

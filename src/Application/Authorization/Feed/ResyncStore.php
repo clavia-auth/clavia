@@ -60,6 +60,6 @@ final readonly class ResyncStore
             throw NotFound::of('API with fine-grained authorization');
         }
 
-        return $this->reconciler->reconcile($found, FeedSubject::everyRole());
+        return $this->reconciler->reconcile($found, FeedSubject::wholeStore());
     }
 }
