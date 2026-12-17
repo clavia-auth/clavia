@@ -17,6 +17,7 @@ use Clavia\Application\Oidc\IdTokenIssuer;
 use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Psr\Container\ContainerInterface;
 
 final class IdTokenIssuerFactory
@@ -38,6 +39,9 @@ final class IdTokenIssuerFactory
         /** @var ApplicationClaims $claims */
         $claims = $container->get(ApplicationClaims::class);
 
-        return new IdTokenIssuer($signer, $jws, $tenant, $lifetime, $claims);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
+        return new IdTokenIssuer($signer, $jws, $tenant, $lifetime, $claims, $organizations);
     }
 }

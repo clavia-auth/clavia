@@ -32,6 +32,8 @@ final class DevicePages
 
     public const string NO_PERMISSION = 'device.error.no_permission';
 
+    public const string NOT_A_MEMBER = 'device.error.not_a_member';
+
     private function __construct()
     {
     }
@@ -65,6 +67,7 @@ final class DevicePages
                 'userCode' => $review->userCode,
                 'email' => $review->email,
                 'scopes' => ScopeWording::of($review->oidcScopes, $review->api),
+                'organization' => $review->organization,
             ],
         );
     }
@@ -81,7 +84,11 @@ final class DevicePages
             ),
             returnTo: self::PATH,
             variables: ['stage' => 'done', 'approved' => $decided->approved],
-            error: $decided->noPermission ? Message::of(self::NO_PERMISSION) : null,
+            error: match (true) {
+                $decided->notAMember => Message::of(self::NOT_A_MEMBER),
+                $decided->noPermission => Message::of(self::NO_PERMISSION),
+                default => null,
+            },
         );
     }
 

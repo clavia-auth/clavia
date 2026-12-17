@@ -21,6 +21,7 @@ use Clavia\Domain\Client\GrantType;
 use Clavia\Domain\OAuth2\DeviceAuthorization;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\OAuth2\UserCode;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\RandomSource;
@@ -89,6 +90,11 @@ final readonly class RequestDeviceAuthorization
         }
 
         $access = ($this->requestedAccess)($parameters, $client);
+        if ($access->organization === null && $client->organizationUsage === OrganizationUsage::Require) {
+            // The approval page lets the person approve or deny, never choose: a device for an application used
+            // within organisations says which (docs/design/multi-tenancy-organisations.md §5.1).
+            throw OAuth2Error::invalidRequest("This client's requests name an organization.");
+        }
         $now = $this->clock->now();
 
         for ($attempt = 0; $attempt < self::ATTEMPTS; ++$attempt) {
@@ -103,6 +109,7 @@ final readonly class RequestDeviceAuthorization
                 $now,
                 $this->lifetimeSeconds,
                 $this->interval,
+                $access->organization?->id,
             ));
             if ($opened) {
                 $verificationUri = $this->tenant->hosts()->issuer . $this->verificationPath;

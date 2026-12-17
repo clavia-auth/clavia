@@ -5054,6 +5054,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims:
           - name: "https://example.com/tenant"
             source: "app_metadata.tenant.id"
@@ -5095,6 +5096,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims: []
         accent_color: null
         initiate_login_uri: null
@@ -5130,6 +5132,7 @@ components:
             mfa_policy: "optional"
             require_pushed_authorization_requests: false
             dpop_bound_access_tokens: false
+            organization_usage: "deny"
             claims: []
             accent_color: null
             initiate_login_uri: null
@@ -5161,6 +5164,7 @@ components:
             mfa_policy: "optional"
             require_pushed_authorization_requests: false
             dpop_bound_access_tokens: false
+            organization_usage: "deny"
             claims: []
             accent_color: null
             initiate_login_uri: null
@@ -5208,6 +5212,7 @@ components:
         mfa_policy: "optional"
         require_pushed_authorization_requests: false
         dpop_bound_access_tokens: false
+        organization_usage: "deny"
         claims: []
         accent_color: null
         initiate_login_uri: "https://reports.example.com/sign-in"
@@ -7986,7 +7991,7 @@ components:
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
         request_object_encryption_alg, request_object_encryption_enc, require_signed_request_object, jwks_uri, logo_version, registration, created_at,
-        claims]
+        claims, organization_usage]
       properties:
         client_id:
           type: string
@@ -8038,6 +8043,8 @@ components:
             omit it (OAuth 2.1 §7.5.1).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8281,7 +8288,7 @@ components:
         backchannel_logout_session_required, require_pkce, mfa_policy, require_pushed_authorization_requests,
         dpop_bound_access_tokens, accent_color, initiate_login_uri, jwks, request_object_signing_alg,
         request_object_encryption_alg, request_object_encryption_enc, require_signed_request_object, jwks_uri, logo_version, registration, created_at, claims,
-        client_secret]
+        organization_usage, client_secret]
       properties:
         client_id:
           type: string
@@ -8333,6 +8340,8 @@ components:
             omit it (OAuth 2.1 §7.5.1).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8486,6 +8495,8 @@ components:
             to true.
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8567,6 +8578,8 @@ components:
             carry a `nonce` (OAuth 2.1 §7.5.1); a public client is refused (422).
         mfa_policy:
           $ref: '#/components/schemas/MfaPolicy'
+        organization_usage:
+          $ref: '#/components/schemas/OrganizationUsage'
         require_pushed_authorization_requests:
           type: boolean
           description: |
@@ -8876,6 +8889,25 @@ components:
         a code is redeemed and at every refresh (`invalid_grant`), so turning it off stops their
         tokens at the next one. Never on a system API (409). An application an operator registered,
         or one an initial access token let in, is not concerned.
+
+    OrganizationUsage:
+      type: string
+      enum: [deny, allow, require]
+      default: deny
+      description: |
+        Whether the application's authorization requests name an organisation (the `organization` parameter at
+        `/oauth2/authorize`, `/oauth2/par` and `/oauth2/device/code`, by its id or its name), so that its tokens
+        carry `org_id` and `org_name`.
+
+        - `deny`: they never do; a request naming one is refused (`invalid_request`).
+        - `allow`: a request may name one, of which the person must be a member (`access_denied` otherwise); one
+          naming none is for no organisation.
+        - `require`: every request is for one. A browser request naming none has the person choose among theirs
+          after signing in (`access_denied` when they belong to none); a device request must name one.
+
+        Roles are then counted with those given within the organisation, and the person's consent is asked for
+        it. It applies from the next authorization on; a refresh checks the membership again. Dynamic
+        registration never sets it.
 
     MfaPolicy:
       type: string

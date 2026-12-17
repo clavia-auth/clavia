@@ -58,8 +58,9 @@ final readonly class ClaimName
         'rdap_allowed_purposes', 'rdap_dnt_allowed',
         // RFC 7662 §2.2, which an introspection answer carries beside the claims
         'active', 'username', 'token_type',
-        // This server's own
-        'permissions', 'typ',
+        // This server's own; `org_id` and `org_name` name the organisation a token is for
+        // (docs/design/multi-tenancy-organisations.md §7, rule 4: no custom claim forges them)
+        'permissions', 'typ', 'org_id', 'org_name',
     ];
 
     /** RFC 9068 §2.2.3.1 defines it for access tokens: allowed on an API, from the roles source. */

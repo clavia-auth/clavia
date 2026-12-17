@@ -161,6 +161,8 @@ final readonly class UpdateClientConfiguration
                 $metadata->requireSignedRequestObject,
                 $metadata->jwksUri,
                 $metadata->requestObjectEncryption,
+                // The operator's, as the rest of what a client cannot register for itself is.
+                $client->organizationUsage,
             );
         } catch (InvalidValue $contradiction) {
             throw RegistrationRefused::metadata($contradiction->getMessage());

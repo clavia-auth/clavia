@@ -68,6 +68,7 @@ final readonly class ClientChanges
         public ?string $requestObjectEncryptionAlg = null,
         public bool $changesRequestObjectEncryptionEnc = false,
         public ?string $requestObjectEncryptionEnc = null,
+        public ?string $organizationUsage = null,
     ) {
     }
 }

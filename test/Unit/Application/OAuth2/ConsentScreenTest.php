@@ -45,6 +45,7 @@ use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentRepository;
 use ClaviaTest\Support\Fake\InMemoryConsentStateStore;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
@@ -83,6 +84,7 @@ final class ConsentScreenTest extends TestCase
             $held,
             ScopeSet::fromString('openid profile email'),
             new VettedClients($this->registrations),
+            new InMemoryOrganizationRepository(),
         );
         $this->decide = new DecideConsent(
             $held,

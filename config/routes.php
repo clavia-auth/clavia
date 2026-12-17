@@ -25,6 +25,7 @@ use Clavia\Adapter\Primary\Http\Auth\LoginPageHandler;
 use Clavia\Adapter\Primary\Http\Auth\LogoutHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaChallengeHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaSettingsHandler;
+use Clavia\Adapter\Primary\Http\Auth\OrganizationPickerHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasskeysHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasskeySignInHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordForgotHandler;
@@ -226,6 +227,7 @@ return static function (Application $app, ContainerInterface $container): void {
     }
     // Whether an application may act as the signed-in person: the question, and the answer.
     $app->route('/auth/consent', ConsentHandler::class, $getAndPost, 'auth.consent');
+    $app->route('/auth/organization', OrganizationPickerHandler::class, $getAndPost, 'auth.organization');
     $app->route('/auth/device', DeviceHandler::class, $getAndPost, 'auth.device');
     // Signing in with a code or a link sent by email: the login page's email form starts
     // it; the code is typed back in the browser that asked, the link opens anywhere and

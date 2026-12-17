@@ -109,10 +109,55 @@ given there. With `read:roles`, `GET` on the same address lists them;
 `GET /api/v1/users/{user_id}/permissions?organization={organization_id}`, with `read:users`, shows what
 a person holds within an organization, and which roles grant each.
 
+## Signing in for an organization
+
+An application written for organizations asks for its tokens on behalf of one: Ada signs in to the
+reporting product *for Initech*, and every token it is issued names Initech. Whether an application's
+requests name an organization is the operator's decision, `organization_usage` on the client, with
+`update:clients`:
+
+- `deny`, the default: they never do. A request naming one is refused, and nothing else changes.
+- `allow`: a request may name one; one naming none is for no organization.
+- `require`: every request is for one.
+
+```bash
+curl -s -X PATCH https://management.example.com/api/v1/clients/acme-reports \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"organization_usage": "require"}'
+```
+
+The application names the organization with `organization`, its id or its name, at
+`/oauth2/authorize`, `/oauth2/par` and `/oauth2/device/code`:
+
+```text
+https://auth.example.com/oauth2/authorize?response_type=code&client_id=acme-reports
+  &redirect_uri=https%3A%2F%2Freports.example.com%2Fcallback&scope=openid%20profile
+  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
+  &state=af0ifjsldkj&organization=initech
+```
+
+- An organization nobody has, or one named by an application whose usage is `deny`, is
+  `invalid_request`, sent back to the application.
+- Once the person has signed in, only a member is answered: anybody else gets `access_denied`.
+- With `require` and no organization named, the person chooses among theirs on a page of the sign-in
+  host, after signing in; somebody who belongs to none gets `access_denied`, and `prompt=none` gets
+  `interaction_required`. A device must name one: its page lets the person allow or refuse, never
+  choose.
+- Roles are counted with those given within the organization (above), and the person's consent, when
+  they are asked, is given for that organization alone.
+
+Every token issued then names it: the ID token and a JWT access token carry `org_id` (its id, which
+never changes) and `org_name` (its name), and so do introspection and userinfo. Check `org_id`, not the
+name, which an operator may change. A refresh asks again whether the person is still a member, and
+refuses (`invalid_grant`, nothing spent) when they are not; introspection then says the token is not
+active, and userinfo refuses it. An API that checks a JWT on its own accepts it until it expires, as
+after any revocation. No custom claim may be called `org_id` or `org_name`.
+
 ## Deleting
 
 With `delete:organizations`, `DELETE /api/v1/organizations/{organization_id}` deletes the organization
-and every membership of it. The people stay, as accounts of the tenant.
+and every membership of it, with the codes and tokens issued for it and the consents given for it. The
+people stay, as accounts of the tenant.
 
 ## In the audit trail
 

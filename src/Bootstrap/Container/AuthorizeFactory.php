@@ -26,6 +26,7 @@ use Clavia\Configuration\Settings;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\RandomSource;
@@ -84,6 +85,9 @@ final class AuthorizeFactory
         $parLifetime = $settings->parLifetime;
         assert($parLifetime > 0);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new Authorize(
             $rules,
             $codes,
@@ -105,6 +109,7 @@ final class AuthorizeFactory
             $nonceLifetime,
             $requestObjects,
             $parLifetime,
+            $organizations,
         );
     }
 }

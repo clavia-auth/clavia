@@ -162,7 +162,13 @@ final readonly class RefreshTokenGrant implements Grant
             return OAuth2Error::invalidGrant("There is no active user for this 'refresh_token'.");
         }
 
-        $scope = $this->userScope->now($ceiling, $user->id, $spent->audience, $client->id);
+        $scope = $this->userScope->now(
+            $ceiling,
+            $user->id,
+            $spent->audience,
+            $client->id,
+            $spent->organizationId,
+        );
         if ($scope instanceof OAuth2Error) {
             return $scope;
         }

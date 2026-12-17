@@ -19,6 +19,7 @@ use Clavia\Application\Port\DeviceAuthorizationStore;
 use Clavia\Application\Port\DomainEvents;
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Consent\ConsentRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
@@ -49,6 +50,9 @@ final class DecideDeviceRequestFactory
         /** @var TransactionManager $transactions */
         $transactions = $container->get(TransactionManager::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new DecideDeviceRequest(
             $pending,
             $store,
@@ -60,6 +64,7 @@ final class DecideDeviceRequestFactory
             $clock,
             $events,
             $transactions,
+            $organizations,
         );
     }
 }

@@ -18,10 +18,14 @@
  * @var string|null $redirectHost Where an unvetted application's answer goes; null when it runs on this device.
  * @var array{oidc: list<array<string, mixed>>, api: array<string, mixed>|null} $scopes What partial::scopes
  *      prints (Clavia\Adapter\Primary\Http\Auth\ScopeWording).
+ * @var string|null $organization The organisation the request is for, by its display name; null for none.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
       <p class="subtitle"><?= $this->emphasised('consent.subtitle', ['email' => $email], 'email') ?></p>
+<?php if ($organization !== null): ?>
+      <p class="subtitle"><?= $this->emphasised('organization.as_member', ['organization' => $organization], 'organization') ?></p>
+<?php endif ?>
 <?php $this->placeholder('subtitle')->captureEnd() ?>
 <?php if (! $vetted): ?>
 <?= $this->partial('partial::notice', [

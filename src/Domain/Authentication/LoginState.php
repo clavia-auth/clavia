@@ -60,6 +60,9 @@ final readonly class LoginState
      * @param PasskeySetup|null $passkeySetup Why the request waits at the page where a passkey is made
      *                                        (docs/design/passkey-policies.md §5.2); null when it waits
      *                                        anywhere else.
+     * @param OrganizationChoice|null $organizationChoice The organisation the person is to choose for the request
+     *                                                    (docs/design/multi-tenancy-organisations.md §5.1); null when
+     *                                                    it waits for anything else.
      */
     public function __construct(
         public string $nextUrl,
@@ -67,6 +70,7 @@ final readonly class LoginState
         ?UiLocales $uiLocales = null,
         public ?LoginHint $loginHint = null,
         public ?PasskeySetup $passkeySetup = null,
+        public ?OrganizationChoice $organizationChoice = null,
     ) {
         $this->uiLocales = $uiLocales ?? UiLocales::none();
     }

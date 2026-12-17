@@ -19,6 +19,7 @@ use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\DeviceAuthorization;
 use Clavia\Domain\OAuth2\DeviceDecision;
 use Clavia\Domain\OAuth2\UserCode;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Clock;
 use Clavia\Domain\Shared\Digest;
@@ -141,6 +142,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
                 'user_id' => $authorization->userId()?->value,
                 'authenticated_at' => $authentication?->authenticatedAt?->format(self::INSTANT),
                 'amr' => $authentication?->methodValues(),
+                'organization_id' => $authorization->organizationId?->value,
             ],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
         );
@@ -168,6 +170,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
             $authenticatedAt = self::optionalString($data, 'authenticated_at');
             $audience = self::optionalString($data, 'audience');
             $lastPolledAt = self::optionalString($data, 'last_polled_at');
+            $organizationId = self::optionalString($data, 'organization_id');
 
             return DeviceAuthorization::reconstitute(
                 Digest::fromHex(self::string($data, 'device_code')),
@@ -188,6 +191,7 @@ final readonly class RedisDeviceAuthorizationStore implements DeviceAuthorizatio
                         array_values($amr),
                     ),
                 ),
+                $organizationId === null ? null : OrganizationId::fromString($organizationId),
             );
         } catch (JsonException | InvalidValue | ValueError | LogicException) {
             // An entry this code cannot read is an entry that is not there.

@@ -11,17 +11,20 @@ declare(strict_types=1);
 
 namespace Clavia\Application\OAuth2;
 
+use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\Shared\ScopeSet;
 
 /**
- * What a request for a person's tokens asks for: a scope, and the API it is for, if any.
+ * What a request for a person's tokens asks for: a scope, the API it is for, if any, and the organisation it is for,
+ * if any (docs/design/multi-tenancy-organisations.md §5.1).
  */
 final readonly class RequestedAccess
 {
     public function __construct(
         public ScopeSet $scope,
         public ?ResourceServer $target,
+        public ?Organization $organization = null,
     ) {
     }
 }

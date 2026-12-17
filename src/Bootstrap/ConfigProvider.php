@@ -70,6 +70,7 @@ use Clavia\Adapter\Primary\Http\Auth\LoginPageHandler;
 use Clavia\Adapter\Primary\Http\Auth\LogoutHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaChallengeHandler;
 use Clavia\Adapter\Primary\Http\Auth\MfaSettingsHandler;
+use Clavia\Adapter\Primary\Http\Auth\OrganizationPickerHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasskeysHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasskeySignInHandler;
 use Clavia\Adapter\Primary\Http\Auth\PasswordForgotHandler;
@@ -412,6 +413,7 @@ use Clavia\Application\OAuth2\Device\PendingDeviceRequests;
 use Clavia\Application\OAuth2\Device\RequestDeviceAuthorization;
 use Clavia\Application\OAuth2\Device\UserCodeThrottle;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
+use Clavia\Application\OAuth2\Organization\OrganizationChoices;
 use Clavia\Application\OAuth2\Par\PushAuthorizationRequest;
 use Clavia\Application\OAuth2\RequestObject\ReadRequestObject;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
@@ -757,6 +759,7 @@ final class ConfigProvider
                         => Container\PushedAuthorizationRequestHandlerFactory::class,
                     HeldConsents::class => Container\HeldConsentsFactory::class,
                     DescribeConsent::class => Container\DescribeConsentFactory::class,
+                    OrganizationChoices::class => Container\OrganizationChoicesFactory::class,
                     DecideConsent::class => Container\DecideConsentFactory::class,
                     AccessTokenMinter::class => Container\AccessTokenMinterFactory::class,
                     ApiClaims::class => Container\ApiClaimsFactory::class,
@@ -903,6 +906,7 @@ final class ConfigProvider
                     SendPasswordLink::class => Container\SendPasswordLinkFactory::class,
                     MfaChallengeHandler::class => Container\MfaChallengeHandlerFactory::class,
                     ConsentHandler::class => Container\ConsentHandlerFactory::class,
+                    OrganizationPickerHandler::class => Container\OrganizationPickerHandlerFactory::class,
                     MfaSettingsHandler::class => Container\MfaSettingsHandlerFactory::class,
                     PasskeysHandler::class => Container\PasskeysHandlerFactory::class,
                     BeginPasskeySecondFactor::class => Container\BeginPasskeySecondFactorFactory::class,

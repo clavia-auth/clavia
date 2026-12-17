@@ -25,6 +25,7 @@ final readonly class DeviceRequestRefused implements DomainEvent
 {
     /**
      * @param bool $holdsNothing True when the roles refused it rather than the person.
+     * @param bool $notAMember   True when it was for an organisation the person is not a member of.
      */
     public function __construct(
         public UserId $userId,
@@ -32,6 +33,7 @@ final readonly class DeviceRequestRefused implements DomainEvent
         public ScopeSet $scope,
         public ?Audience $audience,
         public bool $holdsNothing,
+        public bool $notAMember = false,
     ) {
     }
 }

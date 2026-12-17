@@ -14,6 +14,7 @@ namespace Clavia\Domain\Consent;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\UiLocales;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\ScopeSet;
 
@@ -42,6 +43,8 @@ final readonly class PendingConsent
      * @param string|null           $state            The client's `state`, echoed with a refusal.
      * @param UserId                $userId           Who was asked. Nobody else may answer.
      * @param ResourceServerId|null $resourceServerId The API the request named, if any.
+     * @param OrganizationId|null   $organizationId   The organisation the request is for, if any: the consent is
+     *                                                given for it alone.
      */
     public function __construct(
         public string $resumeAt,
@@ -52,6 +55,7 @@ final readonly class PendingConsent
         public ScopeSet $scope,
         public ?ResourceServerId $resourceServerId,
         ?UiLocales $uiLocales = null,
+        public ?OrganizationId $organizationId = null,
     ) {
         $this->uiLocales = $uiLocales ?? UiLocales::none();
     }

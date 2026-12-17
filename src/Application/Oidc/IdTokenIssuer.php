@@ -22,6 +22,8 @@ use Clavia\Domain\Identity\User;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\Oidc\IdTokenClaims;
 use Clavia\Domain\Oidc\Nonce;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationRepository;
 use DateTimeImmutable;
 
 /**
@@ -43,6 +45,7 @@ final readonly class IdTokenIssuer
         private CurrentHosts $tenant,
         private int $lifetimeSeconds,
         private ApplicationClaims $claims,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -67,6 +70,7 @@ final readonly class IdTokenIssuer
             $user,
             $accessToken,
             $now,
+            $code->organizationId,
         );
     }
 
@@ -74,7 +78,8 @@ final readonly class IdTokenIssuer
      * An ID token for any grant acting for a person — a device approved on another screen
      * has no code, and no nonce (RFC 8628 has none to carry).
      *
-     * @param string $accessToken The access token issued alongside, exactly as the client receives it.
+     * @param string              $accessToken  The access token issued alongside, exactly as the client receives it.
+     * @param OrganizationId|null $organization The organisation the authorization was for, if any.
      *
      * @throws NoActiveSigningKey
      * @throws SigningFailed
@@ -86,6 +91,7 @@ final readonly class IdTokenIssuer
         User $user,
         #[\SensitiveParameter] string $accessToken,
         DateTimeImmutable $now,
+        ?OrganizationId $organization = null,
     ): string {
         $key = $this->signer->activeKey();
 
@@ -101,6 +107,7 @@ final readonly class IdTokenIssuer
             $this->lifetimeSeconds,
             // The application's custom claims for its ID tokens, after the protocol's.
             $this->claims->for($clientId, $user, ClaimDestination::IdToken),
+            $organization === null ? null : $this->organizations->find($organization),
         );
 
         return $this->jws->sign($key, $claims->toArray(), IdTokenClaims::TYPE);

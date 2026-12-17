@@ -174,7 +174,12 @@ final class InMemoryRepositoriesTest extends TestCase
         $this->identities = new InMemoryExternalIdentityRepository();
         $this->organizations = new InMemoryOrganizationRepository($this->users);
         $this->roles = new InMemoryRoleRepository($this->resourceServers, $this->users, $this->organizations);
-        $this->consents = new InMemoryConsentRepository($this->users, $this->clients, $this->resourceServers);
+        $this->consents = new InMemoryConsentRepository(
+            $this->users,
+            $this->clients,
+            $this->resourceServers,
+            $this->organizations,
+        );
         $this->initialAccessTokens = new InMemoryInitialAccessTokenRepository();
         $this->provisioningTokens = new InMemoryProvisioningTokenRepository();
         $this->webhookEndpoints = new InMemoryWebhookEndpointRepository($this->transactions);

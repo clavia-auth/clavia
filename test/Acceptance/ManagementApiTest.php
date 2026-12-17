@@ -1022,6 +1022,33 @@ final class ManagementApiTest extends AcceptanceTestCase
         self::assertFalse(self::document($patched)['require_pushed_authorization_requests']);
     }
 
+    /** docs/design/multi-tenancy-organisations.md §2: `deny` unless the operator says otherwise. */
+    public function testAClientsRequestsNameAnOrganizationAsItsOperatorSays(): void
+    {
+        $this->adminToken();
+
+        $created = $this->api(RequestMethodInterface::METHOD_POST, self::CLIENTS, [
+            'name' => 'Initech portal',
+            'redirect_uris' => ['https://portal.test/cb'],
+            'grant_types' => ['authorization_code'],
+            'response_types' => ['code'],
+        ]);
+        self::assertSame('deny', self::document($created)['organization_usage']);
+        $path = self::CLIENTS . '/' . rawurlencode((string) self::document($created)['client_id']);
+
+        $patched = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['organization_usage' => 'require']);
+
+        self::assertSame(StatusCodeInterface::STATUS_OK, $patched->getStatusCode(), (string) $patched->getBody());
+        self::assertSame('require', self::document($patched)['organization_usage']);
+        $unknown = $this->api(RequestMethodInterface::METHOD_PATCH, $path, ['organization_usage' => 'always']);
+        self::assertSame(StatusCodeInterface::STATUS_BAD_REQUEST, $unknown->getStatusCode());
+        $changed = TestStorage::database()->fetchValue(
+            "SELECT details::text FROM audit_events WHERE type = 'client.updated' ORDER BY occurred_at DESC LIMIT 1",
+        );
+        self::assertIsString($changed);
+        self::assertStringContainsString('organization_usage', $changed);
+    }
+
     // ── Resource servers ───────────────────────────────────────────────────────
 
     public function testResourceServerLifecycle(): void

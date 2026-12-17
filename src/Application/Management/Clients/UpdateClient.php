@@ -115,6 +115,11 @@ final readonly class UpdateClient
         if ($changes->claims !== null) {
             $updated = $updated->withClaims($changes->claims);
         }
+        if ($changes->organizationUsage !== null) {
+            $updated = $updated->withOrganizationUsage(
+                RegistrationValues::organizationUsage($changes->organizationUsage),
+            );
+        }
         if ($changes->changesAccentColor) {
             $updated = $updated->withAccentColor(
                 $changes->accentColor === null ? null : AccentColor::fromString($changes->accentColor),
@@ -188,6 +193,7 @@ final readonly class UpdateClient
             'jwks_uri' => $changes->changesJwksUri,
             'request_object_encryption_alg' => $changes->changesRequestObjectEncryptionAlg,
             'request_object_encryption_enc' => $changes->changesRequestObjectEncryptionEnc,
+            'organization_usage' => $changes->organizationUsage !== null,
         ]));
     }
 

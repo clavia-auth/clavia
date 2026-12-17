@@ -29,6 +29,7 @@ final readonly class ConsentScreen
      *                                     (docs/design/open-client-registration.md §5.3).
      * @param string|null     $redirectHost For an unvetted application, the host the browser is sent to
      *                                     after, as the redirect URI writes it; null for a loopback one.
+     * @param string|null     $organization The organisation the request is for, by its display name; null for none.
      */
     public function __construct(
         public string $clientName,
@@ -38,6 +39,7 @@ final readonly class ConsentScreen
         public array $formOrigins,
         public bool $vetted = true,
         public ?string $redirectHost = null,
+        public ?string $organization = null,
     ) {
     }
 }

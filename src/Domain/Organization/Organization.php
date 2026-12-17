@@ -76,4 +76,15 @@ final readonly class Organization
     {
         return clone($this, ['metadata' => $metadata]);
     }
+
+    /**
+     * The claims a token issued for this organisation carries (docs/design/multi-tenancy-organisations.md §2): its id,
+     * which never changes, and its name, as Auth0 names them, so applications moving here keep their checks.
+     *
+     * @return array{org_id: non-empty-string, org_name: non-empty-string}
+     */
+    public function claims(): array
+    {
+        return ['org_id' => $this->id->value, 'org_name' => $this->name->value];
+    }
 }

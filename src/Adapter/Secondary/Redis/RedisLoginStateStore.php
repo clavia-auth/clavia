@@ -13,8 +13,10 @@ namespace Clavia\Adapter\Secondary\Redis;
 
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\OrganizationChoice;
 use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use Clavia\Domain\Shared\InvalidValue;
@@ -50,6 +52,10 @@ final readonly class RedisLoginStateStore implements LoginStateStore
                     'ui_locales' => $state->uiLocales->toString(),
                     'login_hint' => $state->loginHint?->toString(),
                     'passkey_setup' => $state->passkeySetup?->value,
+                    'organization_choice' => $state->organizationChoice === null ? null : [
+                        'for' => $state->organizationChoice->for->value,
+                        'pushed_request' => $state->organizationChoice->pushedRequest,
+                    ],
                 ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             ),
@@ -93,6 +99,8 @@ final readonly class RedisLoginStateStore implements LoginStateStore
             $loginHint = $data['login_hint'] ?? null;
             /** @var mixed $passkeySetup */
             $passkeySetup = $data['passkey_setup'] ?? null;
+            /** @var mixed $choice */
+            $choice = $data['organization_choice'] ?? null;
 
             return is_string($nextUrl)
                 ? new LoginState(
@@ -102,6 +110,7 @@ final readonly class RedisLoginStateStore implements LoginStateStore
                     LoginHint::fromString(is_string($loginHint) ? $loginHint : null),
                     // A value this code does not know is a request held for nothing in particular.
                     is_string($passkeySetup) ? PasskeySetup::tryFrom($passkeySetup) : null,
+                    self::organizationChoice($choice),
                 )
                 : null;
         } catch (JsonException | InvalidValue) {
@@ -131,5 +140,21 @@ final readonly class RedisLoginStateStore implements LoginStateStore
         } catch (InvalidValue) {
             return null;
         }
+    }
+
+    /** A choice read back; anything else than what {@see self::put()} writes is no choice. */
+    private static function organizationChoice(mixed $choice): ?OrganizationChoice
+    {
+        if (! is_array($choice)) {
+            return null;
+        }
+        /** @var mixed $for */
+        $for = $choice['for'] ?? null;
+        /** @var mixed $pushed */
+        $pushed = $choice['pushed_request'] ?? null;
+
+        return is_string($for) && is_string($pushed) && $pushed !== ''
+            ? new OrganizationChoice(UserId::fromString($for), $pushed)
+            : null;
     }
 }

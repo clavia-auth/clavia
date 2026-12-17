@@ -49,6 +49,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryAccessTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryAuthorizationCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRefreshTokenRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -101,6 +102,7 @@ final class AuthorizationCodeGrantTest extends TestCase
                 $random,
                 FixedHosts::system(),
                 new ApiClaims(new InMemoryUserRepository(), new InMemoryRoleRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             $this->refreshTokens,
             $this->users,
@@ -114,6 +116,7 @@ final class AuthorizationCodeGrantTest extends TestCase
                 FixedHosts::system(),
                 300,
                 new ApplicationClaims(new InMemoryClientRepository(), new InMemoryRoleRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             new UserScope(
                 $this->resourceServers,
@@ -121,6 +124,7 @@ final class AuthorizationCodeGrantTest extends TestCase
                 ScopeSet::fromString('openid profile email'),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
                 new DelegatedAccess(new InMemoryClientGrantRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             3600,
             86_400,

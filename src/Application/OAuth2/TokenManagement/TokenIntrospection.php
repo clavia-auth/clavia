@@ -13,6 +13,7 @@ namespace Clavia\Application\OAuth2\TokenManagement;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
@@ -32,6 +33,8 @@ final readonly class TokenIntrospection
      * @param string|null            $acr             The level of that sign-in; null for one factor.
      * @param string|null            $dpopJkt         The thumbprint of the DPoP key it is bound to (RFC 9449
      *                                                §6.2); null for a bearer token.
+     * @param Organization|null      $organization    The organisation it was issued for, as it is now; null for
+     *                                                none (docs/design/multi-tenancy-organisations.md §2).
      */
     public function __construct(
         public ClientId $clientId,
@@ -47,6 +50,7 @@ final readonly class TokenIntrospection
         public ?string $dpopJkt = null,
         /** @var array<non-empty-string, mixed> The API's custom claims, worked out when asked. */
         public array $claims = [],
+        public ?Organization $organization = null,
     ) {
     }
 }

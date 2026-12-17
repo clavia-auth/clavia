@@ -1,0 +1,24 @@
+<?php
+/**
+ * The organisation picker (docs/design/multi-tenancy-organisations.md §5.1, step 3): the application requires an
+ * organisation, the request named none, and the person chooses among theirs. One form, one button per organisation,
+ * so no script; the choice is checked again by the server, which lists only the person's own.
+ *
+ * Variables (set by Clavia\Adapter\Primary\Http\Auth\OrganizationPages):
+ * @var Laminas\View\Renderer\PhpRenderer $this
+ * @var string $csrfToken
+ * @var string $loginState The held request's handle, carried by the form.
+ * @var list<array{id: string, displayName: string}> $organizations
+ */
+?>
+<?php $this->placeholder('subtitle')->captureStart() ?>
+      <p class="subtitle"><?= $this->escapeHtml($this->t('organization.subtitle')) ?></p>
+<?php $this->placeholder('subtitle')->captureEnd() ?>
+    <form method="post" action="/auth/organization">
+<?= $this->partial('partial::csrf', ['csrfToken' => $csrfToken, 'loginState' => $loginState]) ?>
+      <ul class="providers">
+<?php foreach ($organizations as $organization): ?>
+        <li><button type="submit" class="secondary" name="organization" value="<?= $this->escapeHtmlAttr($organization['id']) ?>"><?= $this->escapeHtml($organization['displayName']) ?></button></li>
+<?php endforeach ?>
+      </ul>
+    </form>

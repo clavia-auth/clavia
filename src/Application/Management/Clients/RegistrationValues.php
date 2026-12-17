@@ -18,6 +18,7 @@ use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
 use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 
@@ -59,6 +60,15 @@ final class RegistrationValues
         }
 
         return RequestObjectEncryption::of($alg, $enc);
+    }
+
+    /**
+     * @throws InvalidValue
+     */
+    public static function organizationUsage(string $value): OrganizationUsage
+    {
+        return OrganizationUsage::tryFrom($value)
+            ?? throw new InvalidValue(sprintf("Unknown organization usage '%s'.", $value));
     }
 
     /**

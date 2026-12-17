@@ -15,6 +15,7 @@ use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\Consent\DescribeConsent;
 use Clavia\Application\OAuth2\Consent\HeldConsents;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Shared\ScopeSet;
 use Psr\Container\ContainerInterface;
 
@@ -30,10 +31,14 @@ final class DescribeConsentFactory
         /** @var VettedClients $vetted */
         $vetted = $container->get(VettedClients::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new DescribeConsent(
             $held,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
             $vetted,
+            $organizations,
         );
     }
 }

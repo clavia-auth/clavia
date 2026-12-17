@@ -14,6 +14,7 @@ namespace Clavia\Domain\OAuth2;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -59,12 +60,15 @@ final class DeviceAuthorization
         private ?DateTimeImmutable $lastPolledAt,
         private ?UserId $userId,
         private ?AuthenticationContext $authentication,
+        public readonly ?OrganizationId $organizationId = null,
     ) {
     }
 
     /**
-     * @param positive-int $lifetimeSeconds
-     * @param positive-int $interval
+     * @param positive-int        $lifetimeSeconds
+     * @param positive-int        $interval
+     * @param OrganizationId|null $organizationId The organisation the request is for (`organization`,
+     *                                            docs/design/multi-tenancy-organisations.md §5.1), if any.
      */
     public static function request(
         Digest $deviceCode,
@@ -75,6 +79,7 @@ final class DeviceAuthorization
         DateTimeImmutable $now,
         int $lifetimeSeconds,
         int $interval,
+        ?OrganizationId $organizationId = null,
     ): self {
         return new self(
             $deviceCode,
@@ -88,6 +93,7 @@ final class DeviceAuthorization
             null,
             null,
             null,
+            $organizationId,
         );
     }
 
@@ -110,6 +116,7 @@ final class DeviceAuthorization
         ?DateTimeImmutable $lastPolledAt,
         ?UserId $userId,
         ?AuthenticationContext $authentication,
+        ?OrganizationId $organizationId = null,
     ): self {
         if (($decision === DeviceDecision::Pending) !== ($userId === null)) {
             throw new LogicException('A decided device request names who decided it, and only a decided one.');
@@ -127,6 +134,7 @@ final class DeviceAuthorization
             $lastPolledAt,
             $userId,
             $authentication,
+            $organizationId,
         );
     }
 

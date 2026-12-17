@@ -58,7 +58,7 @@ final class ClaimNameTest extends TestCase
         foreach (
             ['sub', 'iss', 'aud', 'exp', 'jti', 'acr', 'amr', 'auth_time', 'email', 'email_verified', 'name',
             'scope', 'client_id', 'cnf', 'sid', 'act', 'groups', 'entitlements', 'active', 'username',
-            'token_type', 'permissions', 'authorization_details'] as $name
+            'token_type', 'permissions', 'authorization_details', 'org_id', 'org_name'] as $name
         ) {
             yield $name => [$name];
         }

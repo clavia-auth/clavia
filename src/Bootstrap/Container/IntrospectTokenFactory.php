@@ -16,6 +16,7 @@ use Clavia\Application\OAuth2\TokenManagement\IntrospectToken;
 use Clavia\Application\OAuth2\TokenManagement\IssuedTokens;
 use Clavia\Application\OAuth2\Token\ApiClaims;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
@@ -41,6 +42,18 @@ final class IntrospectTokenFactory
         /** @var ApiClaims $claims */
         $claims = $container->get(ApiClaims::class);
 
-        return new IntrospectToken($authenticator, $tokens, $clientGrants, $resourceServers, $users, $clock, $claims);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
+        return new IntrospectToken(
+            $authenticator,
+            $tokens,
+            $clientGrants,
+            $resourceServers,
+            $users,
+            $clock,
+            $claims,
+            $organizations,
+        );
     }
 }

@@ -18,6 +18,7 @@ use Clavia\Application\Clients\VettedClients;
 use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPushedAuthorizationRequestStore;
 use ClaviaTest\Support\Fake\InMemoryRecoveryCodeRepository;
 use ClaviaTest\Support\Fake\InMemoryTransactionManager;
@@ -103,6 +104,7 @@ final class AuthorizeTest extends TestCase
     private Authorize $authorize;
     private UserId $userId;
     private Sessions $sessions;
+    private InMemoryOrganizationRepository $organizations;
 
     #[\Override]
     protected function setUp(): void
@@ -116,6 +118,7 @@ final class AuthorizeTest extends TestCase
         $this->resourceServers = new InMemoryResourceServerRepository();
         $this->roles = new InMemoryRoleRepository($this->resourceServers);
         $this->consents = new InMemoryConsentRepository();
+        $this->organizations = new InMemoryOrganizationRepository();
         $this->consentStates = new InMemoryConsentStateStore($clock);
         $this->connections = new InMemoryConnectionRepository($this->clients);
         $this->userId = UserId::generate(new SeededRandomSource(2));
@@ -136,6 +139,7 @@ final class AuthorizeTest extends TestCase
                     ScopeSet::fromString('openid profile email'),
                     new VettedClients(new InMemoryClientRegistrationRepository()),
                     new DelegatedAccess(new InMemoryClientGrantRepository()),
+                    $this->organizations,
                 ),
             ),
             $this->codes,
@@ -164,6 +168,7 @@ final class AuthorizeTest extends TestCase
                 new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
+            $this->organizations,
         );
 
         $this->clients->save(Clients::public('spa'));
@@ -460,6 +465,7 @@ final class AuthorizeTest extends TestCase
                     ScopeSet::fromString('openid'),
                     new VettedClients(new InMemoryClientRegistrationRepository()),
                     new DelegatedAccess(new InMemoryClientGrantRepository()),
+                    $this->organizations,
                 ),
             ),
             $this->codes,
@@ -488,6 +494,7 @@ final class AuthorizeTest extends TestCase
                 new RequestObjectThrottle(new InMemoryAttemptCounter(new FrozenClock()), 5, 900),
             ),
             60,
+            $this->organizations,
         );
 
         $outcome = $authorize(new AuthorizationRequest(

@@ -17,6 +17,7 @@ use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
 use ClaviaTest\Support\Fake\InMemoryDpopNonces;
 use ClaviaTest\Support\Fake\InMemoryDpopReplayCache;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use Clavia\Application\OAuth2\Dpop\ReadDpopProof;
 use Clavia\Application\OAuth2\ProtectedResource\CheckSenderConstraint;
@@ -62,6 +63,7 @@ final class ReadUserInfoTest extends TestCase
             self::senderConstraint(),
             FixedHosts::system(),
             new ApplicationClaims(new InMemoryClientRepository(), new InMemoryRoleRepository()),
+            new InMemoryOrganizationRepository(),
         );
 
         $this->user = User::register(

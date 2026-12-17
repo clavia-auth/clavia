@@ -21,6 +21,7 @@ final readonly class DeviceReview
 {
     /**
      * @param list<ScopeLine> $oidcScopes
+     * @param string|null     $organization The organisation the request is for, by its display name; null for none.
      */
     public function __construct(
         public string $userCode,
@@ -28,6 +29,7 @@ final readonly class DeviceReview
         public string $email,
         public array $oidcScopes,
         public ?ConsentedApi $api,
+        public ?string $organization = null,
     ) {
     }
 }

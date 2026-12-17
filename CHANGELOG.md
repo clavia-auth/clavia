@@ -21,6 +21,15 @@ All notable changes to Clavia are written here, for the people who run it. The f
   holds their tenant-wide roles and those; outside it, the tenant-wide ones alone; leaving it takes them.
   `GET /api/v1/users/{user_id}/permissions?organization=` shows what a person holds there. The trail's
   `user.roles_changed` names the organization. **Migration `0074`**.
+- **Signing in for an organization** (#513): an application's requests may name an organization (`organization`, by
+  its id or its name, at `/oauth2/authorize`, `/oauth2/par` and `/oauth2/device/code`), as the client's new
+  `organization_usage` says: `deny` (the default, so nothing changes for an existing client), `allow` or `require`.
+  Only a member is answered; with `require` and none named, the person chooses among theirs after signing in
+  (`/auth/organization`). Roles are counted with those given there, consent is given for it, and every token names it
+  (`org_id`, `org_name`), in the ID token, JWT access tokens, introspection and userinfo; a refresh, introspection and
+  userinfo ask again whether the person is still a member. `org_id` and `org_name` are reserved claim names: **before
+  upgrading, rename a custom claim called so** (an API's or an application's `claims`), or every token it would go into
+  fails (`500`), as a stored mapping with a reserved name always does. **Migration `0075`**.
 
 ### Security
 

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Unit\Application\OAuth2;
 
 use ClaviaTest\Support\Fake\FixedHosts;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use ClaviaTest\Support\Fake\InMemoryUserRepository;
 use Clavia\Application\OAuth2\RequestParameters;
@@ -80,6 +81,7 @@ final class ClientCredentialsGrantTest extends TestCase
                 $random,
                 FixedHosts::system(),
                 new ApiClaims(new InMemoryUserRepository(), new InMemoryRoleRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             $this->clock,
             900,

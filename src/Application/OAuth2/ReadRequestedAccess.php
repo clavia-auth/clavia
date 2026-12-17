@@ -14,6 +14,11 @@ namespace Clavia\Application\OAuth2;
 use Clavia\Application\Clients\VettedClients;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\OAuth2\OAuth2Error;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationName;
+use Clavia\Domain\Organization\OrganizationRepository;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Audience;
@@ -21,8 +26,8 @@ use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
 
 /**
- * Reads `scope` and `audience` from a request for a person's tokens — the authorization
- * endpoint's and the device authorization endpoint's alike, so the two cannot disagree
+ * Reads `scope`, `audience` and `organization` from a request for a person's tokens — the authorization
+ * endpoint's, PAR's and the device authorization endpoint's alike, so they cannot disagree
  * about what may be asked for.
  */
 final readonly class ReadRequestedAccess
@@ -35,6 +40,7 @@ final readonly class ReadRequestedAccess
         private ScopeSet $supportedScopes,
         private VettedClients $vetted,
         private DelegatedAccess $delegated,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -43,10 +49,13 @@ final readonly class ReadRequestedAccess
      *                     one, `access_denied` for a third-party application naming a system API or an
      *                     unvetted one naming an API that does not accept it, or one without a user
      *                     grant naming an API that admits only granted applications; `invalid_scope`
-     *                     for a malformed scope, one nothing defines, or one beyond the user grant.
+     *                     for a malformed scope, one nothing defines, or one beyond the user grant;
+     *                     `invalid_request` for an `organization` the client may not name, or no organisation
+     *                     has.
      */
     public function __invoke(RequestParameters $parameters, Client $client): RequestedAccess
     {
+        $organization = $this->organization($parameters, $client);
         $target = $this->target($parameters);
         if ($target !== null && $target->isSystem && ! $client->isFirstParty()) {
             // The server's own API — its users, its applications, its roles — is for the
@@ -102,7 +111,40 @@ final readonly class ReadRequestedAccess
             }
         }
 
-        return new RequestedAccess($scope, $target);
+        return new RequestedAccess($scope, $target, $organization);
+    }
+
+    /**
+     * The organisation the request is for (docs/design/multi-tenancy-organisations.md §5.1, step 1), named by its id or
+     * its name; null when it names none. Whether the person belongs to it is asked once they are known, never before.
+     *
+     * @throws OAuth2Error `invalid_request` when the client's requests name none (`organization_usage: deny`), or no
+     *                     organisation has that id or name: names are not secret, and an application sending a wrong
+     *                     one is told.
+     */
+    private function organization(RequestParameters $parameters, Client $client): ?Organization
+    {
+        $named = $parameters->get('organization');
+        if ($named === null) {
+            return null;
+        }
+        if ($client->organizationUsage === OrganizationUsage::Deny) {
+            throw OAuth2Error::invalidRequest("This client's requests name no organization.");
+        }
+        try {
+            $organization = $this->organizations->find(OrganizationId::fromString($named));
+        } catch (InvalidValue) {
+            $organization = null;
+        }
+        if ($organization === null) {
+            try {
+                $organization = $this->organizations->findByName(OrganizationName::fromString($named));
+            } catch (InvalidValue) {
+                $organization = null;
+            }
+        }
+
+        return $organization ?? throw OAuth2Error::invalidRequest('No organization has this id or name.');
     }
 
     /**

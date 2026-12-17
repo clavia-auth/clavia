@@ -15,6 +15,7 @@ use Clavia\Application\OAuth2\Device\DescribeDeviceRequest;
 use Clavia\Application\OAuth2\Device\PendingDeviceRequests;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\ScopeSet;
 use Psr\Container\ContainerInterface;
@@ -32,11 +33,15 @@ final class DescribeDeviceRequestFactory
         /** @var Settings $settings */
         $settings = $container->get(Settings::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new DescribeDeviceRequest(
             $pending,
             $users,
             $resourceServers,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
+            $organizations,
         );
     }
 }
