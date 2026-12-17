@@ -26,6 +26,11 @@ use Clavia\Domain\Identity\Event\UserCreated;
 use Clavia\Domain\Identity\Event\UserSignedUp;
 use Clavia\Domain\Identity\Event\UserDeleted;
 use Clavia\Domain\Identity\Event\UsersExported;
+use Clavia\Domain\Organization\Event\MemberAdded;
+use Clavia\Domain\Organization\Event\MemberRemoved;
+use Clavia\Domain\Organization\Event\OrganizationChanged;
+use Clavia\Domain\Organization\Event\OrganizationCreated;
+use Clavia\Domain\Organization\Event\OrganizationDeleted;
 use Clavia\Domain\Rbac\Event\RoleChanged;
 use Clavia\Domain\Rbac\Event\RoleCreated;
 use Clavia\Domain\Rbac\Event\RoleDeleted;
@@ -35,11 +40,13 @@ use Clavia\Domain\Rbac\Event\UserRolesReplaced;
 use Clavia\Domain\Rbac\RoleId;
 
 /**
- * Accounts, their linked identities, roles and who holds them — in the audit trail.
+ * Accounts, their linked identities, roles and who holds them, organisations and who belongs to them — in the audit
+ * trail.
  *
  * Every change to what a person holds is recorded against the person, so an account's
  * history answers "how did they come to hold this?"; the role's own history is its
- * creation, changes and deletion. The actor is the request's caller.
+ * creation, changes and deletion. An organisation's members joining and leaving are its own history, naming the person.
+ * The actor is the request's caller.
  */
 final readonly class DirectoryTrail implements EventSubscriber
 {
@@ -61,6 +68,11 @@ final readonly class DirectoryTrail implements EventSubscriber
             UserDeleted::class => $this->userDeleted(...),
             UsersExported::class => $this->usersExported(...),
             IdentityUnlinked::class => $this->identityUnlinked(...),
+            OrganizationCreated::class => $this->organizationCreated(...),
+            OrganizationChanged::class => $this->organizationChanged(...),
+            OrganizationDeleted::class => $this->organizationDeleted(...),
+            MemberAdded::class => $this->memberAdded(...),
+            MemberRemoved::class => $this->memberRemoved(...),
             RoleCreated::class => $this->roleCreated(...),
             RoleChanged::class => $this->roleChanged(...),
             RoleDeleted::class => $this->roleDeleted(...),
@@ -153,6 +165,51 @@ final readonly class DirectoryTrail implements EventSubscriber
         $this->audit->record(AuditEventType::UserIdentityUnlinked, AuditTarget::user($event->userId), [
             'connection' => $event->connection->value,
         ]);
+    }
+
+    private function organizationCreated(OrganizationCreated $event): void
+    {
+        $this->audit->record(
+            AuditEventType::OrganizationCreated,
+            AuditTarget::organization($event->organization->id),
+            ['name' => $event->organization->name->value],
+        );
+    }
+
+    private function organizationChanged(OrganizationChanged $event): void
+    {
+        $this->audit->record(
+            AuditEventType::OrganizationUpdated,
+            AuditTarget::organization($event->organizationId),
+            ['fields' => $event->changed],
+        );
+    }
+
+    private function organizationDeleted(OrganizationDeleted $event): void
+    {
+        $this->audit->record(
+            AuditEventType::OrganizationDeleted,
+            AuditTarget::organization($event->organization->id),
+            ['name' => $event->organization->name->value],
+        );
+    }
+
+    private function memberAdded(MemberAdded $event): void
+    {
+        $this->audit->record(
+            AuditEventType::OrganizationMemberAdded,
+            AuditTarget::organization($event->organizationId),
+            ['user_id' => $event->userId->value],
+        );
+    }
+
+    private function memberRemoved(MemberRemoved $event): void
+    {
+        $this->audit->record(
+            AuditEventType::OrganizationMemberRemoved,
+            AuditTarget::organization($event->organizationId),
+            ['user_id' => $event->userId->value],
+        );
     }
 
     private function roleCreated(RoleCreated $event): void

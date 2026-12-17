@@ -25,6 +25,11 @@ use Clavia\Domain\Connection\ConnectionRepository;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
@@ -64,6 +69,48 @@ trait TenantIsolationContract
     abstract protected function roles(): RoleRepository;
 
     abstract protected function resourceServers(): ResourceServerRepository;
+
+    abstract protected function organizations(): OrganizationRepository;
+
+    #[Test]
+    public function anOrganizationAndItsMembersAreTheirTenantsAlone(): void
+    {
+        $acme = $this->aTenant('acme');
+        $globex = $this->aTenant('globex');
+        $id = OrganizationId::fromString('org_WAYNEAAAAAAAAAAA');
+        $name = OrganizationName::fromString('wayne');
+        $person = UserId::fromString('6a7f3c1e-2b4d-4e5f-8a9b-0c1d2e3f4a5c');
+        $joined = new DateTimeImmutable('2026-02-02T10:00:00Z');
+        $this->in($acme, function () use ($id, $person, $joined): void {
+            $this->connections()->add(self::isolatedPool());
+            $this->users()->save(self::isolatedUser($person, 'bruce@wayne.example'));
+            $this->organizations()->save(self::isolatedOrganization($id, 'Wayne Enterprises'));
+            $this->organizations()->addMember($id, $person, $joined);
+        });
+
+        $this->in($globex, function () use ($id, $name, $person, $joined): void {
+            $this->connections()->add(self::isolatedPool());
+            self::assertNull($this->organizations()->find($id));
+            self::assertNull($this->organizations()->findByName($name));
+            self::assertSame(0, $this->organizations()->page(PageRequest::of(1, 10))->total);
+            self::assertSame(0, $this->organizations()->members($id, PageRequest::of())->total);
+            self::assertFalse($this->organizations()->removeMember($id, $person));
+            $this->organizations()->delete($id);
+
+            // The same id and name are another organisation here, and the same person id another account.
+            $this->users()->save(self::isolatedUser($person, 'lucius@globex.example'));
+            $this->organizations()->save(self::isolatedOrganization($id, 'Wayne of Globex'));
+            self::assertFalse($this->organizations()->isMember($id, $person));
+            self::assertTrue($this->organizations()->addMember($id, $person, $joined));
+        });
+
+        $this->in($acme, function () use ($id, $person): void {
+            $kept = $this->organizations()->find($id);
+            self::assertSame('Wayne Enterprises', $kept?->displayName, 'Neither deleted nor changed.');
+            self::assertSame(1, $this->organizations()->members($id, PageRequest::of())->total);
+            self::assertTrue($this->organizations()->isMember($id, $person));
+        });
+    }
 
     #[Test]
     public function anAccountIsItsTenantsAlone(): void
@@ -180,6 +227,17 @@ trait TenantIsolationContract
             true,
             true,
             new DateTimeImmutable('2026-01-15T10:00:00Z'),
+        );
+    }
+
+    private static function isolatedOrganization(OrganizationId $id, string $displayName): Organization
+    {
+        return Organization::define(
+            $id,
+            OrganizationName::fromString('wayne'),
+            $displayName,
+            OrganizationMetadata::empty(),
+            new DateTimeImmutable('2026-02-01T10:00:00Z'),
         );
     }
 

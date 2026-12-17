@@ -53,6 +53,9 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionMetadataRefreshHandler;
 use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
 use Clavia\Adapter\Primary\Http\Management\ProvisioningTokenHandler;
@@ -84,6 +87,7 @@ use Clavia\Adapter\Primary\Http\Management\UserImportsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserJobHandler;
 use Clavia\Adapter\Primary\Http\Management\UserJobOutputHandler;
 use Clavia\Adapter\Primary\Http\Management\UserMfaHandler;
+use Clavia\Adapter\Primary\Http\Management\UserOrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPasskeysHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPasswordLinkHandler;
 use Clavia\Adapter\Primary\Http\Management\UserPermissionsHandler;
@@ -272,6 +276,11 @@ return static function (Application $app, ContainerInterface $container): void {
         'api.user.roles',
     );
     $app->get(
+        '/api/v1/users/{user_id}/organizations',
+        $management(UserOrganizationsHandler::class),
+        'api.user.organizations',
+    );
+    $app->get(
         '/api/v1/users/{user_id}/permissions',
         $management(UserPermissionsHandler::class),
         'api.user.permissions',
@@ -429,6 +438,7 @@ return static function (Application $app, ContainerInterface $container): void {
         $management(AuthorizationEvaluationHandler::class),
         'api.resource-server.authorization.evaluation',
     );
+    $app->route('/api/v1/organizations', $management(OrganizationsHandler::class), $getAndPost, 'api.organizations');
     $app->route('/api/v1/roles', $management(RolesHandler::class), $getAndPost, 'api.roles');
     $app->get('/api/v1/signing-keys', $management(SigningKeysHandler::class), 'api.signing-keys');
     $app->post('/api/v1/signing-keys/rotate', $management(SigningKeysHandler::class), 'api.signing-keys.rotate');
@@ -549,6 +559,27 @@ return static function (Application $app, ContainerInterface $container): void {
         'api.role',
     );
     $app->route('/api/v1/roles/{role_id}/users', $management(RoleUsersHandler::class), $getAndPost, 'api.role.users');
+    $app->route(
+        '/api/v1/organizations/{organization_id}',
+        $management(OrganizationHandler::class),
+        [
+            RequestMethodInterface::METHOD_GET,
+            RequestMethodInterface::METHOD_PATCH,
+            RequestMethodInterface::METHOD_DELETE,
+        ],
+        'api.organization',
+    );
+    $app->route(
+        '/api/v1/organizations/{organization_id}/members',
+        $management(OrganizationMembersHandler::class),
+        $getAndPost,
+        'api.organization.members',
+    );
+    $app->delete(
+        '/api/v1/organizations/{organization_id}/members/{user_id}',
+        $management(OrganizationMembersHandler::class),
+        'api.organization.member',
+    );
     $app->delete(
         '/api/v1/roles/{role_id}/users/{user_id}',
         $management(RoleUsersHandler::class),

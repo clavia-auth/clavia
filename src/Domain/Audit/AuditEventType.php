@@ -109,4 +109,14 @@ enum AuditEventType: string
     case TenantUpdated = 'tenant.updated';
     /** A tenant and everything of it were deleted. */
     case TenantDeleted = 'tenant.deleted';
+    /** An organisation was made in the tenant (docs/design/multi-tenancy-organisations.md §2). */
+    case OrganizationCreated = 'organization.created';
+    /** Its name, display name or metadata changed: the fields, never their values. */
+    case OrganizationUpdated = 'organization.updated';
+    /** It was deleted, and its memberships with it. */
+    case OrganizationDeleted = 'organization.deleted';
+    /** A person joined it. */
+    case OrganizationMemberAdded = 'organization.member_added';
+    /** A person was taken out of it. */
+    case OrganizationMemberRemoved = 'organization.member_removed';
 }

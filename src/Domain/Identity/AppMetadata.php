@@ -11,9 +11,8 @@ declare(strict_types=1);
 
 namespace Clavia\Domain\Identity;
 
-use Clavia\Domain\Shared\CanonicalJson;
 use Clavia\Domain\Shared\InvalidValue;
-use JsonException;
+use Clavia\Domain\Shared\OperatorMetadata;
 use stdClass;
 
 /**
@@ -27,18 +26,17 @@ use stdClass;
  * array would confuse, and with the keys of every object sorted: PostgreSQL's `jsonb` reorders
  * them, and the same metadata must read back as the same value.
  *
- * Bounded where it is written, so a token built from it stays carriable: {@see MAX_BYTES}
- * encoded, {@see MAX_DEPTH} levels of objects and lists, keys of {@see KEY_PATTERN} at every
- * level.
+ * Bounded where it is written, so a token built from it stays carriable: the rules of
+ * {@see OperatorMetadata}, which an organisation's metadata follows too.
  */
 final readonly class AppMetadata
 {
-    public const int MAX_BYTES = 16_384;
+    public const int MAX_BYTES = OperatorMetadata::MAX_BYTES;
 
     /** An object of scalars is one level; each object or list inside it adds one. */
-    public const int MAX_DEPTH = 5;
+    public const int MAX_DEPTH = OperatorMetadata::MAX_DEPTH;
 
-    public const string KEY_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
+    public const string KEY_PATTERN = OperatorMetadata::KEY_PATTERN;
 
 
     /** @param non-empty-string $json The canonical encoding of a JSON object. */
@@ -59,25 +57,7 @@ final readonly class AppMetadata
      */
     public static function fromJson(string $json): self
     {
-        try {
-            /** @var mixed $decoded */
-            $decoded = json_decode($json, false, 64, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw new InvalidValue('The application metadata is not valid JSON.');
-        }
-        if (! $decoded instanceof stdClass) {
-            throw new InvalidValue('The application metadata is a JSON object.');
-        }
-        if (self::depthOf($decoded) > self::MAX_DEPTH) {
-            throw new InvalidValue(sprintf('The application metadata nests at most %d levels.', self::MAX_DEPTH));
-        }
-        self::checkKeys($decoded);
-        $canonical = CanonicalJson::encode($decoded);
-        if (strlen($canonical) > self::MAX_BYTES) {
-            throw new InvalidValue(sprintf('The application metadata is at most %d bytes.', self::MAX_BYTES));
-        }
-
-        return new self($canonical);
+        return new self(OperatorMetadata::canonical($json, 'The application metadata'));
     }
 
     /** @return non-empty-string */
@@ -116,41 +96,5 @@ final readonly class AppMetadata
     public function equals(self $other): bool
     {
         return $this->json === $other->json;
-    }
-
-
-    private static function depthOf(mixed $value): int
-    {
-        if (! $value instanceof stdClass && ! is_array($value)) {
-            return 0;
-        }
-        $deepest = 0;
-        /** @var mixed $item */
-        foreach ($value instanceof stdClass ? get_object_vars($value) : $value as $item) {
-            $deepest = max($deepest, self::depthOf($item));
-        }
-
-        return 1 + $deepest;
-    }
-
-    /** @throws InvalidValue */
-    private static function checkKeys(mixed $value): void
-    {
-        if ($value instanceof stdClass) {
-            /** @var mixed $item */
-            foreach (get_object_vars($value) as $key => $item) {
-                if (preg_match(self::KEY_PATTERN, (string) $key) !== 1) {
-                    throw new InvalidValue(
-                        'The keys of the application metadata are 1 to 64 letters, digits, "_" or "-".',
-                    );
-                }
-                self::checkKeys($item);
-            }
-        } elseif (is_array($value)) {
-            /** @var mixed $item */
-            foreach ($value as $item) {
-                self::checkKeys($item);
-            }
-        }
     }
 }
