@@ -379,6 +379,26 @@ final class RbacTest extends AcceptanceTestCase
         );
     }
 
+    public function testReadingWhoHoldsARoleNeedsReadUsers(): void
+    {
+        $this->adminToken();
+        $role = self::document($this->api(RequestMethodInterface::METHOD_POST, self::ROLES, ['name' => 'Auditor']));
+        self::assertIsString($role['id']);
+        $holders = self::ROLES . '/' . $role['id'] . '/users';
+        $this->adminToken(['read:roles']);
+
+        self::assertSame(
+            StatusCodeInterface::STATUS_FORBIDDEN,
+            $this->api(RequestMethodInterface::METHOD_GET, $holders)->getStatusCode(),
+            'The holders are accounts: read:roles alone does not read them.',
+        );
+        $this->adminToken(['read:roles', 'read:users']);
+        self::assertSame(
+            StatusCodeInterface::STATUS_OK,
+            $this->api(RequestMethodInterface::METHOD_GET, $holders)->getStatusCode(),
+        );
+    }
+
     public function testConferringAuthorityNeedsUpdateRoles(): void
     {
         // `update:users` edits an account; putting authority on it is another scope.

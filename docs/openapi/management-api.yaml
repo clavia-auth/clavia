@@ -2486,7 +2486,9 @@ paths:
       tags: [roles]
       operationId: listRoleUsers
       summary: List a role's users
-      description: The users holding a role, most recently given first.
+      description: |
+        The users holding a role, most recently given first, as the users' list shows them. Also
+        needs `read:users` (403 without it): the holders are accounts.
       security:
         - managementToken: [read:roles]
       parameters:
