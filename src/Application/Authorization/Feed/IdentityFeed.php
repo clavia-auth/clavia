@@ -85,12 +85,18 @@ final class IdentityFeed implements EventSubscriber
 
     private function roleGiven(RoleGiven $event): void
     {
-        $this->membershipChanged($event->roleId, $event->userId);
+        // A role given within an organisation is no tenant-wide membership, which is all the feed writes
+        // (docs/design/multi-tenancy-organisations.md §10, question 2): nothing to send.
+        if ($event->organizationId === null) {
+            $this->membershipChanged($event->roleId, $event->userId);
+        }
     }
 
     private function roleTaken(RoleTaken $event): void
     {
-        $this->membershipChanged($event->roleId, $event->userId);
+        if ($event->organizationId === null) {
+            $this->membershipChanged($event->roleId, $event->userId);
+        }
     }
 
     /** Everything a person holds replaced: what they held is gone, so every store. */

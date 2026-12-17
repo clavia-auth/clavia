@@ -13,6 +13,7 @@ namespace Clavia\Adapter\Secondary\Persistence\PhpDb;
 
 use Clavia\Application\Port\TransactionManager;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\HolderCounts;
 use Clavia\Domain\Rbac\Role;
@@ -41,6 +42,18 @@ use Throwable;
 final readonly class PhpDbRoleRepository implements RoleRepository
 {
     private const string COLUMNS = 'id, name, description, created_at, provisionable';
+
+    /**
+     * The roles a person (`:user_id`) holds: tenant-wide, and within the organisation `:organization_id` names, when it
+     * names one (docs/design/multi-tenancy-organisations.md §2). One subquery both reads are built from, so what a
+     * token gets and what an operator is shown never part ways.
+     */
+    private const string HELD = <<<'SQL'
+        SELECT role_id FROM user_roles WHERE tenant_id = :tenant AND user_id = :user_id
+        UNION
+        SELECT role_id FROM organization_member_roles
+        WHERE tenant_id = :tenant AND user_id = :user_id AND organization_id = :organization_id
+        SQL;
 
     public function __construct(
         private Database $database,
@@ -211,18 +224,64 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function rolesOf(UserId $user): array
+    public function rolesOf(UserId $user, ?OrganizationId $in = null): array
+    {
+        /** @var list<RoleRow> $rows */
+        $rows = $this->database->fetchAll(
+            'SELECT ' . self::COLUMNS . ' FROM roles WHERE tenant_id = :tenant AND id IN ('
+            . self::HELD . ') ORDER BY name',
+            ['user_id' => $user->value, 'organization_id' => $in?->value],
+        );
+
+        return array_map($this->hydrate(...), $rows);
+    }
+
+    #[\Override]
+    public function assignIn(OrganizationId $organization, RoleId $role, UserId $user, DateTimeImmutable $at): bool
+    {
+        return $this->database->execute(
+            <<<'SQL'
+                INSERT INTO organization_member_roles (organization_id, user_id, role_id, assigned_at)
+                VALUES (:organization_id, :user_id, :role_id, :assigned_at)
+                ON CONFLICT (tenant_id, organization_id, user_id, role_id) DO NOTHING
+                SQL,
+            [
+                'organization_id' => $organization->value,
+                'user_id' => $user->value,
+                'role_id' => $role->value,
+                'assigned_at' => Timestamp::toDatabase($at),
+            ],
+        ) === 1;
+    }
+
+    #[\Override]
+    public function unassignIn(OrganizationId $organization, RoleId $role, UserId $user): bool
+    {
+        return $this->database->execute(
+            <<<'SQL'
+                DELETE FROM organization_member_roles
+                WHERE tenant_id = :tenant AND organization_id = :organization_id AND user_id = :user_id
+                    AND role_id = :role_id
+                SQL,
+            ['organization_id' => $organization->value, 'user_id' => $user->value, 'role_id' => $role->value],
+        ) === 1;
+    }
+
+    #[\Override]
+    public function rolesIn(OrganizationId $organization, UserId $user): array
     {
         /** @var list<RoleRow> $rows */
         $rows = $this->database->fetchAll(
             <<<'SQL'
                 SELECT roles.id, roles.name, roles.description, roles.created_at, roles.provisionable
                 FROM roles
-                JOIN user_roles ON user_roles.tenant_id = roles.tenant_id AND user_roles.role_id = roles.id
-                WHERE roles.tenant_id = :tenant AND user_roles.user_id = :user_id
+                JOIN organization_member_roles AS given
+                    ON given.tenant_id = roles.tenant_id AND given.role_id = roles.id
+                WHERE roles.tenant_id = :tenant AND given.organization_id = :organization_id
+                    AND given.user_id = :user_id
                 ORDER BY roles.name
                 SQL,
-            ['user_id' => $user->value],
+            ['organization_id' => $organization->value, 'user_id' => $user->value],
         );
 
         return array_map($this->hydrate(...), $rows);
@@ -279,20 +338,20 @@ final readonly class PhpDbRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function permissionsHeld(UserId $user, ResourceServerId $resourceServer): ScopeSet
-    {
+    public function permissionsHeld(
+        UserId $user,
+        ResourceServerId $resourceServer,
+        ?OrganizationId $in = null,
+    ): ScopeSet {
         /** @var list<string> $values */
         $values = array_column($this->database->fetchAll(
-            <<<'SQL'
-                SELECT DISTINCT role_permissions.value
-                FROM user_roles
-                JOIN role_permissions
-                    ON role_permissions.tenant_id = user_roles.tenant_id
-                    AND role_permissions.role_id = user_roles.role_id
-                WHERE user_roles.tenant_id = :tenant AND user_roles.user_id = :user_id
-                    AND role_permissions.resource_server_id = :resource_server_id
-                SQL,
-            ['user_id' => $user->value, 'resource_server_id' => $resourceServer->value],
+            'SELECT DISTINCT value FROM role_permissions WHERE tenant_id = :tenant'
+            . ' AND resource_server_id = :resource_server_id AND role_id IN (' . self::HELD . ')',
+            [
+                'user_id' => $user->value,
+                'resource_server_id' => $resourceServer->value,
+                'organization_id' => $in?->value,
+            ],
         ), 'value');
 
         return ScopeSet::of(...array_map(static fn (string $value): Scope => Scope::fromString($value), $values));

@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace ClaviaTest\Support\Fake;
 
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\HolderCounts;
 use Clavia\Domain\Rbac\Role;
@@ -35,7 +36,7 @@ final class InMemoryRoleRepository implements RoleRepository
     use LocksInsideATransaction;
 
     /** The arrays kept apart per tenant. */
-    private const array PARTITIONED = ['roles', 'assignments', 'throughGroups'];
+    private const array PARTITIONED = ['roles', 'assignments', 'throughGroups', 'givenIn'];
 
     /** @var array<string, Role> By id. */
     private array $roles = [];
@@ -46,9 +47,18 @@ final class InMemoryRoleRepository implements RoleRepository
     /** @var array<string, array<string, true>> The assignments a group made, not a hand, by user then role. */
     private array $throughGroups = [];
 
+    /**
+     * Roles given within an organisation, when, by organisation id, user id, then role id; a person who left the
+     * organisation holds none of them there (the membership's foreign key).
+     *
+     * @var array<string, array<string, array<string, DateTimeImmutable>>>
+     */
+    private array $givenIn = [];
+
     public function __construct(
         private readonly ?InMemoryResourceServerRepository $resourceServers = null,
         private readonly ?InMemoryUserRepository $users = null,
+        private readonly ?InMemoryOrganizationRepository $organizations = null,
     ) {
     }
 
@@ -102,6 +112,11 @@ final class InMemoryRoleRepository implements RoleRepository
         unset($this->roles[$id->value]);
         foreach (array_keys($this->assignments) as $user) {
             unset($this->assignments[$user][$id->value]);
+        }
+        foreach ($this->givenIn as $organization => $members) {
+            foreach (array_keys($members) as $user) {
+                unset($this->givenIn[$organization][$user][$id->value]);
+            }
         }
     }
 
@@ -211,7 +226,7 @@ final class InMemoryRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function rolesOf(UserId $user): array
+    public function rolesOf(UserId $user, ?OrganizationId $in = null): array
     {
         $this->partition();
         if (! $this->exists($user)) {
@@ -219,7 +234,11 @@ final class InMemoryRoleRepository implements RoleRepository
         }
 
         $roles = [];
-        foreach (array_keys($this->assignments[$user->value] ?? []) as $id) {
+        $ids = array_keys($this->assignments[$user->value] ?? []);
+        if ($in !== null) {
+            $ids = array_values(array_unique([...$ids, ...$this->givenThere($in, $user)]));
+        }
+        foreach ($ids as $id) {
             $role = $this->find(RoleId::fromString($id));
             if ($role !== null) {
                 $roles[] = $role;
@@ -265,15 +284,82 @@ final class InMemoryRoleRepository implements RoleRepository
     }
 
     #[\Override]
-    public function permissionsHeld(UserId $user, ResourceServerId $resourceServer): ScopeSet
-    {
+    public function permissionsHeld(
+        UserId $user,
+        ResourceServerId $resourceServer,
+        ?OrganizationId $in = null,
+    ): ScopeSet {
         $this->partition();
         $held = ScopeSet::empty();
-        foreach ($this->rolesOf($user) as $role) {
+        foreach ($this->rolesOf($user, $in) as $role) {
             $held = $held->union($role->grantsOn($resourceServer));
         }
 
         return $held;
+    }
+
+    #[\Override]
+    public function assignIn(OrganizationId $organization, RoleId $role, UserId $user, DateTimeImmutable $at): bool
+    {
+        $this->partition();
+        if (isset($this->givenIn[$organization->value][$user->value][$role->value])) {
+            return false;
+        }
+        $this->givenIn[$organization->value][$user->value][$role->value] = $at;
+
+        return true;
+    }
+
+    #[\Override]
+    public function unassignIn(OrganizationId $organization, RoleId $role, UserId $user): bool
+    {
+        $this->partition();
+        if (! isset($this->givenIn[$organization->value][$user->value][$role->value])) {
+            return false;
+        }
+        unset($this->givenIn[$organization->value][$user->value][$role->value]);
+
+        return true;
+    }
+
+    #[\Override]
+    public function rolesIn(OrganizationId $organization, UserId $user): array
+    {
+        $this->partition();
+        if (! $this->exists($user)) {
+            return [];
+        }
+        $roles = [];
+        foreach ($this->givenThere($organization, $user) as $id) {
+            $role = $this->find(RoleId::fromString($id));
+            if ($role !== null) {
+                $roles[] = $role;
+            }
+        }
+        usort($roles, static fn (Role $a, Role $b): int => strcmp($a->name, $b->name));
+
+        return $roles;
+    }
+
+    /**
+     * The ids of the roles given to the person within the organisation, as the membership's foreign key leaves them:
+     * none once they left it, and none given in a membership before the one they hold now (a person who left and came
+     * back lost those). Every one without the organisations' double.
+     *
+     * @return list<string>
+     */
+    private function givenThere(OrganizationId $organization, UserId $user): array
+    {
+        $given = $this->givenIn[$organization->value][$user->value] ?? [];
+        if ($this->organizations === null) {
+            return array_keys($given);
+        }
+        $joinedAt = $this->organizations->joinedAt($organization, $user);
+
+        return $joinedAt === null ? [] : array_keys(array_filter(
+            $given,
+            static fn (DateTimeImmutable $assignedAt): bool => $assignedAt >= $joinedAt,
+        ));
     }
 
     /** The role as storage would show it: without a permission its API no longer defines. */

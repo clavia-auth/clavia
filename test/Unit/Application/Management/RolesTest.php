@@ -46,6 +46,7 @@ use Clavia\Domain\Shared\SecretGenerator;
 use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryDomainEvents;
 use ClaviaTest\Support\Fake\InMemoryMfaFactorRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasskeyRepository;
 use ClaviaTest\Support\Fake\InMemoryResourceServerRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
@@ -276,7 +277,12 @@ final class RolesTest extends TestCase
         $this->assignments()->give($reader->id, [$jane->id]);
         $this->assignments()->give($billing->id, [$jane->id]);
 
-        $effective = (new ReadEffectivePermissions($this->roles, $this->users, $this->permissions()))($jane->id);
+        $effective = (new ReadEffectivePermissions(
+            $this->roles,
+            $this->users,
+            $this->permissions(),
+            new InMemoryOrganizationRepository($this->users),
+        ))($jane->id);
 
         self::assertSame(
             [

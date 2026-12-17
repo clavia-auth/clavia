@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Clavia\Domain\Rbac;
 
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Shared\Page;
@@ -118,11 +119,33 @@ interface RoleRepository
     public function replaceRolesOf(UserId $user, array $roles, DateTimeImmutable $at): void;
 
     /**
-     * The roles the user holds, by name.
+     * The roles the user holds, by name: everywhere in the tenant, and, given an organisation, within it too.
      *
      * @return list<Role>
      */
-    public function rolesOf(UserId $user): array;
+    public function rolesOf(UserId $user, ?OrganizationId $in = null): array;
+
+    /**
+     * Give the role to a member of the organisation, within it (docs/design/multi-tenancy-organisations.md §2): they
+     * hold it there as well as their tenant-wide roles, and lose it when they leave. Giving it again changes nothing.
+     *
+     * @return bool Whether they hold it there now and did not before.
+     */
+    public function assignIn(OrganizationId $organization, RoleId $role, UserId $user, DateTimeImmutable $at): bool;
+
+    /**
+     * Take the role the member was given within the organisation; one they hold tenant-wide stays.
+     *
+     * @return bool Whether they held it there.
+     */
+    public function unassignIn(OrganizationId $organization, RoleId $role, UserId $user): bool;
+
+    /**
+     * The roles the member was given within the organisation alone, by name.
+     *
+     * @return list<Role>
+     */
+    public function rolesIn(OrganizationId $organization, UserId $user): array;
 
     /**
      * Who holds the role, most recently assigned first.
@@ -133,7 +156,12 @@ interface RoleRepository
 
     /**
      * What the user holds on one API through all their roles together — the one
-     * question issuance asks, because a token names one audience.
+     * question issuance asks, because a token names one audience. Within an organisation, the roles given there
+     * count as well; outside one, the tenant-wide roles alone.
      */
-    public function permissionsHeld(UserId $user, ResourceServerId $resourceServer): ScopeSet;
+    public function permissionsHeld(
+        UserId $user,
+        ResourceServerId $resourceServer,
+        ?OrganizationId $in = null,
+    ): ScopeSet;
 }

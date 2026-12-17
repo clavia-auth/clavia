@@ -98,6 +98,7 @@ use Clavia\Adapter\Primary\Http\Management\ConnectionsHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokenHandler;
 use Clavia\Adapter\Primary\Http\Management\InitialAccessTokensHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationMemberRolesHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextSigningKeyHandler;
@@ -337,6 +338,7 @@ use Clavia\Application\Management\MfaPolicies;
 use Clavia\Application\Management\Organizations\CreateOrganization;
 use Clavia\Application\Management\Organizations\DeleteOrganization;
 use Clavia\Application\Management\Organizations\OrganizationMembers;
+use Clavia\Application\Management\Organizations\OrganizationRoles;
 use Clavia\Application\Management\Organizations\ReadOrganizations;
 use Clavia\Application\Management\Organizations\UpdateOrganization;
 use Clavia\Application\Management\ProvisioningTokens\IssueProvisioningToken;
@@ -978,6 +980,7 @@ final class ConfigProvider
                     UpdateOrganization::class => Container\UpdateOrganizationFactory::class,
                     DeleteOrganization::class => Container\DeleteOrganizationFactory::class,
                     OrganizationMembers::class => Container\OrganizationMembersFactory::class,
+                    OrganizationRoles::class => Container\OrganizationRolesFactory::class,
                     IssueInitialAccessToken::class => Container\IssueInitialAccessTokenFactory::class,
                     WebhookSecrets::class => Container\WebhookSecretsFactory::class,
                     RegisterWebhook::class => Container\RegisterWebhookFactory::class,
@@ -1174,6 +1177,7 @@ final class ConfigProvider
                     OrganizationsHandler::class => Container\OrganizationsHandlerFactory::class,
                     OrganizationHandler::class => Container\OrganizationHandlerFactory::class,
                     OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,
+                    OrganizationMemberRolesHandler::class => Container\OrganizationMemberRolesHandlerFactory::class,
                     UserOrganizationsHandler::class => Container\UserOrganizationsHandlerFactory::class,
                     UserRolesHandler::class => Container\UserRolesHandlerFactory::class,
                     UserPermissionsHandler::class => Container\UserPermissionsHandlerFactory::class,

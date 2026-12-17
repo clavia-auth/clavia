@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Management\Roles\ReadEffectivePermissions;
 use Clavia\Application\Management\Roles\RolePermissions;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Psr\Container\ContainerInterface;
 
@@ -27,7 +28,9 @@ final class ReadEffectivePermissionsFactory
         $users = $container->get(UserRepository::class);
         /** @var RolePermissions $permissions */
         $permissions = $container->get(RolePermissions::class);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
 
-        return new ReadEffectivePermissions($roles, $users, $permissions);
+        return new ReadEffectivePermissions($roles, $users, $permissions, $organizations);
     }
 }

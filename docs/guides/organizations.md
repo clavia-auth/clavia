@@ -89,6 +89,26 @@ With `read:organizations` and `read:users`, `GET /api/v1/organizations/{organiza
 the members, most recently joined first, as accounts; with `read:organizations`,
 `GET /api/v1/users/{user_id}/organizations` lists the organizations one person belongs to.
 
+## Roles within an organization
+
+A person may hold some of the tenant's roles within one organization alone: an editor of Initech's
+reports, and nothing of Globex's. Inside the organization they hold their roles everywhere in the tenant
+and those given there; outside it, the tenant's alone. Conferring authority needs `update:roles`, as
+everywhere (see [Scopes and roles](scopes-and-roles.md)):
+
+```bash
+curl -s https://management.example.com/api/v1/organizations/org_K4q8Zt2Lm6Xp9Wd3/members/3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f/roles \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"role_ids": ["rol_S4f9Gh2Jk7Lp3Qa1"]}'
+```
+
+Only a member is given a role there (`404` otherwise), and leaving the organization takes every role
+given there. With `read:roles`, `GET` on the same address lists them;
+`DELETE …/roles/{role_id}` takes one back, and a role held everywhere stays.
+
+`GET /api/v1/users/{user_id}/permissions?organization={organization_id}`, with `read:users`, shows what
+a person holds within an organization, and which roles grant each.
+
 ## Deleting
 
 With `delete:organizations`, `DELETE /api/v1/organizations/{organization_id}` deletes the organization

@@ -14,6 +14,11 @@ namespace ClaviaTest\Support\Contract;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\GrantedPermission;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\Rbac\RoleId;
@@ -66,6 +71,67 @@ trait RoleRepositoryContract
     abstract protected function resourceServers(): ResourceServerRepository;
 
     abstract protected function users(): UserRepository;
+
+    abstract protected function organizations(): OrganizationRepository;
+
+    #[Test]
+    public function rolesGivenInAnOrganizationCountThereAlone(): void
+    {
+        $api = $this->invoicesApi();
+        $reader = $this->aRole('rol_readerreaderread', 'Reader', [[$api, 'invoices:read']]);
+        $writer = $this->aRole('rol_writerwriterwrit', 'Writer', [[$api, 'invoices:write']]);
+        $this->roles()->save($reader);
+        $this->roles()->save($writer);
+        $user = $this->aRoleHolder('jane@example.com');
+        [$initech, $globex] = [$this->anOrganizationOf($user, 'initech'), $this->anOrganizationOf($user, 'globex')];
+        $at = new DateTimeImmutable('2026-03-01T10:00:00Z');
+        $this->roles()->assign($reader->id, $user, $at);
+
+        self::assertTrue($this->roles()->assignIn($initech, $writer->id, $user, $at));
+        self::assertFalse($this->roles()->assignIn($initech, $writer->id, $user, $at), 'Given there once.');
+
+        self::assertSame('invoices:read', $this->roles()->permissionsHeld($user, $api->id)->toString());
+        self::assertSame(
+            'invoices:read invoices:write',
+            $this->roles()->permissionsHeld($user, $api->id, $initech)->toString(),
+        );
+        self::assertSame('invoices:read', $this->roles()->permissionsHeld($user, $api->id, $globex)->toString());
+        self::assertSame(['Reader'], $this->roleNames($this->roles()->rolesOf($user)));
+        self::assertSame(['Reader', 'Writer'], $this->roleNames($this->roles()->rolesOf($user, $initech)));
+        self::assertSame(['Writer'], $this->roleNames($this->roles()->rolesIn($initech, $user)));
+        self::assertSame([], $this->roles()->rolesIn($globex, $user));
+        self::assertSame(0, $this->roles()->holders($writer->id, PageRequest::of())->total, 'Not held tenant-wide.');
+    }
+
+    #[Test]
+    public function aRoleGivenInAnOrganizationIsTakenThereAndGoesWithTheMembershipOrTheRole(): void
+    {
+        $api = $this->invoicesApi();
+        $writer = $this->aRole('rol_writerwriterwrit', 'Writer', [[$api, 'invoices:write']]);
+        $auditor = $this->aRole('rol_auditorauditorxy', 'Auditor', [[$api, 'invoices:read']]);
+        $this->roles()->save($writer);
+        $this->roles()->save($auditor);
+        $user = $this->aRoleHolder('jane@example.com');
+        $initech = $this->anOrganizationOf($user, 'initech');
+        $at = new DateTimeImmutable('2026-03-01T10:00:00Z');
+        $this->roles()->assignIn($initech, $writer->id, $user, $at);
+        $this->roles()->assignIn($initech, $auditor->id, $user, $at);
+
+        self::assertTrue($this->roles()->unassignIn($initech, $auditor->id, $user));
+        self::assertFalse($this->roles()->unassignIn($initech, $auditor->id, $user));
+        self::assertSame(['Writer'], $this->roleNames($this->roles()->rolesIn($initech, $user)));
+
+        // Leaving takes them, and coming back brings none of them back.
+        $this->organizations()->removeMember($initech, $user);
+        self::assertSame([], $this->roles()->rolesIn($initech, $user));
+        $this->organizations()->addMember($initech, $user, new DateTimeImmutable('2026-03-02T10:00:00Z'));
+        self::assertSame([], $this->roles()->rolesIn($initech, $user));
+        self::assertSame('', $this->roles()->permissionsHeld($user, $api->id, $initech)->toString());
+
+        $this->roles()->assignIn($initech, $writer->id, $user, new DateTimeImmutable('2026-03-03T10:00:00Z'));
+        $this->roles()->delete($writer->id);
+        self::assertSame([], $this->roles()->rolesIn($initech, $user), 'A deleted role is held nowhere.');
+    }
 
     #[Test]
     public function aSavedRoleIsReadBackWithWhatItGrants(): void
@@ -439,6 +505,21 @@ trait RoleRepositoryContract
             ),
             new DateTimeImmutable($createdAt),
         );
+    }
+
+    private function anOrganizationOf(UserId $member, string $name): OrganizationId
+    {
+        $id = OrganizationId::fromString('org_' . str_pad($name, 16, 'x'));
+        $this->organizations()->save(Organization::define(
+            $id,
+            OrganizationName::fromString($name),
+            ucfirst($name),
+            OrganizationMetadata::empty(),
+            new DateTimeImmutable('2026-02-01T10:00:00Z'),
+        ));
+        $this->organizations()->addMember($id, $member, new DateTimeImmutable('2026-02-02T10:00:00Z'));
+
+        return $id;
     }
 
     private function aRoleHolder(string $email): UserId

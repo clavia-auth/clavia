@@ -12,17 +12,19 @@ declare(strict_types=1);
 namespace Clavia\Domain\Rbac\Event;
 
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Rbac\RoleId;
 use Clavia\Domain\Shared\DomainEvent;
 
 /**
- * A role was taken from somebody.
+ * A role was taken from somebody: everywhere in the tenant, or within the one organisation it was given in.
  */
 final readonly class RoleTaken implements DomainEvent
 {
     public function __construct(
         public RoleId $roleId,
         public UserId $userId,
+        public ?OrganizationId $organizationId = null,
     ) {
     }
 }

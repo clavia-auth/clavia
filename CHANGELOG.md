@@ -16,6 +16,11 @@ All notable changes to Clavia are written here, for the people who run it. The f
   any person of the tenant may belong, to several. Each change is in the audit trail (`organization.*`). The guide,
   *Organizations*, says how. **Migration `0073`**. After upgrading, run `bin/clavia management-api:register` in each
   tenant (`--tenant`) to define the four scopes, then grant them: an `Administrator` role does not gain them by itself.
+- **Roles within an organization** (#512): the tenant's roles given to a member for one organization alone
+  (`…/organizations/{organization_id}/members/{user_id}/roles`, `read:roles` and `update:roles`). Inside it a person
+  holds their tenant-wide roles and those; outside it, the tenant-wide ones alone; leaving it takes them.
+  `GET /api/v1/users/{user_id}/permissions?organization=` shows what a person holds there. The trail's
+  `user.roles_changed` names the organization. **Migration `0074`**.
 
 ### Security
 
