@@ -17,8 +17,11 @@ use Clavia\Domain\Branding\BrandingLevel;
 use Clavia\Domain\Branding\EffectiveBranding;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\Look;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogo;
 use Clavia\Domain\Client\ClientLogoRepository;
@@ -26,8 +29,9 @@ use Clavia\Domain\Client\ClientRepository;
 
 /**
  * The look of the sign-in pages, and the files behind it: the tenant's (docs/design/multi-tenancy-organisations.md
- * §2, *Branding*), and the application's whose request a page serves (#25), which wins value by value
- * ({@see EffectiveBranding}). Read only; a page names its application through the request it holds.
+ * §2, *Branding*), the application's whose request a page serves (#25), and the organisation's the request is for,
+ * each winning over the one before value by value ({@see EffectiveBranding}). Read only; a page names its
+ * application and its organisation through the request it holds.
  *
  * No application's look for an application nobody vetted (docs/design/open-client-registration.md §5.3): the
  * login page is where a password is typed, and a name nobody checked above it is the phishing page this server
@@ -40,16 +44,18 @@ final readonly class DescribeBranding
         private ClientLogoRepository $logos,
         private VettedClients $vetted,
         private TenantBrandingRepository $tenantBranding,
+        private OrganizationBrandingRepository $organizationBranding,
+        private OrganizationRepository $organizations,
         private TenantScope $scope,
     ) {
     }
 
     /** The application's look; null for an application that does not exist (any more), or that nobody vetted. */
-    public function __invoke(ClientId $clientId): ?Branding
+    public function __invoke(ClientId $clientId): ?ApplicationBranding
     {
         $client = $this->vetted->isVetted($clientId) ? $this->clients->find($clientId) : null;
 
-        return $client === null ? null : new Branding(
+        return $client === null ? null : new ApplicationBranding(
             $client->id,
             $client->name,
             $client->accentColor,
@@ -57,8 +63,11 @@ final readonly class DescribeBranding
         );
     }
 
-    /** What a page wears: the tenant's look, and the application's when the page serves one that has a look. */
-    public function page(?ClientId $application): EffectiveBranding
+    /**
+     * What a page wears: the tenant's look, the application's when the page serves one that has a look, and the
+     * organisation's when the request names one.
+     */
+    public function page(?ClientId $application, ?OrganizationId $organization = null): EffectiveBranding
     {
         $levels = [Look::ofTenant($this->tenant())];
         $branding = $application === null ? null : $this($application);
@@ -74,16 +83,32 @@ final readonly class DescribeBranding
             );
         }
 
+        $named = $organization === null ? null : $this->organizations->find($organization);
+        if ($named !== null) {
+            $levels[] = Look::ofOrganization($named, $this->organizationBranding->find($named->id));
+        }
+
         return EffectiveBranding::of(...$levels);
+    }
+
+    /** An organisation's look, for its stylesheet. */
+    public function organization(OrganizationId $organization): Branding
+    {
+        return $this->organizationBranding->find($organization);
+    }
+
+    public function organizationLogo(OrganizationId $organization): ?Logo
+    {
+        return $this->organizationBranding->logo($organization);
     }
 
     /**
      * The look of the tenant in scope; Clavia's own outside any, where a page names no tenant (an error page for a
      * host no tenant has).
      */
-    public function tenant(): TenantBranding
+    public function tenant(): Branding
     {
-        return $this->scope->entered() === null ? TenantBranding::none() : $this->tenantBranding->find();
+        return $this->scope->entered() === null ? Branding::none() : $this->tenantBranding->find();
     }
 
     public function tenantLogo(): ?Logo

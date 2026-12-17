@@ -17,7 +17,7 @@ use Clavia\Domain\Branding\Contrast;
 use Clavia\Domain\Branding\EffectiveBranding;
 use Clavia\Domain\Branding\Look;
 use Clavia\Domain\Branding\PageBackground;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ColorScheme;
 use Clavia\Domain\Shared\InvalidValue;
@@ -75,7 +75,7 @@ final class TenantBrandingTest extends TestCase
 
     public function testTheStylesheetIsNamedByItsColoursAndOnlyWhenThereAreAny(): void
     {
-        $named = TenantBranding::none()->withName(BrandName::fromString('Acme'));
+        $named = Branding::none()->withName(BrandName::fromString('Acme'));
         self::assertNull($named->styleVersion(), 'A name is no colour.');
 
         $green = $named->withAccentColor(AccentColor::fromString('#0f766e'));
@@ -88,7 +88,7 @@ final class TenantBrandingTest extends TestCase
 
     public function testTheValuesThatMovedAreNamed(): void
     {
-        $before = TenantBranding::none()->withName(BrandName::fromString('Acme'));
+        $before = Branding::none()->withName(BrandName::fromString('Acme'));
         $after = $before
             ->withAccentColor(AccentColor::fromString('#0f766e'))
             ->withBackground(ColorScheme::Dark, PageBackground::fromString('#101a14', ColorScheme::Dark));
@@ -102,7 +102,7 @@ final class TenantBrandingTest extends TestCase
     {
         $this->expectException(\LogicException::class);
 
-        TenantBranding::none()->withBackground(
+        Branding::none()->withBackground(
             ColorScheme::Dark,
             PageBackground::fromString('#f7f4ee', ColorScheme::Light),
         );
@@ -127,7 +127,7 @@ final class TenantBrandingTest extends TestCase
         self::assertSame($logoOnly, $logo->logo);
         self::assertSame([$tenant], $logo->stylesheets);
 
-        self::assertTrue(EffectiveBranding::of(Look::ofTenant(TenantBranding::none()))->isClavias());
+        self::assertTrue(EffectiveBranding::of(Look::ofTenant(Branding::none()))->isClavias());
         self::assertFalse($colour->isClavias());
     }
 }

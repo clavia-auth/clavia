@@ -13,22 +13,27 @@ namespace Clavia\Application\Authentication;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\OAuth2\UiLocales;
 
 /**
- * What a page needs to know of the authorization request it serves: the languages it asked for and the
- * application it is for. Nothing more travels from where the request is held to the page.
+ * What a page needs to know of the authorization request it serves: the languages it asked for, the application
+ * it is for, and the organisation it names. Nothing more travels from where the request is held to the page.
  */
 final readonly class HeldRequest
 {
     /**
-     * @param UserId|null $askedOf Whom the request was put to, when it is bound to one person (a pending
-     *                             consent): what the page shows of its application is for them alone.
+     * @param UserId|null         $askedOf      Whom the request was put to, when it is bound to one person (a
+     *                                         pending consent): what the page shows of its application is for
+     *                                         them alone.
+     * @param OrganizationId|null $organization The organisation the request is for, when it names one that exists
+     *                                         (docs/design/multi-tenancy-organisations.md §2, *Branding*).
      */
     public function __construct(
         public UiLocales $uiLocales,
         public ?ClientId $clientId,
         public ?UserId $askedOf = null,
+        public ?OrganizationId $organization = null,
     ) {
     }
 

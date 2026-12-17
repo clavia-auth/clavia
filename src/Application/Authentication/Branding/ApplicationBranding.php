@@ -18,7 +18,7 @@ use Clavia\Domain\Client\ClientId;
  * How the sign-in pages of a request for this application look (#25): its name, its colour and its logo,
  * each by what a page names it.
  */
-final readonly class Branding
+final readonly class ApplicationBranding
 {
     /**
      * @param non-empty-string|null $logoVersion What the page names the logo by; null when it has none.

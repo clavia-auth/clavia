@@ -164,6 +164,11 @@ what belonging means, for example `define viewer: [organization#member]` on a do
 read a person's organizations too, `clavia.subject.organizations`. See
 [Fine-grained authorization](fine-grained-authorization.md).
 
+## Its look
+
+An organization can wear a look of its own on the pages of a request for it: a colour, page backgrounds and a logo,
+over the application's and the tenant's. See [Branding](branding.md#an-organizations-look).
+
 ## Deleting
 
 With `delete:organizations`, `DELETE /api/v1/organizations/{organization_id}` deletes the organization

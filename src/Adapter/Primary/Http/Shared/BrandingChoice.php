@@ -14,18 +14,18 @@ namespace Clavia\Adapter\Primary\Http\Shared;
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
 use Clavia\Application\Authentication\Branding\DescribeBranding;
+use Clavia\Application\Authentication\HeldRequest;
 use Clavia\Application\Authentication\HeldRequests;
 use Clavia\Application\Authentication\ResolveEndUser;
 use Clavia\Domain\Branding\BrandingLevel;
 use Clavia\Domain\Branding\EffectiveBranding;
 use Clavia\Domain\Branding\Look;
-use Clavia\Domain\Client\ClientId;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * The look of a page: the tenant's (docs/design/multi-tenancy-organisations.md §2, *Branding*), and the
- * application's whose authorization request the page serves (#25), found as its language is
- * ({@see HeldRequests}: the page's `state`, or the second-factor cookie). A page that serves no request, or an
+ * The look of a page: the tenant's (docs/design/multi-tenancy-organisations.md §2, *Branding*), the application's
+ * whose authorization request the page serves (#25), and the organisation's the request names, found as its language
+ * is ({@see HeldRequests}: the page's `state`, or the second-factor cookie). A page that serves no request, or an
  * application that is gone or that nobody vetted, wears the tenant's look alone; a tenant that set nothing, this
  * server's own.
  *
@@ -43,6 +43,9 @@ final readonly class BrandingChoice
     public const string TENANT_STYLE = self::PATH . 'tenant.css';
     public const string TENANT_LOGO = self::PATH . 'tenant-logo';
 
+    /** An organisation's files, `{organization_id}/logo` and `…/style.css` under it: three segments, a client's two. */
+    public const string ORGANIZATIONS = self::PATH . 'organizations/';
+
     public function __construct(
         private HeldRequests $held,
         private DescribeBranding $describe,
@@ -53,7 +56,9 @@ final readonly class BrandingChoice
 
     public function __invoke(ServerRequestInterface $request): EffectiveBranding
     {
-        return $this->describe->page($this->application($request));
+        $held = $this->held($request);
+
+        return $this->describe->page($held?->clientId, $held?->organization);
     }
 
     /**
@@ -79,8 +84,8 @@ final readonly class BrandingChoice
         ];
     }
 
-    /** The application whose request the page serves, if the person looking may see it. */
-    private function application(ServerRequestInterface $request): ?ClientId
+    /** The request the page serves, if the person looking may see what it is for. */
+    private function held(ServerRequestInterface $request): ?HeldRequest
     {
         $held = ($this->held)(
             RequestParameterReader::queryAndForm($request)->get('state'),
@@ -97,15 +102,18 @@ final readonly class BrandingChoice
             }
         }
 
-        return $held->clientId;
+        return $held;
     }
 
     /** @param 'logo'|'style' $file */
     private static function address(Look $look, string $file): string
     {
+        $version = (string) ($file === 'logo' ? $look->logoVersion : $look->styleVersion);
         if ($look->level === BrandingLevel::Tenant) {
-            return ($file === 'logo' ? self::TENANT_LOGO : self::TENANT_STYLE)
-                . '?v=' . (string) ($file === 'logo' ? $look->logoVersion : $look->styleVersion);
+            return ($file === 'logo' ? self::TENANT_LOGO : self::TENANT_STYLE) . '?v=' . $version;
+        }
+        if ($look->level === BrandingLevel::Organization) {
+            return self::ORGANIZATIONS . $look->owner . ($file === 'logo' ? '/logo?v=' : '/style.css?v=') . $version;
         }
 
         return self::PATH . rawurlencode($look->owner) . ($file === 'logo'

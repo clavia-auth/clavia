@@ -18,6 +18,12 @@ use Clavia\Application\Management\Branding\RemoveBrandingLogo;
 use Clavia\Application\Management\Branding\SetBrandingLogo;
 use Clavia\Application\Management\Branding\UpdateBranding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
+use Clavia\Application\Management\Branding\UpdateOrganizationBranding;
+use Clavia\Application\Management\Branding\SetOrganizationBrandingLogo;
+use Clavia\Application\Management\Branding\RemoveOrganizationBrandingLogo;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
 use Clavia\Adapter\Primary\Cli\AssignRoleCommand;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\ChooseUserAccessCommand;
@@ -994,6 +1000,9 @@ final class ConfigProvider
                     UpdateBranding::class => Container\UpdateBrandingFactory::class,
                     SetBrandingLogo::class => Container\SetBrandingLogoFactory::class,
                     RemoveBrandingLogo::class => Container\RemoveBrandingLogoFactory::class,
+                    UpdateOrganizationBranding::class => Container\UpdateOrganizationBrandingFactory::class,
+                    SetOrganizationBrandingLogo::class => Container\SetOrganizationBrandingLogoFactory::class,
+                    RemoveOrganizationBrandingLogo::class => Container\RemoveOrganizationBrandingLogoFactory::class,
                     DeleteOrganization::class => Container\DeleteOrganizationFactory::class,
                     OrganizationMembers::class => Container\OrganizationMembersFactory::class,
                     OrganizationRoles::class => Container\OrganizationRolesFactory::class,
@@ -1075,6 +1084,7 @@ final class ConfigProvider
                     RoleRepository::class => Container\RoleRepositoryFactory::class,
                     OrganizationRepository::class => Container\OrganizationRepositoryFactory::class,
                     TenantBrandingRepository::class => Container\TenantBrandingRepositoryFactory::class,
+                    OrganizationBrandingRepository::class => Container\OrganizationBrandingRepositoryFactory::class,
                     InitialAccessTokenRepository::class => Container\InitialAccessTokenRepositoryFactory::class,
                     ProvisioningTokenRepository::class => Container\ProvisioningTokenRepositoryFactory::class,
                     ProvisionedAccountRepository::class => Container\ProvisionedAccountRepositoryFactory::class,
@@ -1196,6 +1206,8 @@ final class ConfigProvider
                     OrganizationHandler::class => Container\OrganizationHandlerFactory::class,
                     TenantBrandingHandler::class => Container\TenantBrandingHandlerFactory::class,
                     TenantBrandingLogoHandler::class => Container\TenantBrandingLogoHandlerFactory::class,
+                    OrganizationBrandingHandler::class => Container\OrganizationBrandingHandlerFactory::class,
+                    OrganizationBrandingLogoHandler::class => Container\OrganizationBrandingLogoHandlerFactory::class,
                     OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,
                     OrganizationMemberRolesHandler::class => Container\OrganizationMemberRolesHandlerFactory::class,
                     UserOrganizationsHandler::class => Container\UserOrganizationsHandlerFactory::class,

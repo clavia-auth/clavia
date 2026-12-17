@@ -14,7 +14,7 @@ namespace ClaviaTest\Support\Contract;
 use Clavia\Domain\Branding\BrandName;
 use Clavia\Domain\Branding\Logo;
 use Clavia\Domain\Branding\PageBackground;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ColorScheme;
@@ -41,7 +41,7 @@ trait TenantBrandingRepositoryContract
     #[Test]
     public function theValuesAndTheLogoAreKeptApart(): void
     {
-        $values = TenantBranding::none()
+        $values = Branding::none()
             ->withName(BrandName::fromString('Acme'))
             ->withAccentColor(AccentColor::fromString('#0f766e'))
             ->withBackground(ColorScheme::Light, PageBackground::fromString('#f7f4ee', ColorScheme::Light))
@@ -66,7 +66,7 @@ trait TenantBrandingRepositoryContract
         self::assertNull($this->tenantBranding()->find()->logoVersion);
         self::assertSame('Acme Corp', $this->tenantBranding()->find()->name?->value);
 
-        $this->tenantBranding()->save(TenantBranding::none());
+        $this->tenantBranding()->save(Branding::none());
         self::assertNull($this->tenantBranding()->find()->styleVersion(), 'Every value cleared.');
     }
 

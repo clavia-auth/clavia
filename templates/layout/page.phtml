@@ -57,7 +57,7 @@
 <?php else: ?>
       <img class="brand-mark" src="<?= $this->escapeHtmlAttr($icon) ?>" alt="" width="48" height="48">
 <?php endif ?>
-<?php if ($brand !== null && $brand['name'] !== null && ! $named): ?>
+<?php if ($brand !== null && $brand['name'] !== null && (! $named || $brand['name'] !== $brand['application'])): ?>
       <p class="brand-name"><?= $this->escapeHtml($brand['name']) ?></p>
 <?php endif ?>
       <h1><?= $this->escapeHtml($heading) ?></h1>

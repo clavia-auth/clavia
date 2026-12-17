@@ -15,15 +15,15 @@ use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ColorScheme;
 
 /**
- * A tenant's look on its sign-in pages (docs/design/multi-tenancy-organisations.md §2, *Branding*): a display
- * name, an accent colour, a page background per colour scheme and a logo, each optional, each falling back on its
- * own to Clavia's look, and each given way to by an application's where it sets one ({@see EffectiveBranding}).
- * A tenant's own, set by its operators: no other tenant's pages ever wear it.
+ * A look on the sign-in pages, a tenant's or an organisation's (docs/design/multi-tenancy-organisations.md §2,
+ * *Branding*): a display name, an accent colour, a page background per colour scheme and a logo, each optional, each
+ * falling back on its own ({@see EffectiveBranding}). An organisation's name is its display name, never one of
+ * these: the name here is the tenant's.
  *
- * The logo is kept apart (`TenantBrandingRepository::saveLogo()`): this carries only its version, read with
- * the rest, which is what a page names it by.
+ * The logo is kept apart (`saveLogo()` of its repository): this carries only its version, read with the rest,
+ * which is what a page names it by.
  */
-final readonly class TenantBranding
+final readonly class Branding
 {
     /** @param non-empty-string|null $logoVersion */
     private function __construct(

@@ -443,12 +443,13 @@ final readonly class ConfigurationTrail implements EventSubscriber
         ]);
     }
 
-    /** The tenant's look on its sign-in pages: the values that moved, never what they became. */
+    /** The tenant's look, or an organisation's: the values that moved, never what they became. */
     private function brandingChanged(BrandingChanged $event): void
     {
-        $this->audit->record(AuditEventType::BrandingUpdated, AuditTarget::tenant($event->tenant), [
-            'fields' => $event->fields,
-        ]);
+        $target = $event->organization === null
+            ? AuditTarget::tenant($event->tenant)
+            : AuditTarget::organization($event->organization);
+        $this->audit->record(AuditEventType::BrandingUpdated, $target, ['fields' => $event->fields]);
     }
 
     private function tenantDeleted(TenantDeleted $event): void

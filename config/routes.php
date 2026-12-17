@@ -58,6 +58,8 @@ use Clavia\Adapter\Primary\Http\Management\OrganizationHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMemberRolesHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationMembersHandler;
 use Clavia\Adapter\Primary\Http\Management\OrganizationsHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingHandler;
+use Clavia\Adapter\Primary\Http\Management\OrganizationBrandingLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantBrandingHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantBrandingLogoHandler;
 use Clavia\Adapter\Primary\Http\Management\PrepareNextEncryptionKeyHandler;
@@ -204,6 +206,11 @@ return static function (Application $app, ContainerInterface $container): void {
     // The look of the sign-in pages, from this origin: the tenant's, and an application's (#25).
     $app->get('/auth/branding/{file:tenant\.css|tenant-logo}', BrandingHandler::class, 'auth.branding.tenant');
     $app->get('/auth/branding/{client_id}/{file:logo|style\.css}', BrandingHandler::class, 'auth.branding');
+    $app->get(
+        '/auth/branding/organizations/{organization_id}/{file:logo|style\.css}',
+        BrandingHandler::class,
+        'auth.branding.organization',
+    );
     // The second step of a sign-in, and the account holder's own two-factor settings.
     $app->route('/auth/mfa', MfaChallengeHandler::class, $getAndPost, 'auth.mfa');
     if ($settings->passkeysEnabled) {
@@ -456,6 +463,18 @@ return static function (Application $app, ContainerInterface $container): void {
         $management(TenantBrandingLogoHandler::class),
         [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
         'api.branding.logo',
+    );
+    $app->route(
+        '/api/v1/organizations/{organization_id}/branding',
+        $management(OrganizationBrandingHandler::class),
+        [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PATCH],
+        'api.organization.branding',
+    );
+    $app->route(
+        '/api/v1/organizations/{organization_id}/branding/logo',
+        $management(OrganizationBrandingLogoHandler::class),
+        [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PUT, RequestMethodInterface::METHOD_DELETE],
+        'api.organization.branding.logo',
     );
     $app->route('/api/v1/roles', $management(RolesHandler::class), $getAndPost, 'api.roles');
     $app->get('/api/v1/signing-keys', $management(SigningKeysHandler::class), 'api.signing-keys');

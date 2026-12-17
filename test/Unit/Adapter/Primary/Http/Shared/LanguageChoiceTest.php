@@ -23,7 +23,9 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryConsentStateStore;
 use ClaviaTest\Support\Fake\InMemoryLoginStateStore;
 use ClaviaTest\Support\Fake\InMemoryMfaChallengeStore;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryPasswordlessChallengeStore;
+use ClaviaTest\Support\Fake\InMemoryPushedAuthorizationRequestStore;
 use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -76,6 +78,8 @@ final class LanguageChoiceTest extends TestCase
                 new InMemoryConsentStateStore($clock),
                 $challenges,
                 new InMemoryPasswordlessChallengeStore($clock),
+                new InMemoryPushedAuthorizationRequestStore($clock),
+                new InMemoryOrganizationRepository(),
             ),
         );
         $english = ['Accept-Language' => 'en'];
@@ -98,6 +102,8 @@ final class LanguageChoiceTest extends TestCase
                 new InMemoryConsentStateStore($clock),
                 new InMemoryMfaChallengeStore($clock),
                 new InMemoryPasswordlessChallengeStore($clock),
+                new InMemoryPushedAuthorizationRequestStore($clock),
+                new InMemoryOrganizationRepository(),
             ),
         );
         $request = static fn (string $cookie): ServerRequest => new ServerRequest(
@@ -129,6 +135,8 @@ final class LanguageChoiceTest extends TestCase
                 new InMemoryConsentStateStore($clock),
                 new InMemoryMfaChallengeStore($clock),
                 $passwordless,
+                new InMemoryPushedAuthorizationRequestStore($clock),
+                new InMemoryOrganizationRepository(),
             ),
         );
         $english = ['Accept-Language' => 'en'];

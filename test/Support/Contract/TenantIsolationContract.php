@@ -13,7 +13,8 @@ namespace ClaviaTest\Support\Contract;
 
 use Clavia\Domain\Branding\BrandName;
 use Clavia\Domain\Branding\Logo;
-use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\Branding;
+use Clavia\Domain\Branding\OrganizationBrandingRepository;
 use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Client\Client;
@@ -79,13 +80,41 @@ trait TenantIsolationContract
 
     abstract protected function tenantBranding(): TenantBrandingRepository;
 
+    abstract protected function organizationBranding(): OrganizationBrandingRepository;
+
+    #[Test]
+    public function anOrganisationsLookIsItsTenantsAlone(): void
+    {
+        $acme = $this->aTenant('acme');
+        $globex = $this->aTenant('globex');
+        $id = OrganizationId::fromString('org_WAYNEAAAAAAAAAAA');
+        $this->in($acme, function () use ($id): void {
+            $this->organizations()->save(self::isolatedOrganization($id, 'Wayne Enterprises'));
+            $this->transactional(function () use ($id): void {
+                $this->organizationBranding()->lockForChange($id);
+                $this->organizationBranding()->saveLogo($id, Logo::fromBytes(TestImages::png()));
+            });
+        });
+
+        $this->in($globex, function () use ($id): void {
+            $this->organizations()->save(self::isolatedOrganization($id, 'Wayne of Globex'));
+            self::assertNull($this->organizationBranding()->find($id)->logoVersion);
+            self::assertNull($this->organizationBranding()->logo($id));
+            self::assertFalse($this->organizationBranding()->deleteLogo($id));
+        });
+
+        $this->in($acme, function () use ($id): void {
+            self::assertNotNull($this->organizationBranding()->logo($id));
+        });
+    }
+
     #[Test]
     public function aTenantsLookIsItsOwn(): void
     {
         $acme = $this->aTenant('acme');
         $globex = $this->aTenant('globex');
         $this->in($acme, function (): void {
-            $this->tenantBranding()->save(TenantBranding::none()->withName(BrandName::fromString('Acme')));
+            $this->tenantBranding()->save(Branding::none()->withName(BrandName::fromString('Acme')));
             $this->tenantBranding()->saveLogo(Logo::fromBytes(TestImages::png()));
         });
 
@@ -94,7 +123,7 @@ trait TenantIsolationContract
             self::assertNull($this->tenantBranding()->find()->logoVersion);
             self::assertNull($this->tenantBranding()->logo());
             self::assertFalse($this->tenantBranding()->deleteLogo());
-            $this->tenantBranding()->save(TenantBranding::none()->withName(BrandName::fromString('Globex')));
+            $this->tenantBranding()->save(Branding::none()->withName(BrandName::fromString('Globex')));
         });
 
         $this->in($acme, function (): void {

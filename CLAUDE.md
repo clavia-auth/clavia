@@ -402,7 +402,7 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   store read) and deletes what Clavia does not vouch for.
 - **A tenant's branding** (#515, §2 *Branding*, §5.2): a display name (`BrandName`), an accent colour (`AccentColor`'s
   rules), a page background per colour scheme (`PageBackground`, refused unless the pages' ink keeps 4.5:1 on it,
-  `Contrast`) and a logo (`Logo`, `ClientLogo`'s rules, which it now holds), each optional (`TenantBranding`), in
+  `Contrast`) and a logo (`Logo`, `ClientLogo`'s rules, which it now holds), each optional (`Branding`), in
   `tenant_branding` (migration `0077`, one row per tenant: its own table, since `tenants` is written from the system
   tenant's scope alone), through the Management API (`/api/v1/branding`, `…/logo`; `read|update:branding`, on every
   tenant's Management API; `branding.updated` naming the fields). Every page of the tenant wears it, error pages
@@ -411,6 +411,12 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   every level's stylesheet linked in order, so the application's colours win one by one and the tenant's background
   stays; the tenant's name is never put in a heading. Its files are `/auth/branding/tenant.css` (`--ground` per
   scheme beside the accent's properties) and `/auth/branding/tenant-logo`, one segment so no client id can be one.
+  **An organisation's** (#516): its colours and logo (`Branding`, the tenant's shape) in `organization_branding`
+  (migration `0078`, cascading with it; `OrganizationBrandingRepository`), its name its display name; through
+  `/api/v1/organizations/{organization_id}/branding` and `…/logo` (the same scopes, the trail's target the
+  organisation). The last level, over the application's: a page wears it once its request names the organisation
+  (`HeldRequests`: the `organization` its resumption address or the pushed request it refers to names, by id or name;
+  a pending consent's recorded one), from `/auth/branding/organizations/{organization_id}/style.css` and `…/logo`.
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -508,7 +514,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group`, `organization` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
 | `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
-| `Branding` | `TenantBranding`, `TenantBrandingRepository`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application), the later winning value by value |
+| `Branding` | `Branding`, `TenantBrandingRepository`, `OrganizationBrandingRepository`, `BrandName`, `PageBackground`, `Logo`, `Contrast`, `BrandingLevel`, `Look`, `EffectiveBranding`, the event `BrandingChanged` | A tenant's look, each value optional and falling back on its own to Clavia's; colours six hex digits, a page background refused unless the pages' ink keeps 4.5:1 on it in its scheme; a logo PNG, JPEG or WebP by its content, never SVG; levels in order (Clavia, the tenant, the application, the organisation), the later winning value by value; an organisation's name is its display name |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
