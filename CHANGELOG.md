@@ -17,6 +17,13 @@ All notable changes to Clavia are written here, for the people who run it. The f
   *Organizations*, says how. **Migration `0073`**. After upgrading, run `bin/clavia management-api:register` in each
   tenant (`--tenant`) to define the four scopes, then grant them: an `Administrator` role does not gain them by itself.
 
+### Security
+
+- **Who holds a role is read with `read:users` too** (`GET /api/v1/roles/{role_id}/users`): it lists the holders as
+  accounts, `app_metadata`, factors and passkeys included, which `read:roles` alone let a token read. A caller with
+  `read:roles` and not `read:users` now gets `403`; grant it `read:users`, or count holders with `user_count` on the
+  roles, which needs `read:roles` alone.
+
 ## [0.18.0] - 2026-12-17
 
 **The dashboard of every tenant.** One dashboard serves each tenant on that tenant's own management host

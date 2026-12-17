@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Primary\Http\Management;
 
+use Clavia\Application\Management\ManagementPermission;
 use Clavia\Application\Management\Roles\ReadRoleHolders;
 use Clavia\Application\Management\Roles\RoleAssignments;
 use Clavia\Domain\Identity\UserId;
@@ -22,7 +23,8 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Who holds a role: `GET /api/v1/roles/{role_id}/users` (`listRoleUsers`), `POST` to
+ * Who holds a role: `GET /api/v1/roles/{role_id}/users` (`listRoleUsers`, which also needs `read:users`: it shows
+ * the accounts), `POST` to
  * give it to some accounts (`assignRole`), and `DELETE …/users/{user_id}` to take it
  * from one (`unassignRole`).
  */
@@ -43,6 +45,10 @@ final readonly class RoleUsersHandler implements RequestHandlerInterface
 
         switch ($request->getMethod()) {
             case RequestMethodInterface::METHOD_GET:
+                // The holders are accounts, as the users' list shows them: reading them is reading users, so a token
+                // that may see the roles alone does not read the people holding them.
+                $management->caller->require(ManagementPermission::ReadUsers);
+
                 return $this->responder->json(ManagementViews::page(
                     ($this->holders)($role, Paging::fromRequest($management)),
                     ManagementViews::user(...),
