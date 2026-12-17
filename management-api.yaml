@@ -54,6 +54,7 @@ info:
     - [Fine-grained authorization](guides/fine-grained-authorization.html): asking an API's decisions, and keeping its relationships.
     - [Tenants](guides/tenants.html): running several identity providers on one instance.
     - [Organizations](guides/organizations.html): the companies an application serves, and who belongs to them.
+    - [Branding](guides/branding.html): the look of the tenant's sign-in pages.
 
 servers:
   - url: /
@@ -73,6 +74,13 @@ tags:
       The companies an application serves, inside the tenant: people of the tenant, of any
       connection, belong to them as members, and a person may belong to several. A tenant
       needs none. See the guide, *Organizations*.
+  - name: branding
+    x-displayName: Branding
+    description: |
+      The look of the tenant's sign-in pages: a display name, an accent colour, a page background per
+      colour scheme and a logo. Each falls back on its own to this server's look, and an application's
+      own look (its `accent_color` and logo) wins over the tenant's on the pages of its requests. See
+      the guide, *Branding*.
   - name: clients
     x-displayName: Clients
     description: Applications registered to obtain tokens.
@@ -2587,6 +2595,277 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/branding:
+    get:
+      tags: [branding]
+      operationId: getBranding
+      summary: Get the branding
+      description: |
+        The tenant's look on its sign-in pages. A value it never set, or cleared, is null: the pages show
+        this server's own there.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The tenant's look.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+              examples:
+                Branding:
+                  $ref: '#/components/examples/Branding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [branding]
+      operationId: updateBranding
+      summary: Update the branding
+      description: |
+        Change the tenant's display name, accent colour or page backgrounds: a member left out is kept, a
+        null one is cleared, and the pages show this server's own there. The accent colour's text and
+        link colours are worked out as an application's are; a page background is refused (`422`, at
+        its member) unless the pages' text keeps a contrast of 4.5:1 on it in its colour scheme. The
+        pages load the colours from a stylesheet of the sign-in origin
+        (`https://auth.{domain}/auth/branding/tenant.css`), never inline. Recorded in the audit trail as
+        `branding.updated`, naming the fields that changed; changing nothing records nothing.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandingUpdate'
+            examples:
+              BrandingUpdate:
+                $ref: '#/components/examples/BrandingUpdate'
+      responses:
+        '200':
+          description: The tenant's look, as updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+              examples:
+                Branding:
+                  $ref: '#/components/examples/Branding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/branding/logo:
+    get:
+      tags: [branding]
+      operationId: getBrandingLogo
+      summary: Download the logo
+      description: |
+        The image the tenant's sign-in pages show in place of this server's logo, as it was recognised:
+        PNG, JPEG or WebP. `404` when the tenant set none.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+              examples:
+                ClientLogo:
+                  $ref: '#/components/examples/ClientLogo'
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [branding]
+      operationId: setBrandingLogo
+      summary: Set the logo
+      description: |
+        The tenant's logo on its sign-in pages, in place of this server's; an application's own logo
+        still wins on the pages of its requests. The body is the image itself, held to an application
+        logo's rules by its content, whatever the `Content-Type` says: a PNG, JPEG or WebP image, 16 to
+        1024 pixels a side, at most 256 KiB; anything else, SVG included, is refused with `422`. The
+        pages load it from the sign-in origin (`https://auth.{domain}/auth/branding/tenant-logo`).
+        Recorded in the audit trail as `branding.updated`, naming the field `logo`, never the image.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+            examples:
+              ClientLogo:
+                $ref: '#/components/examples/ClientLogo'
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Set. The branding's `logo_version` names the new image.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [branding]
+      operationId: removeBrandingLogo
+      summary: Remove the logo
+      description: The tenant's sign-in pages show this server's logo again. `404` when it has none.
+      security:
+        - managementToken: [update:branding]
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/branding/css:
+    get:
+      tags: [branding]
+      operationId: getCustomCss
+      summary: Get the stylesheet
+      description: |
+        The tenant's own stylesheet, as its pages are served it: written out again from its parse, never
+        as it was sent. `404` when it has none.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The stylesheet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomCss'
+              examples:
+                CustomCss:
+                  $ref: '#/components/examples/CustomCss'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [branding]
+      operationId: setCustomCss
+      summary: Set the stylesheet
+      description: |
+        A stylesheet of the tenant's own, linked by every page of the tenant after the branding's, in its
+        own cascade layer, so it styles over this server's rules. It is held to an allowlist, then kept as
+        it is written out again from its parse, never as it was sent:
+
+        - at most 32 KiB, no backslash anywhere (no escape), and no control character but a tab (a CRLF
+          is taken as a line ending);
+        - no at-rule but `@media`, `@supports` and `@keyframes`;
+        - no function but `var`, `calc`, `min`, `max`, `clamp`, `rgb`, `rgba`, `hsl`, `hsla`, `color-mix`,
+          `linear-gradient` and `radial-gradient`: nothing written can load anything (`url()`, `image-set()`,
+          `@import`, `@font-face` are refused);
+        - no `!important`; an at-rule's condition or name holds no quote, brace, semicolon or comment; a
+          value's plain words are names or `calc()`'s operators, no unicode range (`U+`); a string or a
+          selector holds no brace, semicolon, `@` or comment.
+
+        Anything else is `422`, every refusal at `/css` with its `line`, naming what was refused and never
+        the text around it. A page where a person decides (a consent, a device's approval) or that carries
+        a notice (an application nobody checked, a device's warning) is served without it. The classes and custom properties it may rely on are listed in the guide,
+        *Branding*. Recorded in the audit trail as `branding.updated`, naming `css`.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomCssUpdate'
+            examples:
+              CustomCssUpdate:
+                $ref: '#/components/examples/CustomCssUpdate'
+      responses:
+        '200':
+          description: The stylesheet, as it is kept and served.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomCss'
+              examples:
+                CustomCss:
+                  $ref: '#/components/examples/CustomCss'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [branding]
+      operationId: removeCustomCss
+      summary: Remove the stylesheet
+      description: The tenant's pages go without a stylesheet of its own. `404` when it has none.
+      security:
+        - managementToken: [update:branding]
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/organizations:
     get:
       tags: [organizations]
@@ -2660,6 +2939,188 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}/branding:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [branding]
+      operationId: getOrganizationBranding
+      summary: Get an organization's branding
+      description: |
+        An organization's look on the sign-in pages of a request for it: its display name, which is the
+        organization's, then its own colours and logo. A value it never set is null: the pages take the
+        application's there, or the tenant's, or this server's.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The organization's look.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationBranding'
+              examples:
+                OrganizationBranding:
+                  $ref: '#/components/examples/OrganizationBranding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [branding]
+      operationId: updateOrganizationBranding
+      summary: Update an organization's branding
+      description: |
+        Change an organization's accent colour or page backgrounds, under the tenant's rules: a member left
+        out is kept, a null one is cleared; a page background is refused (`422`, at its member) unless the
+        pages' text keeps a contrast of 4.5:1 on it. Its name is its display name, changed with the
+        organization (`PATCH /api/v1/organizations/{organization_id}`). The pages of a request naming the
+        organization wear it over the application's and the tenant's, value by value, from
+        `https://auth.{domain}/auth/branding/organizations/{organization_id}/style.css`. Recorded in the
+        audit trail as `branding.updated`, the organization as its target.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationBrandingUpdate'
+            examples:
+              OrganizationBrandingUpdate:
+                $ref: '#/components/examples/OrganizationBrandingUpdate'
+      responses:
+        '200':
+          description: The organization's look, as updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationBranding'
+              examples:
+                OrganizationBranding:
+                  $ref: '#/components/examples/OrganizationBranding'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /api/v1/organizations/{organization_id}/branding/logo:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [branding]
+      operationId: getOrganizationBrandingLogo
+      summary: Download an organization's logo
+      description: |
+        The image the pages of a request for the organization show, as it was recognised: PNG, JPEG or
+        WebP. `404` when it set none, or does not exist.
+      security:
+        - managementToken: [read:branding]
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+              examples:
+                ClientLogo:
+                  $ref: '#/components/examples/ClientLogo'
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [branding]
+      operationId: setOrganizationBrandingLogo
+      summary: Set an organization's logo
+      description: |
+        The organization's logo on the pages of a request for it, over the application's and the tenant's.
+        The body is the image itself, held to a logo's rules by its content: a PNG, JPEG or WebP image, 16
+        to 1024 pixels a side, at most 256 KiB; anything else, SVG included, is `422`. Served from
+        `https://auth.{domain}/auth/branding/organizations/{organization_id}/logo`. Recorded in the audit
+        trail as `branding.updated`, naming the field `logo`.
+      security:
+        - managementToken: [update:branding]
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+            examples:
+              ClientLogo:
+                $ref: '#/components/examples/ClientLogo'
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Set. The organization's branding names the new image by its `logo_version`.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags: [branding]
+      operationId: removeOrganizationBrandingLogo
+      summary: Remove an organization's logo
+      description: |
+        The pages of a request for the organization show the application's logo again, or the tenant's,
+        or this server's. `404` when it has none.
+      security:
+        - managementToken: [update:branding]
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/organizations/{organization_id}:
     parameters:
@@ -4419,6 +4880,8 @@ components:
             create:organizations: Create organizations
             update:organizations: Modify organizations and who belongs to them
             delete:organizations: Delete organizations
+            read:branding: View the look of this tenant's sign-in pages
+            update:branding: Modify the look of this tenant's sign-in pages
 
   headers:
     Location:
@@ -5700,6 +6163,45 @@ components:
       summary: Two people
       value:
         user_ids: ["3f8e2d1c-5b4a-4c9e-8d7f-6a5b4c3d2e1f", "9b2c7e4a-1d3f-4a6b-9c8e-2f1a0b3c4d5e"]
+    Branding:
+      summary: Acme's look
+      value:
+        display_name: "Acme"
+        accent_color: "#0f766e"
+        page_background:
+          light: "#f7f4ee"
+          dark: null
+        logo_version: "3f1c2a9b8d7e6f50"
+        css_version: "7d6c5b4a39281706"
+    CustomCssUpdate:
+      summary: Squarer cards
+      value:
+        css: ".clavia-card { border-radius: 4px; }"
+    CustomCss:
+      summary: Squarer cards, as kept
+      value:
+        css: ".clavia-card {\n\tborder-radius: 4px;\n}"
+        version: "7d6c5b4a39281706"
+    BrandingUpdate:
+      summary: A name, a colour, and a light background
+      value:
+        display_name: "Acme"
+        accent_color: "#0f766e"
+        page_background:
+          light: "#f7f4ee"
+    OrganizationBranding:
+      summary: Initech's look
+      value:
+        display_name: "Initech"
+        accent_color: "#1f2a44"
+        page_background:
+          light: null
+          dark: null
+        logo_version: "9a8b7c6d5e4f3a2b"
+    OrganizationBrandingUpdate:
+      summary: A colour
+      value:
+        accent_color: "#1f2a44"
     Organization:
       summary: Acme Reports' customer Initech
       value:
@@ -6866,6 +7368,10 @@ components:
               parameter:
                 type: string
                 description: The name of the parameter at fault, when the problem is one.
+              line:
+                type: integer
+                minimum: 1
+                description: The line at fault, beside its pointer, when the member is a text of lines (a stylesheet).
               detail:
                 type: string
 
@@ -6960,7 +7466,7 @@ components:
           format: uuid
         type:
           type: string
-          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted, organization.created, organization.updated, organization.deleted, organization.member_added, organization.member_removed]
+          enum: [authentication.succeeded, authentication.failed, session.ended, session.stepped_up, mfa.enrolled, mfa.removed, passkey.registered, passkey.renamed, passkey.removed, passkey.counter_regressed, consent.given, consent.refused, consent.withdrawn, device.approved, device.refused, token.issued, token.revoked, token.code_replayed, token.refresh_replayed, client.created, client.updated, client.deleted, client.secret_rotated, client.granted, client.grant_revoked, user.created, user.updated, user.deleted, user.identity_unlinked, user.roles_changed, user.signed_up, user.email_verified, user.password_reset, user.password_removed, user.password_link_sent, user.exported, role.created, role.updated, role.deleted, resource_server.created, resource_server.updated, resource_server.deleted, resource_server.authorization_enabled, resource_server.authorization_disabled, resource_server.authorization_model_written, connection.created, connection.updated, connection.deleted, signing_key.created, signing_key.rotated, signing_key.revoked, encryption_key.created, encryption_key.rotated, saml_key.generated, saml_key.rotated, initial_access_token.issued, initial_access_token.revoked, provisioning_token.issued, provisioning_token.revoked, webhook.created, webhook.updated, webhook.deleted, webhook.secret_rotated, webhook.tested, webhook.disabled, webhook.enabled, tenant.created, tenant.updated, tenant.deleted, organization.created, organization.updated, organization.deleted, organization.member_added, organization.member_removed, branding.updated]
         occurred_at:
           type: string
           format: date-time
@@ -9951,6 +10457,151 @@ components:
         when none. The rules of a user's `app_metadata`: at most 16 KiB encoded, five levels of
         objects and lists, and keys of 1 to 64 letters, digits, `_` or `-` at every level, which
         come back sorted. Replaced whole. Facts, never secrets.
+
+    Branding:
+      type: object
+      additionalProperties: false
+      required: [display_name, accent_color, page_background, logo_version, css_version]
+      properties:
+        display_name:
+          type: string
+          nullable: true
+          description: The name the pages show above their heading; null for none.
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9a-f]{6}$'
+          description: The pages' colour (see `AccentColor`); null for this server's.
+        page_background:
+          $ref: '#/components/schemas/PageBackgrounds'
+        logo_version:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name the logo by, read at `GET /api/v1/branding/logo`; null for none.
+        css_version:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name the tenant's own stylesheet by, read at `GET /api/v1/branding/css`; null for none.
+
+    PageBackgrounds:
+      type: object
+      additionalProperties: false
+      required: [light, dark]
+      description: The colour behind the pages' card in each colour scheme; null for this server's.
+      properties:
+        light:
+          type: string
+          nullable: true
+          pattern: '^#[0-9a-f]{6}$'
+        dark:
+          type: string
+          nullable: true
+          pattern: '^#[0-9a-f]{6}$'
+
+    CustomCss:
+      type: object
+      additionalProperties: false
+      required: [css, version]
+      properties:
+        css:
+          type: string
+          description: The stylesheet as it is served, inside the cascade layer `tenant`.
+        version:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name it by.
+
+    CustomCssUpdate:
+      type: object
+      additionalProperties: false
+      required: [css]
+      properties:
+        css:
+          type: string
+          minLength: 1
+          description: The stylesheet; at most 32 KiB, held to the allowlist the operation describes.
+
+    OrganizationBranding:
+      type: object
+      additionalProperties: false
+      required: [display_name, accent_color, page_background, logo_version]
+      properties:
+        display_name:
+          type: string
+          description: The organization's display name, which the pages show for it.
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9a-f]{6}$'
+          description: The pages' colour for it (see `AccentColor`); null for the next level's.
+        page_background:
+          $ref: '#/components/schemas/PageBackgrounds'
+        logo_version:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{16}$'
+          description: What the pages name its logo by; null for none.
+
+    OrganizationBrandingUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: '`#` and six hexadecimal digits, kept in lower case; null for the next level''s.'
+        page_background:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: Either scheme's colour, held to the tenant's rule, or null for the next level's.
+          properties:
+            light:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
+            dark:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
+
+    BrandingUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        display_name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 255
+          description: Up to 255 characters on one line; null clears it.
+        accent_color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: '`#` and six hexadecimal digits, kept in lower case; null gives the pages this server''s back.'
+        page_background:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: |
+            Either scheme's colour, `#` and six hexadecimal digits, or null for this server's; a scheme left
+            out is kept. Refused unless the pages' text keeps 4.5:1 on it: dark text on the light one, light
+            text on the dark one.
+          properties:
+            light:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
+            dark:
+              type: string
+              nullable: true
+              pattern: '^#[0-9A-Fa-f]{6}$'
 
     Organization:
       type: object
