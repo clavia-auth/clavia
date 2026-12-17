@@ -96,7 +96,11 @@ final readonly class AuthorizationTrail implements EventSubscriber
         $this->audit->record(AuditEventType::DeviceRefused, AuditTarget::client($event->clientId), [
             'scope' => $event->scope->toString(),
             'audience' => $event->audience?->value,
-            'reason' => $event->holdsNothing ? 'no_permission' : 'refused',
+            'reason' => match (true) {
+                $event->notAMember => 'not_a_member',
+                $event->holdsNothing => 'no_permission',
+                default => 'refused',
+            },
         ], Actor::person($event->userId, $event->clientId));
     }
 

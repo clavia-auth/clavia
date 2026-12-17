@@ -16,6 +16,7 @@ use Clavia\Domain\Claims\ClaimMappings;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\Url;
 use DateTimeImmutable;
@@ -83,6 +84,7 @@ final readonly class Client
         public bool $requiresSignedRequestObject,
         public ?JwksUri $jwksUri,
         public ?RequestObjectEncryption $requestObjectEncryption,
+        public OrganizationUsage $organizationUsage = OrganizationUsage::Deny,
     ) {
     }
 
@@ -149,6 +151,7 @@ final readonly class Client
         bool $requiresSignedRequestObject = false,
         ?JwksUri $jwksUri = null,
         ?RequestObjectEncryption $requestObjectEncryption = null,
+        ?OrganizationUsage $organizationUsage = null,
     ): self {
         $secretHash = $secretHash === '' ? null : $secretHash;
 
@@ -285,6 +288,7 @@ final readonly class Client
             $requiresSignedRequestObject,
             $jwksUri,
             $requestObjectEncryption,
+            $organizationUsage ?? OrganizationUsage::Deny,
         );
     }
 
@@ -322,7 +326,14 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
+    }
+
+    /** The same client, its authorization requests naming an organisation as `$usage` says. */
+    public function withOrganizationUsage(OrganizationUsage $usage): self
+    {
+        return clone($this, ['organizationUsage' => $usage]);
     }
 
     /** The same client, in this colour on the sign-in pages, or in this server's own (null). */
@@ -378,6 +389,7 @@ final readonly class Client
             $requiresSigned,
             $jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -468,6 +480,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -501,6 +514,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -536,6 +550,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -569,6 +584,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -602,6 +618,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -636,6 +653,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 
@@ -677,6 +695,7 @@ final readonly class Client
             $this->requiresSignedRequestObject,
             $this->jwksUri,
             $this->requestObjectEncryption,
+            $this->organizationUsage,
         );
     }
 

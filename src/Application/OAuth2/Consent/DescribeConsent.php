@@ -13,6 +13,7 @@ namespace Clavia\Application\OAuth2\Consent;
 
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\Clients\VettedClients;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Shared\ScopeSet;
 use Clavia\Domain\Shared\Url;
 
@@ -35,6 +36,7 @@ final readonly class DescribeConsent
         private HeldConsents $held,
         private ScopeSet $supportedScopes,
         private VettedClients $vetted,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -62,6 +64,10 @@ final readonly class DescribeConsent
             $held->client->redirectOrigins(),
             $vetted,
             $redirect === null || $redirect->isLoopback() ? null : $redirect->host(),
+            // Within which organisation it acts for them (docs/design/multi-tenancy-organisations.md §5.1).
+            $pending->organizationId === null
+                ? null
+                : $this->organizations->find($pending->organizationId)?->displayName,
         );
     }
 }

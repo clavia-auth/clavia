@@ -13,6 +13,7 @@ namespace Clavia\Domain\Consent;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\ScopeSet;
 use DateTimeImmutable;
@@ -40,6 +41,7 @@ final readonly class UserConsent
         public ScopeSet $scope,
         public DateTimeImmutable $grantedAt,
         public DateTimeImmutable $updatedAt,
+        public ?OrganizationId $organizationId = null,
     ) {
     }
 
@@ -48,6 +50,9 @@ final readonly class UserConsent
      *
      * @param ResourceServerId|null $resourceServerId The API the request named; null for none.
      * @param ScopeSet              $scope            Everything the request asked for, OIDC scopes included.
+     * @param OrganizationId|null   $organizationId   The organisation the request was for: a consent for one does
+     *                                                not cover another (docs/design/multi-tenancy-organisations.md
+     *                                                §5.1); null for none.
      */
     public static function give(
         UserId $userId,
@@ -55,8 +60,9 @@ final readonly class UserConsent
         ?ResourceServerId $resourceServerId,
         ScopeSet $scope,
         DateTimeImmutable $at,
+        ?OrganizationId $organizationId = null,
     ): self {
-        return new self($userId, $clientId, $resourceServerId, $scope, $at, $at);
+        return new self($userId, $clientId, $resourceServerId, $scope, $at, $at, $organizationId);
     }
 
     /** A consent read back from storage. */
@@ -67,8 +73,9 @@ final readonly class UserConsent
         ScopeSet $scope,
         DateTimeImmutable $grantedAt,
         DateTimeImmutable $updatedAt,
+        ?OrganizationId $organizationId = null,
     ): self {
-        return new self($userId, $clientId, $resourceServerId, $scope, $grantedAt, $updatedAt);
+        return new self($userId, $clientId, $resourceServerId, $scope, $grantedAt, $updatedAt, $organizationId);
     }
 
     /** Whether every scope of `$scope` was agreed to already. */
@@ -94,6 +101,7 @@ final readonly class UserConsent
             $this->scope->union($scope),
             $this->grantedAt,
             $at,
+            $this->organizationId,
         );
     }
 }

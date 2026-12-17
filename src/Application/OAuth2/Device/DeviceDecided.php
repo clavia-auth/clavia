@@ -22,11 +22,14 @@ final readonly class DeviceDecided
      * @param bool   $approved     False for a refusal — the person's, or the server's on their behalf.
      * @param bool   $noPermission The person allowed it, but holds nothing on the API it is for, so
      *                             it was refused all the same.
+     * @param bool   $notAMember   The person allowed it, but is not a member of the organisation it is for, so it
+     *                             was refused all the same (docs/design/multi-tenancy-organisations.md §5.1).
      */
     public function __construct(
         public string $clientName,
         public bool $approved,
         public bool $noPermission = false,
+        public bool $notAMember = false,
     ) {
     }
 }

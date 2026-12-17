@@ -22,6 +22,7 @@ use Clavia\Application\OAuth2\Token\AccessTokenMinter;
 use Clavia\Application\OAuth2\Token\RefreshTokenGrant;
 use Clavia\Application\Oidc\CompactJws;
 use ClaviaTest\Support\Fake\InMemoryClientRegistrationRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
 use Clavia\Application\OAuth2\Token\UserScope;
 use Clavia\Domain\Authentication\AuthenticationContext;
@@ -87,6 +88,7 @@ final class RefreshTokenGrantTest extends TestCase
                 $random,
                 FixedHosts::system(),
                 new ApiClaims(new InMemoryUserRepository(), new InMemoryRoleRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             $this->users,
             $transactions,
@@ -99,6 +101,7 @@ final class RefreshTokenGrantTest extends TestCase
                 ScopeSet::fromString('openid profile email'),
                 new VettedClients(new InMemoryClientRegistrationRepository()),
                 new DelegatedAccess(new InMemoryClientGrantRepository()),
+                new InMemoryOrganizationRepository(),
             ),
             3600,
             86_400,

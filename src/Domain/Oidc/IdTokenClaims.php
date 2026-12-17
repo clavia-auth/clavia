@@ -14,6 +14,7 @@ namespace Clavia\Domain\Oidc;
 use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\User;
+use Clavia\Domain\Organization\Organization;
 use DateTimeImmutable;
 use LogicException;
 
@@ -54,6 +55,8 @@ final readonly class IdTokenClaims
      * @param array<non-empty-string, mixed> $custom The application's custom claims for its ID
      *                                               tokens (docs/design/custom-claims.md), added after
      *                                               the protocol's, which they never replace.
+     * @param Organization|null $organization The organisation the authorization was for, if any: `org_id` and
+     *                                        `org_name` (docs/design/multi-tenancy-organisations.md §2).
      *
      * @throws LogicException When a custom claim would replace a protocol claim.
      */
@@ -67,6 +70,7 @@ final readonly class IdTokenClaims
         DateTimeImmutable $now,
         int $lifetimeSeconds,
         array $custom = [],
+        ?Organization $organization = null,
     ): self {
         $issuedAt = $now->getTimestamp();
 
@@ -104,6 +108,9 @@ final readonly class IdTokenClaims
             $claims['sid'] = $authentication->sid;
         }
         $claims['at_hash'] = $atHash;
+        if ($organization !== null) {
+            $claims += $organization->claims();
+        }
         /** @var mixed $value */
         foreach ($custom as $name => $value) {
             if (array_key_exists($name, $claims)) {

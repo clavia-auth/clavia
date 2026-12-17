@@ -21,6 +21,7 @@ use Clavia\Domain\OAuth2\AccessToken;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\OAuth2\Refresh;
 use Clavia\Domain\OAuth2\RefreshToken;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ClientGrantRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\ResourceServer\SubjectType;
@@ -61,6 +62,7 @@ final readonly class IntrospectToken
         private UserRepository $users,
         private Clock $clock,
         private ApiClaims $claims,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -98,6 +100,20 @@ final readonly class IntrospectToken
             $username = $user->email;
         }
 
+        // A token for an organisation is active only while the person is still its member: introspection answers
+        // about now, as it does about the account (docs/design/multi-tenancy-organisations.md §7, rule 3).
+        $organization = null;
+        if ($token->organizationId !== null) {
+            $organization = $this->organizations->find($token->organizationId);
+            if (
+                $organization === null
+                || $token->userId === null
+                || ! $this->organizations->isMember($organization->id, $token->userId)
+            ) {
+                return null;
+            }
+        }
+
         return new TokenIntrospection(
             $token->clientId,
             $token->scope,
@@ -111,6 +127,7 @@ final readonly class IntrospectToken
             $token->userId === null ? null : $token->authentication->acr(),
             $token instanceof AccessToken ? $token->dpopJkt?->value : null,
             $this->customClaims($token),
+            $organization,
         );
     }
 

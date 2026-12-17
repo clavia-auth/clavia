@@ -56,6 +56,9 @@ final readonly class NewClient
      *                                    (`request_object_encryption_alg`); null for any accepted.
      * @param string|null  $requestObjectEncryptionEnc What it encrypts their content with
      *                                    (`request_object_encryption_enc`); only with an `alg`.
+     * @param string|null  $organizationUsage `deny`, `allow` or `require`: whether its requests name an
+     *                                    organisation ({@see \Clavia\Domain\Organization\OrganizationUsage});
+     *                                    null for `deny`.
      */
     public function __construct(
         public string $name = '',
@@ -81,6 +84,7 @@ final readonly class NewClient
         public ?string $jwksUri = null,
         public ?string $requestObjectEncryptionAlg = null,
         public ?string $requestObjectEncryptionEnc = null,
+        public ?string $organizationUsage = null,
     ) {
     }
 }

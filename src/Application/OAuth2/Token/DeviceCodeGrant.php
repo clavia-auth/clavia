@@ -143,7 +143,13 @@ final readonly class DeviceCodeGrant implements Grant
             throw OAuth2Error::invalidGrant('There is no active user for this device code.');
         }
 
-        $scope = $this->userScope->now($request->scope, $user->id, $request->audience, $client->id);
+        $scope = $this->userScope->now(
+            $request->scope,
+            $user->id,
+            $request->audience,
+            $client->id,
+            $request->organizationId,
+        );
         if ($scope instanceof OAuth2Error) {
             throw $scope;
         }
@@ -184,6 +190,7 @@ final readonly class DeviceCodeGrant implements Grant
                 $this->refreshTokenAbsoluteLifetimeSeconds,
                 $request->authentication() ?? AuthenticationContext::unknown(),
                 $familyKey,
+                $request->organizationId,
             );
             $this->refreshTokens->add($refreshToken);
         }
@@ -200,6 +207,7 @@ final readonly class DeviceCodeGrant implements Grant
                 $this->accessTokenLifetimeSeconds,
                 $request->authentication() ?? AuthenticationContext::unknown(),
                 $refreshToken?->familyId,
+                $request->organizationId,
             ),
             $dpopKey,
         );
@@ -215,6 +223,7 @@ final readonly class DeviceCodeGrant implements Grant
                 $user,
                 $value,
                 $now,
+                $request->organizationId,
             )
             : null;
 

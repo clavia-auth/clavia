@@ -24,6 +24,7 @@ use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
 use Clavia\Domain\OAuth2\OAuth2Error;
 use Clavia\Domain\Oidc\Nonce;
 use Clavia\Domain\Oidc\OidcScope;
+use Clavia\Domain\Organization\Organization;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
@@ -113,7 +114,8 @@ final readonly class AuthorizationRequestRules
      * type, the audience — which a third-party application may not set to a system API —
      * and the scope.
      *
-     * @return array{ScopeSet, ResourceServer|null} The scope, and the API it was checked against.
+     * @return array{ScopeSet, ResourceServer|null, Organization|null} The scope, the API it was checked against, and
+     *                                                              the organisation the request is for.
      *
      * @throws OAuth2Error
      */
@@ -144,7 +146,7 @@ final readonly class AuthorizationRequestRules
 
         $access = ($this->requestedAccess)($parameters, $client);
 
-        return [$access->scope, $access->target];
+        return [$access->scope, $access->target, $access->organization];
     }
 
     /**

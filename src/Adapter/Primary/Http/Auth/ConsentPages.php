@@ -56,6 +56,7 @@ final class ConsentPages
                 'vetted' => $screen->vetted,
                 'redirectHost' => $screen->redirectHost,
                 'scopes' => ScopeWording::of($screen->oidcScopes, $screen->api),
+                'organization' => $screen->organization,
             ],
             error: $error,
             status: $status,

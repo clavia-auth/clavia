@@ -180,6 +180,7 @@ final class ManagementViews
             'mfa_policy' => $client->mfaPolicy->value,
             'require_pushed_authorization_requests' => $client->requiresPushedAuthorizationRequests,
             'dpop_bound_access_tokens' => $client->requiresDpop,
+            'organization_usage' => $client->organizationUsage->value,
             // Branding on the sign-in pages (#25): the logo is read at GET …/logo, named by its version.
             'accent_color' => $client->accentColor?->hex,
             'logo_version' => $logoVersion,

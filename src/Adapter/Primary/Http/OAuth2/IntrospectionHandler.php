@@ -32,7 +32,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * token carries, with `username` and, for a sign-in this server witnessed, `auth_time` and
  * `acr` (RFC 9470 §6.2); for one issued to a client as itself, the client's id, as its JWT
  * names it (RFC 9068 §2.2), with none of those. A resource server tells the two apart by `sub`
- * alone, as the SDKs do to spare a client a route's step-up (docs/design/sdks.md §2).
+ * alone, as the SDKs do to spare a client a route's step-up (docs/design/sdks.md §2). A token issued for an
+ * organisation names it, `org_id` and `org_name`, as its JWT does.
  */
 final readonly class IntrospectionHandler implements RequestHandlerInterface
 {
@@ -100,6 +101,10 @@ final readonly class IntrospectionHandler implements RequestHandlerInterface
         if ($introspection->dpopJkt !== null) {
             // RFC 9449 §6.2: the resource server checks the proof's key against it.
             $payload['cnf'] = ['jkt' => $introspection->dpopJkt];
+        }
+        if ($introspection->organization !== null) {
+            // The organisation it was issued for, as its JWT names it (docs/design/multi-tenancy-organisations.md §2).
+            $payload += $introspection->organization->claims();
         }
 
         // The API's custom claims (RFC 7662 §2.2 allows any member), after the protocol's, which

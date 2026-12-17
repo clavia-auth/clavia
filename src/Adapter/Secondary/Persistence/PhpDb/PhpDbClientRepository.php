@@ -32,6 +32,7 @@ use Clavia\Domain\OAuth2\RequestObject\ContentEncryption;
 use Clavia\Domain\OAuth2\RequestObject\EncryptionAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectAlgorithm;
 use Clavia\Domain\OAuth2\RequestObject\RequestObjectEncryption;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Shared\Page;
 use Clavia\Domain\Shared\PageRequest;
 use Clavia\Domain\Shared\Url;
@@ -49,7 +50,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
         . 'backchannel_logout_uri, backchannel_logout_session_required, require_pkce, mfa_policy, '
         . 'require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri, '
         . 'jwks, request_object_signing_alg, require_signed_request_object, jwks_uri, '
-        . 'request_object_encryption_alg, request_object_encryption_enc';
+        . 'request_object_encryption_alg, request_object_encryption_enc, organization_usage';
 
     public function __construct(
         private Database $database,
@@ -177,7 +178,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     backchannel_logout_uri, backchannel_logout_session_required, require_pkce, mfa_policy,
                     require_pushed_authorization_requests, require_dpop, claims, accent_color, initiate_login_uri,
                     jwks, request_object_signing_alg, require_signed_request_object, jwks_uri,
-                    request_object_encryption_alg, request_object_encryption_enc
+                    request_object_encryption_alg, request_object_encryption_enc, organization_usage
                 ) VALUES (
                     :client_id, :client_secret_hash, :name, :client_type, CAST(:redirect_uris AS jsonb),
                     CAST(:grant_types AS jsonb), CAST(:response_types AS jsonb), :auth_method, :created_at,
@@ -186,7 +187,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     :require_pushed_authorization_requests, :require_dpop, CAST(:claims AS jsonb), :accent_color,
                     :initiate_login_uri, CAST(:jwks AS jsonb), :request_object_signing_alg,
                     :require_signed_request_object, :jwks_uri, :request_object_encryption_alg,
-                    :request_object_encryption_enc
+                    :request_object_encryption_enc, :organization_usage
                 )
                 ON CONFLICT (tenant_id, client_id) DO UPDATE SET
                     client_secret_hash = EXCLUDED.client_secret_hash,
@@ -210,7 +211,8 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     require_signed_request_object = EXCLUDED.require_signed_request_object,
                     jwks_uri = EXCLUDED.jwks_uri,
                     request_object_encryption_alg = EXCLUDED.request_object_encryption_alg,
-                    request_object_encryption_enc = EXCLUDED.request_object_encryption_enc
+                    request_object_encryption_enc = EXCLUDED.request_object_encryption_enc,
+                    organization_usage = EXCLUDED.organization_usage
                 SQL,
             [
                 'client_id' => $client->id->value,
@@ -246,6 +248,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
                 'jwks_uri' => $client->jwksUri?->uri->value,
                 'request_object_encryption_alg' => $client->requestObjectEncryption?->algorithm->value,
                 'request_object_encryption_enc' => $client->requestObjectEncryption?->encryption?->value,
+                'organization_usage' => $client->organizationUsage->value,
             ],
         );
     }
@@ -309,7 +312,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
          *            accent_color: string|null, initiate_login_uri: string|null, jwks: string|null,
          *            request_object_signing_alg: string|null, require_signed_request_object: bool,
          *            jwks_uri: string|null, request_object_encryption_alg: string|null,
-         *            request_object_encryption_enc: string|null} $row
+         *            request_object_encryption_enc: string|null, organization_usage: string} $row
          */
         return Client::register(
             ClientId::fromString($row['client_id']),
@@ -348,6 +351,7 @@ final readonly class PhpDbClientRepository implements ClientRepository
                     ? null
                     : ContentEncryption::from($row['request_object_encryption_enc']),
             ),
+            OrganizationUsage::from($row['organization_usage']),
         );
     }
 }

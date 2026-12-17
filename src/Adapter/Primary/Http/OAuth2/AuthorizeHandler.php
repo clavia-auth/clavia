@@ -14,6 +14,7 @@ namespace Clavia\Adapter\Primary\Http\OAuth2;
 use Clavia\Adapter\Primary\Http\Auth\AuthCookies;
 use Clavia\Adapter\Primary\Http\Auth\ConsentPages;
 use Clavia\Adapter\Primary\Http\Auth\MfaPages;
+use Clavia\Adapter\Primary\Http\Auth\OrganizationPages;
 use Clavia\Adapter\Primary\Http\Auth\PasskeyPages;
 use Clavia\Adapter\Primary\Http\Shared\ClientAddress;
 use Clavia\Adapter\Primary\Http\Shared\RequestCookies;
@@ -25,6 +26,7 @@ use Clavia\Application\OAuth2\Authorize\CodeIssued;
 use Clavia\Application\OAuth2\Authorize\ConsentRequired;
 use Clavia\Application\OAuth2\Authorize\EnrolmentRequired;
 use Clavia\Application\OAuth2\Authorize\LoginRequired;
+use Clavia\Application\OAuth2\Authorize\OrganizationChoiceRequired;
 use Clavia\Application\OAuth2\Authorize\PasskeyOffered;
 use Clavia\Application\OAuth2\Authorize\PasskeySetupRequired;
 use Clavia\Application\OAuth2\Authorize\RequestRefused;
@@ -111,6 +113,10 @@ final readonly class AuthorizeHandler implements RequestHandlerInterface
             return $this->responder->redirectWithinServer(
                 MfaPages::SETTINGS_PATH . '?' . http_build_query(['state' => $outcome->loginState]),
             );
+        }
+
+        if ($outcome instanceof OrganizationChoiceRequired) {
+            return $this->responder->redirectWithinServer(OrganizationPages::address($outcome->loginState));
         }
 
         if ($outcome instanceof PasskeySetupRequired || $outcome instanceof PasskeyOffered) {

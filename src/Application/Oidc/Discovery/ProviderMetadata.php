@@ -57,7 +57,7 @@ final readonly class ProviderMetadata
     private const array CLAIMS = [
         'iss', 'sub', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'acr', 'amr', 'at_hash', 'sid',
         'name', 'given_name', 'family_name', 'nickname', 'picture', 'locale', 'updated_at',
-        'email', 'email_verified',
+        'email', 'email_verified', 'org_id', 'org_name',
     ];
 
     /**

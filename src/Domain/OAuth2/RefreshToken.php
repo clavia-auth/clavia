@@ -15,6 +15,7 @@ use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -59,6 +60,7 @@ final class RefreshToken
         private ?DateTimeImmutable $revokedAt,
         public readonly AuthenticationContext $authentication,
         public readonly ?JwkThumbprint $dpopJkt = null,
+        public readonly ?OrganizationId $organizationId = null,
     ) {
     }
 
@@ -93,6 +95,7 @@ final class RefreshToken
             $absoluteLifetimeSeconds,
             $code->authentication,
             $dpopJkt,
+            $code->organizationId,
         );
     }
 
@@ -120,6 +123,7 @@ final class RefreshToken
         int $absoluteLifetimeSeconds,
         AuthenticationContext $authentication,
         ?JwkThumbprint $dpopJkt = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         $familyExpiresAt = self::after($now, $absoluteLifetimeSeconds);
 
@@ -139,6 +143,7 @@ final class RefreshToken
             null,
             $authentication->withoutSession(),
             $dpopJkt,
+            $organizationId,
         );
     }
 
@@ -165,6 +170,7 @@ final class RefreshToken
             null,
             $this->authentication,
             $this->dpopJkt,
+            $this->organizationId,
         );
     }
 
@@ -185,6 +191,7 @@ final class RefreshToken
         ?DateTimeImmutable $revokedAt,
         ?AuthenticationContext $authentication = null,
         ?JwkThumbprint $dpopJkt = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         return new self(
             $id,
@@ -202,6 +209,7 @@ final class RefreshToken
             $revokedAt,
             $authentication ?? AuthenticationContext::unknown(),
             $dpopJkt,
+            $organizationId,
         );
     }
 

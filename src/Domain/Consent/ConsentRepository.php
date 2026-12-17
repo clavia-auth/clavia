@@ -13,10 +13,12 @@ namespace Clavia\Domain\Consent;
 
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 
 /**
- * The consents people gave, one per person, application and API.
+ * The consents people gave, one per person, application, API and organisation (none, or the one the request was
+ * for: a consent given within one organisation does not cover another).
  *
  * A consent goes with whatever it names: deleting the account, the application or the
  * API takes it along.
@@ -26,8 +28,14 @@ interface ConsentRepository
     /**
      * @param ResourceServerId|null $resourceServerId Null for the consent given to a request that
      *                                                named no API.
+     * @param OrganizationId|null   $organizationId   The organisation the request is for; null for none.
      */
-    public function find(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): ?UserConsent;
+    public function find(
+        UserId $userId,
+        ClientId $clientId,
+        ?ResourceServerId $resourceServerId,
+        ?OrganizationId $organizationId = null,
+    ): ?UserConsent;
 
     /**
      * Store the consent, replacing the one already held for its person, application and API.

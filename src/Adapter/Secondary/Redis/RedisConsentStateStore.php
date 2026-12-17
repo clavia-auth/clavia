@@ -16,6 +16,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Consent\PendingConsent;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\UiLocales;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\InvalidValue;
 use Clavia\Domain\Shared\ScopeSet;
@@ -50,6 +51,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
                     'scope' => $pending->scope->toString(),
                     'resource_server_id' => $pending->resourceServerId?->value,
                     'ui_locales' => $pending->uiLocales->toString(),
+                    'organization_id' => $pending->organizationId?->value,
                 ],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
             ),
@@ -110,6 +112,8 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
             $resourceServerId = $data['resource_server_id'] ?? null;
             /** @var mixed $uiLocales */
             $uiLocales = $data['ui_locales'] ?? null;
+            /** @var mixed $organizationId */
+            $organizationId = $data['organization_id'] ?? null;
             if (
                 ! is_string($resumeAt)
                 || ! is_string($redirectUri)
@@ -129,6 +133,7 @@ final readonly class RedisConsentStateStore implements ConsentStateStore
                 ScopeSet::fromString($scope),
                 is_string($resourceServerId) ? ResourceServerId::fromString($resourceServerId) : null,
                 UiLocales::fromString(is_string($uiLocales) ? $uiLocales : null),
+                is_string($organizationId) ? OrganizationId::fromString($organizationId) : null,
             );
         } catch (JsonException | InvalidValue) {
             // An entry this code cannot read is an entry that is not there.

@@ -115,6 +115,7 @@ final readonly class RegisterDashboardClient
                 $existing->requiresSignedRequestObject ?? false,
                 $jwksUri,
                 $existing?->requestObjectEncryption,
+                $existing?->organizationUsage,
             );
             if ($existing === null) {
                 $this->clients->save($client);

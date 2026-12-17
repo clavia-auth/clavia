@@ -18,6 +18,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientRepository;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Shared\ScopeSet;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\MachineFixtures;
@@ -71,6 +72,10 @@ final class ClientConfigurationTest extends AcceptanceTestCase
     {
         $this->boot(['CLAVIA_CLIENT_REGISTRATION' => 'token']);
         $registered = $this->registered();
+        // An operator's setting no registration names (docs/design/multi-tenancy-organisations.md §5.1).
+        $this->container()->get(ClientRepository::class)->save(
+            $this->clientOf($registered)->withOrganizationUsage(OrganizationUsage::Require),
+        );
 
         $updated = $this->configuration(RequestMethodInterface::METHOD_PUT, $registered, [
             'client_id' => $registered['client_id'],
@@ -98,6 +103,7 @@ final class ClientConfigurationTest extends AcceptanceTestCase
         $client = $this->clientOf($registered);
         self::assertTrue($client->requiresPkce);
         self::assertFalse($client->isFirstParty());
+        self::assertSame(OrganizationUsage::Require, $client->organizationUsage, "The operator's, kept.");
         $changed = TestStorage::database()->fetchValue(
             'SELECT details::text FROM audit_events WHERE type = :type',
             ['type' => AuditEventType::ClientUpdated->value],

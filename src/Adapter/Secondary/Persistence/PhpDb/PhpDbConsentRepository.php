@@ -15,6 +15,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\Shared\ScopeSet;
 
@@ -23,29 +24,36 @@ use Clavia\Domain\Shared\ScopeSet;
  * for a request that named none, kept to one row by `UNIQUE NULLS NOT DISTINCT`.
  *
  * @psalm-type ConsentRow = array{user_id: string, client_id: string, resource_server_id: string|null,
- *     scope: string, granted_at: string, updated_at: string}
+ *     scope: string, granted_at: string, updated_at: string, organization_id: string|null}
  */
 final readonly class PhpDbConsentRepository implements ConsentRepository
 {
-    private const string COLUMNS = 'user_id, client_id, resource_server_id, scope, granted_at, updated_at';
+    private const string COLUMNS = 'user_id, client_id, resource_server_id, scope, granted_at, updated_at, '
+        . 'organization_id';
 
     public function __construct(private Database $database)
     {
     }
 
     #[\Override]
-    public function find(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): ?UserConsent
-    {
+    public function find(
+        UserId $userId,
+        ClientId $clientId,
+        ?ResourceServerId $resourceServerId,
+        ?OrganizationId $organizationId = null,
+    ): ?UserConsent {
         /** @var ConsentRow|null $row */
         $row = $this->database->fetchOne(
             'SELECT ' . self::COLUMNS . ' FROM user_consents'
             . ' WHERE tenant_id = :tenant AND user_id = :user_id AND client_id = :client_id'
             // `IS NOT DISTINCT FROM`, so that a null API matches the null API.
-            . ' AND resource_server_id IS NOT DISTINCT FROM CAST(:resource_server_id AS varchar)',
+            . ' AND resource_server_id IS NOT DISTINCT FROM CAST(:resource_server_id AS varchar)'
+            . ' AND organization_id IS NOT DISTINCT FROM CAST(:organization_id AS varchar)',
             [
                 'user_id' => $userId->value,
                 'client_id' => $clientId->value,
                 'resource_server_id' => $resourceServerId?->value,
+                'organization_id' => $organizationId?->value,
             ],
         );
 
@@ -57,8 +65,11 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
     {
         $this->database->execute(
             <<<'SQL'
-                INSERT INTO user_consents (user_id, client_id, resource_server_id, scope, granted_at, updated_at)
-                VALUES (:user_id, :client_id, :resource_server_id, :scope, :granted_at, :updated_at)
+                INSERT INTO user_consents (
+                    user_id, client_id, resource_server_id, scope, granted_at, updated_at, organization_id
+                ) VALUES (
+                    :user_id, :client_id, :resource_server_id, :scope, :granted_at, :updated_at, :organization_id
+                )
                 ON CONFLICT ON CONSTRAINT uq_user_consents DO UPDATE SET
                     scope = EXCLUDED.scope,
                     updated_at = EXCLUDED.updated_at
@@ -70,6 +81,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
                 'scope' => $consent->scope->toString(),
                 'granted_at' => Timestamp::toDatabase($consent->grantedAt),
                 'updated_at' => Timestamp::toDatabase($consent->updatedAt),
+                'organization_id' => $consent->organizationId?->value,
             ],
         );
     }
@@ -80,7 +92,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
         /** @var list<ConsentRow> $rows */
         $rows = $this->database->fetchAll(
             'SELECT ' . self::COLUMNS . ' FROM user_consents WHERE tenant_id = :tenant AND user_id = :user_id'
-            . ' ORDER BY granted_at, client_id, resource_server_id NULLS FIRST',
+            . ' ORDER BY granted_at, client_id, resource_server_id NULLS FIRST, organization_id NULLS FIRST',
             ['user_id' => $userId->value],
         );
 
@@ -117,6 +129,7 @@ final readonly class PhpDbConsentRepository implements ConsentRepository
             ScopeSet::fromString($row['scope']),
             Timestamp::fromDatabase($row['granted_at']),
             Timestamp::fromDatabase($row['updated_at']),
+            $row['organization_id'] === null ? null : OrganizationId::fromString($row['organization_id']),
         );
     }
 }

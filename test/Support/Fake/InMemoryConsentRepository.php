@@ -15,6 +15,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 
 /**
@@ -36,14 +37,19 @@ final class InMemoryConsentRepository implements ConsentRepository
         private readonly ?InMemoryUserRepository $users = null,
         private readonly ?InMemoryClientRepository $clients = null,
         private readonly ?InMemoryResourceServerRepository $resourceServers = null,
+        private readonly ?InMemoryOrganizationRepository $organizations = null,
     ) {
     }
 
     #[\Override]
-    public function find(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): ?UserConsent
-    {
+    public function find(
+        UserId $userId,
+        ClientId $clientId,
+        ?ResourceServerId $resourceServerId,
+        ?OrganizationId $organizationId = null,
+    ): ?UserConsent {
         $this->partition();
-        $consent = $this->consents[self::key($userId, $clientId, $resourceServerId)] ?? null;
+        $consent = $this->consents[self::key($userId, $clientId, $resourceServerId, $organizationId)] ?? null;
 
         return $consent !== null && $this->stands($consent) ? $consent : null;
     }
@@ -52,7 +58,12 @@ final class InMemoryConsentRepository implements ConsentRepository
     public function save(UserConsent $consent): void
     {
         $this->partition();
-        $this->consents[self::key($consent->userId, $consent->clientId, $consent->resourceServerId)] = $consent;
+        $this->consents[self::key(
+            $consent->userId,
+            $consent->clientId,
+            $consent->resourceServerId,
+            $consent->organizationId,
+        )] = $consent;
     }
 
     #[\Override]
@@ -104,13 +115,26 @@ final class InMemoryConsentRepository implements ConsentRepository
             return false;
         }
 
+        if (
+            $consent->organizationId !== null
+            && $this->organizations !== null
+            && $this->organizations->find($consent->organizationId) === null
+        ) {
+            return false;
+        }
+
         return $consent->resourceServerId === null
             || $this->resourceServers === null
             || $this->resourceServers->find($consent->resourceServerId) !== null;
     }
 
-    private static function key(UserId $userId, ClientId $clientId, ?ResourceServerId $resourceServerId): string
-    {
-        return $userId->value . ' ' . $clientId->value . ' ' . ($resourceServerId->value ?? '');
+    private static function key(
+        UserId $userId,
+        ClientId $clientId,
+        ?ResourceServerId $resourceServerId,
+        ?OrganizationId $organizationId,
+    ): string {
+        return $userId->value . ' ' . $clientId->value . ' ' . ($resourceServerId->value ?? '') . ' '
+            . ($organizationId->value ?? '');
     }
 }

@@ -13,6 +13,7 @@ namespace ClaviaTest\Unit\Application\Oidc;
 
 use ClaviaTest\Support\Fake\FixedHosts;
 use ClaviaTest\Support\Fake\InMemoryClientRepository;
+use ClaviaTest\Support\Fake\InMemoryOrganizationRepository;
 use ClaviaTest\Support\Fake\InMemoryRoleRepository;
 use Clavia\Application\Oidc\ApplicationClaims;
 use Clavia\Application\Oidc\CompactJws;
@@ -56,6 +57,7 @@ final class IdTokenIssuerTest extends TestCase
             FixedHosts::system(),
             300,
             new ApplicationClaims(new InMemoryClientRepository(), new InMemoryRoleRepository()),
+            new InMemoryOrganizationRepository(),
         );
         $this->user = User::register(
             UserId::generate(new SeededRandomSource(5)),

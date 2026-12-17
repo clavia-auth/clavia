@@ -17,6 +17,7 @@ use Clavia\Adapter\Primary\Http\Auth\ConsentPages;
 use Clavia\Adapter\Primary\Http\Auth\DevicePages;
 use Clavia\Adapter\Primary\Http\Auth\LoginPages;
 use Clavia\Adapter\Primary\Http\Auth\MfaPages;
+use Clavia\Adapter\Primary\Http\Auth\OrganizationPages;
 use Clavia\Adapter\Primary\Http\Auth\PasskeyPages;
 use Clavia\Adapter\Primary\Http\Auth\PasswordlessPages;
 use Clavia\Adapter\Primary\Http\Oidc\EndSessionHandler;
@@ -39,11 +40,16 @@ use Clavia\Application\OAuth2\Consent\ConsentScreen;
 use Clavia\Application\OAuth2\Consent\ScopeLine;
 use Clavia\Application\OAuth2\Device\DeviceDecided;
 use Clavia\Application\OAuth2\Device\DeviceReview;
+use Clavia\Application\OAuth2\Organization\OrganizationChoicePage;
 use Clavia\Application\Oidc\Logout\SignOutConfirmationNeeded;
 use Clavia\Domain\Authentication\Passkey\RelyingParty;
 use Clavia\Domain\Authentication\Passkey\WebAuthnChallenge;
 use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
 use ClaviaTest\Support\AcceptanceTestCase;
 use ClaviaTest\Support\Fake\SeededRandomSource;
 use DateTimeImmutable;
@@ -360,6 +366,22 @@ final class AuthPagesEscapingTest extends AcceptanceTestCase
         yield 'the consent screen of an unvetted application on this device' => [
             ConsentPages::question(new ConsentScreen(self::HOSTILE, self::HOSTILE, [], null, [], false), self::HOSTILE),
         ];
+        yield 'the organisation picker: the organisations, the handle and an error' => [OrganizationPages::choice(
+            new OrganizationChoicePage(
+                self::HOSTILE,
+                self::HOSTILE,
+                [Organization::define(
+                    OrganizationId::fromString('org_initechxxxxxxxxx'),
+                    OrganizationName::fromString('initech'),
+                    self::HOSTILE,
+                    OrganizationMetadata::empty(),
+                    new DateTimeImmutable('2026-01-15T10:00:00Z'),
+                )],
+                [],
+            ),
+            self::message(),
+            StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+        )];
         yield 'the device code: code typed and error' => [
             DevicePages::entry(self::HOSTILE, self::message(), StatusCodeInterface::STATUS_BAD_REQUEST),
         ];

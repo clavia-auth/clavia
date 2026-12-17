@@ -15,6 +15,7 @@ use Clavia\Domain\Authentication\AuthenticationContext;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\ScopeSet;
@@ -54,6 +55,7 @@ final class AccessToken
         public readonly AuthenticationContext $authentication,
         public readonly ?JwkThumbprint $dpopJkt = null,
         public readonly ?string $signingKid = null,
+        public readonly ?OrganizationId $organizationId = null,
     ) {
     }
 
@@ -86,6 +88,9 @@ final class AccessToken
             null,
             $refreshFamily,
             $code->authentication->withoutSession(),
+            null,
+            null,
+            $code->organizationId,
         );
     }
 
@@ -107,6 +112,7 @@ final class AccessToken
         int $lifetimeSeconds,
         AuthenticationContext $authentication,
         ?RefreshTokenId $refreshFamily = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         return new self(
             $id,
@@ -121,6 +127,9 @@ final class AccessToken
             null,
             $refreshFamily,
             $authentication->withoutSession(),
+            null,
+            null,
+            $organizationId,
         );
     }
 
@@ -152,6 +161,9 @@ final class AccessToken
             null,
             $refreshToken->familyId,
             $refreshToken->authentication,
+            null,
+            null,
+            $refreshToken->organizationId,
         );
     }
 
@@ -205,6 +217,7 @@ final class AccessToken
         ?AuthenticationContext $authentication = null,
         ?JwkThumbprint $dpopJkt = null,
         ?string $signingKid = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         return new self(
             $id,
@@ -221,6 +234,7 @@ final class AccessToken
             $authentication ?? AuthenticationContext::unknown(),
             $dpopJkt,
             $signingKid === '' ? null : $signingKid,
+            $organizationId,
         );
     }
 
@@ -247,6 +261,7 @@ final class AccessToken
             $this->authentication,
             $this->dpopJkt,
             $signedBy ?? $this->signingKid,
+            $this->organizationId,
         );
     }
 
@@ -268,6 +283,7 @@ final class AccessToken
             $this->authentication,
             $this->dpopJkt,
             $this->signingKid,
+            $this->organizationId,
         );
     }
 
@@ -292,6 +308,7 @@ final class AccessToken
             $this->authentication,
             $key,
             $this->signingKid,
+            $this->organizationId,
         );
     }
 

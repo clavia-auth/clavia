@@ -15,6 +15,7 @@ use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\ReadRequestedAccess;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\ScopeSet;
 use Psr\Container\ContainerInterface;
@@ -31,12 +32,15 @@ final class ReadRequestedAccessFactory
         $settings = $container->get(Settings::class);
         /** @var DelegatedAccess $delegated */
         $delegated = $container->get(DelegatedAccess::class);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
 
         return new ReadRequestedAccess(
             $resourceServers,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
             $vetted,
             $delegated,
+            $organizations,
         );
     }
 }

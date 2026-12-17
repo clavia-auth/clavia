@@ -14,6 +14,7 @@ namespace Clavia\Application\OAuth2\Device;
 use Clavia\Application\Authentication\EndUser;
 use Clavia\Application\OAuth2\Consent\ScopeDescriptions;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\ScopeSet;
 
@@ -30,6 +31,7 @@ final readonly class DescribeDeviceRequest
         private UserRepository $users,
         private ResourceServerRepository $resourceServers,
         private ScopeSet $supportedScopes,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -52,6 +54,9 @@ final readonly class DescribeDeviceRequest
             $user->email,
             ScopeDescriptions::oidc($request->scope, $this->supportedScopes),
             $api === null ? null : ScopeDescriptions::api($api, $request->scope),
+            $request->organizationId === null
+                ? null
+                : $this->organizations->find($request->organizationId)?->displayName,
         );
     }
 }

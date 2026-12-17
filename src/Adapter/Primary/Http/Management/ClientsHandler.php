@@ -85,6 +85,7 @@ final readonly class ClientsHandler implements RequestHandlerInterface
             $body->string('jwks_uri'),
             $body->string('request_object_encryption_alg'),
             $body->string('request_object_encryption_enc'),
+            $body->string('organization_usage'),
         ));
 
         return $this->responder->created(

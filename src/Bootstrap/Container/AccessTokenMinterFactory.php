@@ -18,6 +18,7 @@ use Clavia\Application\Port\TokenSigner;
 use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\RandomSource;
 use Clavia\Domain\Shared\SecretGenerator;
@@ -48,6 +49,19 @@ final class AccessTokenMinterFactory
         /** @var ApiClaims $claims */
         $claims = $container->get(ApiClaims::class);
 
-        return new AccessTokenMinter($tokens, $resourceServers, $signer, $jws, $secrets, $random, $tenant, $claims);
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
+        return new AccessTokenMinter(
+            $tokens,
+            $resourceServers,
+            $signer,
+            $jws,
+            $secrets,
+            $random,
+            $tenant,
+            $claims,
+            $organizations,
+        );
     }
 }

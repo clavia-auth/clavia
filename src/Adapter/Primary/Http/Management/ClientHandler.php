@@ -92,6 +92,7 @@ final readonly class ClientHandler implements RequestHandlerInterface
                     $body->string('request_object_encryption_alg'),
                     $body->has('request_object_encryption_enc'),
                     $body->string('request_object_encryption_enc'),
+                    $body->string('organization_usage'),
                 ));
 
                 return $this->responder->json(ManagementViews::client($this->read->describe($updated)));

@@ -18,6 +18,11 @@ use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\Identity\User;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\Identity\UserRepository;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationMetadata;
+use Clavia\Domain\Organization\OrganizationName;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -41,6 +46,8 @@ trait ConsentRepositoryContract
 
     abstract protected function resourceServers(): ResourceServerRepository;
 
+    abstract protected function organizations(): OrganizationRepository;
+
     #[Test]
     public function aConsentIsFoundByPersonApplicationAndApiExactly(): void
     {
@@ -57,6 +64,47 @@ trait ConsentRepositoryContract
         // `invoices:read` here says nothing about another API, nor about no API at all.
         self::assertNull($this->consents()->find($user, $client, $other));
         self::assertNull($this->consents()->find($user, $client, null));
+    }
+
+    /** docs/design/multi-tenancy-organisations.md §5.1: what a person allowed for Initech says nothing of Globex. */
+    #[Test]
+    public function aConsentWithinAnOrganizationIsApartFromAnyOther(): void
+    {
+        [$user, $client, $api] = $this->consentParties();
+        $initech = OrganizationId::fromString('org_initechxxxxxxxxx');
+        $globex = OrganizationId::fromString('org_globexxxxxxxxxxx');
+        foreach ([[$initech, 'initech'], [$globex, 'globex']] as [$id, $name]) {
+            $this->organizations()->save(Organization::define(
+                $id,
+                OrganizationName::fromString($name),
+                ucfirst($name),
+                OrganizationMetadata::empty(),
+                new DateTimeImmutable('2026-01-15T09:00:00Z'),
+            ));
+        }
+        $this->consents()->save(self::consent($user, $client, $api, 'openid', '10:00'));
+        $this->consents()->save(UserConsent::give(
+            $user,
+            $client,
+            $api,
+            ScopeSet::fromString('openid invoices:read'),
+            new DateTimeImmutable('2026-01-15T10:05:00Z'),
+            $initech,
+        ));
+
+        $within = $this->consents()->find($user, $client, $api, $initech);
+        self::assertNotNull($within);
+        self::assertSame('openid invoices:read', $within->scope->toString());
+        self::assertTrue($within->organizationId?->equals($initech));
+        self::assertSame('openid', $this->consents()->find($user, $client, $api)?->scope->toString());
+        self::assertNull($this->consents()->find($user, $client, $api, $globex));
+        self::assertCount(2, $this->consents()->ofUser($user));
+
+        $this->organizations()->delete($initech);
+        self::assertNull(
+            $this->consents()->find($user, $client, $api, $initech),
+            'It goes with its organisation.',
+        );
     }
 
     #[Test]

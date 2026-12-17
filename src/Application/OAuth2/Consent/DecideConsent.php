@@ -86,13 +86,19 @@ final readonly class DecideConsent
 
         $this->transactions->transactional(function () use ($pending): void {
             $now = $this->clock->now();
-            $given = $this->consents->find($pending->userId, $pending->clientId, $pending->resourceServerId);
+            $given = $this->consents->find(
+                $pending->userId,
+                $pending->clientId,
+                $pending->resourceServerId,
+                $pending->organizationId,
+            );
             $this->consents->save($given?->widenedBy($pending->scope, $now) ?? UserConsent::give(
                 $pending->userId,
                 $pending->clientId,
                 $pending->resourceServerId,
                 $pending->scope,
                 $now,
+                $pending->organizationId,
             ));
             $this->events->dispatch(new ConsentGivenEvent(
                 $pending->userId,

@@ -22,6 +22,7 @@ use Clavia\Domain\Consent\ConsentRepository;
 use Clavia\Domain\Consent\UserConsent;
 use Clavia\Domain\OAuth2\Event\DeviceRequestApproved;
 use Clavia\Domain\OAuth2\Event\DeviceRequestRefused;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
@@ -56,6 +57,7 @@ final readonly class DecideDeviceRequest
         private Clock $clock,
         private DomainEvents $events,
         private TransactionManager $transactions,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -94,12 +96,17 @@ final readonly class DecideDeviceRequest
         }
 
         $now = $this->clock->now();
+        // Only a member is answered for an organisation (docs/design/multi-tenancy-organisations.md §5.1).
+        $notAMember = $allow
+            && $request->organizationId !== null
+            && ! $this->organizations->isMember($request->organizationId, $endUser->userId);
         $noPermission = $allow
+            && ! $notAMember
             && $api !== null
             && $api->enforcePolicies
-            && $this->roles->permissionsHeld($endUser->userId, $api->id)->isEmpty();
+            && $this->roles->permissionsHeld($endUser->userId, $api->id, $request->organizationId)->isEmpty();
 
-        if (! $allow || $noPermission) {
+        if (! $allow || $noPermission || $notAMember) {
             $request->deny($endUser->userId, $now);
             $this->store->save($request);
             $this->events->dispatch(new DeviceRequestRefused(
@@ -108,19 +115,21 @@ final readonly class DecideDeviceRequest
                 $request->scope,
                 $request->audience,
                 $noPermission,
+                $notAMember,
             ));
 
-            return new DeviceDecided($clientName, false, $noPermission);
+            return new DeviceDecided($clientName, false, $noPermission, $notAMember);
         }
 
         $this->transactions->transactional(function () use ($endUser, $client, $api, $request, $now): void {
-            $given = $this->consents->find($endUser->userId, $client->id, $api?->id);
+            $given = $this->consents->find($endUser->userId, $client->id, $api?->id, $request->organizationId);
             $this->consents->save($given?->widenedBy($request->scope, $now) ?? UserConsent::give(
                 $endUser->userId,
                 $client->id,
                 $api?->id,
                 $request->scope,
                 $now,
+                $request->organizationId,
             ));
             // The device holds no session here: nothing to tell it about when the browser signs out.
             $request->approve($endUser->userId, $endUser->authentication()->withoutSession(), $now);

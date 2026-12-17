@@ -383,8 +383,17 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   `RoleRepository::assignIn()`, `unassignIn()`, `rolesIn()`, and `rolesOf()`/`permissionsHeld()` taking an optional
   organisation (one SQL subquery, `HELD`, for both); `…/members/{user_id}/roles` (`read:roles`, `update:roles`),
   `GET /api/v1/users/{user_id}/permissions?organization=`. `RoleGiven`/`RoleTaken` name the organisation; the trail says
-  it, the identity feed skips them (§10, question 2). Authorizing for one and the `organization` type in OpenFGA are
-  the slices after (#513, #514).
+  it, the identity feed skips them (§10, question 2). **Authorizing for one** (#513, §5.1): a client's
+  `organization_usage` (`OrganizationUsage`: `deny` by default, `allow`, `require`; operators only, migration `0075`)
+  says whether its requests name one, `organization` (an id or a name, read by `ReadRequestedAccess` at authorize, PAR
+  and device code; `invalid_request` under `deny` or for none); after step-up only a member is answered
+  (`access_denied`); under `require` with none named the person chooses at `/auth/organization` (`OrganizationChoices`:
+  the request held as a pushed request under a handle the browser never sees, a request not pushed included, the choice
+  written into its parameters there, `LoginState::$organizationChoice`), a device must name one. Roles are counted
+  within it, consent is per organisation (`user_consents.organization_id`), and the code, the refresh family and every
+  access token carry it (`organization_id`, cascading with the organisation): `org_id`, `org_name` in the ID token,
+  JWT access tokens, introspection and userinfo (reserved names); `UserScope` asks the membership again at every
+  issuance, introspection and userinfo at every call. The `organization` type in OpenFGA is the slice after (#514).
 - **The workers** (#489, §5.2): `jobs:run`, `webhooks:deliver`, `fga:sync`, `clients:purge-unused` and `audit:purge`
   serve the tenant `--tenant` names, with their own budget; without it, every tenant (`Cli\TenantWorker`, through
   `Application\Tenancy\EveryTenant`): by id, each in its own scope, within one budget for the run (50 s, 600 s for the
@@ -481,7 +490,7 @@ objects, repository interfaces, and an `Event` namespace for its domain events.
 | `Webhook` | `WebhookEndpoint`, `WebhookEndpointId`, `WebhookSecret`, `EventFilter`, `WebhookEndpointRepository` | An endpoint is https, at most twenty, listening to known audit event types or `*`; its secret (`whsec_`, 32 random bytes) is the server's, shown once, sealed (`webhook:<id>:secret`), never hashed; after a rotation the previous one signs beside it for a day |
 | `Provisioning` | `ProvisioningToken`, `ProvisioningTokenId`, `ProvisioningTokenState`, `SubjectAttribute`, `ProvisioningTokenRepository`, `ScimUser`, `ScimFilter`, `ProvisionedAccount`, `ProvisionedAccountRepository` | A token is for one pool or enterprise connection and goes with it; shown once, kept as its digest; a day to two years, a year by default, flagged within thirty days; revoked, never changed otherwise |
 | `Authorization` | `ObjectType`, `ObjectRef`, `Relation`, `SubjectRef`, `Tuple`, `AuthorizationModel`, `ReservedType`, `AuthorizationSettings`, `StoreId`, `AuthorizationModelId`, the identity feed's `FeedSubject`, `FeedEntry`, `IdentityFeedOutbox` | Held to OpenFGA's notation: no `:`, `#`, `@` or space where it would be read as another part; an object at most 256 characters and never the wildcard `*`; a model is schema 1.1 with distinct types, kept as its JSON text, declares `user`, and takes Clavia's types only in Clavia's shape (`user`, `client` with no relation; `role`, `group` exactly `member: [user]`); a client speaks for one API at most, twenty per API; the engine's ids are ULIDs; the feed's entries name what to reconcile, never tuples |
-| `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
+| `Organization` | `Organization`, `OrganizationId`, `OrganizationName`, `OrganizationMetadata`, `OrganizationUsage` (on `Client`), `OrganizationRepository` (members included), the events `OrganizationCreated`, `OrganizationChanged`, `OrganizationDeleted`, `MemberAdded`, `MemberRemoved` | A tenant's own (`organizations`, `organization_members`); an id `org_…` that never changes, a name (a lower-case label, 1 to 50 of `a-z0-9-_`) unique in the tenant, a display name (1 to 255 on one line), metadata held to `app_metadata`'s rules (`Shared\OperatorMetadata`); any person of the tenant a member, of several; deleting either side takes the membership along |
 | `Tenancy` | `Tenant`, `TenantId`, `TenantSlug`, `TenantName`, `TenantIdentity`, `InstanceAddresses`, `TenantHosts`, `TenantRepository`, the events `TenantCreated`, `TenantRenamed`, `TenantDeleted` | Only the system tenant has no slug, and its id is fixed; a slug is a DNS label, never reserved, never changed; the system tenant's addresses are the settings', every other's derived from its slug (`auth.{slug}.{root}` its issuer's host and relying party id) |
 
 The application mirrors these contexts (`Application\OAuth2`, `Authentication`, `Oidc`,
@@ -673,7 +682,9 @@ only when the error must not be redirected. The order is fixed:
    browser sent to `/auth/mfa/enroll?state=…`), and one asked for a passkey who holds none
    **makes one on the way** (`/auth/passkeys/setup?state=…`, below); anyone else gets
    `unmet_authentication_requirements`.
-6. **Roles**: on an API that enforces them, somebody holding nothing there gets `access_denied`.
+6. **The organisation, then roles**: a request for an organisation is answered for a member only (`access_denied`); a
+   client requiring one and a request naming none send the browser to choose (`OrganizationChoiceRequired`). On an API
+   that enforces roles, somebody holding nothing there (within the organisation, if any) gets `access_denied`.
 7. **Consent** (`ConsentPolicy`): `prompt=consent` asks; a first-party client is not asked for
    no API, or an API allowing skipping; otherwise a consent on record must cover every scope.
    A request needing consent is held behind a handle, and `/auth/consent` shows the screen.
@@ -1794,6 +1805,10 @@ These follow from the RFCs and from mistakes already made once. Breaking one is 
   person's roles, or the machine's grant) and re-checked at redemption.
 - A client grant and a user grant are never read for each other: every grant read names its
   subject type.
+- A token names an organisation only for one of its members, asked again at every issuance (a refresh
+  included), introspection and userinfo; `org_id` and `org_name` are no custom claim's. No token for a
+  system API is for an organisation (refused at the request and again at issuance): a role given within
+  one never counts towards the tenant's own APIs.
 - A TOTP code is spent with its time step.
 - Tokens are signed and verified through the JWKS; retired keys stay published until every token
   they signed has expired.

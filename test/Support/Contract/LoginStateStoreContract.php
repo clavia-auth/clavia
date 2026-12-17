@@ -13,8 +13,10 @@ namespace ClaviaTest\Support\Contract;
 
 use Clavia\Application\Port\LoginStateStore;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\OrganizationChoice;
 use Clavia\Domain\Authentication\PasskeySetup;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
 use PHPUnit\Framework\Attributes\Test;
@@ -133,5 +135,23 @@ trait LoginStateStoreContract
 
         self::assertSame(PasskeySetup::Required, $this->loginStates()->get('handle-1')?->passkeySetup);
         self::assertNull($this->loginStates()->get('handle-2')?->passkeySetup);
+    }
+
+    /** docs/design/multi-tenancy-organisations.md §5.1: who chooses, and the request the choice is written into. */
+    #[Test]
+    public function anOrganizationToChooseIsKept(): void
+    {
+        $person = UserId::fromString('6f1c2d3e-4b5a-4c6d-8e7f-901a2b3c4d5e');
+        $this->loginStates()->put(
+            'handle-1',
+            new LoginState('/a', organizationChoice: new OrganizationChoice($person, 'pushed-1')),
+        );
+        $this->loginStates()->put('handle-2', new LoginState('/b'));
+
+        $choice = $this->loginStates()->get('handle-1')?->organizationChoice;
+        self::assertNotNull($choice);
+        self::assertTrue($choice->for->equals($person));
+        self::assertSame('pushed-1', $choice->pushedRequest);
+        self::assertNull($this->loginStates()->get('handle-2')?->organizationChoice);
     }
 }

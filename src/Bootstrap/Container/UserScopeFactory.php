@@ -15,6 +15,7 @@ use Clavia\Application\Clients\VettedClients;
 use Clavia\Application\OAuth2\DelegatedAccess;
 use Clavia\Application\OAuth2\Token\UserScope;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\ScopeSet;
@@ -36,12 +37,16 @@ final class UserScopeFactory
         /** @var DelegatedAccess $delegated */
         $delegated = $container->get(DelegatedAccess::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new UserScope(
             $resourceServers,
             $roles,
             ScopeSet::fromString(implode(' ', $settings->scopesSupported)),
             $vetted,
             $delegated,
+            $organizations,
         );
     }
 }

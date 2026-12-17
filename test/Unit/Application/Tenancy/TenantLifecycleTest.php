@@ -31,6 +31,7 @@ use Clavia\Domain\Client\Event\ClientChanged;
 use Clavia\Domain\Connection\Connection;
 use Clavia\Domain\Connection\ConnectionName;
 use Clavia\Domain\Identity\UserId;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Rbac\Role;
 use Clavia\Domain\ResourceServer\Permission;
 use Clavia\Domain\ResourceServer\ResourceServer;
@@ -349,6 +350,7 @@ final class TenantLifecycleTest extends TestCase
                 true,
                 initiateLoginUri: $client->initiateLoginUri,
                 jwksUri: $client->jwksUri,
+                organizationUsage: OrganizationUsage::Allow,
             ));
             $changes = count($this->tenants->events->ofType(ClientChanged::class));
 
@@ -360,6 +362,7 @@ final class TenantLifecycleTest extends TestCase
             self::assertTrue($kept->requiresDpop);
             self::assertTrue($kept->requiresPushedAuthorizationRequests);
             self::assertSame('Globex console', $kept->name);
+            self::assertSame(OrganizationUsage::Allow, $kept->organizationUsage);
             $after = $this->tenants->events->ofType(ClientChanged::class);
             self::assertCount($changes, $after, 'Nothing of its shape moved.');
         });

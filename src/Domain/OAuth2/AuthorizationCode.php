@@ -16,6 +16,7 @@ use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Identity\UserId;
 use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
 use Clavia\Domain\Oidc\Nonce;
+use Clavia\Domain\Organization\OrganizationId;
 use Clavia\Domain\Shared\Audience;
 use Clavia\Domain\Shared\Digest;
 use Clavia\Domain\Shared\InvalidValue;
@@ -49,6 +50,7 @@ final class AuthorizationCode
         private ?DateTimeImmutable $usedAt,
         public readonly DateTimeImmutable $createdAt,
         public readonly ?JwkThumbprint $dpopJkt = null,
+        public readonly ?OrganizationId $organizationId = null,
     ) {
     }
 
@@ -64,6 +66,8 @@ final class AuthorizationCode
      * @param Nonce|null   $nonce           The `nonce` of an OpenID Connect request, for the ID token.
      * @param positive-int $lifetimeSeconds OAuth 2.1 recommends one minute at most.
      * @param JwkThumbprint|null $dpopJkt   The DPoP key that must redeem it (`dpop_jkt`, RFC 9449 §10).
+     * @param OrganizationId|null $organizationId The organisation the authorization is for
+     *                                      (docs/design/multi-tenancy-organisations.md §5.1): its tokens name it.
      *
      * @throws InvalidValue When the code would be bound by neither a challenge nor a nonce.
      */
@@ -81,6 +85,7 @@ final class AuthorizationCode
         DateTimeImmutable $now,
         int $lifetimeSeconds,
         ?JwkThumbprint $dpopJkt = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         if ($challenge === null && $nonce === null) {
             throw new InvalidValue('A code without a PKCE challenge is bound to its client by a nonce instead.');
@@ -101,6 +106,7 @@ final class AuthorizationCode
             null,
             $now,
             $dpopJkt,
+            $organizationId,
         );
     }
 
@@ -120,6 +126,7 @@ final class AuthorizationCode
         ?DateTimeImmutable $usedAt,
         DateTimeImmutable $createdAt,
         ?JwkThumbprint $dpopJkt = null,
+        ?OrganizationId $organizationId = null,
     ): self {
         return new self(
             $id,
@@ -136,6 +143,7 @@ final class AuthorizationCode
             $usedAt,
             $createdAt,
             $dpopJkt,
+            $organizationId,
         );
     }
 

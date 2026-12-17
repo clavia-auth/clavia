@@ -21,6 +21,7 @@ use Clavia\Domain\OAuth2\AccessTokenClaims;
 use Clavia\Domain\OAuth2\AccessTokenId;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
 use Clavia\Domain\OAuth2\Dpop\JwkThumbprint;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\ResourceServer\AccessTokenFormat;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -59,6 +60,7 @@ final readonly class AccessTokenMinter
         private RandomSource $random,
         private CurrentHosts $tenant,
         private ApiClaims $claims,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -86,7 +88,14 @@ final readonly class AccessTokenMinter
             $issuer = $this->tenant->hosts()->issuer;
             $value = $this->jws->sign(
                 $key,
-                AccessTokenClaims::of($issuer, $token, $this->claims->for($api, $token))->toArray(),
+                AccessTokenClaims::of(
+                    $issuer,
+                    $token,
+                    $this->claims->for($api, $token),
+                    // Read in the grant's transaction, after the membership was checked: one deleted since would
+                    // take the token's row along, so the token could not be recorded anyway.
+                    $token->organizationId === null ? null : $this->organizations->find($token->organizationId),
+                )->toArray(),
                 AccessTokenClaims::TYPE,
             );
             // Recorded with the key that signed it: revoking the key revokes it.

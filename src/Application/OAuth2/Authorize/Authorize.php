@@ -25,6 +25,7 @@ use Clavia\Application\Port\NonceRegistry;
 use Clavia\Application\Port\PushedAuthorizationRequestStore;
 use Clavia\Domain\Authentication\AuthenticationRequirement;
 use Clavia\Domain\Authentication\LoginState;
+use Clavia\Domain\Authentication\OrganizationChoice;
 use Clavia\Domain\Client\Client;
 use Clavia\Domain\Consent\ConsentPolicy;
 use Clavia\Domain\Consent\ConsentRepository;
@@ -39,6 +40,9 @@ use Clavia\Domain\OAuth2\Prompt;
 use Clavia\Domain\OAuth2\PushedAuthorizationRequest;
 use Clavia\Domain\OAuth2\LoginHint;
 use Clavia\Domain\OAuth2\UiLocales;
+use Clavia\Domain\Organization\OrganizationId;
+use Clavia\Domain\Organization\OrganizationRepository;
+use Clavia\Domain\Organization\OrganizationUsage;
 use Clavia\Domain\Rbac\RoleRepository;
 use Clavia\Domain\ResourceServer\ResourceServer;
 use Clavia\Domain\Shared\Clock;
@@ -78,6 +82,9 @@ use Clavia\Domain\Shared\SecretGenerator;
  *    someone asked for a passkey who holds none makes one
  *    (docs/design/passkey-policies.md §5.2); anyone else is refused with
  *    `unmet_authentication_requirements`. {@see AskForStrongerSignIn} orders it.
+ *    A request for an organisation (`organization`, docs/design/multi-tenancy-organisations.md §5.1) is
+ *    then answered only for one of its members; an application that requires one has a request naming
+ *    none wait while the person chooses among theirs. Roles are counted with those given there.
  *    A person whose connection offers passkeys and who signed in without one may be offered to
  *    make one first (docs/design/passkey-policies.md §5.4), once in a while.
  * 4. **Then their consent**, when {@see ConsentPolicy} says the request has to be put to
@@ -118,6 +125,7 @@ final readonly class Authorize
         private int $nonceLifetimeSeconds,
         private ReadRequestObject $requestObjects,
         private int $parLifetimeSeconds,
+        private OrganizationRepository $organizations,
     ) {
     }
 
@@ -155,7 +163,7 @@ final readonly class Authorize
                 throw OAuth2Error::invalidRequest('This client must push its authorization requests to /oauth2/par.');
             }
             AuthorizationRequestRules::refuseRequestUri($parameters);
-            [$scope, $target] = $this->rules->validate($parameters, $client);
+            [$scope, $target, $organization] = $this->rules->validate($parameters, $client);
             $nonce = $this->rules->nonce($parameters, $client, $scope);
             $challenge = AuthorizationRequestRules::challenge($parameters, $client, $nonce);
             $prompt = Prompt::fromParameter($parameters->get('prompt'));
@@ -215,6 +223,19 @@ final readonly class Authorize
             return $this->stepUp($request, $endUser, $client, $redirectUri, $state, $requirement, $prompt, $pushed);
         }
 
+        // The organisation, now that the person is known (docs/design/multi-tenancy-organisations.md §5.1, step 3):
+        // only a member is answered for one; an application requiring one has the person choose among theirs.
+        if ($organization !== null && ! $this->organizations->isMember($organization->id, $endUser->userId)) {
+            return new RequestRefused(
+                $redirectUri,
+                OAuth2Error::accessDenied('You are not a member of this organization.'),
+                $state,
+            );
+        }
+        if ($organization === null && $client->organizationUsage === OrganizationUsage::Require) {
+            return $this->chooseOrganization($request, $endUser, $client, $redirectUri, $state, $prompt, $pushed);
+        }
+
         // On an API that enforces roles, somebody holding nothing there is refused now —
         // the first point where both the API and the person are known — rather than given
         // a code for a token that would fail every call with nothing to say why. What they
@@ -222,7 +243,7 @@ final readonly class Authorize
         if (
             $target !== null
             && $target->enforcePolicies
-            && $this->roles->permissionsHeld($endUser->userId, $target->id)->isEmpty()
+            && $this->roles->permissionsHeld($endUser->userId, $target->id, $organization?->id)->isEmpty()
         ) {
             return new RequestRefused(
                 $redirectUri,
@@ -244,7 +265,7 @@ final readonly class Authorize
             ));
         }
 
-        $given = $this->consents->find($endUser->userId, $client->id, $target?->id);
+        $given = $this->consents->find($endUser->userId, $client->id, $target?->id, $organization?->id);
         if (ConsentPolicy::mustAsk($client, $target, $prompt, $scope, $given)) {
             if ($prompt->forbidsInteraction()) {
                 return new RequestRefused(
@@ -264,6 +285,7 @@ final readonly class Authorize
                 $target,
                 $prompt,
                 $pushed,
+                $organization?->id,
             );
         }
 
@@ -297,6 +319,7 @@ final readonly class Authorize
             $this->clock->now(),
             $this->codeLifetimeSeconds,
             $dpopKey,
+            $organization?->id,
         ));
         // With a code in hand the application is about to hold a session of its own on the
         // strength of this one; when this one ends, it is told (Back-Channel Logout 1.0).
@@ -386,6 +409,21 @@ final readonly class Authorize
             return $request->resumption($parameters);
         }
 
+        return $this->holdPushed($request, $parameters, $client, $pushed)[0];
+    }
+
+    /**
+     * A pushed request held again under a new handle, the one it came under spent: where the browser comes back to,
+     * and the new handle.
+     *
+     * @return array{string, non-empty-string}
+     */
+    private function holdPushed(
+        AuthorizationRequest $request,
+        RequestParameters $parameters,
+        Client $client,
+        string $pushed,
+    ): array {
         // A signed request comes back signed (RFC 9101): its client may be required to sign.
         $signed = $this->pushedRequests->find($pushed)->signed ?? false;
         $_ = $this->pushedRequests->spend($pushed);
@@ -396,7 +434,7 @@ final readonly class Authorize
             LoginState::LIFETIME_SECONDS,
         );
 
-        return $request->byReference($client->id, PushedAuthorizationRequest::uriFor($handle));
+        return [$request->byReference($client->id, PushedAuthorizationRequest::uriFor($handle)), $handle];
     }
 
     /**
@@ -486,6 +524,7 @@ final readonly class Authorize
         ?ResourceServer $target,
         Prompt $prompt,
         ?string $pushed,
+        ?OrganizationId $organization,
     ): ConsentRequired {
         $handle = $this->secrets->token();
         $this->consentStates->park($handle, new PendingConsent(
@@ -502,9 +541,67 @@ final readonly class Authorize
             $scope,
             $target?->id,
             self::uiLocales($request),
+            $organization,
         ));
 
         return new ConsentRequired($handle);
+    }
+
+    /**
+     * The application requires an organisation and the request named none (docs/design/multi-tenancy-organisations.md
+     * §5.1, step 3): the person chooses among theirs. Somebody who belongs to none is refused, and so is a request
+     * that may show nothing (`prompt=none`), since a choice is an interaction (OIDC Core §3.1.2.6).
+     *
+     * The request is held as a pushed request, a request that was not pushed included, so that the choice can be
+     * written into its parameters under a handle the browser never saw, and the request then comes back by reference,
+     * whether or not it was signed (see {@see self::resume()}).
+     */
+    private function chooseOrganization(
+        AuthorizationRequest $request,
+        EndUser $endUser,
+        Client $client,
+        string $redirectUri,
+        ?string $state,
+        Prompt $prompt,
+        ?string $pushed,
+    ): AuthorizationOutcome {
+        if ($this->organizations->organizationsOf($endUser->userId) === []) {
+            return new RequestRefused(
+                $redirectUri,
+                OAuth2Error::accessDenied('This application is used within an organization, and you belong to none.'),
+                $state,
+            );
+        }
+        if ($prompt->forbidsInteraction()) {
+            return new RequestRefused(
+                $redirectUri,
+                OAuth2Error::interactionRequired(
+                    "The person must choose an organization, and 'prompt=none' forbids asking.",
+                ),
+                $state,
+            );
+        }
+
+        if ($pushed === null) {
+            $held = $this->secrets->token();
+            $this->pushedRequests->push(
+                $held,
+                new PushedAuthorizationRequest($client->id, $request->parameters->pairs(), false),
+                LoginState::LIFETIME_SECONDS,
+            );
+            $returnTo = $request->byReference($client->id, PushedAuthorizationRequest::uriFor($held));
+        } else {
+            [$returnTo, $held] = $this->holdPushed($request, $request->parameters, $client, $pushed);
+        }
+        $handle = $this->secrets->token();
+        $this->loginStates->put($handle, new LoginState(
+            $returnTo,
+            $client->id,
+            self::uiLocales($request),
+            organizationChoice: new OrganizationChoice($endUser->userId, $held),
+        ));
+
+        return new OrganizationChoiceRequired($handle);
     }
 
     /**

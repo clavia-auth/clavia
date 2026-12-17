@@ -18,6 +18,7 @@ use Clavia\Application\Tenancy\CurrentHosts;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AccessTokenRepository;
+use Clavia\Domain\Organization\OrganizationRepository;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -41,6 +42,9 @@ final class ReadUserInfoFactory
         /** @var ApplicationClaims $claims */
         $claims = $container->get(ApplicationClaims::class);
 
+        /** @var OrganizationRepository $organizations */
+        $organizations = $container->get(OrganizationRepository::class);
+
         return new ReadUserInfo(
             $tokens,
             $users,
@@ -48,6 +52,7 @@ final class ReadUserInfoFactory
             $senderConstraint,
             $tenant,
             $claims,
+            $organizations,
         );
     }
 }

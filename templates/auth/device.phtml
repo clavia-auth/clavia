@@ -16,6 +16,7 @@
  * @var array{oidc: list<array<string, mixed>>, api: array<string, mixed>|null} $scopes What partial::scopes
  *      prints (Clavia\Adapter\Primary\Http\Auth\ScopeWording); review.
  * @var bool $approved     done
+ * @var string|null $organization The organisation the request is for, by its display name; null for none; review.
  */
 ?>
 <?php $this->placeholder('subtitle')->captureStart() ?>
@@ -23,6 +24,9 @@
       <p class="subtitle"><?= $this->escapeHtml($this->t('device.entry.subtitle')) ?></p>
 <?php elseif ($stage === 'review'): ?>
       <p class="subtitle"><?= $this->emphasised('device.review.subtitle', ['code' => $userCode, 'email' => $email], 'code', 'email') ?></p>
+<?php if ($organization !== null): ?>
+      <p class="subtitle"><?= $this->emphasised('organization.as_member', ['organization' => $organization], 'organization') ?></p>
+<?php endif ?>
 <?php elseif ($approved): ?>
       <p class="subtitle"><?= $this->escapeHtml($this->t('device.done.connected_hint')) ?></p>
 <?php else: ?>

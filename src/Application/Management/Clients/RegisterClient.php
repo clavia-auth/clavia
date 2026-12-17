@@ -115,6 +115,7 @@ final readonly class RegisterClient
                 $new->requestObjectEncryptionAlg,
                 $new->requestObjectEncryptionEnc,
             ),
+            $new->organizationUsage === null ? null : RegistrationValues::organizationUsage($new->organizationUsage),
         );
         $this->transactions->transactional(function () use ($client): void {
             $this->clients->save($client);

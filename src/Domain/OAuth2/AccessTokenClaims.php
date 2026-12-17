@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Clavia\Domain\OAuth2;
 
 use Clavia\Domain\Authentication\AuthenticationLevel;
+use Clavia\Domain\Organization\Organization;
+use Clavia\Domain\Organization\OrganizationId;
 use LogicException;
 
 /**
@@ -37,7 +39,8 @@ use LogicException;
  * `acr` is left out for one factor ({@see AuthenticationLevel}). `amr` is left out: what an
  * API needs to decide is the level, and the methods are the ID token's to tell the client.
  * Identity claims (§2.2.2) are left out too: an access token travels to every API it
- * names, and userinfo is where a person's details are released.
+ * names, and userinfo is where a person's details are released. A token issued for an
+ * organisation names it, `org_id` and `org_name` (docs/design/multi-tenancy-organisations.md §2).
  */
 final readonly class AccessTokenClaims
 {
@@ -55,14 +58,24 @@ final readonly class AccessTokenClaims
      * @param non-empty-string               $issuer The issuer identifier, exactly as discovery states it.
      * @param array<non-empty-string, mixed> $custom The API's custom claims (docs/design/custom-claims.md),
      *                                               added after the protocol's, which they never replace.
+     * @param Organization|null              $organization The organisation the token is for, as it is now: the
+     *                                                     one it names, or null when it names none.
      *
      * @throws LogicException When the token names no API: such a token is never a JWT.
      * @throws LogicException When a custom claim would replace a protocol claim.
+     * @throws LogicException When `$organization` is not the one the token is for.
      */
-    public static function of(string $issuer, AccessToken $token, array $custom = []): self
-    {
+    public static function of(
+        string $issuer,
+        AccessToken $token,
+        array $custom = [],
+        ?Organization $organization = null,
+    ): self {
         if ($token->audience === null) {
             throw new LogicException('A JWT access token names its API (RFC 9068 §2.2): this one names none.');
+        }
+        if (! self::isFor($token->organizationId, $organization)) {
+            throw new LogicException('An access token names the organisation it was issued for, and no other.');
         }
 
         $claims = [
@@ -90,6 +103,9 @@ final readonly class AccessTokenClaims
             // RFC 9449 §6.1: the key a proof must come from for the token to be accepted.
             $claims['cnf'] = ['jkt' => $token->dpopJkt->value];
         }
+        if ($organization !== null) {
+            $claims += $organization->claims();
+        }
         /** @var mixed $value */
         foreach ($custom as $name => $value) {
             if (array_key_exists($name, $claims)) {
@@ -100,6 +116,12 @@ final readonly class AccessTokenClaims
         }
 
         return new self($claims);
+    }
+
+    /** Whether `$organization` is the one a token for `$id` names: both none, or the same. */
+    public static function isFor(?OrganizationId $id, ?Organization $organization): bool
+    {
+        return $id === null ? $organization === null : $organization !== null && $organization->id->equals($id);
     }
 
     /**
