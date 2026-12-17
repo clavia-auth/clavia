@@ -1,6 +1,6 @@
 # Design: multi-tenancy, part 2, organisations, branding, domains, keys and the dashboard
 
-**Status:** agreed · **Date:** 2026-12-16 (revised from 2026-12-15) · **Issue:** clavia-auth/clavia#27
+**Status:** built · **Date:** 2026-12-16 (revised from 2026-12-15) · **Issue:** clavia-auth/clavia#27
 
 This document follows [part 1](multi-tenancy.md), which builds tenants (milestone 0.17), and is
 written for the milestone after it. It assumes everything part 1 sets: the host per tenant, the

@@ -6,6 +6,27 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-17
+
+**Custom domains and tenant keys.** A tenant can serve its sign-in pages and endpoints on a domain of its own, proven
+by a `TXT` record, each host an issuer of its own; and, with a key management service, a tenant other than the system
+one can keep its signing, encryption and SAML keys there. This completes multi-tenancy
+(`docs/design/multi-tenancy-organisations.md` is built).
+
+**Upgrading from 0.20**: deploy dashboard 0.21.0 with this release (the kits default to it), and take the kit's
+Caddyfile (`deploy/helm/clavia/files/Caddyfile`, which both kits use). Then:
+
+1. Run `bin/clavia db:migrate` (migrations `0080` and `0081`).
+2. Run `bin/clavia management-api:register` in each tenant (`--tenant=<slug>`, and once without for the system
+   tenant) to define `read:custom_domains`, `create:custom_domains` and `delete:custom_domains`, then grant them to
+   whoever manages a tenant's domains.
+3. Schedule `bin/clavia domains:check` daily (both kits do). It does nothing while custom domains are off.
+4. To serve custom domains, set `CLAVIA_CUSTOM_DOMAINS=true` and `CLAVIA_CUSTOM_DOMAIN_TARGET`, and pass
+   `CLAVIA_CUSTOM_DOMAINS` to Caddy as well (both kits do); docs/PRODUCTION.md §11.
+
+Two new settings, `CLAVIA_CUSTOM_DOMAINS` (off by default) and `CLAVIA_CUSTOM_DOMAIN_TARGET`. Two migrations, `0080`
+and `0081`. No new dependency.
+
 ### Added
 
 - **Custom domains** (#518): a tenant's sign-in pages and endpoints on a domain of its own (`login.acme.example`),
@@ -26,6 +47,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   instance's credentials. Each new reference is checked at the provider before it is saved; a reference names one
   tenant's key. Once a usage is at the provider, the tenant's own keys of that usage are no longer published, at once,
   with no grace. **Migration `0081`**.
+
+### Changed
+
+- With a remote signing or SAML key backend, the warning `bin/clavia` prints no longer says that every other tenant's
+  keys are in the database: it says the settings name the system tenant's keys at the provider, and that another
+  tenant's are the database's unless named at the provider for it.
 
 ## [0.20.0] - 2026-12-17
 
@@ -1783,7 +1810,8 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/clavia-auth/clavia/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/clavia-auth/clavia/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/clavia-auth/clavia/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/clavia-auth/clavia/compare/v0.17.1...v0.18.0
