@@ -13,6 +13,7 @@ namespace Clavia\Application\Authorization\Feed;
 
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DecisionEngineFailed;
+use Clavia\Application\Port\StoreHeld;
 use Clavia\Domain\Authorization\FeedSubject;
 use Clavia\Domain\ResourceServer\ResourceServerId;
 use Clavia\Domain\ResourceServer\ResourceServerRepository;
@@ -23,10 +24,13 @@ use Clavia\Domain\Shared\InvalidValue;
  * `bin/clavia fga:resync <api>` (docs/design/fine-grained-authorization.md §5.4): the repair when an
  * API's store and Clavia have drifted (the feed off for a while, a store restored from a backup). The
  * members of every role are worked out from Clavia and only the difference is written, at once, past
- * the outbox.
+ * the outbox, once no other process is bringing the store into step: the feed's workers hold it an entry at a time.
  */
 final readonly class ResyncStore
 {
+    /** How long to wait for the feed's workers, or another resync, to let the store go. */
+    public const int WAIT_SECONDS = 60;
+
     public function __construct(
         private ResourceServerRepository $resourceServers,
         private StoreReconciler $reconciler,
@@ -40,6 +44,7 @@ final readonly class ResyncStore
      * @throws NotFound When no such API has fine-grained authorization set up.
      * @throws FineGrainedAuthorizationOff When this server names no decision engine.
      * @throws DecisionEngineFailed When the engine gives no answer, or refuses a write.
+     * @throws StoreHeld When another process held the store a minute: nothing was done.
      */
     public function __invoke(string $api): Reconciled
     {
@@ -60,6 +65,6 @@ final readonly class ResyncStore
             throw NotFound::of('API with fine-grained authorization');
         }
 
-        return $this->reconciler->reconcile($found, FeedSubject::wholeStore());
+        return $this->reconciler->reconcile($found->id, FeedSubject::wholeStore(), self::WAIT_SECONDS);
     }
 }

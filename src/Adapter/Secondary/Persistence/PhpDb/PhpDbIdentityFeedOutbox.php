@@ -122,6 +122,18 @@ final readonly class PhpDbIdentityFeedOutbox implements IdentityFeedOutbox
     }
 
     #[\Override]
+    public function putBack(FeedEntry $entry, DateTimeImmutable $next): void
+    {
+        $this->database->execute(
+            <<<'SQL'
+                UPDATE fga_outbox SET next_attempt_at = :next, claimed_until = NULL
+                WHERE tenant_id = :tenant AND id = :id
+                SQL,
+            ['id' => $entry->id, 'next' => Timestamp::toDatabase($next)],
+        );
+    }
+
+    #[\Override]
     public function pending(): int
     {
         /** @var int|string $count */

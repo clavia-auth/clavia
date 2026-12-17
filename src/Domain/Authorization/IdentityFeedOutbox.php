@@ -52,6 +52,9 @@ interface IdentityFeedOutbox
     /** Sending failed: one more attempt counted, released, due at `$next`. */
     public function postpone(FeedEntry $entry, DateTimeImmutable $next): void;
 
+    /** Not sent, and not failed either (another process held the store): released, due at `$next`, nothing counted. */
+    public function putBack(FeedEntry $entry, DateTimeImmutable $next): void;
+
     /**
      * How many entries wait, due or not.
      *

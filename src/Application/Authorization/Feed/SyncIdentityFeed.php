@@ -12,9 +12,9 @@ declare(strict_types=1);
 namespace Clavia\Application\Authorization\Feed;
 
 use Clavia\Application\Port\DecisionEngineFailed;
+use Clavia\Application\Port\StoreHeld;
 use Clavia\Domain\Authorization\FeedEntry;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
-use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
 use DateTimeImmutable;
 
@@ -23,7 +23,8 @@ use DateTimeImmutable;
  * the response that queued it, and every minute from `bin/clavia fga:sync`, which picks up what
  * failed. Each entry due is claimed, its subject brought into step, and the entry settled; an entry
  * the engine could not take waits 5 s, a minute, five minutes, then ten minutes at a time, and is
- * never given up.
+ * never given up. An entry whose store another process is bringing into step goes back, due in a few seconds,
+ * no failure counted: it is read once that one is done.
  */
 final readonly class SyncIdentityFeed
 {
@@ -35,13 +36,15 @@ final readonly class SyncIdentityFeed
 
     private const int ENTRIES_PER_CLAIM = 10;
 
+    /** How long an entry whose store is held waits: about one other entry's reconciliation. */
+    private const int HELD_SECONDS = 5;
+
     /**
      * @param bool $available Whether fine-grained authorization is on (`CLAVIA_FGA_URL`): off, the
      *                        outbox is left as it is.
      */
     public function __construct(
         private IdentityFeedOutbox $outbox,
-        private ResourceServerRepository $resourceServers,
         private StoreReconciler $reconciler,
         private Clock $clock,
         private bool $available,
@@ -73,9 +76,10 @@ final readonly class SyncIdentityFeed
                 break;
             }
             foreach ($claimed as $entry) {
-                if ($this->send($entry)) {
+                $outcome = $this->send($entry);
+                if ($outcome === true) {
                     ++$sent;
-                } else {
+                } elseif ($outcome === false) {
                     ++$failed;
                 }
             }
@@ -84,13 +88,14 @@ final readonly class SyncIdentityFeed
         return new FeedSynced($sent, $failed, $this->outbox->pending(), true);
     }
 
-    private function send(FeedEntry $entry): bool
+    private function send(FeedEntry $entry): ?bool
     {
-        $api = $this->resourceServers->find($entry->resourceServerId);
         try {
-            if ($api !== null) {
-                $this->reconciler->reconcile($api, $entry->subject);
-            }
+            $this->reconciler->reconcile($entry->resourceServerId, $entry->subject);
+        } catch (StoreHeld) {
+            $this->outbox->putBack($entry, $this->clock->now()->modify(sprintf('+%d seconds', self::HELD_SECONDS)));
+
+            return null;
         } catch (DecisionEngineFailed) {
             // Logged by the adapter, by operation and reason; the entry waits its turn.
             $this->outbox->postpone(

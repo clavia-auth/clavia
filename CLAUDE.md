@@ -510,7 +510,7 @@ The application mirrors these contexts (`Application\OAuth2`, `Authentication`, 
 identity providers (`IdentityProvider[s]`, `OidcDiscovery`), outbound URLs (`OutboundUrls`), deferred work
 (`DeferredTasks`, `BackChannelLogoutDelivery`), events (`DomainEvents`), SAML
 (`Saml\SamlServiceProvider`: requests, responses, metadata in and out; nothing wired yet) and the
-decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
+decision engine (`DecisionEngine`, `AccessCheck`, `DecisionEngineFailed`, `StoreHold`) and signed requests (`RequestObjectVerifier`, `ClientKeySets`, `RequestObjectDecrypter`) and client assertions (`ClientAssertionVerifier`, `ClientAssertionReplayCache`) and the encryption keys (`EncryptionKeys`,
 `EncryptionKeyStore`).
 
 ### Fine-grained authorization
@@ -577,7 +577,12 @@ dashboard.
   from Clavia loses every relationship naming them, the API's own included, on every type of the
   model. One entry per API and subject: queuing it again moves its `generation`, and a worker settles
   only the generation it claimed (`FOR UPDATE SKIP LOCKED`, a 30-second claim), so a change made
-  while one was sent is sent again. Sent after the response (`DeferredTasks`, 5 s), then by
+  while one was sent is sent again. **One process at a time reconciles a store** (`StoreHold`,
+  `PostgresStoreHold`: a session advisory lock keyed by the store, never taken inside a transaction, let go with
+  the work or the connection): `StoreReconciler` reads the API and Clavia while it holds it, so two entries
+  covering one relationship (a person and a role, the whole store) never write back a membership one of them
+  just took away; a worker finding the store held puts the entry back (`putBack()`, 5 s, no failure counted), and
+  `fga:resync` waits a minute for it. Sent after the response (`DeferredTasks`, 5 s), then by
   `fga:sync` (`SyncIdentityFeed`, every minute, 50 s); a failure waits 5 s, 1 min, 5 min, then 10 min
   at a time, and is never given up. `fga:resync <api>` (`ResyncStore`, by id or identifier)
   reconciles every role and organisation Clavia knows, past the outbox. With `CLAVIA_FGA_URL` unset, entries are still

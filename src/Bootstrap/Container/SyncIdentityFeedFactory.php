@@ -15,7 +15,6 @@ use Clavia\Application\Authorization\Feed\StoreReconciler;
 use Clavia\Application\Authorization\Feed\SyncIdentityFeed;
 use Clavia\Configuration\Settings;
 use Clavia\Domain\Authorization\IdentityFeedOutbox;
-use Clavia\Domain\ResourceServer\ResourceServerRepository;
 use Clavia\Domain\Shared\Clock;
 use Psr\Container\ContainerInterface;
 
@@ -25,8 +24,6 @@ final class SyncIdentityFeedFactory
     {
         /** @var IdentityFeedOutbox $outbox */
         $outbox = $container->get(IdentityFeedOutbox::class);
-        /** @var ResourceServerRepository $resourceServers */
-        $resourceServers = $container->get(ResourceServerRepository::class);
         /** @var StoreReconciler $reconciler */
         $reconciler = $container->get(StoreReconciler::class);
         /** @var Clock $clock */
@@ -36,7 +33,6 @@ final class SyncIdentityFeedFactory
 
         return new SyncIdentityFeed(
             $outbox,
-            $resourceServers,
             $reconciler,
             $clock,
             $settings->fineGrainedAuthorization(),

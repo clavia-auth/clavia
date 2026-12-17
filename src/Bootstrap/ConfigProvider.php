@@ -489,6 +489,7 @@ use Clavia\Application\Port\SessionStore;
 use Clavia\Application\Port\SignatureVerifier;
 use Clavia\Application\Port\SigningKeyCertificates;
 use Clavia\Application\Port\SigningKeyStore;
+use Clavia\Application\Port\StoreHold;
 use Clavia\Application\Port\EncryptionKeyStore;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\TenantRotation;
@@ -1069,6 +1070,7 @@ final class ConfigProvider
                     WebhookEndpointRepository::class => Container\WebhookEndpointRepositoryFactory::class,
                     WebhookDeliveryRepository::class => Container\WebhookDeliveryRepositoryFactory::class,
                     IdentityFeedOutbox::class => Container\IdentityFeedOutboxFactory::class,
+                    StoreHold::class => Container\StoreHoldFactory::class,
                     ClientRegistrationRepository::class => Container\ClientRegistrationRepositoryFactory::class,
                     UserJobRepository::class => Container\UserJobRepositoryFactory::class,
                     ConsentRepository::class => Container\ConsentRepositoryFactory::class,

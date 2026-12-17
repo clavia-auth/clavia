@@ -15,6 +15,7 @@ use Clavia\Application\Authorization\Feed\FineGrainedAuthorizationOff;
 use Clavia\Application\Authorization\Feed\ResyncStore;
 use Clavia\Application\Management\NotFound;
 use Clavia\Application\Port\DecisionEngineFailed;
+use Clavia\Application\Port\StoreHeld;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -52,6 +53,10 @@ final class ResyncStoreCommand extends Command
             $done = ($this->resync)($api);
         } catch (NotFound | FineGrainedAuthorizationOff $refusal) {
             $output->writeln('<error>' . $refusal->getMessage() . '</error>');
+
+            return Command::FAILURE;
+        } catch (StoreHeld $held) {
+            $output->writeln('<error>' . $held->getMessage() . ' Run it again once it is done.</error>');
 
             return Command::FAILURE;
         } catch (DecisionEngineFailed) {
