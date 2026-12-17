@@ -2,7 +2,9 @@
 -- system one*, §5.5): the keys a tenant other than the system one keeps at the instance's provider, named by their
 -- references. A reference is a setting of the provider account every tenant shares: the system tenant's scope alone
 -- writes them, so no tenant's operators can name a key of the account, and a tenant reads its own. One reference,
--- one key of one tenant, across the instance. The system tenant's are its settings (`CLAVIA_SIGNING_KEY_REF`…).
+-- one key of one tenant, across the instance; and since a provider takes several spellings of one key (AWS a key's id
+-- or its ARN), a key is known by its public half's RFC 7638 thumbprint, one tenant's too. The system tenant's are its
+-- settings (`CLAVIA_SIGNING_KEY_REF`…).
 
 CREATE TABLE tenant_key_references (
     tenant_id uuid NOT NULL
@@ -14,6 +16,8 @@ CREATE TABLE tenant_key_references (
     position smallint NOT NULL DEFAULT 0,
     reference text NOT NULL CONSTRAINT ck_tenant_key_references_reference
         CHECK (char_length(reference) BETWEEN 1 AND 512 AND reference ~ '^[!-~]+$'),
+    -- The key itself: its public half's RFC 7638 thumbprint, which the check read before the row was written.
+    thumbprint text NOT NULL CONSTRAINT ck_tenant_key_references_thumbprint CHECK (thumbprint ~ '^[A-Za-z0-9_-]{43}$'),
     CONSTRAINT ck_tenant_key_references_position CHECK (position >= 0 AND (state = 'retired' OR position = 0)),
     CONSTRAINT ck_tenant_key_references_not_system
         CHECK (tenant_id <> '00000000-0000-4000-8000-000000000000'),
@@ -21,6 +25,7 @@ CREATE TABLE tenant_key_references (
 );
 
 CREATE UNIQUE INDEX uq_tenant_key_references_reference ON tenant_key_references (reference);
+CREATE UNIQUE INDEX uq_tenant_key_references_key ON tenant_key_references (thumbprint);
 
 ALTER TABLE tenant_key_references ENABLE ROW LEVEL SECURITY;
 

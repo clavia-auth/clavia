@@ -36,8 +36,12 @@ use Clavia\Domain\Tenancy\TenantRepository;
  * In order: the system tenant's scope (`SystemTenantRequired`); the tenant, not the system one, whose keys are its
  * settings (`409`); a provider for each usage named (`409`); no reference the system tenant's settings name (`409`);
  * the references as the domain takes them (`422`); each reference not already the tenant's checked at the provider
- * (`422` at its member); then all of them saved and announced in one transaction, a reference another tenant holds
- * refused (`409`).
+ * (`422` at its member); no key named twice among the tenant's (`422`) nor one of the system tenant's (`409`); then
+ * all of them saved and announced in one transaction, a reference or a key another tenant holds refused (`409`).
+ *
+ * A key is compared by its public half's RFC 7638 thumbprint, never by its reference: a provider takes several
+ * spellings of one key (AWS a key's id or its ARN), and a second spelling must not hand a tenant a key that is
+ * another's.
  */
 final readonly class SetTenantKeys
 {
@@ -85,7 +89,8 @@ final readonly class SetTenantKeys
                     : 'No provider keeps signing or encryption keys on this server: CLAVIA_SIGNING_BACKEND keeps them '
                         . 'in its database.');
             }
-            if (array_intersect($references->all(), $this->settings->systemReferences) !== []) {
+            $system = array_merge(...array_values($this->settings->systemReferences));
+            if (array_intersect($references->all(), $system) !== []) {
                 throw new Conflict('A key reference names one of the system tenant\'s keys.');
             }
             $wanted = $wanted->with($usage, $references);
@@ -94,18 +99,20 @@ final readonly class SetTenantKeys
             }
         }
         $wanted->assertTheSamlPair();
-        foreach ($changed as $usage) {
-            $this->checkNew($usage, $wanted->for($usage), $current->references());
-        }
         if ($changed === []) {
             return $current;
         }
+        $thumbprints = $this->keys->thumbprints($id);
+        foreach ($changed as $usage) {
+            $thumbprints += $this->checkNew($usage, $wanted->for($usage), $thumbprints);
+        }
+        $this->refuseAKeyNamedTwice($wanted, $thumbprints);
 
-        $this->transactions->transactional(function () use ($id, $wanted, $changed): void {
+        $this->transactions->transactional(function () use ($id, $wanted, $changed, $thumbprints): void {
             foreach ($changed as $usage) {
                 $references = $wanted->for($usage);
                 assert($references !== null);
-                $this->keys->replace($id, $usage, $references);
+                $this->keys->replace($id, $usage, $references, $thumbprints);
             }
             $this->events->dispatch(new TenantKeysChanged($id, $changed));
         });
@@ -114,17 +121,19 @@ final readonly class SetTenantKeys
     }
 
     /**
-     * Each reference the tenant does not hold yet, checked at the provider: one it holds already worked when it was
-     * saved.
+     * Each reference the tenant does not hold yet, checked at the provider, and the key it names: one it holds already
+     * worked when it was saved, and its key is known.
      *
-     * @param list<string> $held
+     * @param array<string, string> $held The thumbprints of the keys the tenant holds, by reference.
+     *
+     * @return array<string, string> The new references' thumbprints, by reference.
      *
      * @throws KeyReferenceRefused
      */
-    private function checkNew(KeyUsage $usage, ?KeyReferences $references, array $held): void
+    private function checkNew(KeyUsage $usage, ?KeyReferences $references, array $held): array
     {
         if ($references === null) {
-            return;
+            return [];
         }
         $members = ['active' => $references->active];
         if ($references->next !== null) {
@@ -133,13 +142,51 @@ final readonly class SetTenantKeys
         foreach ($references->retired as $index => $reference) {
             $members['retired/' . $index] = $reference;
         }
+        $found = [];
         foreach ($members as $member => $reference) {
-            if (in_array($reference, $held, true)) {
+            if (isset($held[$reference])) {
                 continue;
             }
-            $refusal = $this->check->refusal($usage, $reference);
-            if ($refusal !== null) {
-                throw new KeyReferenceRefused($usage, $member, $refusal);
+            $checked = $this->check->check($usage, $reference);
+            if ($checked->thumbprint === null) {
+                throw new KeyReferenceRefused($usage, $member, (string) $checked->refusal);
+            }
+            $found[$reference] = $checked->thumbprint;
+        }
+
+        return $found;
+    }
+
+    /**
+     * No key named twice among the tenant's, under two spellings or two usages, and none of the system tenant's, which
+     * its settings name: compared by thumbprint. The system tenant's keys are read at the provider for it (their
+     * public halves are cached); one that cannot be read refuses the change, rather than let a key through unchecked.
+     *
+     * @param array<string, string> $thumbprints By reference: every reference of `$wanted`.
+     *
+     * @throws InvalidValue
+     * @throws Conflict
+     */
+    private function refuseAKeyNamedTwice(TenantKeyReferences $wanted, array $thumbprints): void
+    {
+        $keys = array_map(
+            static fn (string $reference): string => $thumbprints[$reference] ?? '',
+            $wanted->references(),
+        );
+        if (count(array_unique($keys)) !== count($keys)) {
+            throw new InvalidValue('Two references name one key: a key is one usage\'s.');
+        }
+        foreach ($this->settings->systemReferences as $usage => $references) {
+            $kind = KeyUsage::from($usage);
+            if (! ($kind->isSaml() ? $this->settings->samlAtProvider : $this->settings->signingAtProvider)) {
+                continue;
+            }
+            foreach ($references as $reference) {
+                $system = $this->check->thumbprint($kind, $reference)
+                    ?? throw new Conflict('The system tenant\'s keys cannot be read at the provider now: try again.');
+                if (in_array($system, $keys, true)) {
+                    throw new Conflict('A key reference names one of the system tenant\'s keys.');
+                }
             }
         }
     }

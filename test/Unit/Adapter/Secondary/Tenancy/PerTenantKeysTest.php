@@ -93,21 +93,29 @@ final class PerTenantKeysTest extends TestCase
         $references = new InMemoryTenantKeyReferenceRepository()->inScopeOf($scope);
         $scope->within(TenantIdentity::system(), static function () use ($references): void {
             $acme = self::acme()->id;
-            $references->replace($acme, KeyUsage::Signing, KeyReferences::of(KeyUsage::Signing, 'local:3', null, []));
+            $references->replace(
+                $acme,
+                KeyUsage::Signing,
+                KeyReferences::of(KeyUsage::Signing, 'local:3', null, []),
+                ['local:3' => 'k3'],
+            );
             $references->replace(
                 $acme,
                 KeyUsage::Encryption,
                 KeyReferences::of(KeyUsage::Encryption, 'local:4', null, []),
+                ['local:4' => 'k4'],
             );
             $references->replace(
                 $acme,
                 KeyUsage::SamlSigning,
                 KeyReferences::of(KeyUsage::SamlSigning, 'local:5', null, []),
+                ['local:5' => 'k5'],
             );
             $references->replace(
                 $acme,
                 KeyUsage::SamlEncryption,
                 KeyReferences::of(KeyUsage::SamlEncryption, 'local:6', null, []),
+                ['local:6' => 'k6'],
             );
         });
         $provider = self::atTheProvider($scope, $references);

@@ -19,7 +19,7 @@ namespace Clavia\Application\Tenancy;
  */
 final readonly class ProviderKeySettings
 {
-    /** @param list<string> $systemReferences */
+    /** @param array<string, list<string>> $systemReferences By {@see \Clavia\Domain\Tenancy\KeyUsage} value. */
     public function __construct(
         public bool $signingAtProvider,
         public bool $samlAtProvider,

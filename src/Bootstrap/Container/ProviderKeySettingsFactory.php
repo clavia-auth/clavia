@@ -14,6 +14,7 @@ namespace Clavia\Bootstrap\Container;
 use Clavia\Application\Tenancy\ProviderKeySettings;
 use Clavia\Bootstrap\SigningBackend;
 use Clavia\Configuration\Settings;
+use Clavia\Domain\Tenancy\KeyUsage;
 use Psr\Container\ContainerInterface;
 
 final class ProviderKeySettingsFactory
@@ -26,19 +27,37 @@ final class ProviderKeySettingsFactory
         return new ProviderKeySettings(
             ! SigningBackend::managesItsKeys($settings),
             $settings->samlKeyBackend->isRemote(),
-            array_values(array_filter([
-                $settings->signingKeyRef,
-                $settings->signingNextKeyRef,
-                ...$settings->signingRetiredKeyRefs,
-                $settings->encryptionKeyRef,
-                $settings->encryptionNextKeyRef,
-                ...$settings->encryptionRetiredKeyRefs,
-                $settings->samlSigningKeyRef,
-                $settings->samlEncryptionKeyRef,
-                $settings->samlNextSigningKeyRef,
-                $settings->samlNextEncryptionKeyRef,
-                ...$settings->samlRetiredEncryptionKeyRefs,
-            ], static fn (?string $reference): bool => $reference !== null)),
+            [
+                KeyUsage::Signing->value => self::named([
+                    $settings->signingKeyRef,
+                    $settings->signingNextKeyRef,
+                    ...$settings->signingRetiredKeyRefs,
+                ]),
+                KeyUsage::Encryption->value => self::named([
+                    $settings->encryptionKeyRef,
+                    $settings->encryptionNextKeyRef,
+                    ...$settings->encryptionRetiredKeyRefs,
+                ]),
+                KeyUsage::SamlSigning->value => self::named([
+                    $settings->samlSigningKeyRef,
+                    $settings->samlNextSigningKeyRef,
+                ]),
+                KeyUsage::SamlEncryption->value => self::named([
+                    $settings->samlEncryptionKeyRef,
+                    $settings->samlNextEncryptionKeyRef,
+                    ...$settings->samlRetiredEncryptionKeyRefs,
+                ]),
+            ],
         );
+    }
+
+    /**
+     * @param list<string|null> $references
+     *
+     * @return list<string>
+     */
+    private static function named(array $references): array
+    {
+        return array_values(array_filter($references, static fn (?string $reference): bool => $reference !== null));
     }
 }

@@ -15,6 +15,7 @@ use Clavia\Application\Tenancy\TenantScope;
 use Clavia\Domain\Shared\AlreadyExists;
 use Clavia\Domain\Tenancy\KeyReferences;
 use Clavia\Domain\Tenancy\KeyUsage;
+use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantIdentity;
 use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,8 +40,9 @@ trait TenantKeyReferenceRepositoryContract
         $acme = $this->aTenant('acme');
         $repository = $this->tenantKeyReferences();
         $signing = KeyReferences::of(KeyUsage::Signing, 'arn:active', 'arn:next', ['arn:old', 'arn:older']);
-        $repository->replace($acme->id, KeyUsage::Signing, $signing);
-        $repository->replace(
+        $this->put($repository, $acme->id, KeyUsage::Signing, $signing);
+        $this->put(
+            $repository,
             $acme->id,
             KeyUsage::Encryption,
             KeyReferences::of(KeyUsage::Encryption, 'arn:encrypts', null, []),
@@ -53,9 +55,32 @@ trait TenantKeyReferenceRepositoryContract
         self::assertNull($kept->for(KeyUsage::SamlSigning));
 
         $rotated = KeyReferences::of(KeyUsage::Signing, 'arn:next', null, ['arn:active', 'arn:old']);
-        $repository->replace($acme->id, KeyUsage::Signing, $rotated);
+        $this->put($repository, $acme->id, KeyUsage::Signing, $rotated);
         self::assertTrue($repository->of($acme->id)->for(KeyUsage::Signing)?->equals($rotated));
         self::assertSame('arn:encrypts', $repository->of($acme->id)->for(KeyUsage::Encryption)?->active);
+    }
+
+    #[Test]
+    public function aKeyIsOneTenantsUnderAnySpelling(): void
+    {
+        $acme = $this->aTenant('acme');
+        $globex = $this->aTenant('globex');
+        $repository = $this->tenantKeyReferences();
+        $this->put($repository, $acme->id, KeyUsage::Signing, KeyReferences::of(KeyUsage::Signing, 'key-1', null, []));
+        self::assertSame(['key-1' => self::thumbprintOf('key-1')], $repository->thumbprints($acme->id));
+
+        try {
+            // `arn:key-1` is another spelling of the key `key-1` names: the same thumbprint.
+            $repository->replace(
+                $globex->id,
+                KeyUsage::Signing,
+                KeyReferences::of(KeyUsage::Signing, 'arn:key-1', null, []),
+                ['arn:key-1' => self::thumbprintOf('key-1')],
+            );
+            self::fail('A key another tenant holds is refused, however it is spelled.');
+        } catch (AlreadyExists) {
+            self::assertSame([], $repository->thumbprints($globex->id));
+        }
     }
 
     #[Test]
@@ -64,14 +89,16 @@ trait TenantKeyReferenceRepositoryContract
         $acme = $this->aTenant('acme');
         $globex = $this->aTenant('globex');
         $repository = $this->tenantKeyReferences();
-        $repository->replace(
+        $this->put(
+            $repository,
             $acme->id,
             KeyUsage::Signing,
             KeyReferences::of(KeyUsage::Signing, 'arn:acme', null, ['arn:shared']),
         );
 
         try {
-            $repository->replace(
+            $this->put(
+                $repository,
                 $globex->id,
                 KeyUsage::Signing,
                 KeyReferences::of(KeyUsage::Signing, 'arn:shared', null, []),
@@ -88,7 +115,8 @@ trait TenantKeyReferenceRepositoryContract
         $acme = $this->aTenant('acme');
         $globex = $this->aTenant('globex');
         $repository = $this->tenantKeyReferences();
-        $repository->replace(
+        $this->put(
+            $repository,
             $acme->id,
             KeyUsage::Signing,
             KeyReferences::of(KeyUsage::Signing, 'arn:acme', null, []),
@@ -100,7 +128,8 @@ trait TenantKeyReferenceRepositoryContract
         $this->isolationScope()->within($globex, function () use ($repository, $acme, $globex): void {
             self::assertSame([], $repository->of($acme->id)->usages(), 'Another tenant\'s keys are not read.');
             try {
-                $repository->replace(
+                $this->put(
+                    $repository,
                     $globex->id,
                     KeyUsage::Signing,
                     KeyReferences::of(KeyUsage::Signing, 'arn:globex', null, []),
@@ -110,5 +139,24 @@ trait TenantKeyReferenceRepositoryContract
                 self::assertTrue(true);
             }
         });
+    }
+
+    /** Replace a usage's keys, each known by a thumbprint of its own. */
+    private function put(
+        TenantKeyReferenceRepository $repository,
+        TenantId $tenant,
+        KeyUsage $usage,
+        KeyReferences $references,
+    ): void {
+        $repository->replace($tenant, $usage, $references, array_combine(
+            $references->all(),
+            array_map(self::thumbprintOf(...), $references->all()),
+        ));
+    }
+
+    /** A thumbprint's shape, 43 characters of base64url, made from a name. */
+    private static function thumbprintOf(string $key): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $key, true)), '+/', '-_'), '=');
     }
 }

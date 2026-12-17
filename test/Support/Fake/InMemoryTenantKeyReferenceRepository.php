@@ -32,6 +32,9 @@ final class InMemoryTenantKeyReferenceRepository implements TenantKeyReferenceRe
     /** @var array<string, TenantKeyReferences> By tenant. */
     private array $keys = [];
 
+    /** @var array<string, array<string, array{string, string}>> Each tenant's keys: thumbprint and usage, by reference. */
+    private array $thumbprints = [];
+
     /** Refuse what the policies refuse, following this scope; without one, every call is the system tenant's. */
     public function inScopeOf(TenantScope $scope): static
     {
@@ -52,19 +55,38 @@ final class InMemoryTenantKeyReferenceRepository implements TenantKeyReferenceRe
     }
 
     #[\Override]
-    public function replace(TenantId $tenant, KeyUsage $usage, KeyReferences $references): void
+    public function thumbprints(TenantId $tenant): array
+    {
+        return array_map(static fn (array $key): string => $key[0], $this->thumbprints[$tenant->value] ?? []);
+    }
+
+    #[\Override]
+    public function replace(TenantId $tenant, KeyUsage $usage, KeyReferences $references, array $thumbprints): void
     {
         if ($this->scope !== null && ! $this->scope->current()->isSystem()) {
             throw new LogicException('Only the system tenant\'s scope writes key references.');
         }
-        foreach ($this->keys as $holder => $keys) {
-            if ($holder === $tenant->value) {
-                continue;
-            }
-            if (array_intersect($keys->references(), $references->all()) !== []) {
-                throw new AlreadyExists('A key reference names another tenant\'s key.');
+        $kept = array_filter(
+            $this->thumbprints[$tenant->value] ?? [],
+            static fn (array $key): bool => $key[1] !== $usage->value,
+        );
+        $taken = [];
+        foreach ($this->thumbprints as $holder => $keys) {
+            foreach ($holder === $tenant->value ? $kept : $keys as $reference => [$thumbprint]) {
+                $taken[] = $reference;
+                $taken[] = $thumbprint;
             }
         }
+        foreach ($references->all() as $reference) {
+            $thumbprint = $thumbprints[$reference] ?? throw new LogicException('A key has a thumbprint.');
+            if (in_array($reference, $taken, true) || in_array($thumbprint, $taken, true)) {
+                throw new AlreadyExists('A key reference names a key another tenant or usage holds.');
+            }
+            $taken[] = $reference;
+            $taken[] = $thumbprint;
+            $kept[$reference] = [$thumbprint, $usage->value];
+        }
+        $this->thumbprints[$tenant->value] = $kept;
         $this->keys[$tenant->value] = ($this->keys[$tenant->value] ?? TenantKeyReferences::none())
             ->with($usage, $references);
     }

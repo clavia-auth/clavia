@@ -147,6 +147,32 @@ final class TenantKeysTest extends AcceptanceTestCase
             'The system tenant\'s, which its settings name.',
         );
         self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->keys($globex, ['signing' => ['active' => 'other:3']])->getStatusCode(),
+            'acme\'s key under another spelling: a key is known by its thumbprint, not its reference.',
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->keys($globex, ['signing' => ['active' => 'other:0']])->getStatusCode(),
+            'The system tenant\'s key under another spelling.',
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_CONFLICT,
+            $this->keys($globex, [
+                'saml_signing' => ['active' => 'other:1'],
+                'saml_encryption' => ['active' => 'local:7'],
+            ])->getStatusCode(),
+            'The system tenant\'s SAML key, which its settings name by ARN.',
+        );
+        self::assertSame(
+            StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY,
+            $this->keys($globex, [
+                'signing' => ['active' => 'local:8'],
+                'encryption' => ['active' => 'other:8'],
+            ])->getStatusCode(),
+            'One key is one usage\'s.',
+        );
+        self::assertSame(
             ['signing' => null, 'encryption' => null, 'saml_signing' => null, 'saml_encryption' => null],
             self::json($this->api(
                 RequestMethodInterface::METHOD_GET,

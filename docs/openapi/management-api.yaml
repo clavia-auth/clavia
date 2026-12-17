@@ -5048,9 +5048,10 @@ paths:
         next key for both or neither.
 
         `409` for the system tenant, whose keys are the settings'; for a usage whose backend keeps its
-        keys in the database; for a reference the system tenant's settings name; and for one another
-        tenant holds: a reference names one tenant's key. Recorded as `tenant.updated`, naming the
-        usages changed, never a reference.
+        keys in the database; for a key of the system tenant's; and for a key another tenant holds. A
+        key is compared by its public half, however its reference is spelled (a key's id or its ARN);
+        one key named for two usages is `422`. Recorded as `tenant.updated`, naming the usages changed,
+        never a reference.
 
         Only on the system tenant's management host: on another tenant's, `404`.
       security:

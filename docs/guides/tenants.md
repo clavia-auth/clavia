@@ -168,8 +168,9 @@ and drop a retired key once no token it signed is alive.
 - **Each new reference is checked first**: in the provider's form (a key version, never an alias), its public key
   read (RSA, 2048 bits or more), and for a signing key one signature made and verified. One that fails is `422` at
   its member, such as `/signing/active`.
-- **A reference names one tenant's key**: one another tenant holds, or one the system tenant's settings name, is
-  `409`. The provider account is the instance's: only the system tenant's operators name its keys.
+- **A key is one tenant's**: one another tenant holds, or one the system tenant's settings name, is `409`, however
+  its reference is spelled (a key's id or its ARN): keys are compared by their public halves. One key named for two
+  usages is `422`. The provider account is the instance's: only the system tenant's operators name its keys.
 - **Once a usage's keys are at the provider, they stay there.** The tenant's own keys of that usage are no longer
   published, and its key operations (`keys:rotate`, `POST /api/v1/signing-keys/rotate`…) answer `409`, as the
   system tenant's do.

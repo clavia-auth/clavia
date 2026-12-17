@@ -497,8 +497,10 @@ its issuer, WebAuthn origin and relying party id derived from them (`TenantHosts
   `CLAVIA_SIGNING_BACKEND`'s provider, `saml_signing`, `saml_encryption` on `CLAVIA_SAML_KEY_BACKEND`'s; each
   `KeyReferences`, active, next, retired), `PUT|GET /api/v1/tenants/{tenant_id}/keys` (`update|read:tenants`,
   `SetTenantKeys`), in `tenant_key_references` (migration `0081`: the system tenant's scope alone writes, a tenant reads
-  its own, one reference one tenant's across the instance, `uq_tenant_key_references_reference`; an instance table of
-  `TenantIsolationSchemaTest`). Refused: the system tenant (its keys are the settings'), a `postgres` backend, a
+  its own, one reference and one key one tenant's across the instance, `uq_tenant_key_references_reference` and
+  `uq_tenant_key_references_key`; an instance table of `TenantIsolationSchemaTest`). A key is known by its public half's
+  RFC 7638 thumbprint, never by its reference, which a provider spells several ways: the system tenant's keys and the
+  tenant's other usages are compared by it. Refused: the system tenant (its keys are the settings'), a `postgres` backend, a
   reference the settings name (`409`); a SAML pair that is not one (`422`); each new reference checked at the
   provider first (`KeyReferenceCheck`, `ProviderKeyReferenceCheck`: the form as at boot, an RSA public half of 2048 bits
   or more, a signature made and verified; `422` at its member, never repeating it). `TenantProviderKeys` builds the

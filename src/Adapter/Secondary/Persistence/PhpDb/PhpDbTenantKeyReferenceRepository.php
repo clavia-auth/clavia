@@ -17,6 +17,7 @@ use Clavia\Domain\Tenancy\KeyUsage;
 use Clavia\Domain\Tenancy\TenantId;
 use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use Clavia\Domain\Tenancy\TenantKeyReferences;
+use LogicException;
 use Throwable;
 
 /**
@@ -58,7 +59,19 @@ final readonly class PhpDbTenantKeyReferenceRepository implements TenantKeyRefer
     }
 
     #[\Override]
-    public function replace(TenantId $tenant, KeyUsage $usage, KeyReferences $references): void
+    public function thumbprints(TenantId $tenant): array
+    {
+        /** @var list<array{reference: string, thumbprint: string}> $rows */
+        $rows = $this->database->fetchAll(
+            'SELECT reference, thumbprint FROM tenant_key_references WHERE tenant_id = :id',
+            ['id' => $tenant->value],
+        );
+
+        return array_column($rows, 'thumbprint', 'reference');
+    }
+
+    #[\Override]
+    public function replace(TenantId $tenant, KeyUsage $usage, KeyReferences $references, array $thumbprints): void
     {
         $this->database->execute(
             'DELETE FROM tenant_key_references WHERE tenant_id = :id AND usage = :usage',
@@ -74,20 +87,22 @@ final readonly class PhpDbTenantKeyReferenceRepository implements TenantKeyRefer
         try {
             foreach ($rows as [$state, $position, $reference]) {
                 $this->database->execute(
-                    'INSERT INTO tenant_key_references (tenant_id, usage, state, position, reference) '
-                    . 'VALUES (:id, :usage, :state, :position, :reference)',
+                    'INSERT INTO tenant_key_references (tenant_id, usage, state, position, reference, thumbprint) '
+                    . 'VALUES (:id, :usage, :state, :position, :reference, :thumbprint)',
                     [
                         'id' => $tenant->value,
                         'usage' => $usage->value,
                         'state' => $state,
                         'position' => $position,
                         'reference' => $reference,
+                        'thumbprint' => $thumbprints[$reference] ?? throw new LogicException('A key has a thumbprint.'),
                     ],
                 );
             }
         } catch (Throwable $failure) {
             throw Constraint::isUniqueViolation($failure, 'uq_tenant_key_references_reference')
-                ? new AlreadyExists('A key reference names another tenant\'s key.', 0, $failure)
+                || Constraint::isUniqueViolation($failure, 'uq_tenant_key_references_key')
+                ? new AlreadyExists('A key reference names a key another tenant or usage holds.', 0, $failure)
                 : $failure;
         }
     }
