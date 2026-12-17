@@ -143,6 +143,41 @@ curl -s -X PATCH https://management.example.com/api/v1/tenants/8d1f4b6e-2a7c-4e9
 `PATCH /api/v1/tenants/{tenant_id}` takes the name alone. The slug is not a field: a tenant that needs
 another slug is a new tenant, with a new issuer.
 
+## Keys at the provider
+
+With a key management service (`CLAVIA_SIGNING_BACKEND` naming AWS KMS, Google Cloud KMS or Azure Key Vault),
+the system tenant's keys are at the provider, named by the settings; every other tenant's are this server's, in
+its own rows, unless you name them at the same provider. `PUT /api/v1/tenants/{tenant_id}/keys` (`update:tenants`)
+does, by usage: `signing` (its tokens), `encryption` (the keys its clients encrypt request objects to), and the SAML
+service provider's pair, `saml_signing` and `saml_encryption`, on the provider of `CLAVIA_SAML_KEY_BACKEND`.
+
+```http
+PUT /api/v1/tenants/{tenant_id}/keys HTTP/1.1
+Host: management.example.com
+Authorization: Bearer eyJ…
+Content-Type: application/json
+
+{"signing": {"active": "arn:aws:kms:eu-west-1:111122223333:key/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f"}}
+```
+
+Each usage names its active key, the next one (published before it signs, for relying parties that pin keys) and
+the retired ones still published or still decrypting. A usage named replaces that usage's keys; one left out is
+unchanged. Rotating is yours, as for the system tenant: name the next key as active and the old one as retired,
+and drop a retired key once no token it signed is alive.
+
+- **Each new reference is checked first**: in the provider's form (a key version, never an alias), its public key
+  read (RSA, 2048 bits or more), and for a signing key one signature made and verified. One that fails is `422` at
+  its member, such as `/signing/active`.
+- **A reference names one tenant's key**: one another tenant holds, or one the system tenant's settings name, is
+  `409`. The provider account is the instance's: only the system tenant's operators name its keys.
+- **Once a usage's keys are at the provider, they stay there.** The tenant's own keys of that usage are no longer
+  published, and its key operations (`keys:rotate`, `POST /api/v1/signing-keys/rotate`…) answer `409`, as the
+  system tenant's do.
+- **The SAML pair goes together**: both keys, and a next key for both or neither.
+
+`GET /api/v1/tenants/{tenant_id}/keys` (`read:tenants`) reads them back. Each change is recorded as
+`tenant.updated` in the system tenant's trail, naming the usages, never a reference.
+
 ## Deleting
 
 With `delete:tenants`, and `confirm=delete`, which is required:

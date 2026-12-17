@@ -48,7 +48,7 @@ final readonly class EncryptionKeysHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if (! $this->custody->keepsSigningKeys()) {
+        if (! $this->custody->keepsEncryptionKeys()) {
             throw new Conflict('This deployment keeps its encryption keys at the provider: rotate them there.');
         }
         if ($request->getMethod() === RequestMethodInterface::METHOD_GET) {

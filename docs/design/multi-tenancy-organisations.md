@@ -126,6 +126,7 @@ written out parsed again and required to write out the same.
 | Where references live | In an instance table, `tenant_key_references` (tenant, usage, state, reference), written only from the system tenant's scope; the system tenant keeps its settings | References are settings of the instance's provider account, which every tenant shares. A tenant's operators naming them could name another tenant's key |
 | One reference, one tenant | A unique index across the instance on the reference | Two tenants signing with one key would be one provider |
 | What is checked | The provider's form, as at boot (`EncryptionKeyReferences`, `SamlKeyReferences`; an alias refused); then the public key read once and its algorithm and size checked, and for a signing key one signature verified, before the reference is saved | A reference is accepted only once it is known to work |
+| Moving back, and the database's keys (settled on #519) | A usage at the provider stays there: its references are rotated, never removed. The tenant's own keys of that usage are no longer used nor published, with no grace: Clavia is not 1.0, and the maintainer took the break | Going back would need the provider's keys published until their tokens expire, a step of its own |
 | The backend per tenant | `postgres` (part 1's default) or the instance's remote backend, when `CLAVIA_SIGNING_BACKEND` names one; the credentials stay the instance's. `KeyCustody` (part 1, #495) answers per tenant and usage from these rows: a tenant with references keeps no key of that usage in the database, and its key operations answer `409` as the system tenant's do | One provider account per instance; separate accounts per tenant would be per-tenant credentials, a later step |
 | Rotation | As for the system tenant with a remote backend: the operator moves references (next, active, retired); the retired key stays published for its grace | The rotation rules of `docs/design/signing-key-rotation.md`, with the references in a table instead of the environment |
 
@@ -232,9 +233,13 @@ the name from the first level that has one. Custom CSS is linked last, inside it
 
 ### 5.5 A tenant's KMS keys (`PUT /api/v1/tenants/{tenant_id}/keys`, `update:tenants`, system tenant)
 
-The body names the references by usage and state. Each is checked (§2), then saved in one transaction
-that retires the tenant's `postgres` keys of that usage with their grace, if the tenant changes
-backend. `tenant.updated` lists the usages changed, never a reference.
+The body names the references by usage (`signing`, `encryption`, `saml_signing`, `saml_encryption`) and state
+(`active`, `next`, `retired`); a usage left out is unchanged. Refused in order: the system tenant (`409`, its keys are
+the settings'); a usage whose backend is `postgres` (`409`); a reference the settings name (`409`); references the
+domain refuses (`422`, a SAML pair that is not one included); each new one checked at the provider (§2, `422` at its
+member). Then saved in one transaction, a reference another tenant holds refused by the index (`409`).
+`tenant.updated` lists the usages changed, never a reference. As built on #519, the tenant's `postgres` keys of a
+usage moved to the provider are no longer used, with no grace (§2).
 
 ### 5.6 Authenticating a client by its key (`private_key_jwt`)
 

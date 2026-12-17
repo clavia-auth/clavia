@@ -24,8 +24,11 @@ use ClaviaTest\Support\TestStorage;
  */
 final class TenantIsolationSchemaTest extends IntegrationTestCase
 {
-    /** Not a tenant's: the tenants themselves, and the migration history. */
-    private const array INSTANCE_TABLES = ['schema_migrations', 'tenants'];
+    /**
+     * Not a tenant's: the tenants themselves, the migration history, and the keys tenants keep at the providers,
+     * which the system tenant's scope alone writes (docs/design/multi-tenancy-organisations.md §2).
+     */
+    private const array INSTANCE_TABLES = ['schema_migrations', 'tenant_key_references', 'tenants'];
 
     /**
      * The unique indexes that answer across tenants on purpose: a custom domain serves one tenant of the
@@ -50,6 +53,24 @@ final class TenantIsolationSchemaTest extends IntegrationTestCase
         self::assertSame(4, TestStorage::owner()->fetchValue(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'tenants'",
         ));
+    }
+
+    /** A tenant reads its own keys at the providers; the system tenant's scope reads every tenant's, and writes. */
+    public function testTheKeyReferencesAreBehindTheirPolicies(): void
+    {
+        self::assertTrue(TestStorage::owner()->fetchValue(
+            "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.tenant_key_references'::regclass",
+        ));
+        self::assertSame(
+            [
+                ['policyname' => 'tenant_key_references_read', 'cmd' => 'SELECT'],
+                ['policyname' => 'tenant_key_references_write', 'cmd' => 'ALL'],
+            ],
+            TestStorage::owner()->fetchAll(
+                'SELECT policyname, cmd FROM pg_policies WHERE schemaname = \'public\' '
+                . 'AND tablename = \'tenant_key_references\' ORDER BY policyname',
+            ),
+        );
     }
 
     /** @return list<string> */

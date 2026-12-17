@@ -87,6 +87,7 @@ use Clavia\Adapter\Primary\Http\Management\SamlKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\SigningKeyRevocationHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantKeysHandler;
 use Clavia\Adapter\Primary\Http\Management\TenantsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserConsentsHandler;
 use Clavia\Adapter\Primary\Http\Management\UserExportsHandler;
@@ -582,6 +583,12 @@ return static function (Application $app, ContainerInterface $container): void {
             RequestMethodInterface::METHOD_DELETE,
         ],
         'api.tenant',
+    );
+    $app->route(
+        '/api/v1/tenants/{tenant_id}/keys',
+        $management(TenantKeysHandler::class),
+        [RequestMethodInterface::METHOD_GET, RequestMethodInterface::METHOD_PUT],
+        'api.tenant.keys',
     );
     $app->route('/api/v1/webhooks', $management(WebhooksHandler::class), $getAndPost, 'api.webhooks');
     $app->route(

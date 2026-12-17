@@ -25,6 +25,7 @@ use ClaviaTest\Support\Fake\FrozenClock;
 use ClaviaTest\Support\Fake\InMemoryEncryptionKeys;
 use ClaviaTest\Support\Fake\InMemoryServiceProviderKeys;
 use ClaviaTest\Support\Fake\InMemorySigningKeys;
+use ClaviaTest\Support\Fake\InMemoryTenantKeyReferenceRepository;
 use ClaviaTest\Support\TestTenancy;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
@@ -42,9 +43,9 @@ final class CustodialKeyStoresTest extends TestCase
             $custody->keepsSigningKeys(),
             $custody->keepsSamlKeys(),
         ];
-        $everything = new KeyCustody($scope, false, false);
-        $signingAtProvider = new KeyCustody($scope, true, false);
-        $samlAtProvider = new KeyCustody($scope, false, true);
+        $everything = new KeyCustody($scope, new InMemoryTenantKeyReferenceRepository(), false, false);
+        $signingAtProvider = new KeyCustody($scope, new InMemoryTenantKeyReferenceRepository(), true, false);
+        $samlAtProvider = new KeyCustody($scope, new InMemoryTenantKeyReferenceRepository(), false, true);
 
         self::assertSame([true, true], $scope->within(TenantIdentity::system(), $asked($everything)));
         self::assertSame([false, true], $scope->within(TenantIdentity::system(), $asked($signingAtProvider)));
@@ -59,7 +60,7 @@ final class CustodialKeyStoresTest extends TestCase
     {
         $now = new DateTimeImmutable('2026-12-15T10:00:00Z');
         $scope = TestTenancy::scope();
-        $custody = new KeyCustody($scope, true, true);
+        $custody = new KeyCustody($scope, new InMemoryTenantKeyReferenceRepository(), true, true);
         $signing = new CustodialSigningKeyStore(new InMemorySigningKeys(new FrozenClock()), $custody);
         $encryption = new CustodialEncryptionKeyStore(new InMemoryEncryptionKeys(new FrozenClock()), $custody);
         $saml = new CustodialServiceProviderKeyStore(new InMemoryServiceProviderKeys(), $custody);

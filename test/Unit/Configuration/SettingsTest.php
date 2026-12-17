@@ -590,7 +590,7 @@ final class SettingsTest extends TestCase
             ] as $variables
         ) {
             self::assertStringContainsString(
-                'Only the system tenant\'s keys are the provider\'s',
+                'The settings name the system tenant\'s keys at the provider',
                 implode("\n", Settings::fromEnvironment($variables)->warnings()),
             );
         }

@@ -43,7 +43,7 @@ final readonly class PrepareNextEncryptionKeyHandler implements RequestHandlerIn
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        if (! $this->custody->keepsSigningKeys()) {
+        if (! $this->custody->keepsEncryptionKeys()) {
             throw new Conflict('This deployment keeps its encryption keys at the provider: name the next one there.');
         }
         try {

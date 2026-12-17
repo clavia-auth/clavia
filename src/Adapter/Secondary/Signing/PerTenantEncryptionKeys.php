@@ -11,12 +11,14 @@ declare(strict_types=1);
 
 namespace Clavia\Adapter\Secondary\Signing;
 
+use Clavia\Adapter\Secondary\Signing\Remote\TenantProviderKeys;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Tenancy\TenantScope;
 
 /**
  * The encryption keys of the tenant in scope, as {@see PerTenantTokenSigner} chooses its signer: the
- * configured backend's for the system tenant, `postgres` for every other. Built only with a remote backend.
+ * configured backend's for the system tenant; for another, those named for it at the same provider, or else
+ * `postgres`. Built only with a remote backend.
  */
 final readonly class PerTenantEncryptionKeys implements EncryptionKeys
 {
@@ -24,6 +26,7 @@ final readonly class PerTenantEncryptionKeys implements EncryptionKeys
         private TenantScope $scope,
         private EncryptionKeys $system,
         private EncryptionKeys $tenants,
+        private TenantProviderKeys $provider,
     ) {
     }
 
@@ -41,6 +44,8 @@ final readonly class PerTenantEncryptionKeys implements EncryptionKeys
 
     private function keys(): EncryptionKeys
     {
-        return $this->scope->current()->isSystem() ? $this->system : $this->tenants;
+        return $this->scope->current()->isSystem()
+            ? $this->system
+            : $this->provider->encryptionKeys() ?? $this->tenants;
     }
 }

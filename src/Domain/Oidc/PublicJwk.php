@@ -103,6 +103,14 @@ final readonly class PublicJwk
         return $key;
     }
 
+    /** The modulus's size in bits. */
+    public function bits(): int
+    {
+        $modulus = Base64Url::decode($this->modulus);
+
+        return (strlen($modulus) - 1) * 8 + strlen(decbin(ord($modulus[0])));
+    }
+
     /**
      * The JWK as published (RFC 7517 §4, RFC 7518 §6.3.1).
      *

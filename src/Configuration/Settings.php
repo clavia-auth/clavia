@@ -629,9 +629,11 @@ final readonly class Settings
                 . $this->issuerUrl . '.';
         }
         if ($this->signingBackend !== 'postgres' || $this->samlKeyBackend->isRemote()) {
-            // docs/design/multi-tenancy.md §2: the providers' key references are settings, the system tenant's.
-            $warnings[] = 'Only the system tenant\'s keys are the provider\'s: every other tenant keeps its signing, '
-                . 'encryption and SAML keys in the database, sealed with CLAVIA_SECRET_ENCRYPTION_KEY.';
+            // docs/design/multi-tenancy.md §2: the providers' key references are settings, the system tenant's;
+            // another tenant's are named one by one (docs/design/multi-tenancy-organisations.md §5.5).
+            $warnings[] = 'The settings name the system tenant\'s keys at the provider: every other tenant keeps its '
+                . 'signing, encryption and SAML keys in the database, sealed with CLAVIA_SECRET_ENCRYPTION_KEY, '
+                . 'unless they are named there for it (PUT /api/v1/tenants/{tenant_id}/keys).';
         }
         if ($this->passkeysEnabled && $this->webauthnRpId === $this->rootDomain) {
             // docs/design/multi-tenancy.md §7 rule 7: the id stays the system tenant's, and every tenant's

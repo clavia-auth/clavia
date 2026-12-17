@@ -20,6 +20,12 @@ All notable changes to Clavia are written here, for the people who run it. The f
   `CLAVIA_CUSTOM_DOMAIN_TARGET` (the host a domain's `CNAME` points at, required with it). **Migration `0080`**. After
   upgrading, schedule `domains:check` daily (both kits do), and run `bin/clavia management-api:register` in each
   tenant to define the scopes.
+- **KMS keys for every tenant** (#519): with a key management service (`CLAVIA_SIGNING_BACKEND`, `CLAVIA_SAML_KEY_BACKEND`),
+  a tenant other than the system one can keep its signing, encryption and SAML keys there too, named by the system
+  tenant's operators (`PUT|GET /api/v1/tenants/{tenant_id}/keys`, `update:tenants`, `read:tenants`) with the
+  instance's credentials. Each new reference is checked at the provider before it is saved; a reference names one
+  tenant's key. Once a usage is at the provider, the tenant's own keys of that usage are no longer published, at once,
+  with no grace. **Migration `0081`**.
 
 ## [0.20.0] - 2026-12-17
 

@@ -18,6 +18,7 @@ use Clavia\Adapter\Secondary\Signing\Postgres\PostgresEncryptionKeys;
 use Clavia\Adapter\Secondary\Signing\Remote\PublicKeyCache;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteDecryptionKey;
 use Clavia\Adapter\Secondary\Signing\Remote\RemoteEncryptionKeys;
+use Clavia\Adapter\Secondary\Signing\Remote\TenantProviderKeys;
 use Clavia\Application\Port\EncryptionKeys;
 use Clavia\Application\Port\SecretCipher;
 use Clavia\Application\Tenancy\TenantScope;
@@ -50,8 +51,12 @@ final class EncryptionKeysFactory
         /** @var TenantScope $scope */
         $scope = $container->get(TenantScope::class);
 
-        // The configured provider's keys are the system tenant's; every other tenant's are its own rows.
-        return new PerTenantEncryptionKeys($scope, self::remote($container, $settings), $postgres);
+        /** @var TenantProviderKeys $provider */
+        $provider = $container->get(TenantProviderKeys::class);
+
+        // The configured provider's keys are the system tenant's; every other tenant's are those named for it there,
+        // or its own rows.
+        return new PerTenantEncryptionKeys($scope, self::remote($container, $settings), $postgres, $provider);
     }
 
     private static function remote(ContainerInterface $container, Settings $settings): EncryptionKeys

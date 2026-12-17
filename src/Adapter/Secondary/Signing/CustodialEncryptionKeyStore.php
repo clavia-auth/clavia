@@ -65,7 +65,7 @@ final readonly class CustodialEncryptionKeyStore implements EncryptionKeyStore
 
     private function store(): EncryptionKeyStore
     {
-        return $this->custody->keepsSigningKeys() ? $this->store : throw new KeysAtTheProvider(
+        return $this->custody->keepsEncryptionKeys() ? $this->store : throw new KeysAtTheProvider(
             'CLAVIA_SIGNING_BACKEND keeps the encryption keys at the provider: create and rotate them there, and name '
             . 'them with the CLAVIA_ENCRYPTION_*_KEY_REF settings. Only tenants other than the system one keep keys '
             . 'this server manages.',

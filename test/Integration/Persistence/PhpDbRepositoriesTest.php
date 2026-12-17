@@ -34,6 +34,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbResourceServerRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbRoleRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbScimGroupRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantBrandingRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantKeyReferenceRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTransactionManager;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbUserJobRepository;
@@ -87,6 +88,7 @@ use Clavia\Domain\Shared\Url;
 use Clavia\Domain\Tenancy\CustomDomainRepository;
 use Clavia\Domain\Tenancy\Tenant;
 use Clavia\Domain\Tenancy\TenantIdentity;
+use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use Clavia\Domain\Tenancy\TenantName;
 use Clavia\Domain\Tenancy\TenantRepository;
 use Clavia\Domain\Tenancy\TenantSlug;
@@ -115,6 +117,7 @@ use ClaviaTest\Support\Contract\RoleRepositoryContract;
 use ClaviaTest\Support\Contract\ScimGroupRepositoryContract;
 use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\TenantIsolationContract;
+use ClaviaTest\Support\Contract\TenantKeyReferenceRepositoryContract;
 use ClaviaTest\Support\Contract\TenantRepositoryContract;
 use ClaviaTest\Support\Contract\UserJobRepositoryContract;
 use ClaviaTest\Support\Contract\UserRepositoryContract;
@@ -149,6 +152,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use TenantBrandingRepositoryContract;
     use OrganizationBrandingRepositoryContract;
     use CustomDomainRepositoryContract;
+    use TenantKeyReferenceRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -227,6 +231,12 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     protected function organizationBranding(): OrganizationBrandingRepository
     {
         return new PhpDbOrganizationBrandingRepository(TestStorage::database());
+    }
+
+    #[\Override]
+    protected function tenantKeyReferences(): TenantKeyReferenceRepository
+    {
+        return new PhpDbTenantKeyReferenceRepository(TestStorage::database());
     }
 
     #[\Override]

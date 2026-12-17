@@ -11,6 +11,13 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap;
 
+use Clavia\Adapter\Primary\Http\Management\TenantKeysHandler;
+use Clavia\Application\Tenancy\ReadTenantKeys;
+use Clavia\Application\Tenancy\SetTenantKeys;
+use Clavia\Application\Tenancy\ProviderKeySettings;
+use Clavia\Application\Port\KeyReferenceCheck;
+use Clavia\Adapter\Secondary\Signing\Remote\TenantProviderKeys;
+use Clavia\Domain\Tenancy\TenantKeyReferenceRepository;
 use Clavia\Adapter\Primary\Cli\AssignRoleCommand;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\CheckCustomDomainsCommand;
@@ -1114,6 +1121,13 @@ final class ConfigProvider
                     TenantBrandingRepository::class => Container\TenantBrandingRepositoryFactory::class,
                     OrganizationBrandingRepository::class => Container\OrganizationBrandingRepositoryFactory::class,
                     CustomDomainRepository::class => Container\CustomDomainRepositoryFactory::class,
+                    TenantKeyReferenceRepository::class => Container\TenantKeyReferenceRepositoryFactory::class,
+                    TenantProviderKeys::class => Container\TenantProviderKeysFactory::class,
+                    KeyReferenceCheck::class => Container\KeyReferenceCheckFactory::class,
+                    ProviderKeySettings::class => Container\ProviderKeySettingsFactory::class,
+                    SetTenantKeys::class => Container\SetTenantKeysFactory::class,
+                    ReadTenantKeys::class => Container\ReadTenantKeysFactory::class,
+                    TenantKeysHandler::class => Container\TenantKeysHandlerFactory::class,
                     InitialAccessTokenRepository::class => Container\InitialAccessTokenRepositoryFactory::class,
                     ProvisioningTokenRepository::class => Container\ProvisioningTokenRepositoryFactory::class,
                     ProvisionedAccountRepository::class => Container\ProvisionedAccountRepositoryFactory::class,

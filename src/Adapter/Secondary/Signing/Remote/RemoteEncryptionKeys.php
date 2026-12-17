@@ -69,6 +69,16 @@ final readonly class RemoteEncryptionKeys implements EncryptionKeys
         throw new DecryptionFailed('No encryption key of this server has that kid.');
     }
 
+    /**
+     * The active key's public half, as the provider reports it.
+     *
+     * @throws DecryptionFailed When the provider cannot be read, or the key is not an RSA key that decrypts.
+     */
+    public function publicKeyOfTheActive(): EncryptionJwk
+    {
+        return $this->publicKeyOf($this->active);
+    }
+
     /** @throws DecryptionFailed */
     private function publicKeyOf(RemoteDecryptionKey $key): EncryptionJwk
     {
