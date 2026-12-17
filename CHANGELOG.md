@@ -6,6 +6,25 @@ All notable changes to Clavia are written here, for the people who run it. The f
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-17
+
+**Organisations.** A tenant's applications can now serve companies: organizations with their members, roles given
+within one, sign-in for one (`organization`, the client's `organization_usage`), tokens naming it (`org_id`,
+`org_name`), and, for an API using fine-grained authorization, its memberships written to OpenFGA. It also fixes how
+the identity feed keeps an API's OpenFGA store in step, and takes Guzzle's fix of 2026-12-17 (below, under Security).
+
+**Upgrading from 0.18**: deploy dashboard 0.19.0 with this release (the kits default to it). Then:
+
+1. Before upgrading, rename any custom claim called `org_id` or `org_name` (an API's or an application's `claims`),
+   and any type of an authorization model called `organization`: both names are now Clavia's, and migration `0076`
+   refuses to run while a stored model declares that type.
+2. Run `bin/clavia db:migrate` (migrations `0073` to `0076`).
+3. Run `bin/clavia management-api:register` in each tenant (`--tenant=<slug>`, and once without for the system
+   tenant) to define the organisation scopes, then grant them to whoever manages organisations.
+4. With fine-grained authorization on, run `bin/clavia fga:resync <api>` for each API that uses it.
+
+No new setting. Four migrations, `0073` to `0076`.
+
 ### Added
 
 - **Organizations** (#511): the companies an application serves, inside a tenant, and who belongs to them. The
@@ -1700,7 +1719,9 @@ forbids passing (a code flow with neither PKCE nor a `nonce`); see
 - Request objects (`request`, `request_uri`) and the `address` and `phone` scopes.
 - A queue for mail: a sign-in email is sent while the person waits.
 
-[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/clavia-auth/clavia/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/clavia-auth/clavia/compare/v0.18.0...v0.19.0
+[0.18.0]: https://github.com/clavia-auth/clavia/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/clavia-auth/clavia/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/clavia-auth/clavia/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/clavia-auth/clavia/compare/v0.15.0...v0.16.0
