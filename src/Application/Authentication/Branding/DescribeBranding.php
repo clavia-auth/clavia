@@ -12,18 +12,26 @@ declare(strict_types=1);
 namespace Clavia\Application\Authentication\Branding;
 
 use Clavia\Application\Clients\VettedClients;
+use Clavia\Application\Tenancy\TenantScope;
+use Clavia\Domain\Branding\BrandingLevel;
+use Clavia\Domain\Branding\EffectiveBranding;
+use Clavia\Domain\Branding\Logo;
+use Clavia\Domain\Branding\Look;
+use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Client\ClientId;
 use Clavia\Domain\Client\ClientLogo;
 use Clavia\Domain\Client\ClientLogoRepository;
 use Clavia\Domain\Client\ClientRepository;
 
 /**
- * The look of an application's sign-in pages, and the two files behind it: its logo, and its colour.
- * Read only, and by the client id alone: a page names its application through the request it holds.
+ * The look of the sign-in pages, and the files behind it: the tenant's (docs/design/multi-tenancy-organisations.md
+ * §2, *Branding*), and the application's whose request a page serves (#25), which wins value by value
+ * ({@see EffectiveBranding}). Read only; a page names its application through the request it holds.
  *
- * None for an application nobody vetted (docs/design/open-client-registration.md §5.3): the login page is
- * where a password is typed, and a name nobody checked above it is the phishing page this server would be
- * hosting. Its pages wear this server's look.
+ * No application's look for an application nobody vetted (docs/design/open-client-registration.md §5.3): the
+ * login page is where a password is typed, and a name nobody checked above it is the phishing page this server
+ * would be hosting. Its pages wear the tenant's look, which the tenant's operators set.
  */
 final readonly class DescribeBranding
 {
@@ -31,10 +39,12 @@ final readonly class DescribeBranding
         private ClientRepository $clients,
         private ClientLogoRepository $logos,
         private VettedClients $vetted,
+        private TenantBrandingRepository $tenantBranding,
+        private TenantScope $scope,
     ) {
     }
 
-    /** Null for an application that does not exist (any more), or that nobody vetted. */
+    /** The application's look; null for an application that does not exist (any more), or that nobody vetted. */
     public function __invoke(ClientId $clientId): ?Branding
     {
         $client = $this->vetted->isVetted($clientId) ? $this->clients->find($clientId) : null;
@@ -45,6 +55,40 @@ final readonly class DescribeBranding
             $client->accentColor,
             $this->logos->versionOf($client->id),
         );
+    }
+
+    /** What a page wears: the tenant's look, and the application's when the page serves one that has a look. */
+    public function page(?ClientId $application): EffectiveBranding
+    {
+        $levels = [Look::ofTenant($this->tenant())];
+        $branding = $application === null ? null : $this($application);
+        if ($branding !== null) {
+            /** @var non-empty-string|null $style What the application's stylesheet is named by: its colour. */
+            $style = $branding->accentColor === null ? null : substr($branding->accentColor->hex, 1);
+            $levels[] = new Look(
+                BrandingLevel::Application,
+                $branding->clientId->value,
+                $branding->name === '' ? null : $branding->name,
+                $branding->logoVersion,
+                $style,
+            );
+        }
+
+        return EffectiveBranding::of(...$levels);
+    }
+
+    /**
+     * The look of the tenant in scope; Clavia's own outside any, where a page names no tenant (an error page for a
+     * host no tenant has).
+     */
+    public function tenant(): TenantBranding
+    {
+        return $this->scope->entered() === null ? TenantBranding::none() : $this->tenantBranding->find();
+    }
+
+    public function tenantLogo(): ?Logo
+    {
+        return $this->scope->entered() === null ? null : $this->tenantBranding->logo();
     }
 
     public function logo(ClientId $clientId): ?ClientLogo

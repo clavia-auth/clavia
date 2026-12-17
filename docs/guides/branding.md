@@ -1,0 +1,84 @@
+# Branding
+
+The sign-in pages of a tenant (`https://auth.acme.example.com/auth/login` for a tenant `acme`, the system
+tenant's at `auth.example.com`) can wear the tenant's look instead of Clavia's: its name, its accent colour, a page
+background in each colour scheme, and its logo. This guide is for whoever sets it.
+
+The look is managed with your tenant's Management API, by a token carrying `read:branding` or
+`update:branding`. Each tenant has its own; nothing of one shows on another tenant's pages. After the
+upgrade that brings it, run `$CLAVIA management-api:register` once in each tenant (with `--tenant`),
+then grant the scopes to whoever needs them, as for any scope (see [Scopes and roles](scopes-and-roles.md)).
+
+## What a look holds
+
+Each value is optional, and each falls back on its own to Clavia's:
+
+- a **display name**, shown above the heading of every page: up to 255 characters on one line;
+- an **accent colour**, `#` and six hexadecimal digits, for the primary buttons, the links and the chosen
+  options. The text on a button is worked out, white or dark, whichever reads better, and so is the
+  colour of the links in each scheme: your colour where it reads on the page's card, Clavia's link
+  colour where it does not;
+- a **page background** for each colour scheme, the colour behind the card. Clavia refuses one its own
+  text would not read on, at a contrast of 4.5:1 (WCAG 2.2 AA): a light background must keep the dark
+  text readable, a dark one the light text;
+- a **logo**, in place of Clavia's mark: a PNG, JPEG or WebP image, 16 to 1024 pixels a side, at most
+  256 KiB, recognised by its content. Never SVG.
+
+The pages load the colours from a stylesheet and the logo from an address of the sign-in origin itself
+(`/auth/branding/tenant.css` and `/auth/branding/tenant-logo`), each named by a version, never inline and
+never from anywhere else.
+
+## Setting it
+
+With `update:branding`, change any of the values; a member left out is kept, a null one is cleared and
+Clavia's own takes its place:
+
+```bash
+curl -s -X PATCH https://management.example.com/api/v1/branding \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"display_name": "Acme", "accent_color": "#0f766e", "page_background": {"light": "#f7f4ee"}}'
+```
+
+The answer is the look as it now is, the one `GET /api/v1/branding` (`read:branding`) gives:
+
+```json
+{
+  "display_name": "Acme",
+  "accent_color": "#0f766e",
+  "page_background": {"light": "#f7f4ee", "dark": null},
+  "logo_version": null
+}
+```
+
+A value Clavia refuses is `422`, its member pointed at (`/page_background/light` for a background too
+dark for the dark text), and nothing changes.
+
+## The logo
+
+Send the image itself, with `update:branding`:
+
+```bash
+curl -s -X PUT https://management.example.com/api/v1/branding/logo \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: image/png' --data-binary @acme.png
+```
+
+`204`, and `logo_version` names the new image. `GET /api/v1/branding/logo` downloads it;
+`DELETE /api/v1/branding/logo` gives the pages Clavia's mark back.
+
+## With an application's look
+
+An application can have a look of its own: its name, its `accent_color` and its logo, set on the
+client (see the Management API's reference). The pages of a request for that application wear both, the
+application's winning value by value: its colour and its logo over the tenant's, its name in the
+heading ("Sign in to Acme Reports"). What the application does not set stays the tenant's, the page
+backgrounds always, since an application has none. The tenant's name is never put in a heading: it shows
+above the heading of the pages that name no application.
+
+An application nobody vetted (one that registered itself with no initial access token) never wears a
+look of its own: its pages wear the tenant's.
+
+## In the audit trail
+
+Every change is recorded as `branding.updated`, by whoever made it, naming the values that changed
+(`display_name`, `accent_color`, `page_background`, `logo`), never what they became. Changing nothing
+records nothing.

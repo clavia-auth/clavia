@@ -16,9 +16,10 @@
  * @var string|null $script   A module of this server's the page loads; null for none.
  * @var string      $stylesheet The stylesheet's address, versioned by its content (StaticAssets).
  * @var string      $icon       The icon's address, versioned likewise.
- * @var array{name: string, logo: string|null, style: string|null}|null $brand
- *                              The look of the application the page serves (its name, and its logo's and
- *                              stylesheet's addresses on this origin); null for this server's own.
+ * @var array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null $brand
+ *                              The look the page wears, the tenant's and the application's it serves: the name
+ *                              above the heading, the application's name, and the logo's and the stylesheets'
+ *                              addresses on this origin, the one that wins last; null for this server's own.
  * @var string      $host     The sign-in host, from the settings (never the request's Host header), which
  *                            the footer names after the wordmark.
  * @var string      $content  The page itself, already rendered.
@@ -40,10 +41,10 @@
   <title><?= $this->escapeHtml($title) ?> · Clavia</title>
   <link rel="icon" href="<?= $this->escapeHtmlAttr($icon) ?>" type="image/svg+xml">
   <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($stylesheet) ?>">
-<?php if ($brand !== null && $brand['style'] !== null): ?>
-  <!-- The application's colour: a stylesheet of this origin's, so no inline style is needed. -->
-  <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($brand['style']) ?>">
-<?php endif ?>
+<?php foreach ($brand['styles'] ?? [] as $style): ?>
+  <!-- The tenant's colours, then the application's: stylesheets of this origin's, so no inline style is needed. -->
+  <link rel="stylesheet" href="<?= $this->escapeHtmlAttr($style) ?>">
+<?php endforeach ?>
 <?php if ($script !== null): ?>
   <script type="module" src="<?= $this->escapeHtmlAttr($script) ?>"></script>
 <?php endif ?>
@@ -56,7 +57,7 @@
 <?php else: ?>
       <img class="brand-mark" src="<?= $this->escapeHtmlAttr($icon) ?>" alt="" width="48" height="48">
 <?php endif ?>
-<?php if ($brand !== null && ! $named): ?>
+<?php if ($brand !== null && $brand['name'] !== null && ! $named): ?>
       <p class="brand-name"><?= $this->escapeHtml($brand['name']) ?></p>
 <?php endif ?>
       <h1><?= $this->escapeHtml($heading) ?></h1>

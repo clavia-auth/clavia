@@ -87,12 +87,14 @@ final readonly class PageRenderer
         $brand = self::brand($this->branding, $request);
         // A page that serves an application's request may name it in its heading (#409): only when the page
         // wears its look, so an application this server does not describe (an unvetted one) is never named; and
-        // only by a name, so an application registered without one keeps the page's own heading.
-        $named = $brand !== null && $brand['name'] !== '' && $page->brandedHeading !== null;
+        // only by a name, so an application registered without one keeps the page's own heading. Never by the
+        // tenant's name: the heading speaks of the application asking.
+        $application = $brand['application'] ?? null;
+        $named = $application !== null && $page->brandedHeading !== null;
         $heading = $named
             ? Message::of(
                 $page->brandedHeading->key,
-                [...$page->brandedHeading->values, 'application' => $brand['name']],
+                [...$page->brandedHeading->values, 'application' => $application],
             )
             : $page->heading;
         $html = $this->templates->render($page->template, [
@@ -167,15 +169,14 @@ final readonly class PageRenderer
     }
 
     /**
-     * The look of the application the page serves, for the layout; null for this server's own.
+     * The look the page wears, the tenant's and the application's it serves, for the layout; null for this
+     * server's own.
      *
-     * @return array{name: string, logo: string|null, style: string|null}|null
+     * @return array{name: string|null, application: string|null, logo: string|null, styles: list<string>}|null
      */
     private static function brand(?BrandingChoice $choice, ServerRequestInterface $request): ?array
     {
-        $branding = $choice === null ? null : $choice($request);
-
-        return $branding === null ? null : BrandingChoice::view($branding);
+        return $choice === null ? null : BrandingChoice::view($choice($request));
     }
 
     /** A page's message in its language. */

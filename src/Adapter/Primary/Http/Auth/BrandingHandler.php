@@ -12,7 +12,11 @@ declare(strict_types=1);
 namespace Clavia\Adapter\Primary\Http\Auth;
 
 use Clavia\Application\Authentication\Branding\DescribeBranding;
+use Clavia\Domain\Branding\Logo;
+use Clavia\Domain\Branding\TenantBranding;
+use Clavia\Domain\Client\AccentColor;
 use Clavia\Domain\Client\ClientId;
+use Clavia\Domain\Client\ClientLogo;
 use Clavia\Domain\Client\ColorScheme;
 use Clavia\Domain\Shared\InvalidValue;
 use Fig\Http\Message\StatusCodeInterface;
@@ -24,15 +28,18 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * `GET /auth/branding/{client_id}/logo` and `…/style.css` (#25): the two files an application's sign-in
- * pages name, served from this origin so the pages' policy holds as it is (`img-src 'self'`, no inline
- * style). Public, like a client id: they show what any sign-in page of the application shows.
+ * The files the sign-in pages name for their look, served from this origin so the pages' policy holds as it is
+ * (`img-src 'self'`, no inline style). Public: they show what any sign-in page shows.
  *
- * The logo goes out with the media type its content was recognised as, `nosniff`, and a policy of its own
- * that allows nothing, so it is only ever an image. The stylesheet is four custom properties built from
- * a colour already checked to be six hexadecimal digits: the button's colours, and the links' colour per
- * scheme (`light-dark()`, #414), which is the accent only where it reads as text on that scheme's card.
- * Anything unknown is a bare `404`.
+ * - `GET /auth/branding/{client_id}/logo` and `…/style.css` (#25): an application's;
+ * - `GET /auth/branding/tenant-logo` and `/auth/branding/tenant.css` (docs/design/multi-tenancy-organisations.md
+ *   §2, *Branding*): the tenant's the host names, linked before an application's, so the application's colours win.
+ *
+ * A logo goes out with the media type its content was recognised as, `nosniff`, and a policy of its own that
+ * allows nothing, so it is only ever an image. A stylesheet is custom properties built from colours already checked
+ * to be six hexadecimal digits: the button's colours and the links' colour per scheme (`light-dark()`, #414), which
+ * is the accent only where it reads as text on that scheme's card; and, the tenant's, the page background per
+ * scheme. Anything unknown, or a file the level does not set, is a bare `404`.
  */
 final readonly class BrandingHandler implements RequestHandlerInterface
 {
@@ -49,6 +56,14 @@ final readonly class BrandingHandler implements RequestHandlerInterface
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        /** @var mixed $file */
+        $file = $request->getAttribute('file');
+        if ($file === 'tenant-logo') {
+            return self::logo($this->describe->tenantLogo());
+        }
+        if ($file === 'tenant.css') {
+            return self::style($this->describe->tenant());
+        }
         /** @var mixed $raw */
         $raw = $request->getAttribute('client_id');
         try {
@@ -58,12 +73,13 @@ final readonly class BrandingHandler implements RequestHandlerInterface
             return self::notFound();
         }
 
-        return $request->getAttribute('file') === 'logo' ? $this->logo($clientId) : $this->style($clientId);
+        return $file === 'logo'
+            ? self::logo($this->describe->logo($clientId))
+            : self::stylesheet(self::accent(($this->describe)($clientId)?->accentColor));
     }
 
-    private function logo(ClientId $clientId): ResponseInterface
+    private static function logo(ClientLogo|Logo|null $logo): ResponseInterface
     {
-        $logo = $this->describe->logo($clientId);
         if ($logo === null) {
             return self::notFound();
         }
@@ -76,24 +92,53 @@ final readonly class BrandingHandler implements RequestHandlerInterface
         return $response;
     }
 
-    private function style(ClientId $clientId): ResponseInterface
+    private static function style(TenantBranding $branding): ResponseInterface
     {
-        $color = ($this->describe)($clientId)?->accentColor;
-        if ($color === null) {
+        $declarations = self::accent($branding->accentColor);
+        if ($branding->lightBackground !== null || $branding->darkBackground !== null) {
+            $declarations[] = sprintf(
+                '--ground: light-dark(%s, %s);',
+                $branding->lightBackground->hex ?? ColorScheme::Light->ground(),
+                $branding->darkBackground->hex ?? ColorScheme::Dark->ground(),
+            );
+        }
+
+        return self::stylesheet($declarations);
+    }
+
+    /**
+     * The declarations an accent colour makes: the button's colours, and the links' (`--accent-link`, which the
+     * links and the "on" status read).
+     *
+     * @return list<string>
+     */
+    private static function accent(?AccentColor $color): array
+    {
+        return $color === null ? [] : [
+            sprintf('--accent: %s;', $color->hex),
+            sprintf('--accent-hover: color-mix(in srgb, %s 85%%, #000);', $color->hex),
+            sprintf('--accent-text: %s;', $color->textColor()),
+            sprintf(
+                '--accent-link: light-dark(%s, %s);',
+                $color->linkColor(ColorScheme::Light),
+                $color->linkColor(ColorScheme::Dark),
+            ),
+            '--link: var(--accent-link);',
+        ];
+    }
+
+    /** @param list<string> $declarations */
+    private static function stylesheet(array $declarations): ResponseInterface
+    {
+        if ($declarations === []) {
             return self::notFound();
         }
-        $css = sprintf(
-            ":root {\n  --accent: %1\$s;\n  --accent-hover: color-mix(in srgb, %1\$s 85%%, #000);\n"
-            . "  --accent-text: %2\$s;\n  --accent-link: light-dark(%3\$s, %4\$s);\n}\n",
-            $color->hex,
-            $color->textColor(),
-            $color->linkColor(ColorScheme::Light),
-            $color->linkColor(ColorScheme::Dark),
-        );
 
-        return new TextResponse($css, StatusCodeInterface::STATUS_OK, self::HEADERS + [
-            'Content-Type' => 'text/css; charset=utf-8',
-        ]);
+        return new TextResponse(
+            ":root {\n  " . implode("\n  ", $declarations) . "\n}\n",
+            StatusCodeInterface::STATUS_OK,
+            self::HEADERS + ['Content-Type' => 'text/css; charset=utf-8'],
+        );
     }
 
     private static function notFound(): ResponseInterface

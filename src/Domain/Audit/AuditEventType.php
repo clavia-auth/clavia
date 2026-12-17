@@ -119,4 +119,6 @@ enum AuditEventType: string
     case OrganizationMemberAdded = 'organization.member_added';
     /** A person was taken out of it. */
     case OrganizationMemberRemoved = 'organization.member_removed';
+    /** The tenant's look on its sign-in pages changed (#515): the values, never what they became. */
+    case BrandingUpdated = 'branding.updated';
 }

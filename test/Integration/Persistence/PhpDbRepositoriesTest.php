@@ -24,6 +24,7 @@ use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbIdentityFeedOutbox;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbInitialAccessTokenRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbMfaFactorRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbOrganizationRepository;
+use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbTenantBrandingRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbPasskeyRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisionedAccountRepository;
 use Clavia\Adapter\Secondary\Persistence\PhpDb\PhpDbProvisioningTokenRepository;
@@ -68,6 +69,7 @@ use Clavia\Domain\Identity\UserRepository;
 use Clavia\Domain\OAuth2\AuthorizationCode;
 use Clavia\Domain\OAuth2\AuthorizationCodeRepository;
 use Clavia\Domain\Organization\OrganizationRepository;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Domain\Provisioning\ProvisionedAccountRepository;
 use Clavia\Domain\Provisioning\ProvisioningTokenRepository;
 use Clavia\Domain\Provisioning\ScimGroupRepository;
@@ -99,6 +101,7 @@ use ClaviaTest\Support\Contract\IdentityFeedOutboxContract;
 use ClaviaTest\Support\Contract\InitialAccessTokenRepositoryContract;
 use ClaviaTest\Support\Contract\MfaRepositoriesContract;
 use ClaviaTest\Support\Contract\OrganizationRepositoryContract;
+use ClaviaTest\Support\Contract\TenantBrandingRepositoryContract;
 use ClaviaTest\Support\Contract\PasskeyRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisionedAccountRepositoryContract;
 use ClaviaTest\Support\Contract\ProvisioningTokenRepositoryContract;
@@ -137,6 +140,7 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     use ExternalIdentityRepositoryContract;
     use RoleRepositoryContract;
     use OrganizationRepositoryContract;
+    use TenantBrandingRepositoryContract;
     use ConsentRepositoryContract;
     use ConnectionRepositoryContract;
     use InitialAccessTokenRepositoryContract;
@@ -203,6 +207,12 @@ final class PhpDbRepositoriesTest extends IntegrationTestCase
     protected function organizations(): OrganizationRepository
     {
         return new PhpDbOrganizationRepository(TestStorage::database());
+    }
+
+    #[\Override]
+    protected function tenantBranding(): TenantBrandingRepository
+    {
+        return new PhpDbTenantBrandingRepository(TestStorage::database());
     }
 
     #[\Override]

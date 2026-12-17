@@ -11,6 +11,13 @@ declare(strict_types=1);
 
 namespace Clavia\Bootstrap;
 
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingHandler;
+use Clavia\Adapter\Primary\Http\Management\TenantBrandingLogoHandler;
+use Clavia\Application\Management\Branding\ReadBranding;
+use Clavia\Application\Management\Branding\RemoveBrandingLogo;
+use Clavia\Application\Management\Branding\SetBrandingLogo;
+use Clavia\Application\Management\Branding\UpdateBranding;
+use Clavia\Domain\Branding\TenantBrandingRepository;
 use Clavia\Adapter\Primary\Cli\AssignRoleCommand;
 use Clavia\Adapter\Primary\Cli\AuthorizeUrlCommand;
 use Clavia\Adapter\Primary\Cli\ChooseUserAccessCommand;
@@ -983,6 +990,10 @@ final class ConfigProvider
                     CreateOrganization::class => Container\CreateOrganizationFactory::class,
                     ReadOrganizations::class => Container\ReadOrganizationsFactory::class,
                     UpdateOrganization::class => Container\UpdateOrganizationFactory::class,
+                    ReadBranding::class => Container\ReadBrandingFactory::class,
+                    UpdateBranding::class => Container\UpdateBrandingFactory::class,
+                    SetBrandingLogo::class => Container\SetBrandingLogoFactory::class,
+                    RemoveBrandingLogo::class => Container\RemoveBrandingLogoFactory::class,
                     DeleteOrganization::class => Container\DeleteOrganizationFactory::class,
                     OrganizationMembers::class => Container\OrganizationMembersFactory::class,
                     OrganizationRoles::class => Container\OrganizationRolesFactory::class,
@@ -1063,6 +1074,7 @@ final class ConfigProvider
                     ClientGrantRepository::class => Container\ClientGrantRepositoryFactory::class,
                     RoleRepository::class => Container\RoleRepositoryFactory::class,
                     OrganizationRepository::class => Container\OrganizationRepositoryFactory::class,
+                    TenantBrandingRepository::class => Container\TenantBrandingRepositoryFactory::class,
                     InitialAccessTokenRepository::class => Container\InitialAccessTokenRepositoryFactory::class,
                     ProvisioningTokenRepository::class => Container\ProvisioningTokenRepositoryFactory::class,
                     ProvisionedAccountRepository::class => Container\ProvisionedAccountRepositoryFactory::class,
@@ -1182,6 +1194,8 @@ final class ConfigProvider
                     RoleUsersHandler::class => Container\RoleUsersHandlerFactory::class,
                     OrganizationsHandler::class => Container\OrganizationsHandlerFactory::class,
                     OrganizationHandler::class => Container\OrganizationHandlerFactory::class,
+                    TenantBrandingHandler::class => Container\TenantBrandingHandlerFactory::class,
+                    TenantBrandingLogoHandler::class => Container\TenantBrandingLogoHandlerFactory::class,
                     OrganizationMembersHandler::class => Container\OrganizationMembersHandlerFactory::class,
                     OrganizationMemberRolesHandler::class => Container\OrganizationMemberRolesHandlerFactory::class,
                     UserOrganizationsHandler::class => Container\UserOrganizationsHandlerFactory::class,

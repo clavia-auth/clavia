@@ -108,6 +108,9 @@ enum ManagementPermission: string
     case CreateOrganizations = 'create:organizations';
     case UpdateOrganizations = 'update:organizations';
     case DeleteOrganizations = 'delete:organizations';
+    /** The tenant's look on its sign-in pages (docs/design/multi-tenancy-organisations.md §2, *Branding*). */
+    case ReadBranding = 'read:branding';
+    case UpdateBranding = 'update:branding';
 
     /** A sentence for the permission, shown wherever one is assigned. */
     /**
@@ -155,6 +158,7 @@ enum ManagementPermission: string
             'relationships' => 'the relationships of APIs, and what they decide',
             'tenants' => 'the tenants of this instance',
             'organizations' => 'organizations and who belongs to them',
+            'branding' => "the look of this tenant's sign-in pages",
             default => 'APIs',
         };
     }

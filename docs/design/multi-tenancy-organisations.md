@@ -80,6 +80,12 @@ Five features, each usable without the others:
 | Serving | One stylesheet per level, each a few custom properties, named by a version: `/auth/branding/tenant/style.css?v=`, `/auth/branding/organizations/{org_id}/style.css?v=`, the application's as today; the page links them in order of precedence, so the cascade applies the fall-back | No stylesheet put together per request; each file cacheable for good under its version |
 | Before the organisation is known | The tenant's and the application's look; the organisation's from the page that names it | The ADR's open question. An `organization` parameter makes it known at once |
 
+Built (#515), with two departures. The tenant's values are not columns of `tenants`, which only the system
+tenant's scope may write (part 1's policy), but a table of their own, `tenant_branding`, one row per tenant, the
+logo beside them; slice 6 decides where an organisation's go. And the tenant's files are
+`/auth/branding/tenant.css` and `/auth/branding/tenant-logo`, one path segment: `/auth/branding/tenant/style.css`
+would have been an application's route with the client id `tenant`.
+
 ### Custom CSS
 
 | Topic | Decision | Why (alternatives rejected) |

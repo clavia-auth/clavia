@@ -3,10 +3,10 @@
  *
  * Light and dark come from `color-scheme`: every colour below is a `light-dark()` pair, and
  * `data-theme` on <html> (the theme toggle's cookie) forces one scheme. The names are the design
- * system's, but for the four an application's branding overrides
- * (`/auth/branding/{client}/style.css`): `--accent`, `--accent-hover` and `--accent-text` paint
- * the primary button, and `--accent-link` the links and the "on" status, and nothing else reads
- * `--action`.
+ * system's, but for those the branding stylesheets override, the tenant's
+ * (`/auth/branding/tenant.css`) then an application's (`/auth/branding/{client}/style.css`):
+ * `--accent`, `--accent-hover` and `--accent-text` paint the primary button, `--accent-link` the
+ * "on" status and, through `--link`, the links; the tenant's `--ground` is the page behind the card.
  *
  * The design system's typefaces, Inter and JetBrains Mono, served from this origin (`fonts/`, SIL Open Font
  * License, its text beside each), so the pages load nothing from another origin and the policy names
@@ -92,10 +92,6 @@
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
-
-/* An application's colour drives the links too, where it reads as text; without one, links take the
-   design's link colour. */
-:root:has(link[href^="/auth/branding/"]) { --link: var(--accent-link); }
 
 * { box-sizing: border-box; }
 
