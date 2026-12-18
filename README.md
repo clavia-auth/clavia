@@ -4,6 +4,9 @@
 
 <h1 align="center">Clavia</h1>
 
+> **Frozen at 0.22.** Clavia is being rebuilt in Go in a new repository, which keeps this server's whole
+> public contract. This repository takes security fixes and bug fixes only (`0.22.x`).
+
 <p align="center">
   <strong>An open-source OAuth 2.1 and OpenID Connect authorization server.</strong><br>
   Self-hosted sign-in, tokens and user management, a standards-first alternative to Auth0.

@@ -35,6 +35,11 @@ open to a better design.
 
 ## Working agreements
 
+- **Frozen at 0.22** (#545). Clavia is rebuilt from scratch in Go in
+  [clavia-server](https://github.com/clavia-auth/clavia-server) (#543), which keeps this server's whole public
+  contract and uses it as the reference. This repository takes security fixes and bug fixes only, released as
+  `0.22.x`; a feature, however small, is an issue in clavia-server. A fix here says so in its pull request, so it
+  is ported there.
 - **Work goes through the backlog and pull requests.** Claude takes an issue, works on a branch,
   commits, pushes and opens a pull request, then merges it itself, squashed, once every required
   check is green, unless the maintainer said to wait for their review. Claude never approves,
