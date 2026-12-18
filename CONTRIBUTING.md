@@ -5,6 +5,10 @@ a change must meet to be merged.
 
 ## How work is planned
 
+**This repository is frozen at 0.22** (#545): security fixes and bug fixes only, released as `0.22.x`, while
+Clavia is rebuilt in Go in clavia-auth/clavia-server, which keeps its whole public contract. Features are
+proposed there.
+
 Everything is tracked on the [Clavia project board](https://github.com/orgs/clavia-auth/projects/1),
 shared by every Clavia repository: the server ([clavia](https://github.com/clavia-auth/clavia)), its
 [dashboard](https://github.com/clavia-auth/clavia-dashboard) and the SDKs

@@ -5,6 +5,9 @@ description: Choose the next ticket to work on in Clavia. Use when asked what to
 
 # Pick the next ticket
 
+**This repository is frozen at 0.22** (#545, `CLAUDE.md`): pick only a Bug or a Security issue here. A Feature
+or a Task belongs to clavia-server; say so, and pick there instead.
+
 The backlog is the [Clavia board](https://github.com/orgs/clavia-auth/projects/1), shared with
 clavia-dashboard. This skill picks from **this repository** (clavia); say when a ticket in clavia-dashboard would
 come first.
