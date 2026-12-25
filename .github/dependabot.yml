@@ -1,33 +1,21 @@
-# Weekly update pull requests, grouped so a week's updates are one review.
-# Major versions of packages are planned as issues (they need migration work), so only minor
-# and patch updates come from here. php-db/* is pinned on purpose (CLAUDE.md, "Known issues").
-# vimeo/psalm is held at 7.36: this repository is frozen at 0.22 (bug and security fixes only), and a
-# newer Psalm reports findings in code a fix would not otherwise touch.
+# The repository is frozen at 0.22 (bug and security fixes only, #545): Dependabot opens no version update
+# pull requests (open-pull-requests-limit: 0, GitHub's way to turn them off), and keeps opening security
+# updates, which have their own limit. A bug fix that needs a newer dependency updates it itself.
+# php-db/* is pinned on purpose (CLAUDE.md, "Known issues").
 version: 2
 updates:
   - package-ecosystem: composer
     directory: /
     schedule:
       interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels: ["area: operations"]
     ignore:
       - dependency-name: "php-db/*"
-      - dependency-name: "vimeo/psalm"
-        versions: [">7.36"]
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-    groups:
-      composer:
-        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-      day: monday
+    open-pull-requests-limit: 0
     labels: ["area: operations"]
-    groups:
-      actions:
-        patterns: ["*"]
