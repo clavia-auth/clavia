@@ -19,7 +19,8 @@
 # is the ticket-* skills' to keep, and the board's column limit shows it.
 #
 # Needs GH_TOKEN with Projects read and write on the organisation (the PROJECT_TOKEN secret).
-# DRY_RUN=1 prints what it would move and moves nothing; ITEMS_FILE reads the board's items
+# PROJECT is the board's number (1, this board, by default; clavia-server's Board workflow sets
+# its own). DRY_RUN=1 prints what it would move and moves nothing; ITEMS_FILE reads the board's items
 # from a file instead of the board, with DRY_RUN, for testing: `{items: [{id, status, priority,
 # size, content: {type, repository, number}}]}`, the shape of `gh project item-list`.
 #
@@ -29,7 +30,7 @@
 set -euo pipefail
 
 OWNER=clavia-auth
-PROJECT=1
+PROJECT=${PROJECT:-1}
 READY_TARGET=${READY_TARGET:-5}
 DRY_RUN=${DRY_RUN:-0}
 
