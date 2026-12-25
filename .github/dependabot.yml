@@ -1,6 +1,8 @@
 # Weekly update pull requests, grouped so a week's updates are one review.
 # Major versions of packages are planned as issues (they need migration work), so only minor
 # and patch updates come from here. php-db/* is pinned on purpose (CLAUDE.md, "Known issues").
+# vimeo/psalm is held at 7.36: this repository is frozen at 0.22 (bug and security fixes only), and a
+# newer Psalm reports findings in code a fix would not otherwise touch.
 version: 2
 updates:
   - package-ecosystem: composer
@@ -12,6 +14,8 @@ updates:
     labels: ["area: operations"]
     ignore:
       - dependency-name: "php-db/*"
+      - dependency-name: "vimeo/psalm"
+        versions: [">7.36"]
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
